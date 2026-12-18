@@ -24,6 +24,8 @@ import { OutsideCalendarStoppedAnsweringHandler } from '@Contexts/Booking/Applic
 import { OutsideCalendarAnsweringAgainHandler } from '@Contexts/Booking/Application/Events/OutsideCalendarAnsweringAgainHandler';
 import { IOutsideCalendars } from '@Contexts/Booking/Application/Ports/IOutsideCalendars';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
+import { NoTravelTimes } from '@Contexts/Booking/Infrastructure/NoTravelTimes';
+import { ITravelTimes } from '@Contexts/Booking/Application/Ports/ITravelTimes';
 
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { AcceptBookingRequestCommandHandler } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandHandler';
@@ -262,6 +264,7 @@ export function bookingWiring(
   cards: ITravellerCards,
   touristTaxes: ICityTouristTaxes,
   outsideCalendars: IOutsideCalendars = new HttpOutsideCalendars(),
+  travelTimes: ITravelTimes = new NoTravelTimes(),
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
     throw new Error('QUOTE_TTL_SECONDS is a whole number of seconds, 1 or more');
@@ -639,6 +642,7 @@ export function bookingWiring(
         exchangeRates,
         demoHosts,
         stayPrices,
+        travelTimes,
       ),
       new GetListingIndexQueryHandler(listingTerms, ratings, suspended, demoHosts, clock),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),

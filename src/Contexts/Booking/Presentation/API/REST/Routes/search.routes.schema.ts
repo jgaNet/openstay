@@ -75,7 +75,21 @@ export const SearchQuerySchema = {
     sort: {
       type: 'string',
       description:
-        "default, rating (the best rated first), price (the lowest first: the whole stay's price with dates, the nightly price without) or distance (the nearest first from the centre of the area searched; an area is needed).",
+        "default, rating (the best rated first), price (the lowest first: the whole stay's price with dates, the nightly price without) or distance (the nearest first from the centre of the area searched, or the quickest to reach with a journey; an area or a journey is needed).",
+    },
+    travelFrom: {
+      type: 'string',
+      description:
+        'The point a journey starts from, `latitude,longitude` in degrees: with travelMinutes, only the listings that journey reaches in time are found, each with its travelMinutes. Without an area, the search looks as far as the journey could go.',
+    },
+    travelMinutes: {
+      type: 'string',
+      description: 'The longest journey kept, a whole number of minutes from 1 to 240, with travelFrom.',
+    },
+    travelMode: {
+      type: 'string',
+      description:
+        'How the journey is made: driving (the default), cycling or walking. A server with no travel-time service refuses a search by journey (TravelTimesNotConfigured).',
     },
     example: {
       type: 'string',
@@ -187,6 +201,11 @@ const ListingSchema = {
       properties: { latitude: { type: 'number' }, longitude: { type: 'number' }, withinMetres: { type: 'integer' } },
       description:
         'Where the listing is on the map, in degrees, as anyone reads it (ADR 115): a home moved from the point its host set by at most withinMetres (100), a unit of a room type exactly (0); null until it is placed',
+    },
+    travelMinutes: {
+      type: 'integer',
+      description:
+        'With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it',
     },
     indicative: {
       type: 'object',

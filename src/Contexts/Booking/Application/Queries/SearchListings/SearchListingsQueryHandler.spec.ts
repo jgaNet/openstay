@@ -1,3 +1,5 @@
+import { ITravelTimes } from '@Contexts/Booking/Application/Ports/ITravelTimes';
+import { TravelTimesNotConfigured } from '@Contexts/Booking/Domain/Search/SearchExceptions';
 import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 import { ExecutionContext } from '@Architecture/Application';
 import { Result } from '@Architecture/Domain';
@@ -35,6 +37,11 @@ const clock = () => new Date('2026-06-01T12:00:00Z');
 
 /** Gives no listing a rating: the search's own tests are about the order and the filters, not the ratings. */
 /** Prices no stay: the search's own tests ask Pricing nothing unless they sort by price or look for deals. */
+/** A server with no travel-time service: a search by journey is refused, every other search runs. */
+const noTravelTimes: ITravelTimes = {
+  minutesFrom: async () => Result.fail(new TravelTimesNotConfigured()),
+};
+
 const noStayPrices: IStayPrices = {
   linesOf: async () => Result.ok({ lines: [], nightlyPrices: [], promotionCode: null, touristTax: 0 }),
   cardFeeOf: async () => Result.ok(null),
@@ -166,6 +173,7 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon' }, context);
     expect(terms.asked).toEqual([
       { place: { city: 'Lisbon', area: null, region: null }, guests: 1, filters: NO_FILTERS },
@@ -183,6 +191,7 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon' }, context);
     expect(result.isFailure()).toBe(false);
     if (result.isFailure()) return;
@@ -201,6 +210,7 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', checkIn: '2027-03-01', checkOut: '2027-03-03', guests: 2 }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x', 'z']);
@@ -218,6 +228,7 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x']);
@@ -235,6 +246,7 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', checkIn: '2027-03-02', checkOut: '2027-03-02' }, context);
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('NoNight');
@@ -252,6 +264,7 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', maxPrice: '12000', amenities: 'pool', pets: 'true' }, context);
     expect(terms.asked).toEqual([
       {
@@ -290,6 +303,7 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', amenities: 'jacuzzi' }, context);
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('UnknownFilterAmenity');
@@ -319,6 +333,7 @@ describe('SearchListingsQueryHandler ratings', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon' }, context);
 
     expect(asked).toEqual([{ ids: ['b', 'a', 'c'], today: '2026-06-01' }]);
@@ -357,6 +372,7 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', sort: 'rating' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.order).toBe('rating');
@@ -375,6 +391,7 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', sort: 'rating' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x', 'y', 'z', 'u1', 'u2']);
@@ -393,6 +410,7 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
         noRates,
         noDemoHosts,
         noStayPrices,
+        noTravelTimes,
       ).handle({ city: 'Lisbon', sort }, context);
       if (result.isFailure()) throw new Error('expected a result');
       expect(result.data.order).toBe('default');
@@ -412,6 +430,7 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     );
 
     const refused = await handler.handle({ city: 'Lisbon', sort: 'cheapest' }, context);
@@ -438,6 +457,7 @@ describe('SearchListingsQueryHandler, with demo hosts', () => {
       noRates,
       demoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', ...query }, context);
 
   it("leaves a demo host's listings out by default, and marks the others as no example", async () => {
@@ -478,6 +498,7 @@ describe('SearchListingsQueryHandler, with suspended hosts', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['b', 'd']);
@@ -494,6 +515,7 @@ describe('SearchListingsQueryHandler, with suspended hosts', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['a']);
@@ -518,6 +540,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       someRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', display: 'GBP' }, context);
 
     if (result.isFailure()) throw new Error('expected a result');
@@ -538,6 +561,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       someRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', display: 'EUR' }, context);
     const noRate = await new SearchListingsQueryHandler(
       terms,
@@ -548,6 +572,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       someRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', display: 'CHF' }, context);
 
     if (same.isFailure() || noRate.isFailure()) throw new Error('expected a result');
@@ -565,6 +590,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       someRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', display: 'USD' }, context);
     expect(result.isFailure()).toBe(true);
   });
@@ -593,6 +619,7 @@ describe('SearchListingsQueryHandler, with the quick filters', () => {
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', ...query }, context);
   const ids = async (query: Record<string, unknown>) => (await search(query)).data?.listings.map(each => each.id);
 
@@ -669,6 +696,7 @@ describe('SearchListingsQueryHandler, sorted by price or distance, and the deals
       noRates,
       noDemoHosts,
       pricing,
+      noTravelTimes,
     ).handle({ city: 'Lisbon', ...query }, context);
   const ids = async (query: Record<string, unknown>) => (await search(query)).data?.listings.map(each => each.id);
   const stay = { checkIn: '2026-07-01', checkOut: '2026-07-03' };
@@ -708,6 +736,7 @@ describe('SearchListingsQueryHandler, by the language a listing is written in (A
       noRates,
       noDemoHosts,
       noStayPrices,
+      noTravelTimes,
     );
     const found = await handler.handle({ city: 'Lisbon', writtenIn: 'EN', acceptLanguage: 'fr' }, context);
     expect(found.data?.listings.map(each => each.id)).toEqual(['english']);
@@ -715,5 +744,57 @@ describe('SearchListingsQueryHandler, by the language a listing is written in (A
     expect((await handler.handle({ city: 'Lisbon', writtenIn: 'english' }, context)).error?.type).toBe(
       'InvalidWrittenIn',
     );
+  });
+});
+
+describe('SearchListingsQueryHandler, within a journey (ADR 175)', () => {
+  const found = [
+    listing('far', { location: { latitude: 38.9, longitude: -9.3, withinMetres: 0 } }),
+    listing('near', { location: { latitude: 38.72, longitude: -9.14, withinMetres: 0 } }),
+    listing('unplaced', { location: null }),
+    listing('island', { location: { latitude: 39.5, longitude: -31.1, withinMetres: 0 } }),
+  ];
+  // The service answers 50 minutes to "far", 12 to "near", and no way at all to "island".
+  const asked: { to: number; mode: string }[] = [];
+  const travelTimes: ITravelTimes = {
+    minutesFrom: async (_, to, mode) => {
+      asked.push({ to: to.length, mode });
+      return Result.ok(to.map(point => (point.longitude < -30 ? null : point.latitude > 38.8 ? 50 : 12)));
+    },
+  };
+  const search = (query: Record<string, unknown>, times: ITravelTimes = travelTimes) =>
+    new SearchListingsQueryHandler(
+      new FakeListingTerms(found),
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+      noRates,
+      noDemoHosts,
+      noStayPrices,
+      times,
+    ).handle(query, context);
+  const journey = { travelFrom: '38.7,-9.1', travelMinutes: '30' };
+
+  it('keeps the placed listings the journey reaches in time, each with its minutes, and asks the service for the placed ones only', async () => {
+    asked.length = 0;
+    const result = await search({ ...journey, travelMode: 'cycling' });
+    expect(result.data?.listings.map(each => [each.id, each.travelMinutes])).toEqual([['near', 12]]);
+    expect(asked).toEqual([{ to: 3, mode: 'cycling' }]);
+  });
+
+  it('sorts the quickest to reach first when sorted by distance, and drives by default', async () => {
+    asked.length = 0;
+    const result = await search({ ...journey, travelMinutes: '60', sort: 'distance' });
+    expect(result.data?.listings.map(each => each.id)).toEqual(['near', 'far']);
+    expect(asked[0].mode).toBe('driving');
+  });
+
+  it('refuses a journey given in part or out of range, and one this server has no service for', async () => {
+    expect((await search({ travelFrom: '38.7,-9.1' })).error?.type).toBe('TravelPartial');
+    expect((await search({ ...journey, travelFrom: 'Lisbon' })).error?.type).toBe('InvalidTravelFrom');
+    expect((await search({ ...journey, travelMinutes: '241' })).error?.type).toBe('InvalidTravelMinutes');
+    expect((await search({ ...journey, travelMode: 'train' })).error?.type).toBe('UnknownTravelMode');
+    expect((await search(journey, noTravelTimes)).error?.type).toBe('TravelTimesNotConfigured');
   });
 });

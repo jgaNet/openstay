@@ -30,6 +30,9 @@ type SearchQuerystring = {
   minRating?: string;
   deals?: string;
   writtenIn?: string;
+  travelFrom?: string;
+  travelMinutes?: string;
+  travelMode?: string;
   sort?: string;
   example?: string;
 };
@@ -68,6 +71,9 @@ export class FastifySearchController {
       minRating,
       deals,
       writtenIn,
+      travelFrom,
+      travelMinutes,
+      travelMode,
       sort,
       example,
     } = req.query;
@@ -99,6 +105,9 @@ export class FastifySearchController {
         minRating,
         deals,
         writtenIn,
+        travelFrom,
+        travelMinutes,
+        travelMode,
         sort,
         example,
         acceptLanguage: req.headers['accept-language'] ?? null,

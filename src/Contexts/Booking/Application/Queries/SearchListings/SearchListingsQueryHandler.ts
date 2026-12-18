@@ -16,9 +16,11 @@ import {
   SearchArea,
   SearchFilters,
   SearchSort,
+  SearchTravel,
   Stay,
 } from '@Contexts/Booking/Domain/Search/Search';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { ITravelTimes } from '@Contexts/Booking/Application/Ports/ITravelTimes';
 import { stayPricesOf } from '@Contexts/Booking/Application/StayPricesOf';
 import { ExchangeRateTable } from '@SharedKernel/Domain/ExchangeRate';
 import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
@@ -69,6 +71,12 @@ export type SearchListingsQuery = {
   /** A language's ISO 639-1 code: only the listings written in it, their own text or a translation their host gave. */
   writtenIn?: unknown;
   sort?: unknown;
+  /** The point a journey starts from, `latitude,longitude` (ADR 175). */
+  travelFrom?: unknown;
+  /** The longest journey kept, in minutes, from 1 to 240. */
+  travelMinutes?: unknown;
+  /** `driving` (the default), `cycling` or `walking`. */
+  travelMode?: unknown;
   /** `only` finds the example listings (a demo host's) and nothing else; not given, they are left out. */
   example?: unknown;
   /** The reader's `Accept-Language` header, or none: each listing's title and description are in the language it matches best (ADR 85). */
@@ -84,6 +92,8 @@ export type SearchedListing = ListingTerms & {
   rating: ListingRatingView | null;
   example: boolean;
   indicative?: IndicativeNightlyPrice;
+  /** With a journey searched, how many minutes it takes to the listing, as the travel-time service answers it (ADR 175). */
+  travelMinutes?: number;
 };
 
 /** What a search answers: the listings it finds, in the order asked, and that order, which the answer states (ADR 64). */
@@ -111,6 +121,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
     private readonly exchangeRates: IExchangeRates,
     private readonly demoHosts: IDemoHosts,
     private readonly stayPrices: IStayPrices,
+    private readonly travelTimes: ITravelTimes,
   ) {
     super(listings);
   }
@@ -121,7 +132,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const display = displayCurrency(query.display);
     if (display.isFailure()) return Result.fail(display.error);
 
-    const { city, area, region, guests, stay, filters, sort, examples } = search.data.value;
+    const { city, area, region, guests, stay, filters, sort, examples, travel } = search.data.value;
     // A stay's price is asked of Pricing only when the search needs it: to keep the deals, or to sort by price.
     const pricesStay = stay !== null && (filters.deals || sort === 'price');
     const found = await this.queries.findPublished(
@@ -144,7 +155,11 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const at = this.clock();
     const free = stay ? await this.freeForStay(visible, stay, at) : visible;
     const priced = pricesStay ? await this.pricedForStay(free, stay, guests, at) : new Map<string, StayPrice>();
-    const listings = filters.deals ? free.filter(listing => priced.get(listing.id)?.discounted === true) : free;
+    const dealt = filters.deals ? free.filter(listing => priced.get(listing.id)?.discounted === true) : free;
+    const journeys = travel ? await this.journeysTo(dealt, travel) : null;
+    if (journeys?.isFailure()) return Result.fail(journeys.error);
+    const minutes = journeys?.data ?? null;
+    const listings = minutes ? dealt.filter(listing => minutes.has(listing.id)) : dealt;
 
     const ratings = await this.ratings.findRatings(
       listings.map(listing => listing.id),
@@ -159,6 +174,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
           ...listing,
           rating: ratings.get(listing.id) ?? null,
           example: demo.has(listing.hostId),
+          ...(minutes ? { travelMinutes: minutes.get(listing.id) as number } : {}),
           ...(indicative
             ? {
                 indicative: {
@@ -181,6 +197,9 @@ export class SearchListingsQueryHandler extends QueryHandler<
     area: SearchArea | null,
   ): Promise<SearchedListing[]> {
     if (sort === 'rating') return byRating(listings);
+    // With a journey, the nearest is the quickest to reach; otherwise the closest to the centre of the area.
+    if (sort === 'distance' && listings.some(listing => listing.travelMinutes !== undefined))
+      return byPrice(listings, listing => listing.travelMinutes ?? null);
     if (sort === 'distance' && area) return byDistance(listings, centreOf(area));
     if (sort !== 'price') return listings;
     const rates = await this.exchangeRates.rates();
@@ -222,6 +241,27 @@ export class SearchListingsQueryHandler extends QueryHandler<
       });
     }
     return prices;
+  }
+
+  /**
+   * The minutes of the journey to each placed listing within the time asked, as the travel-time service answers them; a listing
+   * with no place, or none it finds a way to, or farther, is not kept. No service, or none that answers, refuses the search.
+   */
+  private async journeysTo(listings: ListingTerms[], travel: SearchTravel): Promise<IResult<Map<string, number>>> {
+    const placed = listings.filter(listing => listing.location);
+    // Asked even with nothing to place: a server with no service refuses every search by journey the same way.
+    const answered = await this.travelTimes.minutesFrom(
+      travel.from,
+      placed.map(listing => listing.location as { latitude: number; longitude: number }),
+      travel.mode,
+    );
+    if (answered.isFailure()) return Result.fail(answered.error);
+    const within = new Map<string, number>();
+    placed.forEach((listing, i) => {
+      const minutes = answered.data[i];
+      if (minutes !== null && minutes !== undefined && minutes <= travel.minutes) within.set(listing.id, minutes);
+    });
+    return Result.ok(within);
   }
 
   /** The listings of the search that can give every night of the stay, in the order they came. */
