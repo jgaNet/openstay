@@ -166,6 +166,7 @@ import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rate
 import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { distributionWiring } from '@Contexts/Distribution/module.local';
+import { tripsWiring } from '@Contexts/Trips/module.local';
 import { AccountsEstablishmentActors as DistributionAccountsActors } from '@Contexts/Distribution/Infrastructure/AccountsEstablishmentActors';
 import { ChannexChannelManager } from '@Contexts/Distribution/Infrastructure/ChannexChannelManager';
 import { ChannexChannelUpdates } from '@Contexts/Distribution/Infrastructure/ChannexChannelUpdates';
@@ -783,6 +784,7 @@ export async function createApplication({
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
+  const trips = tripsWiring();
   const distribution = distributionWiring(
     database,
     new DistributionAccountsActors(accounts.organisationQueries),
@@ -1046,6 +1048,7 @@ export async function createApplication({
     .registerModule(messaging)
     .registerModule(hotels.module)
     .registerModule(distribution.module)
+    .registerModule(trips.module)
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
     .registerModule(reviews)

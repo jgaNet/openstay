@@ -1,0 +1,208 @@
+# OpenStay: a traveller's trip, kept and shared with their group, as the session of 2026-12-18 decided it (ADR 175).
+schemaVersion: 1
+feature: trips
+intent: >-
+  A traveller keeps a trip (a stay or a road trip), with or without an Akoste booking, shares it with their group by an invitation
+  link, and adds to it, day by day, the places to visit; on the site or by the assistant, which writes them in the same format. Each
+  member follows the trip, its nights and its visits, in their own calendar.
+done: false
+hotSpots:
+- question: Where do trips live? A trip may hold no booking, Booking keeps nights.
+  decision: >-
+    In a new context, Trips, in a supporting subdomain of its own, declared before this storm with its relationships (ADR 175):
+    Booking → Trips over a port Trips owns and over Booking's published facts, Accounts → Trips over a port Trips owns.
+- question: Must a trip have an Akoste booking?
+  decision: >-
+    No. A trip may be prepared before any booking, or with nights booked elsewhere; a stage holds a booking only if one is attached.
+- question: How does the group join, and who may change what?
+  decision: >-
+    By an invitation link: whoever opens it signed in joins. Every member adds and changes stages and visits; only the owner (who
+    created the trip) removes a member, renews the invitation or deletes the trip. A member may leave; the owner may not (they delete).
+- question: What becomes of a stage whose booking is cancelled or whose dates change?
+  decision: >-
+    The stage follows, without erasing anything: cancelled, it stays, marked so, with its visits; dates changed, it takes the new
+    dates, and the visits outside them stay, shown as outside the stage. Only the booking's own traveller attaches it.
+- question: What is a visit?
+  decision: >-
+    A title, a day, an optional time and duration, a place by its name with optional coordinates (the assistant gives them when it
+    knows them), a note and a link. Its day falls within the trip; nothing is checked with an outside service.
+- question: One calendar link for the trip, or one per member?
+  decision: >-
+    One per member, secret; it stops answering once the member leaves or is removed, and the member renews it.
+- question: Does the assistant need an approval page to add visits?
+  decision: >-
+    No: the person's word in the conversation is enough, nothing in a trip moves money or commits anyone else. The assistant adds
+    several visits in one call.
+- question: Can a road trip planned by plan_road_trip be kept?
+  decision: >-
+    Yes, in one call: the trip is created with its stages (places and dates); each stay is then booked and attached to its stage.
+- question: Is the group told of a change?
+  decision: >-
+    Not now. A trip shows who added each stage and visit.
+- question: >-
+    What does a trip refuse, and how much may it hold? Proposed: a name of 1 to 120 characters; at most 60 days from its first
+    arrival to its last departure; stages that do not overlap, each at least one night; at most 20 stages, 300 visits and 20 members;
+    a visit's day within the trip, its title 1 to 120 characters, its note at most 2,000, its link http(s); a booking attached only
+    by its traveller and only to a stage of the same dates.
+contexts:
+- id: Trips
+  commands:
+  - name: CreateTrip
+    actor: a signed-in account
+    route: POST /trips
+    aggregate: Trip
+    events:
+    - TripCreated
+  - name: RenameTrip
+    actor: a signed-in account
+    route: PATCH /trips/{param}/name
+    aggregate: Trip
+    events:
+    - TripRenamed
+  - name: DeleteTrip
+    actor: a signed-in account
+    route: DELETE /trips/{param}
+    aggregate: Trip
+    events:
+    - TripDeleted
+  - name: AddStage
+    actor: a signed-in account
+    route: POST /trips/{param}/stages
+    aggregate: Trip
+    events:
+    - StageAdded
+  - name: ChangeStage
+    actor: a signed-in account
+    route: PATCH /trips/{param}/stages/{param}
+    aggregate: Trip
+    events:
+    - StageChanged
+  - name: RemoveStage
+    actor: a signed-in account
+    route: DELETE /trips/{param}/stages/{param}
+    aggregate: Trip
+    events:
+    - StageRemoved
+  - name: AttachBooking
+    actor: a signed-in account
+    route: POST /trips/{param}/stages/{param}/attach-booking
+    aggregate: Trip
+    events:
+    - BookingAttached
+  - name: DetachBooking
+    actor: a signed-in account
+    route: POST /trips/{param}/stages/{param}/detach-booking
+    aggregate: Trip
+    events:
+    - BookingDetached
+  - name: AddVisits
+    actor: a signed-in account
+    route: POST /trips/{param}/visits
+    aggregate: Trip
+    events:
+    - VisitsAdded
+  - name: ChangeVisit
+    actor: a signed-in account
+    route: PATCH /trips/{param}/visits/{param}
+    aggregate: Trip
+    events:
+    - VisitChanged
+  - name: RemoveVisit
+    actor: a signed-in account
+    route: DELETE /trips/{param}/visits/{param}
+    aggregate: Trip
+    events:
+    - VisitRemoved
+  - name: JoinTrip
+    actor: a signed-in account
+    route: POST /trip-invitations/{param}/join
+    aggregate: Trip
+    events:
+    - MemberJoined
+  - name: LeaveTrip
+    actor: a signed-in account
+    route: POST /trips/{param}/leave
+    aggregate: Trip
+    events:
+    - MemberLeft
+  - name: RemoveMember
+    actor: a signed-in account
+    route: POST /trips/{param}/members/{param}/remove
+    aggregate: Trip
+    events:
+    - MemberRemoved
+  - name: RenewInvitation
+    actor: a signed-in account
+    route: POST /trips/{param}/invitation/renew
+    aggregate: Trip
+    events:
+    - InvitationRenewed
+  - name: RenewTripCalendarLink
+    actor: a signed-in account
+    route: POST /trips/{param}/calendar-link/renew
+    aggregate: Trip
+    events:
+    - TripCalendarLinkRenewed
+  queries:
+  - name: GetMyTrips
+    actor: a signed-in account
+    route: GET /trips/mine
+  - name: GetTrip
+    actor: a signed-in account
+    route: GET /trips/{param}
+  - name: GetTripInvitation
+    actor: anyone
+    route: GET /trip-invitations/{param}
+  - name: GetTripCalendarLink
+    actor: a signed-in account
+    route: GET /trips/{param}/calendar-link
+  - name: ExportTripCalendar
+    actor: anyone
+    route: GET /trip-calendars/{param}.ics
+  events:
+  - TripCreated
+  - TripRenamed
+  - TripDeleted
+  - StageAdded
+  - StageChanged
+  - StageRemoved
+  - BookingAttached
+  - BookingDetached
+  - StageBookingCancelled
+  - StageDatesFollowed
+  - VisitsAdded
+  - VisitChanged
+  - VisitRemoved
+  - MemberJoined
+  - MemberLeft
+  - MemberRemoved
+  - InvitationRenewed
+  - TripCalendarLinkRenewed
+  policies:
+  - 'on': BookingCancelled
+    kind: integration-event
+    publishes: []
+    events:
+    - StageBookingCancelled
+  - 'on': BookingDatesChanged
+    kind: integration-event
+    publishes: []
+    events:
+    - StageDatesFollowed
+links:
+- mechanism: owned-port
+  upstream: Booking
+  downstream: Trips
+  contracts:
+  - TripBookings
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Trips
+  contracts:
+  - TripMembers
+- mechanism: integration-event
+  upstream: Booking
+  downstream: Trips
+  contracts:
+  - BookingCancelled
+  - BookingDatesChanged
