@@ -205,7 +205,23 @@ const ListingSchema = {
     travelMinutes: {
       type: 'integer',
       description:
-        'With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it',
+        'With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it, or estimated from the distance and the surroundings when no road service is configured (travelEstimated)',
+    },
+    travelEstimated: {
+      type: 'boolean',
+      description:
+        'With a journey searched, true when its minutes are estimated (ADR 178): the straight line made 30 % longer at the usual speed of the mode, longer in the mountains, around water or in a town by car; travelDirections times it to the minute',
+    },
+    travelAdvice: {
+      type: 'array',
+      items: { type: 'string', enum: ['Mountains', 'Island', 'Water', 'City'] },
+      description:
+        'With a journey searched, what to check on the way, from the settings the host declared: Mountains (winding roads, snow in winter), Island (a bridge or a ferry and its times), Water (a bay, a lake or a river to go around), City (traffic and parking, by car)',
+    },
+    travelDirections: {
+      type: 'string',
+      description:
+        'With a journey searched, the way to the listing on Google Maps by the same mode, to time it to the minute: to its surroundings only (about a kilometre) when its host keeps its exact place to the travellers who booked',
     },
     indicative: {
       type: 'object',

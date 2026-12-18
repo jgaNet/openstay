@@ -611,7 +611,7 @@ const SEARCH_CRITERIA = {
   travelFrom: {
     type: 'string',
     description:
-      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes',
+      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)',
   },
   travelMinutes: { type: 'string', description: 'The longest journey, 1 to 240 minutes, with travelFrom' },
   travelMode: {

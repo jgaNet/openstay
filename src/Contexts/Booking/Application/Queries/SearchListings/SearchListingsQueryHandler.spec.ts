@@ -806,6 +806,57 @@ describe('SearchListingsQueryHandler, within a journey (ADR 175)', () => {
     expect((await search({ ...journey, travelFrom: 'Lisbon' })).error?.type).toBe('InvalidTravelFrom');
     expect((await search({ ...journey, travelMinutes: '241' })).error?.type).toBe('InvalidTravelMinutes');
     expect((await search({ ...journey, travelMode: 'train' })).error?.type).toBe('UnknownTravelMode');
-    expect((await search(journey, noTravelTimes)).error?.type).toBe('TravelTimesNotConfigured');
+    expect((await search({ ...journey, travelMode: 'transit' }, noTravelTimes)).error?.type).toBe(
+      'TravelTimesNotConfigured',
+    );
+  });
+
+  it('answers whether the minutes are estimated, what to check from the surroundings, and the way there on Google Maps', async () => {
+    const result = await search({ ...journey, travelMode: 'cycling' });
+    expect(result.data?.listings[0]).toMatchObject({
+      travelEstimated: false,
+      travelAdvice: [],
+      travelDirections:
+        'https://www.google.com/maps/dir/?api=1&origin=38.70000,-9.10000&destination=38.72000,-9.14000&travelmode=bicycling',
+    });
+  });
+});
+
+describe('SearchListingsQueryHandler, a journey by road with no road service (ADR 178)', () => {
+  const search = (found: ListingTerms[], query: Record<string, unknown>) =>
+    new SearchListingsQueryHandler(
+      new FakeListingTerms(found),
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+      noRates,
+      noDemoHosts,
+      noStayPrices,
+      noTravelTimes,
+    ).handle(query, context);
+  const at = (id: string, latitude: number, settings: string[] = []) =>
+    listing(id, { location: { latitude, longitude: -9.1, withinMetres: 0 }, settings });
+
+  it('estimates the road from the distance, keeps what it reaches in time and says the minutes are estimated', async () => {
+    // 4.4 km and 33 km north of the start.
+    const result = await search([at('near', 38.74), at('far', 39.0)], { travelFrom: '38.7,-9.1', travelMinutes: '30' });
+    expect(result.data?.listings.map(each => [each.id, each.travelMinutes, each.travelEstimated])).toEqual([
+      ['near', 11, true],
+    ]);
+  });
+
+  it('takes longer in the mountains and says what to check there', async () => {
+    const result = await search([at('chalet', 38.74, ['mountains'])], { travelFrom: '38.7,-9.1', travelMinutes: '30' });
+    expect(result.data?.listings.map(each => [each.travelMinutes, each.travelAdvice])).toEqual([[16, ['Mountains']]]);
+  });
+
+  it('still refuses a journey by train with no timetable', async () => {
+    const result = await search([at('near', 38.74)], {
+      travelFrom: '38.7,-9.1',
+      travelMinutes: '30',
+      travelMode: 'transit',
+    });
+    expect(result.error?.type).toBe('TravelTimesNotConfigured');
   });
 });

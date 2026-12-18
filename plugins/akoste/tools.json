@@ -29972,7 +29972,7 @@
     {
       "name": "search_accommodations",
       "title": "search accommodations",
-      "description": "To show the person what a search finds, call show_search_results with the same criteria: the same listings, as cards where the client renders views. Call this tool instead only to read the data for another tool, or where the client renders no view. Search the published accommodations: by city, by an area (south, west, north, east, decimal degrees), or by a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971, or a département: FR-29 for Finistère, FR-74, FR-2A; it finds the listings whose address's postal code starts with its départements' numbers, and none whose host gave no postal code), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), settings (a comma-separated list from get_listing_settings: countryside, city, seaside, sea-view, cabin…; a listing is kept when it has every one), pets allowed, free (`true` finds only the listings hosted for free, whose stays cost nothing and are asked for with an introduction), instant (`true` finds only the listings booked at once, without a request to the host), cancellation (`flexible`, or `moderate` for flexible or moderate: the strictest policy kept), verified (`true` finds only the listings an administrator verified), minRating (the lowest overall rating, 1 to 5; an unrated listing is left out), deals (`true` with dates: only the listings whose stay has a weekly, monthly or last-minute discount), writtenIn (a language's ISO 639-1 code: only the listings written in it by their host, own text or translation, for a traveller who wants a host they can talk to), a journey (travelFrom, `latitude,longitude`, with travelMinutes, 1 to 240, and travelMode, driving by default, cycling, walking, or transit — trains and coaches of the SNCF's timetable, leaving on the morning of the arrival day (now without dates), the wait, the changes and an estimate of the way to and from the stations included: only the listings that journey reaches in time, each with its travelMinutes; without an area, the search looks as far as the journey could go; a server with no travel-time service for the mode refuses it, TravelTimesNotConfigured), and a sort (default; rating; price, the lowest first: the whole stay's with dates, the nightly price without; distance, the nearest first from the centre of the area searched, or the quickest to reach with a journey). Example listings, which show what Akoste looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Listings their host unlisted are never in it: read one by its id. Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
+      "description": "To show the person what a search finds, call show_search_results with the same criteria: the same listings, as cards where the client renders views. Call this tool instead only to read the data for another tool, or where the client renders no view. Search the published accommodations: by city, by an area (south, west, north, east, decimal degrees), or by a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971, or a département: FR-29 for Finistère, FR-74, FR-2A; it finds the listings whose address's postal code starts with its départements' numbers, and none whose host gave no postal code), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), settings (a comma-separated list from get_listing_settings: countryside, city, seaside, sea-view, cabin…; a listing is kept when it has every one), pets allowed, free (`true` finds only the listings hosted for free, whose stays cost nothing and are asked for with an introduction), instant (`true` finds only the listings booked at once, without a request to the host), cancellation (`flexible`, or `moderate` for flexible or moderate: the strictest policy kept), verified (`true` finds only the listings an administrator verified), minRating (the lowest overall rating, 1 to 5; an unrated listing is left out), deals (`true` with dates: only the listings whose stay has a weekly, monthly or last-minute discount), writtenIn (a language's ISO 639-1 code: only the listings written in it by their host, own text or translation, for a traveller who wants a host they can talk to), a journey (travelFrom, `latitude,longitude`, with travelMinutes, 1 to 240, and travelMode, driving by default, cycling, walking, or transit — trains and coaches of the SNCF's timetable, leaving on the morning of the arrival day (now without dates), the wait, the changes and an estimate of the way to and from the stations included: only the listings that journey reaches in time, each with its travelMinutes, its travelAdvice from the surroundings (Mountains, Island, Water, City) and its travelDirections on Google Maps; by road with no road service the minutes are estimated (travelEstimated); without an area, the search looks as far as the journey could go; a server with no travel-time service for the mode refuses it, TravelTimesNotConfigured), and a sort (default; rating; price, the lowest first: the whole stay's with dates, the nightly price without; distance, the nearest first from the centre of the area searched, or the quickest to reach with a journey). Example listings, which show what Akoste looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Listings their host unlisted are never in it: read one by its id. Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -30299,7 +30299,28 @@
                 },
                 "travelMinutes": {
                   "type": "integer",
-                  "description": "With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it"
+                  "description": "With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it, or estimated from the distance and the surroundings when no road service is configured (travelEstimated)"
+                },
+                "travelEstimated": {
+                  "type": "boolean",
+                  "description": "With a journey searched, true when its minutes are estimated (ADR 178): the straight line made 30 % longer at the usual speed of the mode, longer in the mountains, around water or in a town by car; travelDirections times it to the minute"
+                },
+                "travelAdvice": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Mountains",
+                      "Island",
+                      "Water",
+                      "City"
+                    ]
+                  },
+                  "description": "With a journey searched, what to check on the way, from the settings the host declared: Mountains (winding roads, snow in winter), Island (a bridge or a ferry and its times), Water (a bay, a lake or a river to go around), City (traffic and parking, by car)"
+                },
+                "travelDirections": {
+                  "type": "string",
+                  "description": "With a journey searched, the way to the listing on Google Maps by the same mode, to time it to the minute: to its surroundings only (about a kilometre) when its host keeps its exact place to the travellers who booked"
                 },
                 "indicative": {
                   "type": "object",
@@ -46608,7 +46629,28 @@
                 },
                 "travelMinutes": {
                   "type": "integer",
-                  "description": "With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it"
+                  "description": "With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it, or estimated from the distance and the surroundings when no road service is configured (travelEstimated)"
+                },
+                "travelEstimated": {
+                  "type": "boolean",
+                  "description": "With a journey searched, true when its minutes are estimated (ADR 178): the straight line made 30 % longer at the usual speed of the mode, longer in the mountains, around water or in a town by car; travelDirections times it to the minute"
+                },
+                "travelAdvice": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Mountains",
+                      "Island",
+                      "Water",
+                      "City"
+                    ]
+                  },
+                  "description": "With a journey searched, what to check on the way, from the settings the host declared: Mountains (winding roads, snow in winter), Island (a bridge or a ferry and its times), Water (a bay, a lake or a river to go around), City (traffic and parking, by car)"
+                },
+                "travelDirections": {
+                  "type": "string",
+                  "description": "With a journey searched, the way to the listing on Google Maps by the same mode, to time it to the minute: to its surroundings only (about a kilometre) when its host keeps its exact place to the travellers who booked"
                 },
                 "indicative": {
                   "type": "object",
@@ -50148,7 +50190,7 @@
           },
           "travelFrom": {
             "type": "string",
-            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes"
+            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)"
           },
           "travelMinutes": {
             "type": "string",
@@ -50379,7 +50421,7 @@
           },
           "travelFrom": {
             "type": "string",
-            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes"
+            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)"
           },
           "travelMinutes": {
             "type": "string",

@@ -24,6 +24,18 @@
   const SORTS = ['default', 'rating', 'price', 'distance'];
   const LIST = ['amenities', 'settings'];
   const RADII = ['20', '50', '100'];
+  // What to check on the way to a home, from its surroundings, and its way on Google Maps for the exact time (ADR 178). Only a link
+  // to Google Maps is made, whatever the answer holds.
+  function journeyNote(l) {
+    const advice = (l.travelAdvice || []).map(code => T.advice[code]).filter(Boolean);
+    const maps =
+      typeof l.travelDirections === 'string' && l.travelDirections.startsWith('https://www.google.com/maps/dir/')
+        ? el('a', { href: l.travelDirections, target: '_blank', rel: 'noopener noreferrer' }, T.directions)
+        : null;
+    if (!advice.length && !maps) return null;
+    return el('p', { class: 'journey-note' }, advice.length ? el('span', {}, advice.join(' ')) : null, maps);
+  }
+
   // A journey from the town instead of a radius around it (ADR 175): a mode and its minutes, timed by the API's travel-time service.
   const JOURNEYS = ['driving-30', 'driving-60', 'transit-60', 'transit-120', 'cycling-30', 'walking-15'];
   const journeyOf = travel => {
@@ -541,7 +553,10 @@
           shownCity(l.city),
           plural(l.capacity, T.guests),
           typeof l.travelMinutes === 'number' && q.travel
-            ? fill(T.journeyAway, { minutes: l.travelMinutes, mode: T.modes[journeyOf(q.travel).mode] })
+            ? fill(l.travelEstimated ? T.journeyAbout : T.journeyAway, {
+                minutes: l.travelMinutes,
+                mode: T.modes[journeyOf(q.travel).mode],
+              })
             : '',
         ]
           .filter(Boolean)
@@ -549,10 +564,16 @@
       ),
       price,
     ];
-    // A card with free dates holds a link for each: the card is no link itself, its title is.
-    const node = windows
-      ? el('li', {}, el('div', { class: 'card flexible-card' }, el('a', { class: 'card-link', href }, ...body), free))
-      : el('li', {}, el('a', { class: 'card', href }, ...body));
+    const way = q.travel && typeof l.travelMinutes === 'number' ? journeyNote(l) : null;
+    // A card with free dates or a journey holds links of its own: the card is no link itself, its title is.
+    const node =
+      windows || way
+        ? el(
+            'li',
+            {},
+            el('div', { class: 'card flexible-card' }, el('a', { class: 'card-link', href }, ...body), free, way),
+          )
+        : el('li', {}, el('a', { class: 'card', href }, ...body));
     return {
       node,
       price:
@@ -779,7 +800,12 @@
       ? fill(T.period, { nights: plural(q.nights, T.nights), from: shortDay(q.from), to: shortDay(q.to) })
       : '';
     // The SNCF's timetable is open data under the ODbL: a journey worked out from it says so.
-    const source = journey && journey.mode === 'transit' ? T.trainSource : '';
+    const source =
+      journey && journey.mode === 'transit'
+        ? T.trainSource
+        : journey && list.some(l => l.travelEstimated)
+          ? T.estimated
+          : '';
     if (!shown.length) {
       title.textContent = fill(T.noneTitle, { where });
       say([unknown, widened, source, q.flexible ? T.noneFlexible : T.noneBody].filter(Boolean).join(' '), 'info');

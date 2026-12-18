@@ -27,6 +27,13 @@ import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
 import { stayWithinWindow } from '@Contexts/Booking/Domain/Quote/BookingWindow';
 import { DAY_MS, nightOf } from '@Contexts/Booking/Domain/Night';
 import {
+  adviceOf,
+  directionsLink,
+  estimateJourney,
+  TravelAdvice,
+} from '@Contexts/Booking/Domain/Search/TravelEstimate';
+import { TravelTimesNotConfigured } from '@Contexts/Booking/Domain/Search/SearchExceptions';
+import {
   displayCurrency,
   IndicativeNightlyPrice,
   indicativeOf,
@@ -92,9 +99,22 @@ export type SearchedListing = ListingTerms & {
   rating: ListingRatingView | null;
   example: boolean;
   indicative?: IndicativeNightlyPrice;
-  /** With a journey searched, how many minutes it takes to the listing, as the travel-time service answers it (ADR 175). */
+  /** With a journey searched, how many minutes it takes to the listing, as the travel-time service answers it (ADR 175) or estimated (ADR 178). */
   travelMinutes?: number;
+  /** With a journey searched, whether its minutes are estimated from the distance and the surroundings, no road service being configured. */
+  travelEstimated?: boolean;
+  /** With a journey searched, what to check on the way, from the listing's surroundings (ADR 178). */
+  travelAdvice?: TravelAdvice[];
+  /** With a journey searched, the way there on Google Maps, to time it to the minute. */
+  travelDirections?: string;
 };
+
+/** A journey to a listing: its minutes, whether they are estimated, and what to check. */
+interface Journey {
+  minutes: number;
+  estimated: boolean;
+  advice: TravelAdvice[];
+}
 
 /** What a search answers: the listings it finds, in the order asked, and that order, which the answer states (ADR 64). */
 export interface SearchAnswer {
@@ -176,7 +196,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
           ...listing,
           rating: ratings.get(listing.id) ?? null,
           example: demo.has(listing.hostId),
-          ...(minutes ? { travelMinutes: minutes.get(listing.id) as number } : {}),
+          ...(minutes && travel ? journeyFields(minutes.get(listing.id) as Journey, travel, listing) : {}),
           ...(indicative
             ? {
                 indicative: {
@@ -253,19 +273,30 @@ export class SearchListingsQueryHandler extends QueryHandler<
     listings: ListingTerms[],
     travel: SearchTravel,
     departAt: Date,
-  ): Promise<IResult<Map<string, number>>> {
+  ): Promise<IResult<Map<string, Journey>>> {
     const placed = listings.filter(listing => listing.location);
+    const points = placed.map(listing => listing.location as { latitude: number; longitude: number });
     // Asked even with nothing to place: a server with no service refuses every search by journey the same way.
-    const answered = await this.travelTimes.minutesFrom(
-      travel.from,
-      placed.map(listing => listing.location as { latitude: number; longitude: number }),
-      { mode: travel.mode, within: travel.minutes, departAt },
-    );
+    const answered = await this.travelTimes.minutesFrom(travel.from, points, {
+      mode: travel.mode,
+      within: travel.minutes,
+      departAt,
+    });
+    const within = new Map<string, Journey>();
+    // No road service configured: the road is estimated from the distance and the surroundings, a train never (ADR 178).
+    if (answered.isFailure() && answered.error instanceof TravelTimesNotConfigured && travel.mode !== 'transit') {
+      const mode = travel.mode;
+      placed.forEach((listing, i) => {
+        const estimate = estimateJourney(kilometresBetween(travel.from, points[i]), mode, listing.settings);
+        if (estimate.minutes <= travel.minutes) within.set(listing.id, { ...estimate, estimated: true });
+      });
+      return Result.ok(within);
+    }
     if (answered.isFailure()) return Result.fail(answered.error);
-    const within = new Map<string, number>();
     placed.forEach((listing, i) => {
       const minutes = answered.data[i];
-      if (minutes !== null && minutes !== undefined && minutes <= travel.minutes) within.set(listing.id, minutes);
+      if (minutes !== null && minutes !== undefined && minutes <= travel.minutes)
+        within.set(listing.id, { minutes, estimated: false, advice: adviceOf(listing.settings, travel.mode) });
     });
     return Result.ok(within);
   }
@@ -355,4 +386,18 @@ function byRating(listings: SearchedListing[]): SearchedListing[] {
     if (a.rating === null || b.rating === null) return a.rating === null ? (b.rating === null ? 0 : 1) : -1;
     return b.rating.overall - a.rating.overall;
   });
+}
+
+/** What a found listing says of its journey: its minutes, whether estimated, what to check, and the way there on a map. */
+function journeyFields(journey: Journey, travel: SearchTravel, listing: ListingTerms) {
+  return {
+    travelMinutes: journey.minutes,
+    travelEstimated: journey.estimated,
+    travelAdvice: journey.advice,
+    travelDirections: directionsLink(
+      travel.from,
+      listing.location as NonNullable<ListingTerms['location']>,
+      travel.mode,
+    ),
+  };
 }
