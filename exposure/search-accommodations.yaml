@@ -18,8 +18,10 @@ mcp:
     listings whose stay has a weekly, monthly or last-minute discount), writtenIn (a language's ISO 639-1 code: only the listings
     written in it by their host, own text or translation, for a traveller who wants a host they can talk to), a journey (travelFrom,
     `latitude,longitude`, with travelMinutes, 1 to 240, and travelMode, driving by default, cycling, walking, or transit — trains and
-    coaches from the timetables, leaving on the morning of the arrival day (now without dates), the minutes an upper bound: only the
-    listings that journey reaches in time, each with its travelMinutes; without an area, the search looks as far as the journey could
+    coaches of the SNCF's timetable, leaving on the morning of the arrival day (now without dates), the wait, the changes and an
+    estimate of the way to and from the stations included: only the
+    listings that journey reaches in time, each with its travelMinutes, its travelAdvice from the surroundings (Mountains, Island, Water,
+    City) and its travelDirections on Google Maps; by road with no road service the minutes are estimated (travelEstimated); without an area, the search looks as far as the journey could
     go; a server with no travel-time service for the mode refuses it, TravelTimesNotConfigured), and a sort (default; rating; price, the lowest first:
     the whole stay's with dates, the nightly price without; distance, the nearest first from the centre of the area searched, or the
     quickest to reach with a journey). Example listings, which show what Akoste looks like and cannot be booked, are left out unless

@@ -9,7 +9,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { RenewTripCalendarLinkCommandEvent } from './RenewTripCalendarLinkCommandEvent';
 
-/** A member renews their own calendar link of a trip; the old one answers no more. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
+/** A member renews their own calendar link of a trip; the old one answers no more. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class RenewTripCalendarLinkCommandHandler extends CommandHandler<RenewTripCalendarLinkCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

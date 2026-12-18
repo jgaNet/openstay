@@ -1,4 +1,4 @@
-# OpenStay: a traveller's trip, kept and shared with their group, as the session of 2026-12-18 decided it (ADR 177).
+# OpenStay: a traveller's trip, kept and shared with their group, as the session of 2026-12-18 decided it (ADR 179).
 schemaVersion: 1
 feature: trips
 intent: >-
@@ -9,7 +9,7 @@ done: true
 hotSpots:
 - question: Where do trips live? A trip may hold no booking, Booking keeps nights.
   decision: >-
-    In a new context, Trips, in a supporting subdomain of its own, declared before this storm with its relationships (ADR 177):
+    In a new context, Trips, in a supporting subdomain of its own, declared before this storm with its relationships (ADR 179):
     Booking → Trips over a port Trips owns and over Booking's published facts, Accounts → Trips over a port Trips owns.
 - question: Must a trip have an Akoste booking?
   decision: >-

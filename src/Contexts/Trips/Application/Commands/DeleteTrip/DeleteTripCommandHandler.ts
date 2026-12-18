@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { DeleteTripCommandEvent } from './DeleteTripCommandEvent';
 
-/** The owner deletes a trip. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
+/** The owner deletes a trip. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class DeleteTripCommandHandler extends CommandHandler<DeleteTripCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

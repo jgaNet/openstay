@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  A road trip, an MCP Apps view (ADR 135, ADR 171, ADR 177): the stages plan_road_trip answers, one after the other, as a calendar of the
+  A road trip, an MCP Apps view (ADR 135, ADR 171, ADR 179): the stages plan_road_trip answers, one after the other, as a calendar of the
   trip's nights, each night the colour of its stage, then each stage with its dates, how far its search was widened and the
   accommodations free on its dates, each with the full price of the stay there. Presentation only: it ranks nothing and decides
   nothing; the advice is the assistant's, in the conversation. Quoting a stay is the person's request sent in the conversation
@@ -141,7 +141,7 @@
           const stages = Array.isArray(trip.stages) ? trip.stages : [];
           const long = day => asDate(day).toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
           const colour = index => `s${index % STAGE_COLOURS}`;
-          // A kept trip's visits (ADR 177): each under the stage whose days hold it, the rest after the stages.
+          // A kept trip's visits (ADR 179): each under the stage whose days hold it, the rest after the stages.
           const visits = (Array.isArray(trip.visits) ? trip.visits : [])
             .filter(visit => visit && typeof visit.day === 'string')
             .sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')));

@@ -26,7 +26,7 @@ import {
   VisitParamsSchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
-/** Mounted at the root, with the full path: a trip, its stages, its visits, its members, its invitation and its calendars (ADR 177). */
+/** Mounted at the root, with the full path: a trip, its stages, its visits, its members, its invitation and its calendars (ADR 179). */
 export const tripRoutes = function (
   fastify: FastifyInstance,
   { tripsModule }: { tripsModule: Module },

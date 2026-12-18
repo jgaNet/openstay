@@ -9,7 +9,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { RenewInvitationCommandEvent } from './RenewInvitationCommandEvent';
 
-/** The owner renews a trip's invitation; the old link answers no more. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
+/** The owner renews a trip's invitation; the old link answers no more. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class RenewInvitationCommandHandler extends CommandHandler<RenewInvitationCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

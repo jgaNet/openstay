@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { DetachBookingCommandEvent } from './DetachBookingCommandEvent';
 
-/** A member detaches a stage's booking. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
+/** A member detaches a stage's booking. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class DetachBookingCommandHandler extends CommandHandler<DetachBookingCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

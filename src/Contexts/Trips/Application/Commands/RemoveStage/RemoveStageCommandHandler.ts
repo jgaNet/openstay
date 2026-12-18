@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { RemoveStageCommandEvent } from './RemoveStageCommandEvent';
 
-/** A member removes a stage; the visits on its days stay. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
+/** A member removes a stage; the visits on its days stay. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class RemoveStageCommandHandler extends CommandHandler<RemoveStageCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

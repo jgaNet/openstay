@@ -2331,7 +2331,7 @@ html :where(.fold, .subfold) p {
   max-width: 12rem;
 }
 
-/* My trips (ADR 177): the list, one trip day by day with its stages and its visits, the group and the calendar link. */
+/* My trips (ADR 179): the list, one trip day by day with its stages and its visits, the group and the calendar link. */
 .trip-list,
 .trip-days,
 .trip-moves,

@@ -2,7 +2,7 @@ import { IPassportQueries } from '@Contexts/Accounts/Domain/Passport/Ports/IPass
 import { ITripMembers } from '@Contexts/Trips/Application/Ports/ITripMembers';
 
 /**
- * Answers Trips' `ITripMembers` from Accounts' passports (ADR 177): a member is shown by their first name and the initial of their last,
+ * Answers Trips' `ITripMembers` from Accounts' passports (ADR 179): a member is shown by their first name and the initial of their last,
  * as a host reads a traveller's (ADR 145); one with no passport name, by nothing.
  */
 export class AccountsTripMembers implements ITripMembers {

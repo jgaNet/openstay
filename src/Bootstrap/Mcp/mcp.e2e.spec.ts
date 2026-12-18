@@ -1447,7 +1447,7 @@ describe('the MCP channel', () => {
     expect(text).toContain('Book nothing');
     await close();
   });
-  it('keeps a trip with the group (ADR 177): created with its stages, its visits added in one call, joined by the link, planned by its id', async () => {
+  it('keeps a trip with the group (ADR 179): created with its stages, its visits added in one call, joined by the link, planned by its id', async () => {
     const owner = await account(`mcp-trip-${Date.now()}@example.com`, ['traveller']);
     const friend = await account(`mcp-trip-friend-${Date.now()}@example.com`, ['traveller']);
     const asOwner = await mcp({ auth: { subjectId: owner.id, role: 'USER' } });

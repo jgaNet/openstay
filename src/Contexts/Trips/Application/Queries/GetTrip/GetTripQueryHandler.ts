@@ -14,7 +14,7 @@ import { daysBetween } from '@Contexts/Trips/Domain/Trip/TripRules';
 export type GetTripQuery = { id: string };
 
 /**
- * A trip, as its members read it (ADR 177): its members by the names Accounts gives, its stages with their bookings as Booking and
+ * A trip, as its members read it (ADR 179): its members by the names Accounts gives, its stages with their bookings as Booking and
  * Listings state them now, its visits by day and time. To anyone else it is refused NotATripMember.
  */
 export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery, IResult<TripView>> {

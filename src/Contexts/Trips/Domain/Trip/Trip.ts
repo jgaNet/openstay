@@ -47,7 +47,7 @@ export interface BookingToAttach {
 }
 
 /**
- * A traveller's trip (ADR 177): a stay or a road trip as its members prepare it. The trip is the consistency boundary of its stages, its
+ * A traveller's trip (ADR 179): a stay or a road trip as its members prepare it. The trip is the consistency boundary of its stages, its
  * visits and its members: two stages never share a night, a visit falls on a day of the trip, and it holds at most 20 stages, 300
  * visits and 20 members. Every member changes its stages and visits; only its owner removes a member, renews its invitation or
  * deletes it. A stage follows the booking attached to it without erasing anything. Its id is born here.
@@ -325,7 +325,7 @@ export class Trip extends AggregateRoot {
   }
 
   /**
-   * A booking was made for the dates of a stage of the traveller's (ADR 177): the first such stage with no booking takes it. A booking
+   * A booking was made for the dates of a stage of the traveller's (ADR 179): the first such stage with no booking takes it. A booking
    * already in the trip, or no such stage, changes nothing. Answers whether it was attached.
    */
   takeBooking(input: { booking: BookingToAttach; at: Date }): boolean {

@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { AddStageCommandEvent } from './AddStageCommandEvent';
 
-/** A member adds a stage to a trip. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
+/** A member adds a stage to a trip. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class AddStageCommandHandler extends CommandHandler<AddStageCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { ChangeTripCommandEvent } from './ChangeTripCommandEvent';
 
-/** A member changes a trip's name or days. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
+/** A member changes a trip's name or days. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class ChangeTripCommandHandler extends CommandHandler<ChangeTripCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

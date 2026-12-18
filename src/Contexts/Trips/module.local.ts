@@ -56,7 +56,7 @@ import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
 import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecrets';
 
 /**
- * Trips (ADR 177): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
+ * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
  * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, and follows Booking's published facts.
  */
 export function tripsWiring(

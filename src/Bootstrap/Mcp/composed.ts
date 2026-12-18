@@ -611,14 +611,14 @@ const SEARCH_CRITERIA = {
   travelFrom: {
     type: 'string',
     description:
-      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes',
+      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)',
   },
   travelMinutes: { type: 'string', description: 'The longest journey, 1 to 240 minutes, with travelFrom' },
   travelMode: {
     type: 'string',
     enum: ['driving', 'cycling', 'walking', 'transit'],
     description:
-      'How the journey is made: driving (the default), cycling, walking, or transit (train and coach, from the timetables: leaving on the morning of the arrival, its minutes an upper bound)',
+      'How the journey is made: driving (the default), cycling, walking, or transit (the SNCF trains and coaches, from their timetable: leaving on the morning of the arrival, the wait, the changes and an estimate of the way to and from the stations included)',
   },
   sort: { type: 'string', enum: ['default', 'rating', 'price', 'distance'] },
   language: { type: 'string' },
@@ -1331,7 +1331,7 @@ type Plan = (
   nights: number,
 ) => Promise<{ stage: Row; refusal?: unknown }>;
 
-/** A kept trip (ADR 177): a stage with its booking is answered with it, the others are searched, the visits come beside them. */
+/** A kept trip (ADR 179): a stage with its booking is answered with it, the others are searched, the visits come beside them. */
 async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): Promise<Answer> {
   const read = await ask('get_trip', { tripId });
   if (!('data' in read)) return read;

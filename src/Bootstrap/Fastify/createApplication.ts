@@ -263,7 +263,7 @@ import {
   OPENROUTESERVICE_URL,
   OpenRouteServiceTravelTimes,
 } from '@Contexts/Booking/Infrastructure/OpenRouteServiceTravelTimes';
-import { NAVITIA_URL, NavitiaTravelTimes } from '@Contexts/Booking/Infrastructure/NavitiaTravelTimes';
+import { timetableAt, TimetableTravelTimes } from '@Contexts/Booking/Infrastructure/TimetableTravelTimes';
 import { TravelTimesByMode } from '@Contexts/Booking/Infrastructure/TravelTimesByMode';
 import { ITravelTimes } from '@Contexts/Booking/Application/Ports/ITravelTimes';
 import { BanAddressGeocoder } from '@Contexts/Listings/Infrastructure/BanAddressGeocoder';
@@ -427,8 +427,7 @@ export async function createApplication({
   geocoder = new BanAddressGeocoder(),
   openRouteServiceApiKey = process.env.OPENROUTESERVICE_API_KEY || undefined,
   openRouteServiceUrl = process.env.OPENROUTESERVICE_URL || OPENROUTESERVICE_URL,
-  navitiaApiKey = process.env.NAVITIA_API_KEY || undefined,
-  navitiaUrl = process.env.NAVITIA_URL || NAVITIA_URL,
+  transitTimetableUrl = process.env.TRANSIT_TIMETABLE_URL || undefined,
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -528,12 +527,10 @@ export async function createApplication({
   /** Where openrouteservice answers (`OPENROUTESERVICE_URL`): its public API when not given; a test gives a fake's. */
   openRouteServiceUrl?: string;
   /**
-   * The key of Navitia, which times a journey by public transport from the timetables (ADR 176; `NAVITIA_API_KEY`, a secret): none,
-   * and such a journey is refused, the others run.
+   * Where the timetable of the trains and coaches is published, as a GTFS zip (ADR 177; `TRANSIT_TIMETABLE_URL`, the SNCF's open data
+   * in production): Akoste times a journey by public transport from it. None, and such a journey is refused, the others run.
    */
-  navitiaApiKey?: string;
-  /** Where Navitia answers, with its coverage (`NAVITIA_URL`): the SNCF's when not given; a test gives a fake's. */
-  navitiaUrl?: string;
+  transitTimetableUrl?: string;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -813,7 +810,7 @@ export async function createApplication({
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
-  // Trips reads Booking's and Listings' read models for a stage's booking, and Accounts' passports for its members' names (ADR 177).
+  // Trips reads Booking's and Listings' read models for a stage's booking, and Accounts' passports for its members' names (ADR 179).
   const trips = tripsWiring(
     database,
     new BookingTripBookings(new PostgresBookingQueries(database, clock), listings.listingQueries),
@@ -893,13 +890,13 @@ export async function createApplication({
     new CityTouristTaxesOfRegulations(regulations.queries),
     // The outside calendars a host links are fetched through the guarded fetch of an address a person gave (ADR 157).
     new HttpOutsideCalendars(calendarNetwork),
-    // A journey by road is timed by openrouteservice (ADR 175), one by public transport by Navitia (ADR 176), each when the server has
-    // its key; a journey whose service has none is refused.
+    // A journey by road is timed by openrouteservice when the server has its key (ADR 175), one by public transport by Akoste itself
+    // from the published timetable when the server has its address (ADR 177); a journey whose service is not configured is refused.
     travelTimesOf(
       openRouteServiceApiKey
         ? new OpenRouteServiceTravelTimes(openRouteServiceApiKey, fetch, openRouteServiceUrl)
         : new NoTravelTimes(),
-      navitiaApiKey ? new NavitiaTravelTimes(navitiaApiKey, fetch, navitiaUrl) : new NoTravelTimes(),
+      transitTimetableUrl ? new TimetableTravelTimes(timetableAt(transitTimetableUrl), clock) : new NoTravelTimes(),
     ),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
@@ -1314,7 +1311,7 @@ export async function createApplication({
   return app;
 }
 
-/** The roads' service for driving, cycling and walking, the timetables' for public transport (ADR 176). */
+/** The roads' service for driving, cycling and walking, the timetables' for public transport (ADR 176, ADR 177). */
 function travelTimesOf(roads: ITravelTimes, timetables: ITravelTimes): ITravelTimes {
   return new TravelTimesByMode({ driving: roads, cycling: roads, walking: roads, transit: timetables });
 }
