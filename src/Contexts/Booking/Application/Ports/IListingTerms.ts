@@ -1,11 +1,16 @@
 import { HouseRules } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 import { VenueTerms } from '@Contexts/Booking/Domain/Quote/Quote';
 import { SearchArea, SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
+import { SearchRegion } from '@Contexts/Booking/Domain/Search/Region';
 
-/** Where a search looks: a city (trimmed, whatever its case), an area of the map (its edges inclusive), or both. */
+/**
+ * Where a search looks: a city (trimmed, whatever its case), an area of the map (its edges inclusive), a region (the listings of its
+ * country whose postal code starts with one of its prefixes), or several of them; each one given narrows the search.
+ */
 export interface SearchPlace {
   city: string | null;
   area: SearchArea | null;
+  region?: SearchRegion | null;
 }
 
 /** A listing as Booking reads it: what a traveller reads of it, and what Booking decides with. Booking's own words, not Listings' aggregate. */

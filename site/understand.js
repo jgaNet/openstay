@@ -83,9 +83,23 @@
   const numberOf = (lang, w) => (/^\d+$/.test(w) ? Number(w) : NUMBERS[lang][w] || NaN);
 
   // Regions a sentence names instead of a town: searched as the map's rectangle, the way the search page searches an area.
+  // A region of France has its ISO 3166-2 code: it is searched by the postal codes of its listings' addresses (GET /listings?region=),
+  // its area only drawing the map. The others (a coast, a massif, a country) are searched as their area. The full names come first, so
+  // that "Provence-Alpes-Côte d'Azur" is not read as Provence.
+  // prettier-ignore
   const REGIONS = [
-    { words: ['bretagne', 'brittany'], fr: 'Bretagne', en: 'Brittany', area: [47.2, -5.2, 48.95, -1.0] },
-    { words: ['normandie', 'normandy'], fr: 'Normandie', en: 'Normandy', area: [48.15, -1.95, 50.1, 1.8] },
+    { words: ['auvergne-rhone-alpes', 'auvergne rhone alpes'], fr: 'Auvergne-Rhône-Alpes', en: 'Auvergne-Rhône-Alpes', code: 'FR-ARA', area: [44.11, 2.06, 46.81, 7.19] },
+    { words: ['bourgogne-franche-comte', 'bourgogne franche comte', 'burgundy'], fr: 'Bourgogne-Franche-Comté', en: 'Burgundy-Franche-Comté', code: 'FR-BFC', area: [46.15, 2.85, 48.4, 7.15] },
+    { words: ['centre-val de loire', 'centre val de loire', 'loire valley'], fr: 'Centre-Val de Loire', en: 'Centre-Val de Loire', code: 'FR-CVL', area: [46.35, 0.05, 48.94, 3.13] },
+    { words: ['grand est', 'grand-est'], fr: 'Grand Est', en: 'Grand Est', code: 'FR-GES', area: [47.42, 3.38, 50.17, 8.24] },
+    { words: ['hauts-de-france', 'hauts de france'], fr: 'Hauts-de-France', en: 'Hauts-de-France', code: 'FR-HDF', area: [48.83, 1.38, 51.09, 4.26] },
+    { words: ['ile-de-france', 'ile de france'], fr: 'Île-de-France', en: 'Île-de-France', code: 'FR-IDF', area: [48.1, 1.45, 49.25, 3.56] },
+    { words: ['nouvelle-aquitaine', 'nouvelle aquitaine'], fr: 'Nouvelle-Aquitaine', en: 'Nouvelle-Aquitaine', code: 'FR-NAQ', area: [42.75, -1.8, 47.2, 2.62] },
+    { words: ['occitanie'], fr: 'Occitanie', en: 'Occitanie', code: 'FR-OCC', area: [42.3, -0.35, 45.05, 4.85] },
+    { words: ['pays de la loire'], fr: 'Pays de la Loire', en: 'Pays de la Loire', code: 'FR-PDL', area: [46.27, -2.56, 48.57, 0.92] },
+    { words: ["provence-alpes-cote d'azur", "provence alpes cote d'azur", 'paca'], fr: "Provence-Alpes-Côte d'Azur", en: "Provence-Alpes-Côte d'Azur", code: 'FR-PAC', area: [42.98, 4.23, 45.13, 7.72] },
+    { words: ['bretagne', 'brittany'], fr: 'Bretagne', en: 'Brittany', code: 'FR-BRE', area: [47.2, -5.2, 48.95, -1.0] },
+    { words: ['normandie', 'normandy'], fr: 'Normandie', en: 'Normandy', code: 'FR-NOR', area: [48.15, -1.95, 50.1, 1.8] },
     {
       words: ["cote d'azur", 'french riviera', 'riviera'],
       fr: "Côte d'Azur",
@@ -101,7 +115,7 @@
       en: 'Basque Country',
       area: [42.9, -1.8, 43.6, -0.9],
     },
-    { words: ['corse', 'corsica'], fr: 'Corse', en: 'Corsica', area: [41.3, 8.5, 43.1, 9.6] },
+    { words: ['corse', 'corsica'], fr: 'Corse', en: 'Corsica', code: 'FR-20R', area: [41.3, 8.5, 43.1, 9.6] },
     { words: ['alsace'], fr: 'Alsace', en: 'Alsace', area: [47.4, 6.8, 49.1, 8.3] },
     { words: ['dordogne', 'perigord'], fr: 'Dordogne', en: 'Dordogne', area: [44.5, 0.0, 45.7, 1.5] },
     { words: ['portugal'], fr: 'Portugal', en: 'Portugal', area: [36.9, -9.6, 42.2, -6.2] },
@@ -299,6 +313,13 @@
       places: /(?:^|[\s,])(?:in|at|near|around|to)\s+/,
     },
   };
+
+  /** The ISO 3166-2 code of a region named in either language ("Bretagne", "Brittany"), or null for a place that has none. */
+  function regionCode(name) {
+    const n = norm(String(name || '').trim());
+    const r = REGIONS.find(x => x.words.includes(n) || norm(x.fr) === n || norm(x.en) === n);
+    return (r && r.code) || null;
+  }
 
   function regionOf(t, lang) {
     for (const r of REGIONS)
@@ -581,8 +602,10 @@
    */
   function searchQuery(q, { today } = {}) {
     const p = new URLSearchParams();
+    // A region of France is said by its name, and searched by its code: the search page reads one from the other.
+    const coded = !q.city && q.region && regionCode(q.region);
     if (q.city) p.set('city', q.city);
-    else for (const [k, v] of Object.entries(q.area || WORLD)) p.set(k, v);
+    else if (!coded) for (const [k, v] of Object.entries(q.area || WORLD)) p.set(k, v);
     if (!q.city && q.region) p.set('region', q.region);
     if (q.city && q.radius) p.set('radius', q.radius);
     if (q.checkIn && q.checkOut) {
@@ -715,6 +738,7 @@
     nightsBetween,
     addDays,
     placeOf,
+    regionCode,
     regionIn: (region, lang = 'fr') => REGION_IN[lang][region] || fill(BLANKS[lang].in, { p: region }),
     placeNames,
     blanks,

@@ -143,7 +143,9 @@ describe('SearchListingsQueryHandler', () => {
       noRates,
       noDemoHosts,
     ).handle({ city: 'Lisbon' }, context);
-    expect(terms.asked).toEqual([{ place: { city: 'Lisbon', area: null }, guests: 1, filters: NO_FILTERS }]);
+    expect(terms.asked).toEqual([
+      { place: { city: 'Lisbon', area: null, region: null }, guests: 1, filters: NO_FILTERS },
+    ]);
   });
 
   it('keeps the order the port gives, even when the listings are not in id order', async () => {
@@ -224,7 +226,7 @@ describe('SearchListingsQueryHandler', () => {
     ).handle({ city: 'Lisbon', maxPrice: '12000', amenities: 'pool', pets: 'true' }, context);
     expect(terms.asked).toEqual([
       {
-        place: { city: 'Lisbon', area: null },
+        place: { city: 'Lisbon', area: null, region: null },
         guests: 1,
         filters: {
           currency: null,

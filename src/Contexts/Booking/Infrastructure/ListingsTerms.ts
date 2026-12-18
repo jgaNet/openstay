@@ -23,8 +23,9 @@ export class ListingsTerms implements IListingTerms {
     filters: SearchFilters,
     acceptLanguage: string | null = null,
   ): Promise<ListingTerms[]> {
+    const { region, ...rest } = place;
     const listings = await this.listings.findPublished(
-      place,
+      { ...rest, postalCodes: region ? { country: region.country, prefixes: region.prefixes } : null },
       guests,
       {
         currency: filters.currency,

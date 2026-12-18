@@ -125,25 +125,38 @@
   function place(l, box) {
     const P = T.place;
     const located = l.location;
-    box.innerHTML = `<details><summary>${P.title} <span class="muted small">${located ? P.placed : P.notPlaced}</span></summary><div class="picker"></div><div class="actions"><button class="pill-btn" type="button" disabled>${P.save}</button></div><p class="muted small">${P.note}</p></details>`;
+    const postalId = `postal-${l.id}`;
+    box.innerHTML = `<details><summary>${P.title} <span class="muted small">${located ? P.placed : P.notPlaced}</span></summary><div class="picker"></div><div class="field postal-field"><label for="${esc(postalId)}">${P.postalCode}</label><input id="${esc(postalId)}" name="postalCode" type="text" autocomplete="postal-code" inputmode="text" maxlength="10" /><p class="muted small">${P.postalHint}</p></div><div class="actions"><button class="pill-btn" type="button" disabled>${P.save}</button></div><p class="muted small">${P.note}</p></details>`;
     const details = box.querySelector('details');
-    const save = box.querySelector('button');
-    let point = null;
+    const save = box.querySelector('.actions button');
+    // The postal code of its address: found with the address, or written by the host; a search by region reads it.
+    const postal = box.querySelector('input[name="postalCode"]');
+    postal.value = (located && located.postalCode) || '';
+    let point = located ? { latitude: located.latitude, longitude: located.longitude } : null;
+    postal.addEventListener('input', () => {
+      if (point) save.disabled = false;
+    });
     details.addEventListener('toggle', () => {
       if (!details.open || details.dataset.ready) return;
       details.dataset.ready = '1';
-      window.AkosteMap.picker(box.querySelector('.picker'), { ...(located || {}), query: located ? '' : l.city }, p => {
-        point = p;
-        save.disabled = false;
-      });
+      window.AkosteMap.picker(
+        box.querySelector('.picker'),
+        { ...(located || {}), query: located ? '' : l.city },
+        (p, found) => {
+          point = p;
+          if (found && found.postalCode) postal.value = found.postalCode;
+          save.disabled = false;
+        },
+      );
     });
     save.addEventListener('click', () =>
       busy(save, async () => {
         hide();
         if (!point) return;
+        const code = postal.value.trim();
         const made = await command('/listings/' + encodeURIComponent(l.id) + '/location', {
           method: 'PUT',
-          body: point,
+          body: { ...point, ...(code ? { postalCode: code } : {}) },
           auth,
         });
         if (made) show('ok', P.saved);

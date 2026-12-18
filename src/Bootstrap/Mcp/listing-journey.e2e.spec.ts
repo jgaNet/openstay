@@ -26,7 +26,7 @@ const SEA_FRONT = '12 boulevard de la Mer, 17340 Châtelaillon-Plage';
 const geocoder: IAddressGeocoder = {
   async locate(address) {
     return address === SEA_FRONT
-      ? Result.ok({ latitude: 46.081523, longitude: -1.095782, city: 'Châtelaillon-Plage' })
+      ? Result.ok({ latitude: 46.081523, longitude: -1.095782, city: 'Châtelaillon-Plage', postalCode: '17340' })
       : Result.fail(new AddressNotFound(address));
   },
 };

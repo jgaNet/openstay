@@ -21,17 +21,27 @@ const found = (score: number) =>
     features: [
       {
         geometry: { type: 'Point', coordinates: [-1.095782, 46.081523] },
-        properties: { label: '12 Boulevard de la Mer 17340 Châtelaillon-Plage', score, city: 'Châtelaillon-Plage' },
+        properties: {
+          label: '12 Boulevard de la Mer 17340 Châtelaillon-Plage',
+          score,
+          city: 'Châtelaillon-Plage',
+          postcode: '17340',
+        },
       },
     ],
   });
 
 describe('BanAddressGeocoder', () => {
-  it('places an address in France at the best result, latitude and longitude in that order, with its town', async () => {
+  it('places an address in France at the best result, latitude and longitude in that order, with its town and its postcode', async () => {
     const { asked, subject } = geocoder(() => found(0.96));
     const result = await subject.locate('12 boulevard de la Mer, 17340 Châtelaillon-Plage', 'FR');
 
-    expect(result.data).toEqual({ latitude: 46.081523, longitude: -1.095782, city: 'Châtelaillon-Plage' });
+    expect(result.data).toEqual({
+      latitude: 46.081523,
+      longitude: -1.095782,
+      city: 'Châtelaillon-Plage',
+      postalCode: '17340',
+    });
     expect(asked[0].origin + asked[0].pathname).toBe('https://data.geopf.fr/geocodage/search');
     expect(asked[0].searchParams.get('q')).toBe('12 boulevard de la Mer, 17340 Châtelaillon-Plage');
     expect(asked[0].searchParams.get('limit')).toBe('1');

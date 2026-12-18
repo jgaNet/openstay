@@ -45,6 +45,11 @@ export interface ListingArea {
 export interface ListingPlace {
   city: string | null;
   area: ListingArea | null;
+  /**
+   * The listings of a country whose postal code starts with one of the prefixes (a region's départements), or none: a listing whose
+   * address gave no postal code is never in it. Not given, the postal code is not read.
+   */
+  postalCodes?: { country: string; prefixes: string[] } | null;
 }
 
 /**

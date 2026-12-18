@@ -2325,3 +2325,8 @@ html :where(.fold, .subfold) p {
 #read-as {
   margin-top: 4px;
 }
+
+/* The postal code of a home's address, under its map (ADR 173): a short code, a short field. */
+.postal-field input {
+  max-width: 12rem;
+}

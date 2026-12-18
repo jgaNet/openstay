@@ -1,5 +1,8 @@
 import { LocationDetails } from './Location';
 
+/** A point, in degrees: what a location is read as. */
+type Point = Pick<LocationDetails, 'latitude' | 'longitude'>;
+
 /**
  * A listing's point as a reader is answered it (ADR 115): in degrees, and how far, in metres, the point its host set may lie from it.
  * `withinMetres` is 0 when the point answered is the point set.
@@ -8,6 +11,8 @@ export interface LocationView {
   latitude: number;
   longitude: number;
   withinMetres: number;
+  /** The postal code of the listing's address, to its host only (`null` when none was given); never answered to anyone else. */
+  postalCode?: string | null;
 }
 
 /** A home is answered within this many metres of the point its host set (ADR 115). */
@@ -26,7 +31,7 @@ const DECIMALS = 1e6;
 /**
  * The point as its host reads it, and anyone a unit of a room type: exactly where it was set, `withinMetres` 0 (ADR 115).
  */
-export function exactLocation(point: LocationDetails): LocationView {
+export function exactLocation(point: Point): LocationView {
   return { latitude: point.latitude, longitude: point.longitude, withinMetres: 0 };
 }
 
@@ -35,7 +40,7 @@ export function exactLocation(point: LocationDetails): LocationView {
  * establishment's, whose address is public. A home is answered moved from the point its host set by at most HOME_WITHIN_METRES,
  * by `movedPoint`, the same for the same listing every time.
  */
-export function publicLocation(listingId: string, point: LocationDetails, unitOfARoomType: boolean): LocationView {
+export function publicLocation(listingId: string, point: Point, unitOfARoomType: boolean): LocationView {
   if (unitOfARoomType) return exactLocation(point);
   return { ...movedPoint(listingId, point), withinMetres: HOME_WITHIN_METRES };
 }
@@ -45,7 +50,7 @@ export function publicLocation(listingId: string, point: LocationDetails, unitOf
  * that asking again, or from another search, answers the same point and never narrows the one set. The distance is between
  * NEAREST_METRES and FARTHEST_METRES; a point moved past a pole is moved the other way, and a longitude past ±180 wraps round.
  */
-export function movedPoint(listingId: string, point: LocationDetails): LocationDetails {
+export function movedPoint(listingId: string, point: Point): Point {
   const bearing = 2 * Math.PI * unitFraction(`${listingId}#bearing`);
   const metres = NEAREST_METRES + (FARTHEST_METRES - NEAREST_METRES) * unitFraction(`${listingId}#distance`);
 

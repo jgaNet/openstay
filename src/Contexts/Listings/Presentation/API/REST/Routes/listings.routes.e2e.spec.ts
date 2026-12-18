@@ -363,6 +363,60 @@ describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
       message: expect.stringContaining('south'),
     });
   });
+  it('finds by region the listings whose address gave a postal code in it, and refuses a region not on the list', async () => {
+    const host = await accountWith('host.region@example.com', ['host']);
+    const make = async (title: string) =>
+      ((await command('POST', '/listings', { ...flat, title }, host)).result as { id: string }).id;
+    const brest = await make('Brest');
+    const nantes = await make('Nantes');
+    const noCode = await make('No postal code');
+    expect(
+      (
+        await command(
+          'PUT',
+          `/listings/${brest}/location`,
+          { latitude: 48.39, longitude: -4.49, postalCode: '29200' },
+          host,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+    await command(
+      'PUT',
+      `/listings/${nantes}/location`,
+      { latitude: 47.22, longitude: -1.55, postalCode: '44000' },
+      host,
+    );
+    await command('PUT', `/listings/${noCode}/location`, { latitude: 48.11, longitude: -1.68 }, host);
+    for (const id of [brest, nantes, noCode]) await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    expect(await viewOf(brest, host)).toMatchObject({ location: { postalCode: '29200', withinMetres: 0 } });
+    const found = await request('GET', '/listings?region=FR-BRE');
+    expect(found.status).toBe(200);
+    const listings = (await found.json()) as { id: string; location: Record<string, unknown> }[];
+    const ids = listings.map(each => each.id);
+    expect(ids).toContain(brest);
+    expect(ids).not.toContain(nantes);
+    expect(ids).not.toContain(noCode);
+    expect(listings.find(each => each.id === brest)?.location).not.toHaveProperty('postalCode');
+    expect(
+      ((await (await request('GET', '/listings?region=FR-PDL')).json()) as { id: string }[]).map(e => e.id),
+    ).toContain(nantes);
+
+    const refused = await request('GET', '/listings?region=Bretagne');
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ message: expect.stringContaining('ISO 3166-2') });
+    expect(
+      (
+        await command(
+          'PUT',
+          `/listings/${noCode}/location`,
+          { latitude: 48.11, longitude: -1.68, postalCode: 'Rennes' },
+          host,
+        )
+      ).status,
+    ).toBe('ERROR');
+  });
+
   it('answers each listing a search finds with its place on the map, null for one not placed, so that a map can show it', async () => {
     const host = await accountWith('host.area.location@example.com', ['host']);
     const where = `Mapton ${Date.now()}`;
@@ -426,12 +480,12 @@ describe('A home is placed to within a hundred metres, its host reads it exactly
     const host = await accountWith('host.within.2@example.com', ['host']);
     const id = await placedHome(host, `Exacton ${Date.now()}`);
 
-    expect((await viewOf(id, host)).location).toEqual({ ...set, withinMetres: 0 });
+    expect((await viewOf(id, host)).location).toEqual({ ...set, withinMetres: 0, postalCode: null });
     const mine = (await (await request('GET', '/listings/mine', undefined, host)).json()) as {
       id: string;
       location: Place;
     }[];
-    expect(mine.find(each => each.id === id)?.location).toEqual({ ...set, withinMetres: 0 });
+    expect(mine.find(each => each.id === id)?.location).toEqual({ ...set, withinMetres: 0, postalCode: null });
   });
 
   it('answers a manager of its organisation the point exactly, and a stranger moved', async () => {
@@ -449,7 +503,7 @@ describe('A home is placed to within a hundred metres, its host reads it exactly
     );
     expect(added.status).toBe('SUCCESS');
 
-    expect((await viewOf(id, manager)).location).toEqual({ ...set, withinMetres: 0 });
+    expect((await viewOf(id, manager)).location).toEqual({ ...set, withinMetres: 0, postalCode: null });
     expect(((await viewOf(id, stranger)).location as Place).withinMetres).toBe(100);
   });
 

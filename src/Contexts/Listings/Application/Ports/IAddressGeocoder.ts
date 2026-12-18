@@ -1,10 +1,11 @@
 import { IResult } from '@Architecture/Domain';
 
-/** A point an address was found at, in degrees, and the town the geocoder names for it, when it names one. */
+/** A point an address was found at, in degrees, and the town and the postal code the geocoder names for it, when it names them. */
 export interface GeocodedAddress {
   latitude: number;
   longitude: number;
   city: string | null;
+  postalCode: string | null;
 }
 
 /**

@@ -489,9 +489,9 @@ for (const t of [
   { path: '/search/', region: 'Bretagne', title: '2 résultats en Bretagne' },
   { path: '/en/search/', region: 'Brittany', title: '2 results in Brittany' },
 ]) {
-  test(`${t.path} finds the free weeks of a month in a region, as the home page's Brittany example asks, and says the region`, async () => {
+  test(`${t.path} finds the free weeks of a month in a region by its code, as the home page's Brittany example asks, and says the region`, async () => {
     const { page, context, w, errors } = await open(
-      `${t.path}?south=47.2&west=-5.2&north=48.95&east=-1&region=${t.region}&from=2027-07-01&to=2027-08-01&nights=7&guests=5&pets=true&kind=homes`,
+      `${t.path}?region=${t.region}&from=2027-07-01&to=2027-08-01&nights=7&guests=5&pets=true&kind=homes`,
     );
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length > 0);
@@ -500,10 +500,16 @@ for (const t of [
       assert.equal(await page.inputValue('#city'), t.region, 'the region is the destination');
       assert.equal(await page.isVisible('#area-note'), false, 'a region is not the map’s zone');
       const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
-      assert.equal(search.get('south'), '47.2');
+      assert.equal(
+        search.get('region'),
+        'FR-BRE',
+        "a region of France is searched by its code: its listings' postal codes",
+      );
+      assert.equal(search.get('south'), null);
       assert.equal(search.get('pets'), 'true');
       assert.equal(search.get('checkIn'), null);
-      assert.deepEqual(w.geocoded, [], 'a region is its area: no town to find');
+      assert.deepEqual(w.geocoded, [], 'a region is no town to find');
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a hotel has no postal code yet');
       assert.deepEqual(errors, []);
       // Searched again from the form, the region stays a region: its area, its name.
       await page.fill('#nights', '5');
@@ -511,7 +517,7 @@ for (const t of [
       await page.waitForFunction(() => /nights=5/.test(location.search));
       const again = new URL(page.url()).searchParams;
       assert.equal(again.get('region'), t.region);
-      assert.equal(again.get('south'), '47.2');
+      assert.equal(again.get('south'), null);
       assert.equal(again.get('city'), null);
       await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length > 0);
       await shot(page, `search-region-flexible-${t.path.includes('/en/') ? 'en' : 'fr'}`);
@@ -520,3 +526,16 @@ for (const t of [
     }
   });
 }
+
+test('/search/ searches a region that is no region of France (the Alps) by its area, and says its name', async () => {
+  const { page, context, w } = await open('/search/?south=44&west=5.5&north=46.5&east=7.8&region=Alpes&guests=2');
+  try {
+    await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+    const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+    assert.equal(search.get('south'), '44');
+    assert.equal(search.get('region'), null);
+    assert.match((await page.locator('#results-title').textContent()).replace(/\s/g, ' '), /dans les Alpes/);
+  } finally {
+    await context.close();
+  }
+});

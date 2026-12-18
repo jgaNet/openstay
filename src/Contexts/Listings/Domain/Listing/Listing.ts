@@ -156,8 +156,11 @@ export interface ListingSnapshot {
     checkInFrom: string;
     checkOutBefore: string;
   };
-  /** Where the listing is on the map, in degrees; `null` until its host places it. */
-  location: { latitude: number; longitude: number } | null;
+  /**
+   * Where the listing is on the map, in degrees, and the postal code of its address when one was given (none in a snapshot made
+   * before it was kept); `null` until its host places it.
+   */
+  location: { latitude: number; longitude: number; postalCode?: string | null } | null;
   /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until the host sets them. */
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on; every day until the host sets them. */

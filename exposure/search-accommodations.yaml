@@ -5,8 +5,10 @@ mcp:
   description: >-
     To show the person what a search finds, call show_search_results with the same criteria: the same listings, as cards
     where the client renders views. Call this tool instead only to read the data for another tool, or where the client
-    renders no view. Search the published accommodations: by city or by an area (south, west, north, east, decimal
-    degrees), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in
+    renders no view. Search the published accommodations: by city, by an area (south, west, north, east, decimal
+    degrees), or by a region of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-ARA,
+    FR-971…; it finds the listings whose address's postal code is in one of its départements, and none whose host gave no
+    postal code), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in
     the listing's currency, amenities (a comma-separated list), settings (a comma-separated list from get_listing_settings:
     countryside, city, seaside, sea-view, cabin…; a listing is kept when it has every one), pets allowed, free (`true`
     finds only the listings hosted for free, whose stays cost nothing and are asked for with an introduction), and a sort

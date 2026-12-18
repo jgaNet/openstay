@@ -58,6 +58,8 @@
     const said = U && text ? U.placeOf(String(text), T.lang) : null;
     return said && said.region ? { region: said.region, area: said.area } : null;
   }
+  // A region of France is searched by its ISO 3166-2 code: the listings whose address's postal code is in it, not a box of the map.
+  const codeOf = q => (q.region && U && U.regionCode(q.region)) || null;
 
   function asked() {
     const p = new URLSearchParams(location.search);
@@ -96,7 +98,7 @@
   function addressOf(q) {
     const p = new URLSearchParams();
     if (S.override) p.set('api', S.override);
-    if (q.area) for (const k of AREA) p.set(k, q.area[k]);
+    if (q.area && !codeOf(q)) for (const k of AREA) p.set(k, q.area[k]);
     else if (q.city) p.set('city', q.city);
     if (q.region) p.set('region', q.region);
     if (!q.area && q.city && q.radius) p.set('radius', q.radius);
@@ -223,6 +225,7 @@
   const shownCity = city => (READER_CITY[T.lang] && READER_CITY[T.lang][city]) || city;
 
   function place(q) {
+    if (codeOf(q)) return { region: codeOf(q) };
     return q.area ? { ...q.area } : { city: apiCity(q.city) };
   }
 
@@ -388,6 +391,8 @@
   }
 
   async function rooms(q) {
+    // A hotel's address has no postal code yet: its rooms are not in a region's search.
+    if (codeOf(q) && !q.around) return { status: 200, data: [] };
     const p = new URLSearchParams({ ...(q.around || place(q)), guests: String(q.guests) });
     if (q.checkIn || q.checkOut) {
       p.set('from', q.checkIn);

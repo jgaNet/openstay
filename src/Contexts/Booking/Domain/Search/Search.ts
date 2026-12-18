@@ -21,9 +21,11 @@ import {
   UnknownExampleFilter,
   UnknownFilterAmenity,
   UnknownFilterSetting,
+  UnknownRegion,
   UnknownSort,
   WestEastOfEast,
 } from './SearchExceptions';
+import { regionOf, SearchRegion } from './Region';
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
 
 /** A stay: its check-in, its check-out (both UTC midnights) and its nights, from the first to the night before the last. */
@@ -78,12 +80,14 @@ export type SearchSort = 'default' | 'rating';
 export type SearchExamples = 'none' | 'only';
 
 /**
- * What a traveller asks for: a city, an area, or both, a stay if one is given, the guests (1 when none is given), the
- * filters and the order. The city is `null` when the search names none; the area is `null` when it names none.
+ * What a traveller asks for: a city, an area, a region, or several of them, a stay if one is given, the guests (1 when none is
+ * given), the filters and the order. The city is `null` when the search names none; the area and the region likewise.
  */
 export interface SearchDetails {
   city: string | null;
   area: SearchArea | null;
+  /** A region, by its ISO 3166-2 code: the listings whose address's postal code is in it (`Region`). */
+  region: SearchRegion | null;
   stay: Stay | null;
   guests: number;
   filters: SearchFilters;
@@ -109,6 +113,7 @@ export class Search extends ValueObject<SearchDetails> {
       west?: unknown;
       north?: unknown;
       east?: unknown;
+      region?: unknown;
       checkIn?: unknown;
       checkOut?: unknown;
       guests?: unknown;
@@ -131,7 +136,10 @@ export class Search extends ValueObject<SearchDetails> {
 
     const area = parseArea(raw);
     if (area.isFailure()) return area;
-    if (city.data === null && area.data === null) return Result.fail(new SearchNeedsCityOrArea());
+    const region = parseRegion(raw.region);
+    if (region.isFailure()) return region;
+    if (city.data === null && area.data === null && region.data === null)
+      return Result.fail(new SearchNeedsCityOrArea());
 
     const stay = parseStay(raw.checkIn, raw.checkOut);
     if (stay.isFailure()) return stay;
@@ -152,6 +160,7 @@ export class Search extends ValueObject<SearchDetails> {
       new Search({
         city: city.data,
         area: area.data,
+        region: region.data,
         stay: stay.data,
         guests: guests as number,
         filters: filters.data,
@@ -164,6 +173,7 @@ export class Search extends ValueObject<SearchDetails> {
   protected equalsValue(a: SearchDetails, b: SearchDetails): boolean {
     return (
       a.city === b.city &&
+      a.region?.code === b.region?.code &&
       (a.area === null || b.area === null ? a.area === b.area : sameArea(a.area, b.area)) &&
       a.guests === b.guests &&
       (a.stay === null || b.stay === null
@@ -184,6 +194,14 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.settings.every((name, i) => name === b.filters.settings[i])
     );
   }
+}
+
+/** Not given: no region. Given: a code of the list of regions, whatever its case; any other is refused. */
+function parseRegion(raw: unknown): IResult<SearchRegion | null> {
+  if (raw === undefined) return Result.ok(null);
+  const region = typeof raw === 'string' ? regionOf(raw) : null;
+  if (!region) return Result.fail(new UnknownRegion(raw));
+  return Result.ok(region);
 }
 
 /** Not given: no city. Given: a city, trimmed; a blank one is refused. */

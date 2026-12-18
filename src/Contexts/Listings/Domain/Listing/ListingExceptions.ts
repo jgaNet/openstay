@@ -299,6 +299,17 @@ export class InvalidTime extends Exception {
 }
 
 /** The latitude of a listing's place is a number of degrees from −90 to 90. */
+export class InvalidPostalCode extends Exception {
+  constructor(postalCode: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidPostalCode',
+      message: 'A postal code is 2 to 10 letters, digits, spaces or hyphens, with at least one digit',
+      context: { postalCode },
+    });
+  }
+}
+
 export class InvalidLatitude extends Exception {
   constructor(latitude: unknown) {
     super({
