@@ -262,6 +262,10 @@ describe('GET /listings', () => {
     ['SearchNeedsCityOrArea', '?guests=2'],
     ['UnknownRegion', '?region=FR-XYZ'],
     ['DatesNotPaired', '?city=Lisbon&checkIn=2027-03-01'],
+    ['InvalidMinRating', '?city=Lisbon&minRating=9'],
+    ['UnknownCancellationFilter', '?city=Lisbon&cancellation=strict'],
+    ['InvalidInstantFilter', '?city=Lisbon&instant=yes'],
+    ['InvalidVerifiedFilter', '?city=Lisbon&verified=1'],
   ])('names the rule %s a refused search broke, for a client to say it in its words', async (rule, query) => {
     const response = await search(query);
     expect(response.status).toBe(400);
@@ -322,6 +326,26 @@ describe('GET /listings with filters', () => {
     expect(withPets.map(each => each.id)).toEqual([cheapWithPets, midWithPets]);
     const all = (await (await search('?city=Madrid&pets=false')).json()) as { id: string }[];
     expect(all.map(each => each.id)).toEqual([cheapWithPets, midWithPets, dearNoPets]);
+  });
+
+  it('keeps the listings booked at once with instant=true, and the flexible ones with cancellation=flexible', async () => {
+    expect((await command('PUT', `/listings/${midWithPets}/booking-mode`, { mode: 'request' }, token)).status).toBe(
+      'SUCCESS',
+    );
+    const instant = (await (await search('?city=Madrid&instant=true')).json()) as { id: string }[];
+    expect(instant.map(each => each.id)).not.toContain(midWithPets);
+    expect(instant.map(each => each.id)).toContain(cheapWithPets);
+    const flexible = (await (await search('?city=Madrid&cancellation=flexible')).json()) as {
+      id: string;
+      cancellationPolicy: string;
+    }[];
+    expect(flexible.every(each => each.cancellationPolicy === 'flexible')).toBe(true);
+    await command('PUT', `/listings/${midWithPets}/booking-mode`, { mode: 'instant' }, token);
+  });
+
+  it('keeps no unverified and no unrated listing with verified=true or minRating', async () => {
+    expect(await (await search('?city=Madrid&verified=true')).json()).toEqual([]);
+    expect(await (await search('?city=Madrid&minRating=1')).json()).toEqual([]);
   });
 
   it('applies the filters together', async () => {

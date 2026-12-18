@@ -249,6 +249,38 @@ for (const t of PAGES) {
     }
   });
 
+  test(`${t.path} sends the quick filters to the API (instant booking, flexible cancellation, verified, a lowest rating), and keeps them`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Lisbonne&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      await page.locator('.search-filters summary').click();
+      for (const name of ['instant', 'flexibleCancellation', 'verified'])
+        await page.locator('label.chip-pick', { has: page.locator(`input[name="${name}"]`) }).click();
+      await page.selectOption('#minRating', '4.5');
+      w.asked.length = 0;
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /minRating=4\.5/.test(location.search));
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(search.get('instant'), 'true');
+      assert.equal(search.get('cancellation'), 'flexible');
+      assert.equal(search.get('verified'), 'true');
+      assert.equal(search.get('minRating'), '4.5');
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), "a hotel's rooms answer none of the quick filters");
+      assert.equal((await page.locator('#filters-count').textContent()).trim(), '(4)');
+      // Read back from the address, the form shows them as chosen.
+      await page.reload();
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.equal(await page.isChecked('input[name="instant"]'), true);
+      assert.equal(await page.isChecked('input[name="flexibleCancellation"]'), true);
+      assert.equal(await page.isChecked('input[name="verified"]'), true);
+      assert.equal(await page.inputValue('#minRating'), '4.5');
+      assert.deepEqual(await axe(page), []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`${t.path} asks the API for the event venues the home page sends to it, and keeps asking while the search changes`, async () => {
     const { page, context, w } = await open(`${t.path}?city=Lisbonne&venues=true`);
     try {

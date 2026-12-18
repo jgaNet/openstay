@@ -9,7 +9,7 @@ import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Applicatio
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { Search, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search';
+import { CANCELLATION_ORDER, Search, SearchFilters, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
 import { stayWithinWindow } from '@Contexts/Booking/Domain/Quote/BookingWindow';
 import { nightOf } from '@Contexts/Booking/Domain/Night';
@@ -45,6 +45,14 @@ export type SearchListingsQuery = {
   venues?: unknown;
   /** One event, as `GET /event-types` lists them: only the venues that take it (the event-venues storm). */
   eventType?: unknown;
+  /** `true` finds only the listings booked at once, without a request to the host. */
+  instant?: unknown;
+  /** `flexible` or `moderate`: the strictest cancellation policy kept. */
+  cancellation?: unknown;
+  /** `true` finds only the listings an administrator verified. */
+  verified?: unknown;
+  /** The lowest overall rating kept, from 1 to 5; the listings with no published review are left out. */
+  minRating?: unknown;
   sort?: unknown;
   /** `only` finds the example listings (a demo host's) and nothing else; not given, they are left out. */
   example?: unknown;
@@ -109,7 +117,10 @@ export class SearchListingsQueryHandler extends QueryHandler<
     // A demo host's listings are examples: left out by default, and the only ones found when the search asks for them.
     const demo = await this.demoHosts.demoAmong(found.map(listing => listing.hostId));
     const visible = found.filter(
-      listing => !suspended.has(listing.hostId) && demo.has(listing.hostId) === (examples === 'only'),
+      listing =>
+        !suspended.has(listing.hostId) &&
+        demo.has(listing.hostId) === (examples === 'only') &&
+        keptByTerms(listing, filters),
     );
     const at = this.clock();
     const listings = stay ? await this.freeForStay(visible, stay, at) : visible;
@@ -119,23 +130,25 @@ export class SearchListingsQueryHandler extends QueryHandler<
       dayOf(at),
     );
     const rates = display.data === null ? {} : await this.exchangeRates.rates();
-    const rated = listings.map(listing => {
-      const indicative = indicativeOf(listing.nightlyPrice, listing.currency, display.data, rates);
-      return {
-        ...listing,
-        rating: ratings.get(listing.id) ?? null,
-        example: demo.has(listing.hostId),
-        ...(indicative
-          ? {
-              indicative: {
-                currency: display.data as CurrencyCode,
-                nightlyPrice: indicative.amount,
-                rate: indicative.rate,
-              },
-            }
-          : {}),
-      };
-    });
+    const rated = listings
+      .filter(listing => keptByRating(ratings.get(listing.id) ?? null, filters.minRating))
+      .map(listing => {
+        const indicative = indicativeOf(listing.nightlyPrice, listing.currency, display.data, rates);
+        return {
+          ...listing,
+          rating: ratings.get(listing.id) ?? null,
+          example: demo.has(listing.hostId),
+          ...(indicative
+            ? {
+                indicative: {
+                  currency: display.data as CurrencyCode,
+                  nightlyPrice: indicative.amount,
+                  rate: indicative.rate,
+                },
+              }
+            : {}),
+        };
+      });
     return Result.ok({ listings: sort === 'rating' ? byRating(rated) : rated, order: sort });
   }
 
@@ -150,6 +163,26 @@ export class SearchListingsQueryHandler extends QueryHandler<
     }
     return free;
   }
+}
+
+/**
+ * Whether a listing passes the filters its terms answer: booked at once when the search asks for it, a cancellation policy no
+ * stricter than the one asked, verified when asked. The filters remove listings and never reorder them.
+ */
+function keptByTerms(listing: ListingTerms, filters: SearchFilters): boolean {
+  if (filters.instant && listing.bookingMode !== 'instant') return false;
+  if (filters.verified && !listing.verified) return false;
+  if (filters.cancellation) {
+    const kept = CANCELLATION_ORDER.indexOf(filters.cancellation);
+    const policy = CANCELLATION_ORDER.indexOf(listing.cancellationPolicy as (typeof CANCELLATION_ORDER)[number]);
+    if (policy < 0 || policy > kept) return false;
+  }
+  return true;
+}
+
+/** Whether a listing's rating reaches the lowest one asked: with none asked, every listing; with one, never an unrated listing. */
+function keptByRating(rating: ListingRatingView | null, minRating: number | null): boolean {
+  return minRating === null || (rating !== null && rating.overall >= minRating);
 }
 
 /**
