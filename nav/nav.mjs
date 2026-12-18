@@ -58,7 +58,7 @@ const PAGES = [
 ];
 
 /**
- * The pages that had a header and a footer of their own, written by hand, with their own stylesheet (ADR 178): the first
+ * The pages that had a header and a footer of their own, written by hand, with their own stylesheet (ADR 180): the first
  * apply takes their header away (keeping the links to their own sections as the page's table of contents) and puts the
  * common one in its place; from then on they are pages like the others.
  */
@@ -407,7 +407,7 @@ function header(where, { lockup, install }) {
   return lines;
 }
 
-/** The footer every page carries: the same columns of links, the licence, the other language (ADR 178). */
+/** The footer every page carries: the same columns of links, the licence, the other language (ADR 180). */
 function footer(where, { install }) {
   const w = WORDS[where.lang];
   const f = FOOTER_WORDS[where.lang];

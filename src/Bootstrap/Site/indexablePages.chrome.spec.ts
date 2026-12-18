@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 
 import { citiesPage, dressed, siteChrome } from './indexablePages';
 
-// An indexable page carries the site's own header and footer (ADR 178), read from the site's listing page: written once, by
+// An indexable page carries the site's own header and footer (ADR 180), read from the site's listing page: written once, by
 // nav/nav.mjs, with every address written again from where the generated page sits.
 const fr = siteChrome(readFileSync('site/listing/index.html', 'utf8'), '/listing/');
 const en = siteChrome(readFileSync('site/en/listing/index.html', 'utf8'), '/en/listing/');
 
-describe('The navigation of the indexable pages (ADR 178)', () => {
+describe('The navigation of the indexable pages (ADR 180)', () => {
   it('replaces the page’s own bar with the site’s header, and ends it with the site’s footer', () => {
     const page = dressed(citiesPage([{ city: 'Marseille', count: 2 }], 'fr'), fr, '/villes/');
     expect(page).not.toContain('class="small"');

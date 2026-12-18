@@ -1,4 +1,4 @@
-# 178. Every page carries the site's one navigation, its header and its footer
+# 180. Every page carries the site's one navigation, its header and its footer
 
 Date: 2026-12-18. **Accepted**, by the maintainer, who asked for the navigation and the menus of the whole application to be
 reviewed, in three steps: the header, then a common footer, then the pages that still had their own.

@@ -64,7 +64,7 @@ async function inBatches<T, R>(items: T[], width: number, work: (item: T) => Pro
   return done;
 }
 
-/** The site's navigation, as its listing page carries it in each language (ADR 178): the one place it is written. */
+/** The site's navigation, as its listing page carries it in each language (ADR 180): the one place it is written. */
 async function siteChromes(site: string): Promise<Record<Language, SiteChrome>> {
   const of = async (from: string) => siteChrome(await readFile(join(site, from, 'index.html'), 'utf8'), from);
   return { fr: await of('/listing/'), en: await of('/en/listing/') };

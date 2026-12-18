@@ -320,7 +320,7 @@ const FOOTER = {
   en: ['Akoste', 'AI assistants', 'Help and legal'],
 };
 
-// The footer every page carries (ADR 178): the same three columns everywhere, the page shown marked, and the pages that had a
+// The footer every page carries (ADR 180): the same three columns everywhere, the page shown marked, and the pages that had a
 // header of their own now carry the site's, their sections kept as a row under it.
 for (const [path, lang, current] of [
   ['/', 'fr', null],

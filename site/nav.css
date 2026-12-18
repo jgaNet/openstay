@@ -1,4 +1,4 @@
-/* The navigation every page carries (nav/nav.mjs writes its markup, nav.js wires it; ADR 178): the bar, its menus, the
+/* The navigation every page carries (nav/nav.mjs writes its markup, nav.js wires it; ADR 180): the bar, its menus, the
    mobile menu, the shortcuts at the bottom of a phone and the footer. Whatever stylesheet a page has besides, the
    navigation is drawn in the home's tokens: they are set on its own elements, so that a page's colours never reach it. */
 .bar,

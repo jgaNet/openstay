@@ -300,3 +300,13 @@ ul.cards {
 .city-suggestions li[aria-selected='true'] {
   background: var(--teal-soft);
 }
+/* Under a home found by journey: what to check on the way, and its way on Google Maps (ADR 178). */
+.journey-note {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+  color: var(--muted, inherit);
+}
+.journey-note span {
+  display: block;
+  margin-bottom: 4px;
+}

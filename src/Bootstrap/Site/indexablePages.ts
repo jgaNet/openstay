@@ -557,7 +557,7 @@ ${pairs.flatMap(pair => [url(pair.fr, pair), url(pair.en, pair)]).join('\n')}
 }
 
 /**
- * The navigation every page of the site carries (ADR 178), as nav/nav.mjs writes it into one of the site's own pages: its header
+ * The navigation every page of the site carries (ADR 180), as nav/nav.mjs writes it into one of the site's own pages: its header
  * and its footer, read from that page at `from` (its path from the site's root, `/listing/`), so that they are written once.
  */
 export interface SiteChrome {
