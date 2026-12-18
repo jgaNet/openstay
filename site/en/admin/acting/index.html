@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="../../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../../home.css" />
     <link rel="stylesheet" href="../../../account.css" />
+    <link rel="stylesheet" href="../../../nav.css" />
   </head>
   <body data-page="admin-verifications">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -119,6 +120,42 @@
         <div id="acting"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../../search/">Search</a>
+            <a href="../../#host">Host</a>
+            <a href="../../#price">The price</a>
+            <a href="../../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../../connect/">Connect your AI</a>
+            <a href="../../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../../support/">Help</a>
+            <a href="../../terms/">Terms</a>
+            <a href="../../terms/#mentions-legales">Legal notice</a>
+            <a href="../../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../../llms.txt">llms.txt</a>
+          <a href="../../../admin/acting/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "prelaunch": "Akoste is in pre-launch: administration opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "email": "The account's email", "find": "Find", "noAccount": "No account has this email.", "twoFactor": "two-factor on", "suspended": "suspended", "roles": {"traveller": "traveller", "host": "host"}, "reason": "Reason", "reasonHint": "For example: add the settings to the example listings, at the account owner's request.", "warning": "For an hour, you will act exactly as this account, on the whole site and through the assistant: nothing is forbidden. The account gets an email with your reason.", "start": "Act as this account for an hour", "already": "You are already acting as {email}.", "stop": "Stop", "errors": {"ActingNeedsTwoFactor": "Turn on two-factor authentication on your administrator account first.", "InvalidActingReason": "The reason is 10 to 500 characters.", "AlreadyActing": "You are already acting as an account: stop first.", "CannotActAsAnAdministrator": "One does not act as another administrator.", "NotFound": "This account no longer exists.", "NotAllowed": "Only an administrator may do this.", "unknown": "Refused ({name})."}};
     </script>

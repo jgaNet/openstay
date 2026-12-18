@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="trips">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -138,6 +139,42 @@
         </section>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../trips/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "titleList": "My Akoste trips", "titleOne": "{name} · My Akoste trips", "prelaunch": "Akoste is in pre-launch: trips will open with the first listings.", "network": "Akoste cannot be reached. Check your connection and try again.", "loading": "Loading…", "working": "One moment…", "badShape": "The request is malformed.", "stillPending": "Still in progress; refresh in a moment.", "none": "You have no trip yet. Create one below, or ask your assistant to keep the road trip it planned for you.", "notFound": "No trip has this identifier.", "notMember": "This trip is not yours: ask the group for its invitation link.", "dates": "{from} to {to}", "stagesCount": ["{n} stage", "{n} stages"], "visitsCount": ["{n} visit", "{n} visits"], "membersCount": ["{n} member", "{n} members"], "nightsCount": ["{n} night", "{n} nights"], "daysCount": ["{n} day", "{n} days"], "minutes": "{m} min", "hours": "{h} h {m}", "program": "The plan, day by day", "arrive": "Arrive in {place}", "leave": "Leave {place}", "staying": "In {place}", "noBooking": "No accommodation booked yet", "bookingCancelled": "Booking cancelled: the stage stays, find another place to stay", "booked": "Booked: {title}", "aPlace": "a place", "openLink": "Open the link", "remove": "Remove", "removeVisit": "Remove the visit “{title}”", "removeStage": "Remove the stage {place}", "addVisit": "Add a place to visit", "visitTitle": "What", "visitDay": "Which day", "visitTime": "At what time (optional)", "visitDuration": "Duration in minutes (optional)", "visitPlace": "Where (optional)", "visitNote": "Note (optional)", "visitUrl": "Link (optional)", "addVisitSend": "Add to the plan", "visitAdded": "Visit added to the plan.", "visitRemoved": "Visit removed.", "stages": "The stages", "noStages": "No stage yet: add the places where you sleep.", "addStage": "Add the stage", "stagePlace": "The stage's place", "stageIn": "Arrival", "stageOut": "Departure", "stageAdded": "Stage added.", "stageRemoved": "Stage removed.", "findStay": "Find a place to stay", "detach": "Detach the booking", "group": "The group", "organiser": "Organiser", "you": "(you)", "someone": "A member", "removeMember": "Remove from the trip", "memberRemoved": "Member removed.", "invitation": "Invitation link", "invitationHint": "Anyone with this link can join the trip and edit it.", "renewInvitation": "Change the invitation link", "invitationRenewed": "New invitation link: the old one no longer works.", "copy": "Copy", "copied": "Link copied.", "copyByHand": "The link is selected: copy it with your keyboard.", "calendar": "Your calendar", "calendarHint": "The stages and the visits in your calendar app (Google, Apple, Outlook…), kept up to date.", "showCalendar": "Show my calendar link", "subscribe": "Subscribe in my calendar", "renewCalendar": "Change my link", "calendarPrivate": "This link is yours: do not share it, the invitation link is for that.", "calendarRenewed": "New link: the old one reads nothing any more.", "deleteTrip": "Delete the trip", "leaveTrip": "Leave the trip", "confirmDelete": "Delete this trip for the whole group? The bookings stay yours.", "confirmLeave": "Leave this trip? You will need a new link to join it again.", "confirmRemoveStage": "Remove this stage from the trip? Its booking, if it has one, is not cancelled.", "confirmRemoveMember": "Remove this member from the trip?", "confirmRenewInvitation": "Change the invitation link? The old one will no longer let anyone join.", "errors": {"InvalidTripName": "Give the trip a name of 1 to 120 characters.", "InvalidTripDates": "The trip's dates are not valid: the end follows the start.", "TripTooLong": "A trip lasts 60 days at most.", "InvalidStage": "The stage is not valid: a place, and a departure after the arrival.", "StagesOverlap": "This stage overlaps another stage.", "StageOutsideTrip": "The stage must fit within the trip's dates.", "TooManyStages": "A trip has 20 stages at most.", "TooManyVisits": "A trip has 300 visits at most.", "TripFull": "This trip already has 20 members.", "VisitOutsideTrip": "The visit must be on a day of the trip.", "InvalidVisit": "The visit is not valid: a title, a time HH:MM, a duration of 1 to 1440 minutes, an http(s) link.", "NotATripMember": "You are not a member of this trip.", "NotTheTripOwner": "Only the organiser can do that.", "OwnerCannotLeave": "The organiser does not leave their trip: delete it instead.", "BookingAlreadyAttached": "This booking is already attached to a stage.", "NotYourBooking": "This booking is not yours.", "BookingDatesDiffer": "The booking's dates are not the stage's.", "NotFound": "This trip no longer exists.", "unknown": "Refused: {name}."}};
     </script>

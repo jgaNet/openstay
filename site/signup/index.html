@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="../home.css" />
     <link rel="stylesheet" href="../account.css" />
+    <link rel="stylesheet" href="../nav.css" />
   </head>
   <body data-page="signup">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -154,6 +155,42 @@
           <p class="switch">Déjà un compte ? <a href="../login/">Se connecter</a></p>
       </section>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.</p>
+        <nav class="foot-cols" aria-label="Pied de page">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Rechercher</a>
+            <a href="../#heberger">Héberger</a>
+            <a href="../#prix">Le prix</a>
+            <a href="../donate/">Faire un don</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Assistants IA</p>
+            <a href="../connect/">Connecter votre IA</a>
+            <a href="../assistant/hosts/">L’assistant des hôtes</a>
+            <a href="../assistant/travellers/">L’assistant des voyageurs</a>
+            <a href="../developers/">Développeurs</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Aide et légal</p>
+            <a href="../support/">Aide</a>
+            <a href="../terms/">Conditions</a>
+            <a href="../terms/#mentions-legales">Mentions légales</a>
+            <a href="../privacy/">Confidentialité</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">Le code</a>
+          <a href="../llms.txt">llms.txt</a>
+          <a href="../en/signup/" lang="en" hreflang="en">English</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"prelaunch": "Akoste est en pré-lancement : l'inscription et la connexion ouvriront avec les premières annonces. Le code de cette page est prêt ; il lui manque l'adresse de l'API.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Votre inscription est en cours de traitement ; réessayez de vous connecter dans un instant.", "created": "Compte créé. Vous êtes connecté.", "createdSignIn": "Compte créé. Connectez-vous avec votre e-mail et votre mot de passe.", "welcome": "Bienvenue.", "needCode": "Entrez le code de votre application d'authentification, ou un code de récupération.", "badCredentials": "E-mail ou mot de passe incorrect.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "errors": {"EmailAlreadyUsed": "Un compte utilise déjà cet e-mail. <a href=\"../login/\">Se connecter ?</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidRoles": "Choisissez au moins un rôle : voyageur, hôte, ou les deux.", "NotAdult": "Akoste est réservé aux personnes de 18 ans ou plus : cochez la case pour déclarer votre âge et accepter les conditions.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "rolesLine": roles => roles.length ? 'Rôles : ' + roles.map(r => ({ traveller: 'voyageur', host: 'hôte' })[r] || r).join(', ') : ''};
     </script>

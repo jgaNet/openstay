@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="../home.css" />
     <link rel="stylesheet" href="../account.css" />
+    <link rel="stylesheet" href="../nav.css" />
   </head>
   <body data-page="donate">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -163,6 +164,42 @@
         </section>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.</p>
+        <nav class="foot-cols" aria-label="Pied de page">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Rechercher</a>
+            <a href="../#heberger">Héberger</a>
+            <a href="../#prix">Le prix</a>
+            <a href="../donate/" aria-current="page">Faire un don</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Assistants IA</p>
+            <a href="../connect/">Connecter votre IA</a>
+            <a href="../assistant/hosts/">L’assistant des hôtes</a>
+            <a href="../assistant/travellers/">L’assistant des voyageurs</a>
+            <a href="../developers/">Développeurs</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Aide et légal</p>
+            <a href="../support/">Aide</a>
+            <a href="../terms/">Conditions</a>
+            <a href="../terms/#mentions-legales">Mentions légales</a>
+            <a href="../privacy/">Confidentialité</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">Le code</a>
+          <a href="../llms.txt">llms.txt</a>
+          <a href="../en/donate/" lang="en" hreflang="en">English</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement : les dons ouvriront avec les premières annonces.", "working": "Un instant…", "badShape": "La demande est mal formée.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "stillPending": "La page de paiement n'est pas encore prête ; rechargez la page dans un instant.", "thanks": "Merci ! Votre don compte dès que le prestataire confirme le paiement.", "notAnAmount": "Un montant en euros, comme 10 ou 7,50.", "giveMonthly": "Donner chaque mois", "giveOnce": "Donner une fois", "monthlyHint": "Prélevé chaque mois par le prestataire, jusqu'à ce que vous l'arrêtiez.", "onceHint": "Un seul paiement.", "errors": {"NoPaymentProvider": "Les dons ne sont pas encore ouverts : aucun prestataire de paiement n'est configuré.", "InvalidDonationAmount": "Un don est d'1 € au moins.", "InvalidDonationName": "Donnez le nom à afficher (100 caractères au plus).", "MonthlyDonationNotYours": "Ce don mensuel n'est pas le vôtre.", "MonthlyDonationEnded": "Ce don mensuel est déjà terminé.", "MonthlyDonationNotActive": "Le montant se change une fois le premier mois payé.", "NotFound": "Ce don mensuel n'existe plus.", "unknown": "Refusé : {name}."}, "labels": {"none": "Aucun don mensuel pour l'instant.", "perMonth": "{amount} par mois", "monthsPaid": "{n} mois donné(s)", "since": "depuis le {date}", "ended": "terminé le {date}", "publicAs": "affiché comme « {name} »", "payFirst": "Payer le premier mois", "stop": "Arrêter", "stopConfirm": "Arrêter ce don mensuel ? Aucun mois ne sera plus prélevé.", "stopped": "Votre don mensuel est arrêté. Merci pour les mois donnés !", "newAmount": "Nouveau montant (€)", "change": "Changer", "changed": "Le nouveau montant vaut à partir du mois prochain.", "status": {"pending": "en attente du premier paiement", "active": "en cours", "stopped": "arrêté", "lapsed": "interrompu (paiement refusé)", "abandoned": "abandonné (premier mois jamais payé)"}}};
     </script>

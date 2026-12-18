@@ -325,11 +325,12 @@ describe('the pages', () => {
       const html = read(file);
       const refs = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map(m => m[1]);
       for (const ref of refs.filter(r => !/^(https?:|mailto:)/.test(r))) {
-        const target = resolve(dirname(join(ROOT, file)), ref);
+        const target = resolve(dirname(join(ROOT, file)), ref.replace(/\?.*$/, ''));
         expect({ ref, exists: existsSync(target) }).toEqual({ ref, exists: true });
       }
       const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
       expect(scripts.map(s => s.replace(/^(\.\.\/)+/, ''))).toEqual([
+        'nav.js',
         'connect-registry.js',
         'connect-i18n.js',
         'connect.js',

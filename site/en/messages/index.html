@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="messages">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -127,6 +128,42 @@
         </div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../messages/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "prelaunch": "Akoste is in pre-launch: messages will open with the first listings.", "working": "One moment…", "loading": "Loading…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; refresh in a moment.", "none": "You have no conversation yet.", "noneHint": "Write to a host from their listing's page, or from a booking.", "findOne": "Find a place", "aListing": "A place", "host": "the host", "traveller": "the traveller", "you": "You", "with": "Conversation with {who}", "seeBooking": "See the booking", "pick": "Choose a conversation to read it.", "notFound": "This conversation does not exist, or it is not yours.", "noMessages": "No message yet.", "unreadCount": "{n} unread", "masked": "Contact details were hidden: they will show once the stay is paid.", "report": "Report", "reportWhy": "Why are you reporting this message?", "reportSend": "Send the report", "cancel": "Cancel", "reported": "Message reported. Akoste's team will look at it.", "firstMessage": "Your first message to this place's host.", "write": "Write a message", "attach": "Attach", "send": "Send", "hint": "Up to 2,000 characters. PDF, JPEG or PNG files, 5 MB at most. Ctrl + Enter to send.", "attached": "Attached: {files}", "fileGone": "This file is no longer available.", "back": "← All my conversations", "units": ["B", "KB", "MB"], "errors": {"InvalidMessageText": "A message is 1 to 2,000 characters long.", "CannotWriteToYourOwnListing": "You cannot write to your own listing.", "ViewersDoNotWrite": "Your role on this listing lets you read conversations, not write in them.", "NotYourBooking": "This booking is not yours.", "InvalidAttachmentName": "The file's name is not valid.", "InvalidAttachmentSize": "The file is over 5 MB, or empty.", "UnsupportedAttachmentType": "An attachment is a PDF, a JPEG or a PNG.", "NotYourAttachment": "This file is not yours.", "AttachmentAlreadyAttached": "This file is already attached to a message.", "InvalidReportReason": "Say in a few words why (500 characters at most).", "CannotReportThisMessage": "You cannot report this message.", "MessageAlreadyReported": "You already reported this message.", "NotFound": "Not found.", "unknown": "Refused: {name}."}, "team": "Akoste team", "teamHint": "Messages from the Akoste team, which you can answer here.", "writeTeam": "Write to the Akoste team", "teamFirst": "Your message will be read by the Akoste team.", "hintText": "Up to 2,000 characters. Ctrl + Enter to send.", "inbox": "Team inbox", "inboxNone": "No account has written to the team yet.", "inboxHint": "Only administrators see this. You answer as the Akoste team.", "mine": "My conversations", "account": "The account", "noEmail": "Account without an email"};
     </script>

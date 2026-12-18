@@ -59,6 +59,101 @@ const PAGES = [
   'appeal/',
 ];
 
+/**
+ * The pages that had a header and a footer of their own, written by hand, with their own stylesheet (ADR 180): the first
+ * apply takes their header away (keeping the links to their own sections as the page's table of contents) and puts the
+ * common one in its place; from then on they are pages like the others.
+ */
+const LEGACY = [
+  'privacy/',
+  'terms/',
+  'support/',
+  'connect/',
+  'developers/',
+  'assistant/hosts/',
+  'assistant/travellers/',
+];
+PAGES.push(...LEGACY);
+
+const FOOTER_WORDS = {
+  fr: {
+    toc: 'Sur cette page',
+    label: 'Pied de page',
+    tagline:
+      'Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.',
+    columns: [
+      [
+        'Akoste',
+        [
+          ['Rechercher', 'search/'],
+          ['Héberger', '#heberger'],
+          ['Le prix', '#prix'],
+          ['Faire un don', 'donate/'],
+        ],
+      ],
+      [
+        'Assistants IA',
+        [
+          ['Connecter votre IA', 'connect/'],
+          ['L’assistant des hôtes', 'assistant/hosts/'],
+          ['L’assistant des voyageurs', 'assistant/travellers/'],
+          ['Développeurs', 'developers/'],
+        ],
+      ],
+      [
+        'Aide et légal',
+        [
+          ['Aide', 'support/'],
+          ['Conditions', 'terms/'],
+          ['Mentions légales', 'terms/#mentions-legales'],
+          ['Confidentialité', 'privacy/'],
+        ],
+      ],
+    ],
+    install: 'Installer l’app',
+    code: 'Le code',
+    licence: 'Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.',
+  },
+  en: {
+    toc: 'On this page',
+    label: 'Footer',
+    tagline: 'Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.',
+    columns: [
+      [
+        'Akoste',
+        [
+          ['Search', 'search/'],
+          ['Host', '#host'],
+          ['The price', '#price'],
+          ['Donate', 'donate/'],
+        ],
+      ],
+      [
+        'AI assistants',
+        [
+          ['Connect your AI', 'connect/'],
+          ['The hosts’ assistant', 'assistant/hosts/'],
+          ['The travellers’ assistant', 'assistant/travellers/'],
+          ['Developers', 'developers/'],
+        ],
+      ],
+      [
+        'Help and legal',
+        [
+          ['Help', 'support/'],
+          ['Terms', 'terms/'],
+          ['Legal notice', 'terms/#mentions-legales'],
+          ['Privacy', 'privacy/'],
+        ],
+      ],
+    ],
+    install: 'Install the app',
+    code: 'The code',
+    licence: 'Texts under CC BY-SA 4.0, code under AGPL-3.0.',
+  },
+};
+const CODE = 'https://github.com/jgaNet/openstay';
+
 const WORDS = {
   fr: {
     main: 'Principal',
@@ -318,6 +413,39 @@ function header(where, { lockup, install }) {
   return lines;
 }
 
+/** The footer every page carries: the same columns of links, the licence, the other language (ADR 180). */
+function footer(where, { install }) {
+  const w = WORDS[where.lang];
+  const f = FOOTER_WORDS[where.lang];
+  const i = '  ';
+  const href = path => escape(path.startsWith('#') ? where.anchor(path) : (where.up || './') + path);
+  const here = path => (path === where.page ? ' aria-current="page"' : '');
+  return [
+    `<!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->`,
+    `<footer class="site-foot">`,
+    `${i}<div class="wrap">`,
+    `${i}${i}<p class="foot-tagline">${f.tagline}</p>`,
+    `${i}${i}<nav class="foot-cols" aria-label="${f.label}">`,
+    ...f.columns.flatMap(([title, links]) => [
+      `${i}${i}${i}<div class="foot-col">`,
+      `${i}${i}${i}${i}<p class="foot-title">${title}</p>`,
+      ...links.map(([label, path]) => `${i}${i}${i}${i}<a href="${href(path)}"${here(path)}>${label}</a>`),
+      `${i}${i}${i}</div>`,
+    ]),
+    `${i}${i}</nav>`,
+    `${i}${i}<p class="foot-meta">`,
+    `${i}${i}${i}<span>${f.licence}</span>`,
+    `${i}${i}${i}<a href="${CODE}">${f.code}</a>`,
+    `${i}${i}${i}<a href="${where.site}llms.txt">llms.txt</a>`,
+    ...(install ? [`${i}${i}${i}<a href="#app" data-install>${f.install}</a>`] : []),
+    `${i}${i}${i}<a href="${where.other}" lang="${w.other.lang}" hreflang="${w.other.lang}">${w.other.label}</a>`,
+    `${i}${i}</p>`,
+    `${i}</div>`,
+    `</footer>`,
+    `<!-- footer:end -->`,
+  ];
+}
+
 /** The account page's shortcuts: the account menu's entries, in its order and under its names. */
 function shortcuts(where) {
   const w = WORDS[where.lang];
@@ -334,6 +462,13 @@ function shortcuts(where) {
 const LOCKUP = /<svg data-brand="lockup"[^>]*>[\s\S]*?<\/svg>/;
 const BLOCK = /<!-- nav:start[\s\S]*?<!-- nav:end -->/;
 const OLD = /<header class="bar">[\s\S]*?<\/header>/;
+const FOOTER_BLOCK = /<!-- footer:start[\s\S]*?<!-- footer:end -->/;
+const FOOTER_OLD = /<footer\b(?![^>]*site-foot)[\s\S]*?<\/footer>/;
+const TOP_HEADER = /<header class="top">[\s\S]*?<\/header>/;
+const HERO_HEADER = /<header class="band hero">/;
+const BODY = /<body[^>]*>/;
+const STYLESHEET = /<link rel="stylesheet" href="[^"]*" \/>/g;
+const MAIN_END = /<\/main>/;
 const ACCOUNT_BLOCK = /<!-- nav:account:start[\s\S]*?<!-- nav:account:end -->/;
 const ACCOUNT_OLD = /<div class="actions" style="margin:-4px 0 6px">[\s\S]*?<\/div>/;
 
@@ -345,8 +480,70 @@ function indented(text, match, lines) {
 }
 
 /** The page as this file writes it. */
+/** The links of a header written by hand to the page's own sections (#…), kept as its table of contents. */
+function toc(where, old) {
+  const links = [...old.matchAll(/<a\b[^>]*href="(#[^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].filter(
+    ([, href]) => href !== '#top',
+  );
+  if (!links.length) return [];
+  return [
+    `<nav class="page-toc" aria-label="${FOOTER_WORDS[where.lang].toc}">`,
+    ...links.map(([, href, label]) => `  <a href="${href}">${label.trim()}</a>`),
+    `</nav>`,
+  ];
+}
+
+/** Puts `lines` in place of `match`, or takes it away with its line when there are none. */
+function replaced(text, match, lines) {
+  if (lines.length) return indented(text, match, lines);
+  const start = text.lastIndexOf('\n', match.index);
+  return text.slice(0, start) + text.slice(match.index + match[0].length);
+}
+
+/** A page whose header was written by hand: its header taken away, the common one put after <body>. */
+function fromLegacy(text, where) {
+  const lockup = LOCKUP.exec(text);
+  if (!lockup) throw new Error(`${where.file}: no lockup to carry into the header`);
+  const lines = header(where, { lockup: lockup[0], install: false });
+  let next = text;
+  const old = TOP_HEADER.exec(next) || OLD.exec(next);
+  if (old) next = replaced(next, old, toc(where, old[0]));
+  else if (HERO_HEADER.test(next)) {
+    // The hero keeps its title; the logo and the other language are the common header's.
+    next = next.replace(/[ \t]*<a class="brand"[\s\S]*?<\/a>\n/, '');
+    next = next.replace(/ · <a href="[^"]*" lang="(?:en|fr)" hreflang="(?:en|fr)">[^<]*<\/a>/, '');
+  } else throw new Error(`${where.file}: neither the nav block nor a header this file knows how to take away`);
+  const body = BODY.exec(next);
+  const after = body.index + body[0].length;
+  return next.slice(0, after) + '\n    ' + lines.join('\n    ') + next.slice(after);
+}
+
+/** The stylesheets the navigation needs: the fonts before the page's own, the navigation's after them. */
+function withStyles(text, where) {
+  const sheets = [...text.matchAll(STYLESHEET)];
+  if (!sheets.length) throw new Error(`${where.file}: no stylesheet to put the navigation's after`);
+  let next = text;
+  const nav = `<link rel="stylesheet" href="${where.site}nav.css" />`;
+  if (!next.includes(nav)) {
+    const last = sheets.at(-1);
+    const pad = /[ \t]*$/.exec(next.slice(0, last.index))[0];
+    const at = last.index + last[0].length;
+    next = next.slice(0, at) + '\n' + pad + nav + next.slice(at);
+  }
+  const fonts = `<link rel="stylesheet" href="${where.site}fonts/fonts.css" />`;
+  if (!next.includes(fonts)) {
+    const first = [...next.matchAll(STYLESHEET)][0];
+    const pad = /[ \t]*$/.exec(next.slice(0, first.index))[0];
+    next = next.slice(0, first.index) + fonts + '\n' + pad + next.slice(first.index);
+  }
+  return next;
+}
+
 function render(where) {
-  const text = readFileSync(where.file, 'utf8');
+  const original = readFileSync(where.file, 'utf8');
+  let text = original;
+  if (!BLOCK.test(text) && LEGACY.includes(where.page)) text = fromLegacy(text, where);
+  text = withStyles(text, where);
   const found = BLOCK.exec(text) || OLD.exec(text);
   if (!found) throw new Error(`${where.file}: no header to write (neither the nav block nor a <header class="bar">)`);
   const lockup = LOCKUP.exec(found[0]);
@@ -358,7 +555,20 @@ function render(where) {
     if (!row) throw new Error(`${where.file}: no account shortcuts to write`);
     next = indented(next, row, shortcuts(where));
   }
-  return { text, next };
+  return { text: original, next: withFooter(next, where) };
+}
+
+/** The footer in place of the page's own, or right after its main content. */
+function withFooter(text, where) {
+  const lines = footer(where, { install: /\binstall\.js\b/.test(text) });
+  const found = FOOTER_BLOCK.exec(text) || FOOTER_OLD.exec(text);
+  if (found) return indented(text, found, lines);
+  const end = MAIN_END.exec(text);
+  if (!end) throw new Error(`${where.file}: no footer and no </main> to put one after`);
+  const start = text.lastIndexOf('\n', end.index) + 1;
+  const pad = /^[ \t]*/.exec(text.slice(start))[0];
+  const after = end.index + end[0].length;
+  return text.slice(0, after) + '\n' + pad + lines.join('\n' + pad) + text.slice(after);
 }
 
 const mode = process.argv[2];
@@ -383,4 +593,5 @@ for (const lang of ['fr', 'en']) {
   }
 }
 if (stale) process.exit(1);
-if (mode === 'check') say(`nav: ${PAGES.length * 2} pages carry the navigation nav/nav.mjs writes`);
+if (mode === 'check')
+  say(`nav: ${PAGES.length * 2} pages carry the navigation nav/nav.mjs writes, its header and its footer`);

@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="admin-verifications">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -123,6 +124,42 @@
         <div id="queue"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.</p>
+        <nav class="foot-cols" aria-label="Pied de page">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../../search/">Rechercher</a>
+            <a href="../../#heberger">Héberger</a>
+            <a href="../../#prix">Le prix</a>
+            <a href="../../donate/">Faire un don</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Assistants IA</p>
+            <a href="../../connect/">Connecter votre IA</a>
+            <a href="../../assistant/hosts/">L’assistant des hôtes</a>
+            <a href="../../assistant/travellers/">L’assistant des voyageurs</a>
+            <a href="../../developers/">Développeurs</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Aide et légal</p>
+            <a href="../../support/">Aide</a>
+            <a href="../../terms/">Conditions</a>
+            <a href="../../terms/#mentions-legales">Mentions légales</a>
+            <a href="../../privacy/">Confidentialité</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">Le code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../en/admin/verifications/" lang="en" hreflang="en">English</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement : l'administration ouvrira avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "notAnAdmin": "Votre compte n'est pas administrateur.", "count": "{n} demande(s) en attente, la plus ancienne en premier.", "empty": "Aucune demande en attente.", "askedOn": "Demandée le {when}", "host": "hôte", "seePage": "voir la fiche", "history": "historique", "kinds": {"identity": "Identité", "home": "Logement"}, "noDocs": "Aucun document.", "open": "Ouvrir", "openTab": "Ouvrir dans un onglet", "pdfFallback": "Votre navigateur n'affiche pas le PDF ici.", "docGone": "Ce document n'existe plus.", "verify": "Vérifier l'annonce", "note": "Ce que vous avez contrôlé", "notePlaceholder": "Identité au nom du compte ; taxe foncière à l'adresse de l'annonce.", "verifyBtn": "Vérifier", "verified": "« {title} » est vérifiée ; ses documents sont supprimés.", "refuse": "Refuser la demande", "reason": "Raison, lue par l'hôte", "reasonPlaceholder": "Le nom du bail ne correspond pas au compte.", "reasonHint": "Dites ce qui manque ou ne correspond pas, pour qu'un hôte honnête puisse corriger.", "refuseBtn": "Refuser", "refused": "Demande sur « {title} » refusée ; ses documents sont supprimés.", "errors": {"NotAnAdministrator": "Votre compte n'est pas administrateur.", "NotAllowed": "Votre compte n'est pas administrateur.", "VerificationRequestNotPending": "Aucune demande en cours sur cette annonce.", "ListingAlreadyVerified": "Cette annonce est déjà vérifiée.", "InvalidVerificationNote": "La note fait 1 à 500 caractères.", "InvalidVerificationRefusalReason": "La raison fait 1 à 500 caractères.", "unknown": "Refusé : {name}."}};
     </script>

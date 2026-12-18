@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="trips-join">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -121,6 +122,42 @@
         <div id="join-body" class="auth-card"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.</p>
+        <nav class="foot-cols" aria-label="Pied de page">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../../search/">Rechercher</a>
+            <a href="../../#heberger">Héberger</a>
+            <a href="../../#prix">Le prix</a>
+            <a href="../../donate/">Faire un don</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Assistants IA</p>
+            <a href="../../connect/">Connecter votre IA</a>
+            <a href="../../assistant/hosts/">L’assistant des hôtes</a>
+            <a href="../../assistant/travellers/">L’assistant des voyageurs</a>
+            <a href="../../developers/">Développeurs</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Aide et légal</p>
+            <a href="../../support/">Aide</a>
+            <a href="../../terms/">Conditions</a>
+            <a href="../../terms/#mentions-legales">Mentions légales</a>
+            <a href="../../privacy/">Confidentialité</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">Le code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../en/trips/join/" lang="en" hreflang="en">English</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement : les voyages ouvriront avec les premières annonces.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "loading": "Chargement…", "working": "Un instant…", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; actualisez dans un instant.", "noInvitation": "Ce lien d’invitation est incomplet : demandez-le à nouveau à la personne qui vous l’a envoyé.", "invalid": "Ce lien d’invitation ne marche plus : l’organisateur l’a peut-être changé. Demandez le nouveau.", "invited": "Vous êtes invité à rejoindre", "dates": "Du {from} au {to}", "membersCount": ["{n} membre", "{n} membres"], "what": "Le groupe partage le programme : les étapes, les endroits à visiter, et chacun peut l’enrichir. Vos réservations restent les vôtres.", "join": "Rejoindre le voyage", "signIn": "Se connecter pour rejoindre", "signUp": "Créer un compte", "errors": {"TripFull": "Ce voyage a déjà 20 membres.", "NotFound": "Ce lien d’invitation ne marche plus.", "unknown": "Refusé : {name}."}};
     </script>
