@@ -22,6 +22,8 @@ const EVERY_LISTING: SearchFilters = {
   cancellation: null,
   verified: false,
   minRating: null,
+  deals: false,
+  writtenIn: null,
 };
 
 /** The query takes nothing: the index is the same for everyone. */

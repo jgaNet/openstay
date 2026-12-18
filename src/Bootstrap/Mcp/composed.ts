@@ -533,8 +533,11 @@ async function searchEach(places: Place[], criteria: Row, ask: Ask, widen: boole
   return searched;
 }
 
-/** The listings of every place, one from each in turn, each once, named by the place that found it first; by rating when asked. */
-export function mergePlaces(searched: { label: string; listings: Row[] }[], byRating: boolean): Row[] {
+/**
+ * The listings of every place, one from each in turn, each once, named by the place that found it first; by rating, or by nightly
+ * price, when asked (each place's own answer is already in the order asked, by distance from its own centre for a distance).
+ */
+export function mergePlaces(searched: { label: string; listings: Row[] }[], byRating: boolean, byPrice = false): Row[] {
   const seen = new Set<string>();
   const merged: Row[] = [];
   const longest = Math.max(0, ...searched.map(each => each.listings.length));
@@ -550,6 +553,7 @@ export function mergePlaces(searched: { label: string; listings: Row[] }[], byRa
     merged.sort(
       (a, b) => Number((b.rating as Row | null)?.overall ?? 0) - Number((a.rating as Row | null)?.overall ?? 0),
     );
+  else if (byPrice) merged.sort((a, b) => Number(a.nightlyPrice ?? 0) - Number(b.nightlyPrice ?? 0));
   return merged;
 }
 
@@ -596,7 +600,27 @@ const SEARCH_CRITERIA = {
   },
   verified: { type: 'string', description: '`true`: only the listings an administrator verified' },
   minRating: { type: 'string', description: 'The lowest overall rating kept, 1 to 5; an unrated listing is left out' },
-  sort: { type: 'string', enum: ['default', 'rating'] },
+  deals: {
+    type: 'string',
+    description: '`true` with dates: only the listings whose stay has a weekly, monthly or last-minute discount',
+  },
+  writtenIn: {
+    type: 'string',
+    description: "A language's ISO 639-1 code: only the listings their host wrote in it (own text or translation)",
+  },
+  travelFrom: {
+    type: 'string',
+    description:
+      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes',
+  },
+  travelMinutes: { type: 'string', description: 'The longest journey, 1 to 240 minutes, with travelFrom' },
+  travelMode: {
+    type: 'string',
+    enum: ['driving', 'cycling', 'walking', 'transit'],
+    description:
+      'How the journey is made: driving (the default), cycling, walking, or transit (train and coach, from the timetables: leaving on the morning of the arrival, its minutes an upper bound)',
+  },
+  sort: { type: 'string', enum: ['default', 'rating', 'price', 'distance'] },
   language: { type: 'string' },
 } as const;
 
@@ -644,10 +668,11 @@ const PLACES: ComposedTool = {
     // Every place refused for the same reason (dates in the past, a criterion of the wrong form): the search's refusal is the tool's.
     if (searched.every(each => each.refusal)) return { refusal: searched[0].refusal! };
     const byRating = args.sort === 'rating';
+    const order = ['rating', 'price', 'distance'].includes(String(args.sort)) ? String(args.sort) : 'default';
     return {
       data: {
-        order: byRating ? 'rating' : 'default',
-        listings: mergePlaces(searched, byRating),
+        order,
+        listings: mergePlaces(searched, byRating, args.sort === 'price'),
         places: placesAnswer(searched),
       },
     };
@@ -722,6 +747,11 @@ const FLEXIBLE: ComposedTool = {
         cancellation: SEARCH_CRITERIA.cancellation,
         verified: SEARCH_CRITERIA.verified,
         minRating: SEARCH_CRITERIA.minRating,
+        deals: SEARCH_CRITERIA.deals,
+        writtenIn: SEARCH_CRITERIA.writtenIn,
+        travelFrom: SEARCH_CRITERIA.travelFrom,
+        travelMinutes: SEARCH_CRITERIA.travelMinutes,
+        travelMode: SEARCH_CRITERIA.travelMode,
         sort: { type: 'string' },
       },
       additionalProperties: false,
@@ -761,7 +791,7 @@ const FLEXIBLE: ComposedTool = {
       if (!Array.isArray(places)) return { refusal: places };
       const each = await searchEach(places, criteriaOf(args), ask, args.widen !== false);
       if (each.every(one => one.refusal)) return { refusal: each[0].refusal! };
-      listed = mergePlaces(each, args.sort === 'rating');
+      listed = mergePlaces(each, args.sort === 'rating', args.sort === 'price');
       placesFound = placesAnswer(each);
     } else {
       const criteria = Object.fromEntries(
@@ -1182,6 +1212,8 @@ const ROAD_TRIP: ComposedTool = {
         cancellation: SEARCH_CRITERIA.cancellation,
         verified: SEARCH_CRITERIA.verified,
         minRating: SEARCH_CRITERIA.minRating,
+        deals: SEARCH_CRITERIA.deals,
+        writtenIn: SEARCH_CRITERIA.writtenIn,
         sort: SEARCH_CRITERIA.sort,
         language: { type: 'string' },
       },

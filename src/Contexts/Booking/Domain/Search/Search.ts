@@ -10,10 +10,14 @@ import {
   InvalidDate,
   InvalidGuests,
   InvalidMaxPrice,
+  DealsNeedDates,
+  DistanceNeedsAnArea,
+  InvalidDealsFilter,
   InvalidFreeFilter,
   InvalidInstantFilter,
   InvalidMinRating,
   InvalidVerifiedFilter,
+  InvalidWrittenIn,
   UnknownCancellationFilter,
   InvalidVenuesFilter,
   InvalidEventTypeFilter,
@@ -28,6 +32,10 @@ import {
   UnknownRegion,
   UnknownSort,
   WestEastOfEast,
+  InvalidTravelFrom,
+  InvalidTravelMinutes,
+  TravelPartial,
+  UnknownTravelMode,
 } from './SearchExceptions';
 import { regionOf, SearchRegion } from './Region';
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
@@ -69,6 +77,13 @@ export interface SearchFilters {
   verified: boolean;
   /** The lowest overall rating kept, from 1 to 5 (ADR 61); a listing with no published review has none and is left out. `null` keeps every listing. */
   minRating: number | null;
+  /** Only the listings whose price for the stay has a discount (ADR 175): a search with dates only. `false` keeps every listing. */
+  deals: boolean;
+  /**
+   * Only the listings written in this language, ISO 639-1 (`en`): their own title and description, or a translation their host
+   * gave (ADR 175). `null` keeps every listing.
+   */
+  writtenIn: string | null;
 }
 
 /** The cancellation policies a search may keep, from the most lenient: a listing is kept when its policy is no stricter. */
@@ -88,9 +103,34 @@ export interface SearchArea {
 
 /**
  * How a search orders the listings it finds: `default` is the order the port gives, and `rating` is the highest rating
- * first, with the unrated last (ADR 64). Sorting only changes the order: it never finds other listings.
+ * first, with the unrated last (ADR 64); `price` the lowest price first (the whole stay's when the search has dates, the nightly
+ * price otherwise; ADR 175); `distance` the nearest first, from the centre of the area searched, the listings with no place last.
+ * Sorting only changes the order: it never finds other listings.
  */
-export type SearchSort = 'default' | 'rating';
+export type SearchSort = 'default' | 'rating' | 'price' | 'distance';
+
+/**
+ * How a traveller goes from their point to a listing (ADR 175): by car, by bike, on foot, or by public transport — the trains and
+ * coaches of the timetables (`transit`, ADR 176).
+ */
+export const TRAVEL_MODES = ['driving', 'cycling', 'walking', 'transit'] as const;
+export type TravelMode = (typeof TRAVEL_MODES)[number];
+
+/** The fastest a mode goes in a straight line, in km/h: the area around the point a journey of so many minutes cannot leave. */
+export const TRAVEL_SPEEDS: Record<TravelMode, number> = { driving: 110, cycling: 25, walking: 6, transit: 250 };
+
+/** The longest journey a search asks for, in minutes: four hours. */
+export const TRAVEL_MINUTES_MAX = 240;
+
+/**
+ * A journey a search keeps the listings within (ADR 175): from a point, at most so many minutes, by a mode. The minutes are an
+ * outside system's answer (`ITravelTimes`), never the search's own guess.
+ */
+export interface SearchTravel {
+  from: { latitude: number; longitude: number };
+  minutes: number;
+  mode: TravelMode;
+}
 
 /**
  * Which listings a search finds by their hosts: `none`, the default, leaves out the example listings (those of a demo host), and
@@ -112,6 +152,8 @@ export interface SearchDetails {
   filters: SearchFilters;
   sort: SearchSort;
   examples: SearchExamples;
+  /** The journey the listings are kept within, or `null`: with one and no area, the area is the one the journey cannot leave. */
+  travel: SearchTravel | null;
 }
 
 const LATITUDE_MAX = 90;
@@ -148,8 +190,13 @@ export class Search extends ValueObject<SearchDetails> {
       cancellation?: unknown;
       verified?: unknown;
       minRating?: unknown;
+      deals?: unknown;
+      writtenIn?: unknown;
       sort?: unknown;
       example?: unknown;
+      travelFrom?: unknown;
+      travelMinutes?: unknown;
+      travelMode?: unknown;
     },
     /** The names of the list of settings as it stands (ADR 124): the shared list and the ones accepted since. */
     settingNames: readonly string[] = SETTINGS,
@@ -157,8 +204,12 @@ export class Search extends ValueObject<SearchDetails> {
     const city = parseCity(raw.city);
     if (city.isFailure()) return city;
 
-    const area = parseArea(raw);
-    if (area.isFailure()) return area;
+    const travel = parseTravel(raw);
+    if (travel.isFailure()) return Result.fail(travel.error);
+    const given = parseArea(raw);
+    if (given.isFailure()) return given;
+    // A journey of so many minutes cannot leave a box around its point: that box is the area searched when none is given.
+    const area = given.data === null && travel.data !== null ? Result.ok(areaOfJourney(travel.data)) : given;
     const region = parseRegion(raw.region);
     if (region.isFailure()) return region;
     if (city.data === null && area.data === null && region.data === null)
@@ -175,6 +226,10 @@ export class Search extends ValueObject<SearchDetails> {
 
     const sort = parseSort(raw.sort);
     if (sort.isFailure()) return Result.fail(sort.error);
+    // A distance is measured from a point: the centre of the area searched. A city alone has none the search knows.
+    if (sort.data === 'distance' && area.data === null) return Result.fail(new DistanceNeedsAnArea());
+    // A deal is a discount on a stay's price: with no dates there is no stay to price.
+    if (filters.data.deals && stay.data === null) return Result.fail(new DealsNeedDates());
 
     const examples = parseExamples(raw.example);
     if (examples.isFailure()) return Result.fail(examples.error);
@@ -189,6 +244,7 @@ export class Search extends ValueObject<SearchDetails> {
         filters: filters.data,
         sort: sort.data,
         examples: examples.data,
+        travel: travel.data,
       }),
     );
   }
@@ -205,6 +261,12 @@ export class Search extends ValueObject<SearchDetails> {
           a.stay.checkOut.getTime() === b.stay.checkOut.getTime()) &&
       a.sort === b.sort &&
       a.examples === b.examples &&
+      (a.travel === null || b.travel === null
+        ? a.travel === b.travel
+        : a.travel.from.latitude === b.travel.from.latitude &&
+          a.travel.from.longitude === b.travel.from.longitude &&
+          a.travel.minutes === b.travel.minutes &&
+          a.travel.mode === b.travel.mode) &&
       a.filters.maxPrice === b.filters.maxPrice &&
       a.filters.currency === b.filters.currency &&
       a.filters.pets === b.filters.pets &&
@@ -215,6 +277,8 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.cancellation === b.filters.cancellation &&
       a.filters.verified === b.filters.verified &&
       a.filters.minRating === b.filters.minRating &&
+      a.filters.deals === b.filters.deals &&
+      a.filters.writtenIn === b.filters.writtenIn &&
       a.filters.amenities.length === b.filters.amenities.length &&
       a.filters.amenities.every((name, i) => name === b.filters.amenities[i]) &&
       a.filters.settings.length === b.filters.settings.length &&
@@ -273,6 +337,43 @@ function parseDegrees(raw: unknown, limit: number): number | null {
   return Number.isFinite(value) && Math.abs(value) <= limit ? value : null;
 }
 
+/**
+ * Not given: no journey. Given: the point (`latitude,longitude`) and the minutes, both; the mode `driving` when none is named. The
+ * point is in range, the minutes a whole number from 1 to 240, the mode one of the four.
+ */
+function parseTravel(raw: {
+  travelFrom?: unknown;
+  travelMinutes?: unknown;
+  travelMode?: unknown;
+}): IResult<SearchTravel | null> {
+  const none = (value: unknown) => value === undefined || value === null || value === '';
+  if (none(raw.travelFrom) && none(raw.travelMinutes) && none(raw.travelMode)) return Result.ok(null);
+  if (none(raw.travelFrom) || none(raw.travelMinutes)) return Result.fail(new TravelPartial());
+  const parts = typeof raw.travelFrom === 'string' ? raw.travelFrom.split(',') : [];
+  const latitude = parts.length === 2 ? parseDegrees(parts[0], LATITUDE_MAX) : null;
+  const longitude = parts.length === 2 ? parseDegrees(parts[1], LONGITUDE_MAX) : null;
+  if (latitude === null || longitude === null) return Result.fail(new InvalidTravelFrom(raw.travelFrom));
+  const minutes = typeof raw.travelMinutes === 'number' ? raw.travelMinutes : Number(raw.travelMinutes);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > TRAVEL_MINUTES_MAX)
+    return Result.fail(new InvalidTravelMinutes(raw.travelMinutes));
+  const mode = none(raw.travelMode) ? 'driving' : raw.travelMode;
+  if (!TRAVEL_MODES.includes(mode as TravelMode)) return Result.fail(new UnknownTravelMode(raw.travelMode));
+  return Result.ok({ from: { latitude, longitude }, minutes, mode: mode as TravelMode });
+}
+
+/** The box a journey cannot leave: its point, and as far each way as its mode goes in a straight line in its minutes. */
+export function areaOfJourney(travel: SearchTravel): SearchArea {
+  const km = (TRAVEL_SPEEDS[travel.mode] * travel.minutes) / 60;
+  const dLat = km / 111.195;
+  const dLng = km / (111.195 * Math.max(Math.cos((travel.from.latitude * Math.PI) / 180), 0.01));
+  return {
+    south: Math.max(travel.from.latitude - dLat, -LATITUDE_MAX),
+    north: Math.min(travel.from.latitude + dLat, LATITUDE_MAX),
+    west: Math.max(travel.from.longitude - dLng, -LONGITUDE_MAX),
+    east: Math.min(travel.from.longitude + dLng, LONGITUDE_MAX),
+  };
+}
+
 function sameArea(a: SearchArea, b: SearchArea): boolean {
   return a.south === b.south && a.west === b.west && a.north === b.north && a.east === b.east;
 }
@@ -291,6 +392,8 @@ function parseFilters(
     cancellation?: unknown;
     verified?: unknown;
     minRating?: unknown;
+    deals?: unknown;
+    writtenIn?: unknown;
   },
   settingNames: readonly string[],
 ): IResult<SearchFilters> {
@@ -318,6 +421,10 @@ function parseFilters(
   if (verified.isFailure()) return Result.fail(verified.error);
   const minRating = parseMinRating(raw.minRating);
   if (minRating.isFailure()) return Result.fail(minRating.error);
+  const deals = parseFlag(raw.deals, value => new InvalidDealsFilter(value));
+  if (deals.isFailure()) return Result.fail(deals.error);
+  const writtenIn = parseWrittenIn(raw.writtenIn);
+  if (writtenIn.isFailure()) return Result.fail(writtenIn.error);
   return Result.ok({
     currency: currency ? (currency.data as Currency).code : null,
     maxPrice: maxPrice.data,
@@ -331,6 +438,8 @@ function parseFilters(
     cancellation: cancellation.data,
     verified: verified.data,
     minRating: minRating.data,
+    deals: deals.data,
+    writtenIn: writtenIn.data,
   });
 }
 
@@ -346,6 +455,13 @@ function parseCancellation(raw: unknown): IResult<CancellationFilter | null> {
   if (raw === undefined) return Result.ok(null);
   if (raw === 'flexible' || raw === 'moderate') return Result.ok(raw);
   return Result.fail(new UnknownCancellationFilter(raw));
+}
+
+/** Not given: every language. Given: a language's ISO 639-1 code, two letters, whatever their case. */
+function parseWrittenIn(raw: unknown): IResult<string | null> {
+  if (raw === undefined) return Result.ok(null);
+  if (typeof raw !== 'string' || !/^[a-z]{2}$/i.test(raw.trim())) return Result.fail(new InvalidWrittenIn(raw));
+  return Result.ok(raw.trim().toLowerCase());
 }
 
 /** Not given: no lowest rating. Given: a number from 1 to 5, as text from a query or as a number. */
@@ -424,11 +540,19 @@ function parseEventType(raw: unknown): IResult<string | null> {
   return Result.ok(raw);
 }
 
-/** Not given, or `default`: the order the port gives. `rating`: the highest rating first. Any other value is refused. */
+/**
+ * Not given, or `default`: the order the port gives. `rating`: the highest rating first; `price`: the lowest price first;
+ * `distance`: the nearest first. Any other value is refused.
+ */
 function parseSort(raw: unknown): IResult<SearchSort> {
   if (raw === undefined || raw === 'default') return Result.ok('default');
-  if (raw === 'rating') return Result.ok('rating');
+  if (raw === 'rating' || raw === 'price' || raw === 'distance') return Result.ok(raw);
   return Result.fail(new UnknownSort(raw));
+}
+
+/** The centre of an area, in degrees: the point a search sorted by distance measures from. */
+export function centreOf(area: SearchArea): { latitude: number; longitude: number } {
+  return { latitude: (area.south + area.north) / 2, longitude: (area.west + area.east) / 2 };
 }
 
 /** Not given: the example listings are left out. `only`: they are the only ones found. Any other value is refused. */

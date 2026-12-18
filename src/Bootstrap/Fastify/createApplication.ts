@@ -254,6 +254,14 @@ import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetche
 import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
 import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
+import { NoTravelTimes } from '@Contexts/Booking/Infrastructure/NoTravelTimes';
+import {
+  OPENROUTESERVICE_URL,
+  OpenRouteServiceTravelTimes,
+} from '@Contexts/Booking/Infrastructure/OpenRouteServiceTravelTimes';
+import { NAVITIA_URL, NavitiaTravelTimes } from '@Contexts/Booking/Infrastructure/NavitiaTravelTimes';
+import { TravelTimesByMode } from '@Contexts/Booking/Infrastructure/TravelTimesByMode';
+import { ITravelTimes } from '@Contexts/Booking/Application/Ports/ITravelTimes';
 import { BanAddressGeocoder } from '@Contexts/Listings/Infrastructure/BanAddressGeocoder';
 import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressGeocoder';
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
@@ -413,6 +421,10 @@ export async function createApplication({
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
   calendarNetwork = {},
   geocoder = new BanAddressGeocoder(),
+  openRouteServiceApiKey = process.env.OPENROUTESERVICE_API_KEY || undefined,
+  openRouteServiceUrl = process.env.OPENROUTESERVICE_URL || OPENROUTESERVICE_URL,
+  navitiaApiKey = process.env.NAVITIA_API_KEY || undefined,
+  navitiaUrl = process.env.NAVITIA_URL || NAVITIA_URL,
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -504,6 +516,20 @@ export async function createApplication({
   calendarNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** Where an address is, for a listing placed from its address: the Base Adresse Nationale when not given; a test gives a fake. */
   geocoder?: IAddressGeocoder;
+  /**
+   * The key of openrouteservice, which times a search by journey (ADR 175; `OPENROUTESERVICE_API_KEY`, a secret): none, and a search
+   * by journey is refused, every other one runs.
+   */
+  openRouteServiceApiKey?: string;
+  /** Where openrouteservice answers (`OPENROUTESERVICE_URL`): its public API when not given; a test gives a fake's. */
+  openRouteServiceUrl?: string;
+  /**
+   * The key of Navitia, which times a journey by public transport from the timetables (ADR 176; `NAVITIA_API_KEY`, a secret): none,
+   * and such a journey is refused, the others run.
+   */
+  navitiaApiKey?: string;
+  /** Where Navitia answers, with its coverage (`NAVITIA_URL`): the SNCF's when not given; a test gives a fake's. */
+  navitiaUrl?: string;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -855,6 +881,14 @@ export async function createApplication({
     new CityTouristTaxesOfRegulations(regulations.queries),
     // The outside calendars a host links are fetched through the guarded fetch of an address a person gave (ADR 157).
     new HttpOutsideCalendars(calendarNetwork),
+    // A journey by road is timed by openrouteservice (ADR 175), one by public transport by Navitia (ADR 176), each when the server has
+    // its key; a journey whose service has none is refused.
+    travelTimesOf(
+      openRouteServiceApiKey
+        ? new OpenRouteServiceTravelTimes(openRouteServiceApiKey, fetch, openRouteServiceUrl)
+        : new NoTravelTimes(),
+      navitiaApiKey ? new NavitiaTravelTimes(navitiaApiKey, fetch, navitiaUrl) : new NoTravelTimes(),
+    ),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -1264,4 +1298,9 @@ export async function createApplication({
     if (welcomed.length) logger.info('Welcome stamps given', { accounts: welcomed.length });
   } else logger.error('Welcome stamps could not be given', welcoming.result?.error);
   return app;
+}
+
+/** The roads' service for driving, cycling and walking, the timetables' for public transport (ADR 176). */
+function travelTimesOf(roads: ITravelTimes, timetables: ITravelTimes): ITravelTimes {
+  return new TravelTimesByMode({ driving: roads, cycling: roads, walking: roads, transit: timetables });
 }

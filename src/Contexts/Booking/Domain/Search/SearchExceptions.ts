@@ -198,7 +198,7 @@ export class UnknownSort extends Exception {
     super({
       service: 'Booking',
       type: 'UnknownSort',
-      message: 'A search is sorted by default or by rating',
+      message: 'A search is sorted by default, by rating, by price or by distance',
       context: { sort },
     });
   }
@@ -272,6 +272,126 @@ export class InvalidMinRating extends Exception {
       type: 'InvalidMinRating',
       message: 'The lowest rating is a number from 1 to 5',
       context: { minRating },
+    });
+  }
+}
+
+/** The deals filter is `true` or `false`: anything else is refused. */
+export class InvalidDealsFilter extends Exception {
+  constructor(deals: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidDealsFilter',
+      message: 'The deals filter is true or false',
+      context: { deals },
+    });
+  }
+}
+
+/** A deal is a discount on a stay: a search for deals gives the stay's dates. */
+export class DealsNeedDates extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'DealsNeedDates',
+      message: 'A search for deals gives the dates of the stay: a deal is a discount on its price',
+      context: {},
+    });
+  }
+}
+
+/** A search sorted by distance measures from the centre of an area: a search by city alone has no such point. */
+export class DistanceNeedsAnArea extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'DistanceNeedsAnArea',
+      message: 'A search sorted by distance names an area of the map: the distance is measured from its centre',
+      context: {},
+    });
+  }
+}
+
+/** A language is named by its ISO 639-1 code, two letters (`en`, `fr`): anything else is refused. */
+export class InvalidWrittenIn extends Exception {
+  constructor(writtenIn: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidWrittenIn',
+      message: 'A language is named by its ISO 639-1 code, two letters (en, fr, de…)',
+      context: { writtenIn },
+    });
+  }
+}
+
+/** A journey is given whole: its point and its minutes, both; the mode alone, or one of the two, is refused. */
+export class TravelPartial extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'TravelPartial',
+      message: 'A journey gives its starting point (travelFrom) and its longest time in minutes (travelMinutes), both',
+      context: {},
+    });
+  }
+}
+
+/** A journey starts from a point, `latitude,longitude`, each in range. */
+export class InvalidTravelFrom extends Exception {
+  constructor(travelFrom: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidTravelFrom',
+      message: 'A journey starts from a point: latitude,longitude, in degrees',
+      context: { travelFrom },
+    });
+  }
+}
+
+/** A journey lasts a whole number of minutes, from 1 to 240. */
+export class InvalidTravelMinutes extends Exception {
+  constructor(travelMinutes: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidTravelMinutes',
+      message: 'A journey lasts a whole number of minutes, from 1 to 240',
+      context: { travelMinutes },
+    });
+  }
+}
+
+/** A journey is by car (driving), by bike (cycling), on foot (walking) or by public transport (transit). */
+export class UnknownTravelMode extends Exception {
+  constructor(travelMode: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownTravelMode',
+      message: 'A journey is driving, cycling, walking or transit',
+      context: { travelMode },
+    });
+  }
+}
+
+/** No travel-time service for this mode is configured on this server: such a journey is refused, and every other search runs. */
+export class TravelTimesNotConfigured extends Exception {
+  constructor(mode?: string) {
+    super({
+      service: 'Booking',
+      type: 'TravelTimesNotConfigured',
+      message: 'No travel-time service is configured on this server for this way of travelling',
+      context: { mode },
+    });
+  }
+}
+
+/** The travel-time service did not answer, or not in a way that can be read; the search may be made again. */
+export class TravelTimesUnavailable extends Exception {
+  constructor(reason: string) {
+    super({
+      service: 'Booking',
+      type: 'TravelTimesUnavailable',
+      message: 'The travel times could not be read; try again',
+      context: { reason },
     });
   }
 }

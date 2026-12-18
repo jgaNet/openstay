@@ -9,10 +9,23 @@ import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Applicatio
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
-import { CANCELLATION_ORDER, Search, SearchFilters, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search';
+import {
+  CANCELLATION_ORDER,
+  centreOf,
+  Search,
+  SearchArea,
+  SearchFilters,
+  SearchSort,
+  SearchTravel,
+  Stay,
+} from '@Contexts/Booking/Domain/Search/Search';
+import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { ITravelTimes } from '@Contexts/Booking/Application/Ports/ITravelTimes';
+import { stayPricesOf } from '@Contexts/Booking/Application/StayPricesOf';
+import { ExchangeRateTable } from '@SharedKernel/Domain/ExchangeRate';
 import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
 import { stayWithinWindow } from '@Contexts/Booking/Domain/Quote/BookingWindow';
-import { nightOf } from '@Contexts/Booking/Domain/Night';
+import { DAY_MS, nightOf } from '@Contexts/Booking/Domain/Night';
 import {
   displayCurrency,
   IndicativeNightlyPrice,
@@ -53,7 +66,17 @@ export type SearchListingsQuery = {
   verified?: unknown;
   /** The lowest overall rating kept, from 1 to 5; the listings with no published review are left out. */
   minRating?: unknown;
+  /** `true` finds only the listings whose price for the stay has a discount; a search with dates only. */
+  deals?: unknown;
+  /** A language's ISO 639-1 code: only the listings written in it, their own text or a translation their host gave. */
+  writtenIn?: unknown;
   sort?: unknown;
+  /** The point a journey starts from, `latitude,longitude` (ADR 175). */
+  travelFrom?: unknown;
+  /** The longest journey kept, in minutes, from 1 to 240. */
+  travelMinutes?: unknown;
+  /** `driving` (the default), `cycling` or `walking`. */
+  travelMode?: unknown;
   /** `only` finds the example listings (a demo host's) and nothing else; not given, they are left out. */
   example?: unknown;
   /** The reader's `Accept-Language` header, or none: each listing's title and description are in the language it matches best (ADR 85). */
@@ -69,6 +92,8 @@ export type SearchedListing = ListingTerms & {
   rating: ListingRatingView | null;
   example: boolean;
   indicative?: IndicativeNightlyPrice;
+  /** With a journey searched, how many minutes it takes to the listing, as the travel-time service answers it (ADR 175). */
+  travelMinutes?: number;
 };
 
 /** What a search answers: the listings it finds, in the order asked, and that order, which the answer states (ADR 64). */
@@ -95,6 +120,8 @@ export class SearchListingsQueryHandler extends QueryHandler<
     private readonly suspended: ISuspendedHosts,
     private readonly exchangeRates: IExchangeRates,
     private readonly demoHosts: IDemoHosts,
+    private readonly stayPrices: IStayPrices,
+    private readonly travelTimes: ITravelTimes,
   ) {
     super(listings);
   }
@@ -105,12 +132,15 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const display = displayCurrency(query.display);
     if (display.isFailure()) return Result.fail(display.error);
 
-    const { city, area, region, guests, stay, filters, sort, examples } = search.data.value;
+    const { city, area, region, guests, stay, filters, sort, examples, travel } = search.data.value;
+    // A stay's price is asked of Pricing only when the search needs it: to keep the deals, or to sort by price.
+    const pricesStay = stay !== null && (filters.deals || sort === 'price');
     const found = await this.queries.findPublished(
       { city, area, region },
       guests,
       filters,
-      query.acceptLanguage ?? null,
+      // Asked in the language a search keeps, Listings answers each listing in it when it has it (ADR 85): the others are left out.
+      filters.writtenIn ?? query.acceptLanguage ?? null,
     );
     // A suspended host's listings are left out of the search, whatever the place (request 66).
     const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
@@ -123,7 +153,15 @@ export class SearchListingsQueryHandler extends QueryHandler<
         keptByTerms(listing, filters),
     );
     const at = this.clock();
-    const listings = stay ? await this.freeForStay(visible, stay, at) : visible;
+    const free = stay ? await this.freeForStay(visible, stay, at) : visible;
+    const priced = pricesStay ? await this.pricedForStay(free, stay, guests, at) : new Map<string, StayPrice>();
+    const dealt = filters.deals ? free.filter(listing => priced.get(listing.id)?.discounted === true) : free;
+    // A timetable's journey leaves at a time: the morning of the arrival day when the search has one, now otherwise (Akoste's one clock).
+    const departAt = stay ? new Date(Math.max(stay.checkIn.getTime() + MORNING_MS, at.getTime())) : at;
+    const journeys = travel ? await this.journeysTo(dealt, travel, departAt) : null;
+    if (journeys?.isFailure()) return Result.fail(journeys.error);
+    const minutes = journeys?.data ?? null;
+    const listings = minutes ? dealt.filter(listing => minutes.has(listing.id)) : dealt;
 
     const ratings = await this.ratings.findRatings(
       listings.map(listing => listing.id),
@@ -138,6 +176,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
           ...listing,
           rating: ratings.get(listing.id) ?? null,
           example: demo.has(listing.hostId),
+          ...(minutes ? { travelMinutes: minutes.get(listing.id) as number } : {}),
           ...(indicative
             ? {
                 indicative: {
@@ -149,7 +188,86 @@ export class SearchListingsQueryHandler extends QueryHandler<
             : {}),
         };
       });
-    return Result.ok({ listings: sort === 'rating' ? byRating(rated) : rated, order: sort });
+    return Result.ok({ listings: await this.ordered(rated, sort, priced, area), order: sort });
+  }
+
+  /** The listings in the order asked: the port's, by rating, by price (the stay's when priced) or by distance from the area's centre. */
+  private async ordered(
+    listings: SearchedListing[],
+    sort: SearchSort,
+    priced: Map<string, StayPrice>,
+    area: SearchArea | null,
+  ): Promise<SearchedListing[]> {
+    if (sort === 'rating') return byRating(listings);
+    // With a journey, the nearest is the quickest to reach; otherwise the closest to the centre of the area.
+    if (sort === 'distance' && listings.some(listing => listing.travelMinutes !== undefined))
+      return byPrice(listings, listing => listing.travelMinutes ?? null);
+    if (sort === 'distance' && area) return byDistance(listings, centreOf(area));
+    if (sort !== 'price') return listings;
+    const rates = await this.exchangeRates.rates();
+    return byPrice(listings, listing => {
+      const amount = priced.get(listing.id)?.total ?? listing.nightlyPrice;
+      return inEuros(amount, listing.currency, rates);
+    });
+  }
+
+  /**
+   * What each listing's stay costs as a quote would state it at this moment (Pricing's lines, the cleaning fee, the tourist tax),
+   * and whether Pricing discounted it; a listing Pricing does not price is left without one.
+   */
+  private async pricedForStay(
+    listings: ListingTerms[],
+    stay: Stay,
+    guests: number,
+    at: Date,
+  ): Promise<Map<string, StayPrice>> {
+    const prices = new Map<string, StayPrice>();
+    const checkIn = isoDay(stay.checkIn);
+    const checkOut = isoDay(stay.checkOut);
+    for (const listing of listings) {
+      const nights = Array.from({ length: stay.nights }, (_, i) =>
+        isoDay(new Date(stay.checkIn.getTime() + i * DAY_MS)),
+      );
+      const lines = await stayPricesOf(
+        this.stayPrices,
+        listing,
+        { nights, checkIn, checkOut, guests, children: 0, city: listing.city, touristTax: listing.touristTax },
+        at,
+        null,
+      );
+      if (lines.isFailure()) continue;
+      const fromPricing = lines.data.lines.reduce((sum, line) => sum + line.amount, 0);
+      prices.set(listing.id, {
+        total: listing.free ? 0 : fromPricing + listing.cleaningFee + lines.data.touristTax,
+        discounted: lines.data.lines.some(line => line.amount < 0),
+      });
+    }
+    return prices;
+  }
+
+  /**
+   * The minutes of the journey to each placed listing within the time asked, as the travel-time service answers them; a listing
+   * with no place, or none it finds a way to, or farther, is not kept. No service, or none that answers, refuses the search.
+   */
+  private async journeysTo(
+    listings: ListingTerms[],
+    travel: SearchTravel,
+    departAt: Date,
+  ): Promise<IResult<Map<string, number>>> {
+    const placed = listings.filter(listing => listing.location);
+    // Asked even with nothing to place: a server with no service refuses every search by journey the same way.
+    const answered = await this.travelTimes.minutesFrom(
+      travel.from,
+      placed.map(listing => listing.location as { latitude: number; longitude: number }),
+      { mode: travel.mode, within: travel.minutes, departAt },
+    );
+    if (answered.isFailure()) return Result.fail(answered.error);
+    const within = new Map<string, number>();
+    placed.forEach((listing, i) => {
+      const minutes = answered.data[i];
+      if (minutes !== null && minutes !== undefined && minutes <= travel.minutes) within.set(listing.id, minutes);
+    });
+    return Result.ok(within);
   }
 
   /** The listings of the search that can give every night of the stay, in the order they came. */
@@ -165,6 +283,48 @@ export class SearchListingsQueryHandler extends QueryHandler<
   }
 }
 
+/** A stay's price as a search reads it: its total, in the listing's currency, and whether a discount lowered it. */
+interface StayPrice {
+  total: number;
+  discounted: boolean;
+}
+
+const isoDay = (day: Date) => day.toISOString().slice(0, 10);
+
+/** When a journey to a stay leaves, after the start of its arrival day: nine in the morning, UTC. */
+const MORNING_MS = 9 * 60 * 60 * 1000;
+
+/** An amount in euros at the rates of the moment, to compare prices in several currencies; `null` when either has no rate. */
+function inEuros(amount: number, currency: string, rates: ExchangeRateTable): number | null {
+  if (currency === 'EUR') return amount;
+  return indicativeOf(amount, currency, 'EUR', rates)?.amount ?? null;
+}
+
+/** The lowest price first, the listings with no comparable price last; the same prices keep the order they came in. */
+function byPrice(listings: SearchedListing[], price: (listing: SearchedListing) => number | null): SearchedListing[] {
+  const keyed = listings.map(listing => ({ listing, price: price(listing) }));
+  return keyed
+    .sort((a, b) => (a.price === null ? (b.price === null ? 0 : 1) : b.price === null ? -1 : a.price - b.price))
+    .map(each => each.listing);
+}
+
+/** The nearest first from the point, the listings with no place last; the same distances keep the order they came in. */
+function byDistance(listings: SearchedListing[], from: { latitude: number; longitude: number }): SearchedListing[] {
+  return byPrice(listings, listing => (listing.location ? kilometresBetween(from, listing.location) : null));
+}
+
+/** The great-circle distance between two points, in kilometres. */
+export function kilometresBetween(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+): number {
+  const rad = (degrees: number) => (degrees * Math.PI) / 180;
+  const dLat = rad(b.latitude - a.latitude);
+  const dLng = rad(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
 /**
  * Whether a listing passes the filters its terms answer: booked at once when the search asks for it, a cancellation policy no
  * stricter than the one asked, verified when asked. The filters remove listings and never reorder them.
@@ -172,6 +332,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
 function keptByTerms(listing: ListingTerms, filters: SearchFilters): boolean {
   if (filters.instant && listing.bookingMode !== 'instant') return false;
   if (filters.verified && !listing.verified) return false;
+  if (filters.writtenIn && listing.language !== filters.writtenIn) return false;
   if (filters.cancellation) {
     const kept = CANCELLATION_ORDER.indexOf(filters.cancellation);
     const policy = CANCELLATION_ORDER.indexOf(listing.cancellationPolicy as (typeof CANCELLATION_ORDER)[number]);
