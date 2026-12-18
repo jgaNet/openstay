@@ -327,4 +327,51 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(found.places).toEqual([expect.objectContaining({ found: expect.any(Number) })]);
     await close();
   });
+
+  it('plans a road trip: each stage on its own dates, with the accommodations free then, priced, and the trip’s cheapest total', async () => {
+    const next = `Roadtripville-${Date.now()}`;
+    const mill = await listing(host.token, next, 'The yellow mill', 9000);
+    const { client, close } = await mcp();
+    const planned = structured(
+      await client.callTool({
+        name: 'plan_road_trip',
+        arguments: {
+          start: day(5),
+          stages: [
+            { city, nights: 2 },
+            { city: next, nights: 3, label: 'The next town' },
+          ],
+          guests: '2',
+        },
+      }),
+    );
+    expect(planned).toMatchObject({ start: day(5), end: day(10), nights: 5, guests: '2' });
+    const [first_, second_] = planned.stages as {
+      label: string;
+      checkIn: string;
+      checkOut: string;
+      options: { id: string; total: number; currency: string }[];
+    }[];
+    // The blue house is booked from day 5 to day 8: only the green barn takes the first stage.
+    expect(first_).toMatchObject({ label: city, checkIn: day(5), checkOut: day(7) });
+    expect(first_.options.map(option => option.id)).toEqual([second]);
+    expect(second_).toMatchObject({ label: 'The next town', checkIn: day(7), checkOut: day(10) });
+    expect(second_.options.map(option => option.id)).toEqual([mill]);
+    expect(planned.cheapest).toEqual({
+      total: first_.options[0].total + second_.options[0].total,
+      currency: first_.options[0].currency,
+    });
+    const past = await client.callTool({
+      name: 'plan_road_trip',
+      arguments: {
+        start: day(-1),
+        stages: [
+          { city, nights: 2 },
+          { city: next, nights: 2 },
+        ],
+      },
+    });
+    expect(refusal(past)).toMatchObject({ error: 'InvalidTrip', status: 400 });
+    await close();
+  });
 });

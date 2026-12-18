@@ -269,6 +269,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     ).toEqual([
       'edit_listing',
       'manage_listing_photos',
+      'plan_road_trip',
       'search_flexible_dates',
       'search_places',
       'show_availability',

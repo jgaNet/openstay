@@ -2260,3 +2260,131 @@ test('the passport on a phone, dark, in English: fits the width, says what is mi
   await shot(page, 'passport-phone-dark');
   await context.close();
 });
+
+// ---- The road trip (plan_road_trip): the trip as a calendar, each stage and its options; a quote asked in the conversation. ----
+const option = (id, title, photo, total, overrides = {}) => ({
+  id,
+  title,
+  city: 'Annecy',
+  rating: { overall: 4.6, count: 12 },
+  currency: 'EUR',
+  photos: photo ? [{ id: `${id}-photo`, url: photo }] : [],
+  total,
+  ...overrides,
+});
+const roadTrip = () => ({
+  start: '2027-07-05',
+  end: '2027-07-10',
+  nights: 5,
+  guests: '2',
+  stages: [
+    {
+      label: 'Lyon',
+      found: 2,
+      checkIn: '2027-07-05',
+      checkOut: '2027-07-07',
+      nights: 2,
+      options: [option('l-1', 'Loft des Pentes', `${photoOrigin}/p1.png`, 24000, { city: 'Lyon' })],
+    },
+    {
+      label: 'Annecy <b>lac</b>',
+      found: 3,
+      widenedToKm: 60,
+      checkIn: '2027-07-07',
+      checkOut: '2027-07-10',
+      nights: 3,
+      options: [
+        option('l-2', 'Chalet du lac', `${photoOrigin}/p2.png`, 51000),
+        option('l-3', 'Studio du vieux port', null, 39000),
+      ],
+    },
+  ],
+  cheapest: { total: 63000, currency: 'EUR' },
+});
+const TRIP_INPUT = {
+  start: '2027-07-05',
+  stages: [
+    { city: 'Lyon', nights: 2 },
+    { city: 'Annecy', nights: 3 },
+  ],
+  guests: '2',
+};
+
+test('the road trip shows its nights as a calendar in each stage’s colour, each stage’s options priced, and the cheapest total', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'road-trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(roadTrip()),
+    input: TRIP_INPUT,
+  });
+  await frame.locator('section.leg').nth(1).waitFor();
+  const text = (await frame.locator('main').textContent()).replace(/\s/g, ' ');
+  assert.match(text, /5 nuits · 2 étapes/);
+  assert.match(text, /À partir de 630,00 € pour tout le séjour/);
+  // Five nights, the first a Monday: no empty cell before it; two in the first stage's colour, three in the second's.
+  assert.equal(await frame.locator('.calendar .night.s0').count(), 2);
+  assert.equal(await frame.locator('.calendar .night.s1').count(), 3);
+  assert.equal(
+    await frame
+      .locator('.calendar .night')
+      .first()
+      .locator('xpath=preceding-sibling::div[not(@class="weekday")]')
+      .count(),
+    0,
+  );
+  const second = frame.locator('section.leg').nth(1);
+  // Host and person text is text: a tag in a place's name is shown, never parsed.
+  assert.match(await second.locator('h2').textContent(), /Étape 2 · Annecy <b>lac<\/b>/);
+  assert.equal(await second.locator('h2 b').count(), 0);
+  assert.match(await second.textContent(), /recherche élargie à 60 km/);
+  assert.equal(await second.locator('article.option').count(), 2);
+  assert.match((await second.locator('article.option').nth(0).textContent()).replace(/\s/g, ' '), /510,00 €/);
+  assert.equal(await second.locator('article.option').nth(1).locator('.missing').textContent(), 'Pas encore de photo');
+  await second.getByRole('button', { name: 'Demander un devis' }).first().click();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const request = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.deepEqual(request.params.content, [
+    { type: 'text', text: 'Fais-moi un devis pour « Chalet du lac » (l-2) du 2027-07-07 au 2027-07-10.' },
+  ]);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'road-trip-desktop-light');
+  await context.close();
+});
+
+test('the road trip says when a stage has no free accommodation, and gives no total', async () => {
+  const full = roadTrip();
+  const incomplete = {
+    ...full,
+    stages: [full.stages[0], { ...full.stages[1], widenedToKm: undefined, options: [] }],
+    cheapest: null,
+  };
+  const { frame, context } = await open({
+    view: 'road-trip',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(incomplete),
+    input: TRIP_INPUT,
+  });
+  await frame.locator('section.leg').nth(1).waitFor();
+  const text = await frame.locator('main').textContent();
+  assert.match(text, /A stage has no free accommodation yet/);
+  assert.match(text, /No accommodation free on these dates/);
+  assert.doesNotMatch(text, /for the whole trip/);
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the road trip on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      { view: 'road-trip', context: { theme, locale: 'en-GB' }, result: answered(roadTrip()), input: TRIP_INPUT },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('section.leg').nth(1).waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `road-trip-phone-${theme}`);
+    await context.close();
+  });
+}

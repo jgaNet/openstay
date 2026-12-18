@@ -66,3 +66,20 @@ a city or an area, and an assistant that turns "within an hour of Lyon" into fou
 - **The instructions and the guide** tell the assistant to ask "sea, mountains, countryside or city?" when the person has no place
   in mind. It then searches the areas it knows for that wish, with the settings that say it (`get_listing_settings`), and turns a
   driving time into a radius (an hour is about 60 to 80 km).
+
+## Amendment: a road trip
+
+The maintainer then asked for a calendar to prepare a road trip: the traveller names the places to visit, and the assistant finds
+where to sleep at each, on the right dates. This first step is a reading, like the others; keeping a trip, to come back to it, would
+be a context's.
+
+- **`plan_road_trip`** takes the first arrival and two to eight stages, each a place as `search_places` takes it and the nights
+  spent there (1 to 14, 45 in all). The stages follow each other: a stage's check-out is the next one's check-in.
+- **Each stage is a search of its own**, on its dates, with the same criteria; a point or an area that finds nothing is widened on
+  its own, and the stage says how far. Up to `options` listings (three by default, five at most) are priced for the stay, in the
+  search's order; one whose rules refuse the stay is left out.
+- **The trip's cheapest total** is the sum of each stage's cheapest stay, given only when every stage has one, in one currency.
+- **A trip that cannot be** is refused by name, `InvalidTrip` (400): a start before Akoste's today, fewer than two stages or more
+  than eight, a stage's nights or the trip's out of bounds. A stage that is no place is `InvalidPlace`, as in `search_places`.
+- **The view `road-trip`** shows the trip as a calendar, each night in its stage's colour, then each stage and its options; asking
+  for a quote sends the person's request in the conversation. Each stay is quoted and booked on its own, on its own approval.

@@ -199,6 +199,15 @@ export const VIEWS: View[] = [
     file: join('mcp-apps', 'comparison.html'),
     omit: [],
   },
+  {
+    name: 'road-trip',
+    uri: 'ui://akoste/road-trip-v1.html',
+    title: 'Road trip',
+    description:
+      'A road trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
+    file: join('mcp-apps', 'road-trip.html'),
+    omit: [],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);
