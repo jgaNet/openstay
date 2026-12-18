@@ -6,7 +6,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * A search within a journey over HTTP (ADR 175): the listings a journey from a point reaches in time, each with its minutes, the
- * quickest first when sorted by distance. openrouteservice is a fake: ten minutes a hundredth of a degree north of the point, and an
+ * quickest first when sorted by distance. openrouteservice is a fake: a minute a hundredth of a degree north of the point (a home is shown up to 100 m from its own, which the rounding hides), and an
  * error on foot, which the search answers as a refusal.
  */
 const KEY = 'ors-test-key';
@@ -26,7 +26,7 @@ beforeAll(async () => {
         return void response.writeHead(403).end('{}');
       const { locations } = JSON.parse(raw) as { locations: [number, number][] };
       const [, from] = locations[0];
-      const durations = [locations.slice(1).map(([, latitude]) => Math.round(Math.abs(latitude - from) * 1000) * 60)];
+      const durations = [locations.slice(1).map(([, latitude]) => Math.round(Math.abs(latitude - from) * 100) * 60)];
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ durations }));
     });
   });
@@ -90,9 +90,9 @@ describe('a search within a journey (ADR 175)', () => {
     const token = await host('host.journey@example.com');
     const placed: Record<string, string> = {};
     for (const [title, latitude] of [
-      ['Twenty minutes', 44.02],
-      ['Five minutes', 44.005],
-      ['Ninety minutes', 44.09],
+      ['Twenty minutes', 44.2],
+      ['Five minutes', 44.05],
+      ['Forty minutes', 44.4],
     ] as const) {
       const id = ((await command('POST', '/listings', { ...flat, title }, token)).result as { id: string }).id;
       await command('PUT', `/listings/${id}/location`, { latitude, longitude: 3 }, token);
@@ -113,7 +113,7 @@ describe('a search within a journey (ADR 175)', () => {
     const plain = (await (await request('GET', '/listings?city=Journeyville')).json()) as Record<string, unknown>[];
     expect(plain.every(each => !('travelMinutes' in each))).toBe(true);
 
-    const refused = await request('GET', '/listings?travelFrom=44,3&travelMinutes=30&travelMode=walking');
+    const refused = await request('GET', '/listings?travelFrom=44,3&travelMinutes=240&travelMode=walking');
     expect(refused.status).toBe(400);
     expect(await refused.json()).toMatchObject({ error: 'TravelTimesUnavailable' });
     const partial = await request('GET', '/listings?city=Journeyville&travelMinutes=30');
