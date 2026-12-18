@@ -1447,4 +1447,53 @@ describe('the MCP channel', () => {
     expect(text).toContain('Book nothing');
     await close();
   });
+  it('keeps a trip with the group (ADR 175): created with its stages, its visits added in one call, joined by the link, planned by its id', async () => {
+    const owner = await account(`mcp-trip-${Date.now()}@example.com`, ['traveller']);
+    const friend = await account(`mcp-trip-friend-${Date.now()}@example.com`, ['traveller']);
+    const asOwner = await mcp({ auth: { subjectId: owner.id, role: 'USER' } });
+    const asFriend = await mcp({ auth: { subjectId: friend.id, role: 'USER' } });
+    const call = async (client: Client, name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      expect({ name, refusal: refusal(result) }).toEqual({ name, refusal: undefined });
+      return structured(result);
+    };
+    const created = await call(asOwner.client, 'create_trip', {
+      name: 'Au bord du fleuve',
+      stages: [
+        { place: { name: 'Porto', lat: null, lng: null }, checkIn: '2031-06-01', checkOut: '2031-06-03' },
+        { place: { name: city, lat: null, lng: null }, checkIn: '2031-06-03', checkOut: '2031-06-05' },
+      ],
+    });
+    const tripId = created.id as string;
+    expect(created).toMatchObject({ name: 'Au bord du fleuve', from: '2031-06-01', to: '2031-06-05' });
+    const visited = await call(asOwner.client, 'add_trip_visits', {
+      tripId,
+      visits: [
+        { title: 'Le pont', day: '2031-06-02', time: '10:00', duration: 90 },
+        { title: 'Le marché', day: '2031-06-04' },
+      ],
+    });
+    expect((visited.visits as { title: string }[]).map(visit => visit.title)).toEqual(['Le pont', 'Le marché']);
+
+    const invitation = String(created.invitationUrl).split('#')[1];
+    const joined = await call(asFriend.client, 'join_trip', { invitation });
+    expect((joined.members as unknown[]).length).toBe(2);
+    const link = await call(asFriend.client, 'get_trip_calendar_link', { tripId });
+    expect(link.url).toMatch(/^\/v1\/trip-calendars\/[^/]+\.ics$/);
+
+    const planned = await call(asFriend.client, 'plan_road_trip', { tripId });
+    expect(planned.trip).toEqual({ id: tripId, name: 'Au bord du fleuve' });
+    expect(
+      (planned.stages as { label: string; booking: unknown }[]).map(stage => [stage.label, stage.booking]),
+    ).toEqual([
+      ['Porto', null],
+      [city, null],
+    ]);
+    expect((planned.visits as unknown[]).length).toBe(2);
+
+    const stranger = await mcp({ auth: { subjectId: hostId, role: 'USER' } });
+    const refused = await stranger.client.callTool({ name: 'get_trip', arguments: { tripId } });
+    expect(refusal(refused)).toMatchObject({ error: 'NotATripMember' });
+    await Promise.all([asOwner.close(), asFriend.close(), stranger.close()]);
+  });
 });

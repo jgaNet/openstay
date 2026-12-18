@@ -1,0 +1,18 @@
+operation: AddVisits
+context: Trips
+mcp:
+  name: add_trip_visits
+  description: >-
+    Adds places to visit to a trip, several in one call: each a title, a day of the trip (YYYY-MM-DD) and, when known, a time
+    (HH:MM, local to the place), a duration in minutes, a place ({ name, lat, lng }), a note and a link (http or https).
+    Propose the visits first, then add them once the person agrees; what you say of a place is your own advice, never Akoste's
+    data, and invent no opening hours or prices. Any member may; all are added or none. Refused InvalidVisit,
+    VisitOutsideTrip, TooManyVisits (300 at most), NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

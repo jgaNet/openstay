@@ -793,6 +793,7 @@ export async function createApplication({
     new BookingTripBookings(new PostgresBookingQueries(database, clock), listings.listingQueries),
     new AccountsTripMembers(new PostgresPassportQueries(database)),
     clock,
+    frontEnd,
   );
   const distribution = distributionWiring(
     database,

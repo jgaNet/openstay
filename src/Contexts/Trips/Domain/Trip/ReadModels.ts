@@ -48,6 +48,8 @@ export interface TripView {
   to: string;
   ownerId: string;
   invitation: string;
+  /** The page the invitation opens: whoever opens it signed in joins. */
+  invitationUrl: string;
   createdAt: string;
   members: TripMemberView[];
   stages: TripStageView[];

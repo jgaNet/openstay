@@ -1139,7 +1139,7 @@ const ROAD_TRIP_VIEW = viewOf('road-trip');
 
 const ROAD_TRIP: ComposedTool = {
   view: ROAD_TRIP_VIEW,
-  asks: ['search_accommodations', 'calculate_total_price'],
+  asks: ['search_accommodations', 'calculate_total_price', 'get_trip'],
   tool: {
     name: 'plan_road_trip',
     title: 'plan road trip',
@@ -1151,11 +1151,16 @@ const ROAD_TRIP: ComposedTool = {
       'and the trip’s cheapest total. A point or an area that finds nothing is widened, twice at most (widen, true by ' +
       'default): say how far. Use it whenever the person names several places to visit in turn; ask the order and the nights ' +
       'of each when they are not given. Shown as a calendar where the client renders views. Then quote the stays they choose, ' +
-      'one per stage, and book each on its own approval.',
+      'one per stage, and book each on its own approval. With `tripId`, a trip the person keeps (create_trip), the stages are ' +
+      'the trip’s own and `start` and `stages` are left out: a stage that already has its booking is answered with it, only the ' +
+      'others are searched, and the trip’s visits are answered beside them; a booking made for a stage attaches itself to it.',
     inputSchema: {
       type: 'object',
-      required: ['start', 'stages'],
       properties: {
+        tripId: {
+          type: 'string',
+          description: 'A kept trip (get_my_trips): its stages are planned, start and stages left out',
+        },
         start: { type: 'string', description: 'The first arrival, YYYY-MM-DD' },
         stages: {
           type: 'array',
@@ -1197,12 +1202,44 @@ const ROAD_TRIP: ComposedTool = {
         guests: { type: 'string' },
         stages: { type: 'array', items: { type: 'object' } },
         cheapest: { type: ['object', 'null'] },
+        trip: { type: 'object' },
+        visits: { type: 'array', items: { type: 'object' } },
       },
     },
     annotations: READ_ONLY,
     _meta: meta('Planning the road trip…', 'Road trip planned', null, 'L0', ROAD_TRIP_VIEW),
   },
   async compose(args, ask, today) {
+    const wanted = Math.min(Math.max(Number(args.options ?? DEFAULT_OPTIONS) || DEFAULT_OPTIONS, 1), MAX_OPTIONS);
+    const guests = String(args.guests ?? '1');
+    const criteria = criteriaOf(
+      Object.fromEntries(
+        Object.entries(args).filter(([key]) => !['tripId', 'start', 'stages', 'options'].includes(key)),
+      ),
+    );
+    /** One stage searched on its dates: a point or an area that finds nothing is widened on its own. */
+    const plan = async (place: Place, stay: { checkIn: string; checkOut: string }, nights: number) => {
+      const [searched] = await searchEach([place], { ...criteria, ...stay }, ask, args.widen !== false);
+      const options: (Row & { total: number; currency: string })[] = [];
+      const candidates = searched.listings.filter(listing => listing.example !== true);
+      // The listings are priced in turn until enough take the stay: its stay limits and arrival days decide.
+      for (const listing of candidates.slice(0, wanted * 2)) {
+        if (options.length >= wanted) break;
+        const price = await ask('calculate_total_price', { listingId: listing.id, ...stay, guests });
+        if (!('data' in price)) continue;
+        const shown: Row = Object.fromEntries(
+          OPTION_FIELDS.filter(key => key in listing).map(key => [key, listing[key]]),
+        );
+        shown.photos = Array.isArray(listing.photos) ? listing.photos.slice(0, 1) : [];
+        options.push({ ...shown, total: Number(price.data.total), currency: String(price.data.currency) });
+      }
+      const [found] = placesAnswer([searched]);
+      return { stage: { ...found, ...stay, nights, options } as Row, refusal: searched.refusal };
+    };
+
+    const tripId = text(args.tripId);
+    if (tripId) return planKept(tripId, ask, guests, plan);
+
     const start = String(args.start ?? '');
     const stages = Array.isArray(args.stages) ? (args.stages as Stage[]) : [];
     if (!DAY.test(start) || start < today) return invalidTrip('start is a day (YYYY-MM-DD), today or later');
@@ -1219,40 +1256,14 @@ const ROAD_TRIP: ComposedTool = {
     });
     if (!Array.isArray(places)) return { refusal: { ...places, message: places.message.replace('places', 'stages') } };
 
-    const wanted = Math.min(Math.max(Number(args.options ?? DEFAULT_OPTIONS) || DEFAULT_OPTIONS, 1), MAX_OPTIONS);
-    const guests = String(args.guests ?? '1');
-    const criteria = criteriaOf(
-      Object.fromEntries(Object.entries(args).filter(([key]) => !['start', 'stages', 'options'].includes(key))),
-    );
     const days = stagesFrom(
       start,
       stages.map(stage => stage.nights),
     );
-    const planned = await Promise.all(
-      places.map(async (place, index) => {
-        const stay = days[index];
-        // Each stage is a search of its own: a point or an area that finds nothing is widened on its own.
-        const [searched] = await searchEach([place], { ...criteria, ...stay }, ask, args.widen !== false);
-        const options: (Row & { total: number; currency: string })[] = [];
-        const candidates = searched.listings.filter(listing => listing.example !== true);
-        // The listings are priced in turn until enough take the stay: its stay limits and arrival days decide.
-        for (const listing of candidates.slice(0, wanted * 2)) {
-          if (options.length >= wanted) break;
-          const price = await ask('calculate_total_price', { listingId: listing.id, ...stay, guests });
-          if (!('data' in price)) continue;
-          const shown: Row = Object.fromEntries(
-            OPTION_FIELDS.filter(key => key in listing).map(key => [key, listing[key]]),
-          );
-          shown.photos = Array.isArray(listing.photos) ? listing.photos.slice(0, 1) : [];
-          options.push({ ...shown, total: Number(price.data.total), currency: String(price.data.currency) });
-        }
-        const [found] = placesAnswer([searched]);
-        return { stage: { ...found, ...stay, nights: stages[index].nights, options }, refusal: searched.refusal };
-      }),
-    );
+    const planned = await Promise.all(places.map((place, index) => plan(place, days[index], stages[index].nights)));
     // Every stage refused for the same reason (a criterion of the wrong form): the search's refusal is the tool's.
     if (planned.every(each => each.refusal)) return { refusal: planned[0].refusal! };
-    const shown = planned.map(each => each.stage);
+    const shown = planned.map(each => each.stage as Row & { options: { total: number; currency: string }[] });
     return {
       data: {
         start,
@@ -1265,6 +1276,69 @@ const ROAD_TRIP: ComposedTool = {
     };
   },
 };
+
+interface KeptStage {
+  id: string;
+  place: { name: string; lat: number | null; lng: number | null };
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  booking: { cancelled: boolean } | null;
+}
+
+/** A kept trip's place as a search takes it: its point when it has one, else its name as a city. */
+export function placeOfStage(place: KeptStage['place']): Place {
+  return place.lat !== null && place.lng !== null
+    ? { label: place.name, latitude: place.lat, longitude: place.lng }
+    : { label: place.name, city: place.name };
+}
+
+type Plan = (
+  place: Place,
+  stay: { checkIn: string; checkOut: string },
+  nights: number,
+) => Promise<{ stage: Row; refusal?: unknown }>;
+
+/** A kept trip (ADR 175): a stage with its booking is answered with it, the others are searched, the visits come beside them. */
+async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): Promise<Answer> {
+  const read = await ask('get_trip', { tripId });
+  if (!('data' in read)) return read;
+  const trip = read.data as { id: string; name: string; from: string; to: string; stages: KeptStage[]; visits: Row[] };
+  if (!trip.stages.length) return invalidTrip('the trip has no stage yet: add its stages first (add_trip_stage)');
+  const stages = await Promise.all(
+    trip.stages.map(async stage => {
+      const kept = { stageId: stage.id, booking: stage.booking };
+      if (stage.booking && !stage.booking.cancelled)
+        return {
+          ...kept,
+          label: stage.place.name,
+          checkIn: stage.checkIn,
+          checkOut: stage.checkOut,
+          nights: stage.nights,
+          options: [],
+        };
+      const { stage: planned } = await plan(
+        placeOfStage(stage.place),
+        { checkIn: stage.checkIn, checkOut: stage.checkOut },
+        stage.nights,
+      );
+      return { ...planned, ...kept };
+    }),
+  );
+  const searched = stages.filter(stage => !stage.booking || (stage.booking as { cancelled: boolean }).cancelled);
+  return {
+    data: {
+      trip: { id: trip.id, name: trip.name },
+      start: trip.from,
+      end: trip.to,
+      nights: trip.stages.reduce((sum, stage) => sum + stage.nights, 0),
+      guests,
+      stages,
+      visits: trip.visits,
+      cheapest: cheapestOf(searched as unknown as { options: { total: number; currency: string }[] }[]),
+    },
+  };
+}
 
 export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, ROAD_TRIP];
 

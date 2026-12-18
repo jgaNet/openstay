@@ -5,6 +5,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { ITripBookings } from '@Contexts/Trips/Application/Ports/ITripBookings';
 import { ITripMembers } from '@Contexts/Trips/Application/Ports/ITripMembers';
 import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
+import { tripInvitationPage } from '@Contexts/Trips/Application/TripPages';
 import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { TripView } from '@Contexts/Trips/Domain/Trip/ReadModels';
@@ -21,6 +22,7 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
     queries: ITripQueries,
     private readonly bookings: ITripBookings,
     private readonly members: ITripMembers,
+    private readonly site: string,
   ) {
     super(queries);
   }
@@ -46,6 +48,7 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
       to: trip.to,
       ownerId: trip.ownerId,
       invitation: trip.invitation,
+      invitationUrl: tripInvitationPage(this.site, trip.invitation),
       createdAt: trip.createdAt,
       members: trip.members.map(m => ({
         accountId: m.accountId,

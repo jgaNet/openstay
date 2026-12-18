@@ -59,7 +59,13 @@ import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecr
  * Trips (ADR 175): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
  * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, and follows Booking's published facts.
  */
-export function tripsWiring(database: PostgresDatabase, bookings: ITripBookings, members: ITripMembers, clock: Clock) {
+export function tripsWiring(
+  database: PostgresDatabase,
+  bookings: ITripBookings,
+  members: ITripMembers,
+  clock: Clock,
+  site: string,
+) {
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
   const secrets = new RandomTripSecrets();
@@ -89,7 +95,7 @@ export function tripsWiring(database: PostgresDatabase, bookings: ITripBookings,
     ],
     queries: [
       new GetMyTripsQueryHandler(queries),
-      new GetTripQueryHandler(queries, bookings, members),
+      new GetTripQueryHandler(queries, bookings, members, site),
       new GetTripInvitationQueryHandler(queries),
       new GetTripCalendarLinkQueryHandler(queries),
       new ExportTripCalendarQueryHandler(queries, clock),

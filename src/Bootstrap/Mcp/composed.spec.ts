@@ -194,4 +194,71 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(await refused({ start: '2027-05-01', stages: [{ nights: 2 }, two[1]] })).toBe('InvalidPlace');
     expect(await refused({ start: '2027-05-01', stages: two })).toBe('answered');
   });
+  it('plan a kept trip (ADR 175): a stage with its booking answered with it, the others searched on their dates, the visits beside', async () => {
+    const asked: { tool: string; args: Record<string, unknown> }[] = [];
+    const ask: Ask = async (tool, args) => {
+      asked.push({ tool, args });
+      if (tool === 'get_trip')
+        return {
+          data: {
+            id: 't1',
+            name: 'Alpes',
+            from: '2027-05-01',
+            to: '2027-05-06',
+            stages: [
+              {
+                id: 's1',
+                place: { name: 'Lyon', lat: null, lng: null },
+                checkIn: '2027-05-01',
+                checkOut: '2027-05-03',
+                nights: 2,
+                booking: { id: 'b1', cancelled: false },
+              },
+              {
+                id: 's2',
+                place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
+                checkIn: '2027-05-03',
+                checkOut: '2027-05-06',
+                nights: 3,
+                booking: null,
+              },
+            ],
+            visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+          },
+        };
+      if (tool === 'search_accommodations') return { data: { listings: [{ id: 'a', title: 'A' }] } };
+      return { data: { total: 45000, currency: 'EUR' } };
+    };
+    const answer = await COMPOSED_BY_NAME.get('plan_road_trip')!.compose({ tripId: 't1' }, ask, '2027-04-01');
+    if (!('data' in answer)) throw new Error('refused');
+    const stages = answer.data.stages as Record<string, unknown>[];
+    expect(stages[0]).toEqual({
+      stageId: 's1',
+      booking: { id: 'b1', cancelled: false },
+      label: 'Lyon',
+      checkIn: '2027-05-01',
+      checkOut: '2027-05-03',
+      nights: 2,
+      options: [],
+    });
+    expect(stages[1]).toMatchObject({ stageId: 's2', booking: null, checkIn: '2027-05-03', nights: 3 });
+    expect(answer.data).toMatchObject({
+      trip: { id: 't1', name: 'Alpes' },
+      start: '2027-05-01',
+      end: '2027-05-06',
+      nights: 5,
+      visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+      cheapest: { total: 45000, currency: 'EUR' },
+    });
+    expect(asked.filter(each => each.tool === 'search_accommodations').map(each => each.args)).toEqual([
+      {
+        south: '45.630204',
+        west: '5.742313',
+        north: '46.169796',
+        east: '6.517687',
+        checkIn: '2027-05-03',
+        checkOut: '2027-05-06',
+      },
+    ]);
+  });
 });

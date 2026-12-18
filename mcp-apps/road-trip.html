@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  A road trip, an MCP Apps view (ADR 135, ADR 171): the stages plan_road_trip answers, one after the other, as a calendar of the
+  A road trip, an MCP Apps view (ADR 135, ADR 171, ADR 175): the stages plan_road_trip answers, one after the other, as a calendar of the
   trip's nights, each night the colour of its stage, then each stage with its dates, how far its search was widened and the
   accommodations free on its dates, each with the full price of the stay there. Presentation only: it ranks nothing and decides
   nothing; the advice is the assistant's, in the conversation. Quoting a stay is the person's request sent in the conversation
@@ -33,6 +33,11 @@
       .option .total { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
       .option button { margin-top: auto; }
       .summary { font-size: 1.05rem; }
+      .booked { font-weight: 600; }
+      .leg h3 { font-size: 0.95rem; margin: 12px 0 0; }
+      .visits { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+      .visits li { border-left: 3px solid var(--os-border); padding-left: 8px; overflow-wrap: anywhere; }
+      .visits .when { font-variant-numeric: tabular-nums; color: var(--os-muted); margin-right: 6px; }
     </style>
   </head>
   <body>
@@ -76,6 +81,12 @@
             ask: (title, id, from, to) => `Fais-moi un devis pour « ${title} » (${id}) du ${from} au ${to}.`,
             asked: 'Demande envoyée.',
             notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
+            booked: title => `Réservé${title ? ` : ${title}` : ''}`,
+            bookingCancelled: 'La réservation de cette étape a été annulée : choisissez un autre hébergement.',
+            visits: 'À visiter',
+            otherVisits: 'Autres visites du voyage',
+            visitsOn: n => `${n} visite${n > 1 ? 's' : ''}`,
+            minutes: m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`),
           },
           en: {
             locale: 'en-GB',
@@ -108,6 +119,12 @@
             ask: (title, id, from, to) => `Quote “${title}” (${id}) from ${from} to ${to}.`,
             asked: 'Request sent.',
             notAsked: 'The request could not be sent in the conversation.',
+            booked: title => `Booked${title ? `: ${title}` : ''}`,
+            bookingCancelled: 'This stage’s booking was cancelled: choose another place to stay.',
+            visits: 'To visit',
+            otherVisits: 'The trip’s other visits',
+            visitsOn: n => `${n} visit${n > 1 ? 's' : ''}`,
+            minutes: m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`),
           },
         };
 
@@ -124,6 +141,27 @@
           const stages = Array.isArray(trip.stages) ? trip.stages : [];
           const long = day => asDate(day).toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
           const colour = index => `s${index % STAGE_COLOURS}`;
+          // A kept trip's visits (ADR 175): each under the stage whose days hold it, the rest after the stages.
+          const visits = (Array.isArray(trip.visits) ? trip.visits : [])
+            .filter(visit => visit && typeof visit.day === 'string')
+            .sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')));
+          const within = stage => visit => visit.day >= stage.checkIn && visit.day < stage.checkOut;
+          const onDay = day => visits.filter(visit => visit.day === day).length;
+          const booked = stage => stage.booking && !stage.booking.cancelled;
+          const visitList = list =>
+            el(
+              'ul',
+              { class: 'visits' },
+              list.map(visit =>
+                el(
+                  'li',
+                  { 'data-visit': visit.id },
+                  el('span', { class: 'when', text: [long(visit.day), visit.time, visit.duration ? t.minutes(Number(visit.duration)) : null].filter(Boolean).join(' · ') }),
+                  el('span', { text: [visit.title, visit.place && visit.place.name].filter(Boolean).join(' · ') }),
+                  visit.note ? el('div', { class: 'muted', text: visit.note }) : null,
+                ),
+              ),
+            );
 
           // The calendar: every night of the trip, Monday first, each the colour of its stage.
           const nights = [];
@@ -142,6 +180,7 @@
                 { class: `night ${colour(night.index)}`, title: `${long(night.day)} · ${night.label}` },
                 String(asDate(night.day).getUTCDate()),
                 el('small', { text: night.label }),
+                onDay(night.day) ? el('small', { text: t.visitsOn(onDay(night.day)) }) : null,
               ),
             ),
           );
@@ -162,7 +201,10 @@
               el('h2', {}, el('span', { class: `dot ${colour(index)}`, 'aria-hidden': 'true' }), el('span', { text: t.stage(index + 1, stage.label) })),
               el('p', { class: 'muted', text: t.dates(long(stage.checkIn), long(stage.checkOut), Number(stage.nights)) }),
               stage.widenedToKm ? el('p', { class: 'notice', text: t.widenedKm(stage.widenedToKm) }) : stage.widenedTo ? el('p', { class: 'notice', text: t.widenedArea }) : null,
-              Array.isArray(stage.options) && stage.options.length
+              stage.booking && stage.booking.cancelled ? el('p', { class: 'notice warn', text: t.bookingCancelled }) : null,
+              booked(stage)
+                ? el('p', { class: 'booked', text: t.booked(stage.booking.listingTitle) })
+                : Array.isArray(stage.options) && stage.options.length
                 ? el(
                     'div',
                     { class: 'options' },
@@ -183,17 +225,21 @@
                     ),
                   )
                 : el('p', { class: 'notice warn', text: t.none }),
+              visits.some(within(stage)) ? el('h3', { text: t.visits }) : null,
+              visits.some(within(stage)) ? visitList(visits.filter(within(stage))) : null,
             );
+          const elsewhere = visits.filter(visit => !stages.some(stage => within(stage)(visit)));
 
-          const complete = stages.every(stage => Array.isArray(stage.options) && stage.options.length);
+          const complete = stages.every(stage => booked(stage) || (Array.isArray(stage.options) && stage.options.length));
           fill(
             document.getElementById('app'),
-            el('h1', { text: t.title }),
+            el('h1', { text: trip.trip && trip.trip.name ? trip.trip.name : t.title }),
             trip.start ? el('p', { class: 'summary', text: t.trip(long(trip.start), long(trip.end), Number(trip.nights), stages.length) }) : null,
             trip.cheapest ? el('p', { class: 'total', text: t.cheapest(money(Number(trip.cheapest.total), trip.cheapest.currency)) }) : null,
             complete ? null : el('p', { class: 'notice warn', role: 'status', text: t.incomplete }),
             calendar,
             stages.map(section),
+            elsewhere.length ? el('section', { class: 'leg' }, el('h2', { text: t.otherVisits }), visitList(elsewhere)) : null,
             toolbar(),
           );
           if (refreshed) status(t.refreshed);

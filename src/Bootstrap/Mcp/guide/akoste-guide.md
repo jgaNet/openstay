@@ -58,6 +58,7 @@ When the person wants to see something, call the view tool; a client without vie
 12. **Invoice** (paid stays, not free ones): ask whom to bill first, then `request_invoice`; `get_invoice`; `correct_invoice`.
 13. **Change dates**: `preview_date_change` → `request_approval` (`ChangeBookingDates`) → `change_booking_dates`; only before payment starts.
 14. **Cancel**: `get_booking` (`cancellationNow` = refund today), show it, `request_approval` (`CancelBooking`, `expiresAt` soon) → `cancel_booking`. `get_booking_history`, `get_booking_conditions`.
+15. **Keep the trip with the group** (a voyage): `create_trip` (a name, its stages: a place, its point when you know it, and its days) keeps a road trip the person wants to keep, and its `invitationUrl` is shared with the group; every member edits it. A member joins with `join_trip` (the part of the link after `#`). Places to visit, without booking: `add_trip_visits` (all in one call: a title, a day within the trip, an optional time `HH:MM` and duration in minutes, a place, a note, an http(s) link), `change_trip_visit`, `remove_trip_visit`; stages: `add_trip_stage`, `change_trip_stage`, `remove_trip_stage`. A booking made for a stage's place and days attaches itself to it; otherwise `attach_booking_to_stage` (the member's own booking, on the stage's dates), `detach_booking_from_stage`; a cancelled booking leaves its stage marked, never removed, and changed dates move the stage. `plan_road_trip` with `tripId` searches only the stages without a booking and shows the visits. Each member's calendar (stages and visits, for any calendar app): `get_trip_calendar_link`, `renew_trip_calendar_link`. `get_my_trips`, `get_trip`, `change_trip`, `leave_trip`; the owner: `remove_trip_member`, `renew_trip_invitation`, `delete_trip`. Limits: 60 days, 20 stages, 300 visits, 20 members.
 
 ## Host journey
 
@@ -126,6 +127,7 @@ When the person wants to see something, call the view tool; a client without vie
 | A place and a distance ("within an hour of Lyon") | `search_places` with the city's point and a radius (an hour's drive is about 60 to 80 km) |
 | Several places named | `search_places` with each; present the results by place |
 | A road trip, places to visit in turn | Ask the order, the first arrival and the nights at each stage when not given, then `plan_road_trip`; propose the option you would choose at each stage, with your reasons, then quote and book each stay on its own approval |
+| Places to see during a trip, or a trip to share with others | Offer to keep it as a voyage: `create_trip`, then `add_trip_visits` with the places you agree on, and give the invitation link and the calendar link; `plan_road_trip` with `tripId` for the stages still without a booking |
 | A search widened (`widenedToKm`, `widenedTo`) | Say how far it was widened before showing the results |
 | Flexible place and dates together | `search_flexible_dates` with `places` |
 | Two or three candidates | `show_comparison` with the dates, then recommend one with reasons |

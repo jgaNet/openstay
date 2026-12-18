@@ -143,10 +143,23 @@ export const ListTripsResSchema = {
 export const GetTripResSchema = {
   200: {
     type: 'object',
-    required: ['id', 'name', 'from', 'to', 'ownerId', 'invitation', 'createdAt', 'members', 'stages', 'visits'],
+    required: [
+      'id',
+      'name',
+      'from',
+      'to',
+      'ownerId',
+      'invitation',
+      'invitationUrl',
+      'createdAt',
+      'members',
+      'stages',
+      'visits',
+    ],
     properties: {
       ...SummaryProperties,
       invitation: { type: 'string' },
+      invitationUrl: { type: 'string' },
       createdAt: { type: 'string' },
       members: {
         type: 'array',
