@@ -1,5 +1,5 @@
 /**
- * The shapes of the trips' routes (ADR 175). A body is refused by the transport for its shape only (API-BODY-SHAPE): which values are
+ * The shapes of the trips' routes (ADR 177). A body is refused by the transport for its shape only (API-BODY-SHAPE): which values are
  * allowed — a name's length, a day, a time, a link — is the trip's to decide, and its refusal is named.
  */
 const Refused = { type: 'object', properties: { message: { type: 'string' }, error: { type: 'string' } } } as const;

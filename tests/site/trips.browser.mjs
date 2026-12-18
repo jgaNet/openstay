@@ -1,4 +1,4 @@
-// My trips (ADR 175), in a real browser (Chromium, through Playwright): the list and a new trip; one trip day by day with its
+// My trips (ADR 177), in a real browser (Chromium, through Playwright): the list and a new trip; one trip day by day with its
 // stages, the booking each has and the places to visit, a visit added and removed; the group and the invitation link; the
 // member's calendar link; and the join page, before and after signing in. Both languages, a phone and a desktop, the light and
 // the dark scheme, and axe's WCAG 2.2 AA rules. The site is served from site/ by a static server in this process and the API is

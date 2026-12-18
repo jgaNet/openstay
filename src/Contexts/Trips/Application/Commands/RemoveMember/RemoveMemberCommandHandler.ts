@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { RemoveMemberCommandEvent } from './RemoveMemberCommandEvent';
 
-/** The owner removes a member from a trip. (ADR 175). A trip the caller is not a member of is refused NotATripMember. */
+/** The owner removes a member from a trip. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
 export class RemoveMemberCommandHandler extends CommandHandler<RemoveMemberCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

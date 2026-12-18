@@ -6,7 +6,7 @@ import { BookingCancelledIntegrationEvent } from '@SharedKernel/Application/Inte
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 
 /**
- * The reaction to Booking's word that a booking was cancelled (ADR 175): each stage it is attached to stays, marked so, with its
+ * The reaction to Booking's word that a booking was cancelled (ADR 177): each stage it is attached to stays, marked so, with its
  * visits (StageBookingCancelled). Said twice, recorded once.
  */
 export class BookingCancelledIntegrationEventHandler extends EventHandler<BookingCancelledIntegrationEvent> {

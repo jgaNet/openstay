@@ -1,4 +1,4 @@
-// Joining a trip by its invitation link (ADR 175): the link's secret is the hash (#<invitation>), never sent to a server in
+// Joining a trip by its invitation link (ADR 177): the link's secret is the hash (#<invitation>), never sent to a server in
 // the address; what the trip is (GET /trip-invitations/{invitation}, no sign-in) is shown first, then a signed-in account
 // joins it (POST /trip-invitations/{invitation}/join, answered at once with the trip's id) and the trip opens. Someone not
 // signed in is sent to sign in and brought back here.

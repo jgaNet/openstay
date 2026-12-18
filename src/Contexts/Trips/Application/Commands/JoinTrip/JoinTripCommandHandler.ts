@@ -10,7 +10,7 @@ import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripReposito
 import { JoinTripCommandEvent } from './JoinTripCommandEvent';
 
 /**
- * A signed-in account joins the trip an invitation is to (ADR 175), with a calendar link of their own. An invitation renewed, or a
+ * A signed-in account joins the trip an invitation is to (ADR 177), with a calendar link of their own. An invitation renewed, or a
  * trip deleted, is not found. The result is `{ id }`, the trip's.
  */
 export class JoinTripCommandHandler extends CommandHandler<JoinTripCommandEvent> {

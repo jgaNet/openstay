@@ -8,7 +8,7 @@ import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
 
 export type GetTripCalendarLinkQuery = { id: string };
 
-/** The caller's own calendar link of a trip, as its secret (ADR 175); to anyone not a member it is refused NotATripMember. */
+/** The caller's own calendar link of a trip, as its secret (ADR 177); to anyone not a member it is refused NotATripMember. */
 export class GetTripCalendarLinkQueryHandler extends QueryHandler<
   ITripQueries,
   GetTripCalendarLinkQuery,

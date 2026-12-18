@@ -24,9 +24,12 @@ describe('Search', () => {
         cancellation: null,
         verified: false,
         minRating: null,
+        deals: false,
+        writtenIn: null,
       },
       sort: 'default',
       examples: 'none',
+      travel: null,
     });
   });
 
@@ -51,6 +54,8 @@ describe('Search', () => {
       cancellation: null,
       verified: false,
       minRating: null,
+      deals: false,
+      writtenIn: null,
     });
   });
 
@@ -82,6 +87,8 @@ describe('Search', () => {
       cancellation: null,
       verified: false,
       minRating: null,
+      deals: false,
+      writtenIn: null,
     });
   });
 
@@ -147,8 +154,8 @@ describe('Search', () => {
     }
   });
 
-  it('refuses an order other than default or rating as UnknownSort', () => {
-    for (const sort of ['price', 'Rating', '']) {
+  it('refuses an order other than default, rating, price or distance as UnknownSort', () => {
+    for (const sort of ['cheapest', 'Rating', '']) {
       const search = Search.create({ city: 'Lisbon', sort });
       expect(search.isFailure()).toBe(true);
       if (search.isFailure()) expect(search.error.type).toBe('UnknownSort');
@@ -193,5 +200,24 @@ describe('Search', () => {
     expect(Search.create({ region: 'ES-CT' }).error?.type).toBe('UnknownRegion');
     expect(Search.create({ region: 3 }).error?.type).toBe('UnknownRegion');
     expect(Search.create({}).error?.type).toBe('SearchNeedsCityOrArea');
+  });
+});
+
+describe('Search, within a journey (ADR 175)', () => {
+  it('searches, without an area, the box the journey cannot leave: as far as its mode goes in its minutes', () => {
+    const search = Search.create({ travelFrom: '45.76,4.84', travelMinutes: '30', travelMode: 'cycling' });
+    const { area, travel } = search.data!.value;
+    expect(travel).toEqual({ from: { latitude: 45.76, longitude: 4.84 }, minutes: 30, mode: 'cycling' });
+    // 25 km/h for half an hour: 12.5 km each way, about 0.11 degrees of latitude.
+    expect(area!.north - area!.south).toBeCloseTo((2 * 12.5) / 111.195, 5);
+    expect(area!.east - area!.west).toBeGreaterThan(area!.north - area!.south);
+  });
+
+  it('keeps the area given, and refuses a journey given in part', () => {
+    const area = { south: '45', west: '4', north: '46', east: '5' };
+    const search = Search.create({ ...area, travelFrom: '45.5,4.5', travelMinutes: '20' });
+    expect(search.data!.value.area).toEqual({ south: 45, west: 4, north: 46, east: 5 });
+    expect(search.data!.value.travel?.mode).toBe('driving');
+    expect(Search.create({ city: 'Lyon', travelMinutes: '20' }).error?.type).toBe('TravelPartial');
   });
 });

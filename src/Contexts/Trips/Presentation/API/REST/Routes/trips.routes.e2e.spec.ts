@@ -2,7 +2,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Trips over HTTP (ADR 175, storm trips): a road trip kept in one go, shared by its invitation, visits added by any member, a booking
+ * Trips over HTTP (ADR 177, storm trips): a road trip kept in one go, shared by its invitation, visits added by any member, a booking
  * made for a stage's dates attached by itself, a stage that follows its booking's change of dates and cancellation without erasing
  * anything, and each member's calendar link, which stops answering once they leave.
  */

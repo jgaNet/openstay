@@ -4,7 +4,7 @@ import { ITripBookings, TripBooking } from '@Contexts/Trips/Application/Ports/IT
 
 /**
  * Answers Trips' `ITripBookings` from Booking's read model (whose booking, its dates and status) and Listings' (its title): Trips owns
- * the question; this adapter is the one place it reads them (ADR 175).
+ * the question; this adapter is the one place it reads them (ADR 177).
  */
 export class BookingTripBookings implements ITripBookings {
   constructor(

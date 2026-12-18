@@ -1,5 +1,5 @@
 /**
- * The Trips table (ADR 175). A trip is one row: its members, stages and visits kept as JSON arrays, saved together at one version. The
+ * The Trips table (ADR 177). A trip is one row: its members, stages and visits kept as JSON arrays, saved together at one version. The
  * JSON is read as jsonb to find a trip by a member, a booking or a calendar secret; the invitation is a column of its own, unique.
  */
 export const TRIPS_SCHEMA = `

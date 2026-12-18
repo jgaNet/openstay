@@ -1,4 +1,4 @@
-/** A booking as Trips asks for it (ADR 175): whose it is, its dates and status, and its listing's title. */
+/** A booking as Trips asks for it (ADR 177): whose it is, its dates and status, and its listing's title. */
 export interface TripBooking {
   bookingId: string;
   travellerId: string;

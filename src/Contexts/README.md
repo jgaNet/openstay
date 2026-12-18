@@ -28,4 +28,4 @@ are under [`docs/adr`](../../docs/adr/README.md).
 `Tracker` is the context copied from the reference (ADR 27 of the reference): what any asynchronous application needs and
 none competes on. The others are Akoste's business. `yarn architecture checklist context` says what a new context is
 made of, and `yarn architecture checklist aggregate` what goes in its Domain.
-| [`Trips`](Trips) | A traveller's trip, kept and shared with their group: its stages (where they sleep, with or without an Akoste booking) and its visits (what they see, on which day), added on the site or by the assistant, followed in each member's own calendar (ADR 175). |
+| [`Trips`](Trips) | A traveller's trip, kept and shared with their group: its stages (where they sleep, with or without an Akoste booking) and its visits (what they see, on which day), added on the site or by the assistant, followed in each member's own calendar (ADR 177). |

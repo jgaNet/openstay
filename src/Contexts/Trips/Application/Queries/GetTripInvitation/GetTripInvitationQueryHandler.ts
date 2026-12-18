@@ -7,7 +7,7 @@ import { TripInvitationView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 export type GetTripInvitationQuery = { invitation: string };
 
 /**
- * The trip an invitation is to, as one sees it before joining (ADR 175): its name, its days and how many are in it, nothing of its
+ * The trip an invitation is to, as one sees it before joining (ADR 177): its name, its days and how many are in it, nothing of its
  * members nor its plans. Anyone with the link reads it; an invitation renewed or a trip deleted is not found.
  */
 export class GetTripInvitationQueryHandler extends QueryHandler<

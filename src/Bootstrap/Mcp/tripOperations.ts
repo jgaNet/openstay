@@ -88,7 +88,7 @@ const TRIP_ID = { type: 'object', required: ['tripId'], properties: { tripId: { 
 const tripId = (input: Input) => String(input.tripId);
 
 /**
- * Trips over MCP (ADR 175): a trip kept and shared with the group, its stages, the places to visit, the bookings attached to its
+ * Trips over MCP (ADR 177): a trip kept and shared with the group, its stages, the places to visit, the bookings attached to its
  * stages and each member's calendar link. A command answers the trip as it now is, so that the assistant shows it next.
  */
 export const tripOperations: Operation[] = [

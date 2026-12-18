@@ -21,9 +21,15 @@
   const mapBox = document.getElementById('results-map');
   const AREA = ['south', 'west', 'north', 'east'];
   const KINDS = ['all', 'homes', 'hotels'];
-  const SORTS = ['default', 'rating', 'price'];
+  const SORTS = ['default', 'rating', 'price', 'distance'];
   const LIST = ['amenities', 'settings'];
   const RADII = ['20', '50', '100'];
+  // A journey from the town instead of a radius around it (ADR 175): a mode and its minutes, timed by the API's travel-time service.
+  const JOURNEYS = ['driving-30', 'driving-60', 'transit-60', 'transit-120', 'cycling-30', 'walking-15'];
+  const journeyOf = travel => {
+    const [mode, minutes] = travel.split('-');
+    return { mode, minutes: Number(minutes) };
+  };
   const MAX_RADIUS = 300;
   const MAX_TOWNS = 5;
   const MAX_PERIOD = 62;
@@ -85,12 +91,15 @@
       flexibleCancellation: p.get('cancellation') === 'flexible',
       verified: p.get('verified') === 'true',
       minRating: RATINGS.includes(p.get('minRating')) ? p.get('minRating') : '',
+      deals: p.get('deals') === 'true',
+      writtenIn: LANGUAGES.includes(p.get('writtenIn')) ? p.get('writtenIn') : '',
       venues: p.get('venues') === 'true',
       amenities: list('amenities'),
       settings: list('settings'),
       kind: KINDS.includes(p.get('kind')) ? p.get('kind') : 'all',
       sort: SORTS.includes(p.get('sort')) ? p.get('sort') : 'default',
       radius: RADII.includes(p.get('radius')) ? p.get('radius') : '',
+      travel: JOURNEYS.includes(p.get('travel')) ? p.get('travel') : '',
       flexible: Boolean(p.get('from') || p.get('to') || p.get('nights')),
       from: p.get('from') || '',
       to: p.get('to') || '',
@@ -100,13 +109,17 @@
 
   // The quick filters (instant booking, flexible cancellation, verified, a lowest rating) are the API's own parameters, and the
   // same in the page's address; a hotel's rooms answer none of them, so a search that asks one shows the homes alone.
+  // A deal (a discount on the stay) and the language a listing is written in are the same kind: the homes' alone, in the address.
   const RATINGS = ['4', '4.5'];
-  const quickOnes = q => [q.instant, q.flexibleCancellation, q.verified, q.minRating];
+  const LANGUAGES = ['fr', 'en', 'es', 'de', 'it', 'pt', 'nl'];
+  const quickOnes = q => [q.instant, q.flexibleCancellation, q.verified, q.minRating, q.deals, q.writtenIn];
   function quick(q, p) {
     if (q.instant) p.set('instant', 'true');
     if (q.flexibleCancellation) p.set('cancellation', 'flexible');
     if (q.verified) p.set('verified', 'true');
     if (q.minRating) p.set('minRating', q.minRating);
+    if (q.deals) p.set('deals', 'true');
+    if (q.writtenIn) p.set('writtenIn', q.writtenIn);
   }
 
   /** The address of a search: only what differs from the defaults, the API's own parameter kept (where it is heard). */
@@ -117,6 +130,7 @@
     else if (q.city) p.set('city', q.city);
     if (q.region) p.set('region', q.region);
     if (!q.area && q.city && q.radius) p.set('radius', q.radius);
+    if (!q.area && q.city && q.travel) p.set('travel', q.travel);
     if (q.flexible) {
       if (q.from) p.set('from', q.from);
       if (q.to) p.set('to', q.to);
@@ -149,11 +163,13 @@
     F.flexibleCancellation.checked = q.flexibleCancellation;
     F.verified.checked = q.verified;
     F.minRating.value = q.minRating;
+    F.deals.checked = q.deals;
+    F.writtenIn.value = q.writtenIn;
     for (const k of LIST)
       for (const box of form.querySelectorAll(`input[name="${k}"]`)) box.checked = q[k].includes(box.value);
     F.kind.value = q.kind;
     F.sort.value = q.sort;
-    F.radius.value = q.radius;
+    F.radius.value = q.travel || q.radius;
     F.flexible.checked = q.flexible;
     F.from.value = q.from;
     F.to.value = q.to;
@@ -185,13 +201,16 @@
       flexibleCancellation: F.flexibleCancellation.checked,
       verified: F.verified.checked,
       minRating: F.minRating.value,
+      deals: F.deals.checked,
+      writtenIn: F.writtenIn.value,
       // The event venues are asked from the address (the home page's « Trouver un lieu »), and kept while the search changes.
       venues: asked().venues,
       amenities: checked('amenities'),
       settings: checked('settings'),
       kind: F.kind.value,
       sort: F.sort.value,
-      radius: area || region ? '' : F.radius.value,
+      radius: area || region || JOURNEYS.includes(F.radius.value) ? '' : F.radius.value,
+      travel: area || region || !JOURNEYS.includes(F.radius.value) ? '' : F.radius.value,
       flexible: F.flexible.checked,
       from: F.flexible.checked ? F.from.value : '',
       to: F.flexible.checked ? F.to.value : '',
@@ -404,7 +423,15 @@
   F.city.addEventListener('blur', () => setTimeout(closeSuggestions, 100));
 
   async function homes(q) {
-    const p = new URLSearchParams({ ...(q.around || place(q)), guests: String(q.guests) });
+    // A journey starts from the town's point: the API looks as far as it could go, and keeps what it reaches in time.
+    const from = q.journeyFrom
+      ? (({ mode, minutes }) => ({
+          travelFrom: `${q.journeyFrom.latitude},${q.journeyFrom.longitude}`,
+          travelMinutes: String(minutes),
+          travelMode: mode,
+        }))(journeyOf(q.travel))
+      : null;
+    const p = new URLSearchParams({ ...(from || q.around || place(q)), guests: String(q.guests) });
     if (q.checkIn || q.checkOut) {
       p.set('checkIn', q.checkIn);
       p.set('checkOut', q.checkOut);
@@ -419,6 +446,9 @@
     if (q.venues) p.set('venues', 'true');
     for (const k of LIST) if (q[k].length) p.set(k, q[k].join(','));
     if (q.sort === 'rating') p.set('sort', 'rating');
+    // The nearest first is measured from the centre of an area: the map's, or the circle around a town; a city alone keeps its order.
+    const areaSearched = from || q.around || (q.area && !codeOf(q));
+    if (q.sort === 'distance' && areaSearched) p.set('sort', 'distance');
     return get(`/listings?${p}`);
   }
 
@@ -504,7 +534,19 @@
     const body = [
       el('div', { class: 'cover' }, cover(l.photos && l.photos[0] && l.photos[0].url, scene), ...badges),
       el('div', { class: 'row' }, el('h3', {}, l.title), rating),
-      el('div', { class: 'sub' }, [shownCity(l.city), plural(l.capacity, T.guests)].filter(Boolean).join(' · ')),
+      el(
+        'div',
+        { class: 'sub' },
+        [
+          shownCity(l.city),
+          plural(l.capacity, T.guests),
+          typeof l.travelMinutes === 'number' && q.travel
+            ? fill(T.journeyAway, { minutes: l.travelMinutes, mode: T.modes[journeyOf(q.travel).mode] })
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      ),
       price,
     ];
     // A card with free dates holds a link for each: the card is no link itself, its title is.
@@ -597,9 +639,10 @@
     const towns = q.area ? [null] : citiesOf(q.city);
     // Around a town: its point, then the area around it, doubled twice at most while nothing is found anywhere.
     let km = q.area || !q.radius ? 0 : Number(q.radius);
+    const journey = !q.area && !q.flexible && q.travel ? journeyOf(q.travel) : null;
     let missing = [];
     let points = towns.map(() => null);
-    if (km) {
+    if (km || journey) {
       points = await Promise.all(towns.map(town => pointOf(apiCity(town))));
       if (mine !== run) return;
       missing = towns.filter((_, i) => !points[i]);
@@ -609,7 +652,9 @@
         return void say(fill(T.placeNotFound, { city: missing.join(', ') }), 'error');
       }
     }
-    const searched = towns.map((town, i) => ({ town, point: points[i] })).filter(each => !km || each.point);
+    const searched = towns
+      .map((town, i) => ({ town, point: points[i] }))
+      .filter(each => !(km || journey) || each.point);
     const both = async a =>
       Promise.all([
         a.kind === 'hotels' ? { status: 200, data: [] } : homes(a),
@@ -618,6 +663,7 @@
         a.venues ||
         a.free ||
         a.pets ||
+        a.journeyFrom ||
         a.amenities.length ||
         a.settings.length ||
         quickOnes(a).some(Boolean)
@@ -625,7 +671,13 @@
           : rooms(a),
       ]);
     const askedOf = each =>
-      each.point ? { ...q, around: areaAround(each.point, km) } : each.town ? { ...q, city: each.town } : q;
+      each.point && journey
+        ? { ...q, journeyFrom: each.point }
+        : each.point
+          ? { ...q, around: areaAround(each.point, km) }
+          : each.town
+            ? { ...q, city: each.town }
+            : q;
     const all = () => Promise.all(searched.map(each => both(askedOf(each))));
     let answers = await all();
     if (mine !== run) return;
@@ -716,9 +768,11 @@
       ? U.regionIn(q.region, T.lang)
       : q.area
         ? T.inArea
-        : km
-          ? fill(T.around, { km, city: named })
-          : fill(T.inCity, { city: named });
+        : journey
+          ? fill(T.journey, { minutes: journey.minutes, mode: T.modes[journey.mode], city: named })
+          : km
+            ? fill(T.around, { km, city: named })
+            : fill(T.inCity, { city: named });
     const widened = km && km > Number(q.radius) ? fill(T.widened, { from: q.radius, km }) : '';
     const unknown = missing.length ? fill(T.placeNotFound, { city: missing.join(', ') }) : '';
     const period = q.flexible

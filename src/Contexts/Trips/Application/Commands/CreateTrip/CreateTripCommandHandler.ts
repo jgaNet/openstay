@@ -9,7 +9,7 @@ import { Trip } from '@Contexts/Trips/Domain/Trip/Trip';
 
 import { CreateTripCommandEvent } from './CreateTripCommandEvent';
 
-/** A signed-in account plans a trip, of which they are the owner and first member (ADR 175). The result is `{ id }`. */
+/** A signed-in account plans a trip, of which they are the owner and first member (ADR 177). The result is `{ id }`. */
 export class CreateTripCommandHandler extends CommandHandler<CreateTripCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

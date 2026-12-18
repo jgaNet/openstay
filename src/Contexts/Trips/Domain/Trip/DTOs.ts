@@ -1,4 +1,4 @@
-/** A place, by the name people say it by, with its coordinates when someone knows them (ADR 175). */
+/** A place, by the name people say it by, with its coordinates when someone knows them (ADR 177). */
 export interface TripPlace {
   name: string;
   lat: number | null;

@@ -1,4 +1,4 @@
-// My trips (ADR 175): the trips the account keeps with its group (GET /trips/mine), a new one (POST /trips), and one trip
+// My trips (ADR 177): the trips the account keeps with its group (GET /trips/mine), a new one (POST /trips), and one trip
 // chosen by the hash (#<id>, GET /trips/{id}), day by day: its stages, with the booking each one has, and the places to visit,
 // added, changed or removed by any member; the group, the invitation link to share and the member's own calendar link. The
 // page decides nothing: every limit and refusal is the API's, shown in the page's words.

@@ -2,7 +2,7 @@ import { Trip } from './Trip';
 import { renderTripCalendar } from './TripCalendar';
 
 /**
- * A traveller's trip (ADR 175, storm trips): planned with or without stages, shared by its invitation, every member an editor and its
+ * A traveller's trip (ADR 177, storm trips): planned with or without stages, shared by its invitation, every member an editor and its
  * owner alone removing, renewing and deleting; a stage follows its booking without erasing anything; a visit falls on a day of the trip.
  */
 const AT = new Date('2027-07-01T10:00:00Z');

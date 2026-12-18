@@ -38,7 +38,7 @@ function localTime(day: string, time: string, plusMinutes = 0): string {
 }
 
 /**
- * A trip as an iCalendar file (RFC 5545, ADR 175): each stage an event over its nights, each visit an event at its time (for its
+ * A trip as an iCalendar file (RFC 5545, ADR 177): each stage an event over its nights, each visit an event at its time (for its
  * duration, an hour if none is given) or over its day. UIDs are the stages' and visits' own ids, so that a calendar following the
  * link sees them move rather than doubled.
  */

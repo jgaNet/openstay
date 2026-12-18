@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { AddVisitsCommandEvent } from './AddVisitsCommandEvent';
 
-/** A member, or the assistant on a member's word, adds visits to a trip in one go. (ADR 175). A trip the caller is not a member of is refused NotATripMember. */
+/** A member, or the assistant on a member's word, adds visits to a trip in one go. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
 export class AddVisitsCommandHandler extends CommandHandler<AddVisitsCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

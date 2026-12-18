@@ -7,7 +7,7 @@ import { TripSummaryView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 
 export type GetMyTripsQuery = Record<string, never>;
 
-/** The trips the caller is a member of, the soonest first (ADR 175). */
+/** The trips the caller is a member of, the soonest first (ADR 177). */
 export class GetMyTripsQueryHandler extends QueryHandler<ITripQueries, GetMyTripsQuery, IResult<TripSummaryView[]>> {
   async execute(_query: GetMyTripsQuery, context: ExecutionContext): Promise<IResult<TripSummaryView[]>> {
     const caller = requireSignedIn(context, 'Trips');

@@ -6,7 +6,7 @@ import { BookingDatesChangedIntegrationEvent } from '@SharedKernel/Application/I
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 
 /**
- * The reaction to Booking's word that a booking moved to other dates (ADR 175): each stage it is attached to follows
+ * The reaction to Booking's word that a booking moved to other dates (ADR 177): each stage it is attached to follows
  * (StageDatesFollowed), and its trip's days widen to hold it. Said twice, recorded once.
  */
 export class BookingDatesChangedIntegrationEventHandler extends EventHandler<BookingDatesChangedIntegrationEvent> {

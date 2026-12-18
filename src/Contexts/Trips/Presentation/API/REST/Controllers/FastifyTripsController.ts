@@ -32,7 +32,7 @@ type Id = { Params: { id: string } };
 type StageId = { Params: { id: string; stageId: string } };
 type VisitId = { Params: { id: string; visitId: string } };
 
-/** Trips over HTTP (ADR 175). A command is answered 202 with its operation, as request 1 says; a refusal is named by its rule. */
+/** Trips over HTTP (ADR 177). A command is answered 202 with its operation, as request 1 says; a refusal is named by its rule. */
 export class FastifyTripsController {
   #module: Module;
 

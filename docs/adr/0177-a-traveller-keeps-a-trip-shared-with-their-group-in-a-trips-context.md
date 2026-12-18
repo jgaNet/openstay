@@ -1,4 +1,4 @@
-# 175. A traveller keeps a trip, shared with their group, in a Trips context
+# 177. A traveller keeps a trip, shared with their group, in a Trips context
 
 Date: 2026-12-18. **Accepted**, by the maintainer, in the event-storming session of 18 December 2026 (storm `trips`). Extends
 ADR 171, whose road trip is a reading that keeps nothing and says that "keeping a trip, to come back to it, would be a context's".

@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { LeaveTripCommandEvent } from './LeaveTripCommandEvent';
 
-/** A member leaves a trip; their calendar link answers no more. (ADR 175). A trip the caller is not a member of is refused NotATripMember. */
+/** A member leaves a trip; their calendar link answers no more. (ADR 177). A trip the caller is not a member of is refused NotATripMember. */
 export class LeaveTripCommandHandler extends CommandHandler<LeaveTripCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,

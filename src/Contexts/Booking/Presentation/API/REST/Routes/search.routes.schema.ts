@@ -62,7 +62,35 @@ export const SearchQuerySchema = {
       description:
         'The lowest overall rating kept, from 1 to 5 (4.5 keeps the listings rated 4.5 or more); a listing with no review yet is left out.',
     },
-    sort: { type: 'string' },
+    deals: {
+      type: 'string',
+      description:
+        'Set to `true` to find only the listings whose price for the stay has a discount (a weekly, monthly or last-minute one): a search with dates only.',
+    },
+    writtenIn: {
+      type: 'string',
+      description:
+        "A language's ISO 639-1 code (en, fr, de…): only the listings written in it, their own text or a translation their host gave; each is answered in it.",
+    },
+    sort: {
+      type: 'string',
+      description:
+        "default, rating (the best rated first), price (the lowest first: the whole stay's price with dates, the nightly price without) or distance (the nearest first from the centre of the area searched, or the quickest to reach with a journey; an area or a journey is needed).",
+    },
+    travelFrom: {
+      type: 'string',
+      description:
+        'The point a journey starts from, `latitude,longitude` in degrees: with travelMinutes, only the listings that journey reaches in time are found, each with its travelMinutes. Without an area, the search looks as far as the journey could go.',
+    },
+    travelMinutes: {
+      type: 'string',
+      description: 'The longest journey kept, a whole number of minutes from 1 to 240, with travelFrom.',
+    },
+    travelMode: {
+      type: 'string',
+      description:
+        'How the journey is made: driving (the default), cycling, walking, or transit (the trains and coaches of the timetables, leaving on the morning of the arrival day, or now without dates; its travelMinutes are an upper bound, "at most"). A server with no travel-time service for the mode refuses the journey (TravelTimesNotConfigured).',
+    },
     example: {
       type: 'string',
       description:
@@ -173,6 +201,11 @@ const ListingSchema = {
       properties: { latitude: { type: 'number' }, longitude: { type: 'number' }, withinMetres: { type: 'integer' } },
       description:
         'Where the listing is on the map, in degrees, as anyone reads it (ADR 115): a home moved from the point its host set by at most withinMetres (100), a unit of a room type exactly (0); null until it is placed',
+    },
+    travelMinutes: {
+      type: 'integer',
+      description:
+        'With a journey searched (travelFrom, travelMinutes), how many minutes it takes to the listing, as the travel-time service answers it',
     },
     indicative: {
       type: 'object',

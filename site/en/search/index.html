@@ -150,6 +150,7 @@
               <option value="20">20 km</option>
               <option value="50">50 km</option>
               <option value="100">100 km</option>
+              <option value="driving-30">30 min by car</option><option value="driving-60">1 h by car</option><option value="transit-60">1 h by train</option><option value="transit-120">2 h by train</option><option value="cycling-30">30 min by bike</option><option value="walking-15">15 min on foot</option>
             </select>
           </div>
           <div class="field" data-exact>
@@ -190,12 +191,17 @@
               <label for="minRating">Minimum rating</label>
               <select id="minRating" name="minRating"><option value="">Any</option><option value="4">4 and up</option><option value="4.5">4.5 and up</option></select>
             </div>
+            <div class="field narrow">
+              <label for="writtenIn">Listing language</label>
+              <select id="writtenIn" name="writtenIn"><option value="">Any</option><option value="fr">French</option><option value="en">English</option><option value="es">Spanish</option><option value="de">German</option><option value="it">Italian</option><option value="pt">Portuguese</option><option value="nl">Dutch</option></select>
+            </div>
             <div class="chips-pick">
               <label class="chip-pick"><input type="checkbox" name="pets" /><span>Pets allowed</span></label>
               <label class="chip-pick"><input type="checkbox" name="free" /><span>Free hosting only</span></label>
               <label class="chip-pick"><input type="checkbox" name="instant" /><span>Instant booking</span></label>
               <label class="chip-pick"><input type="checkbox" name="flexibleCancellation" /><span>Flexible cancellation</span></label>
               <label class="chip-pick"><input type="checkbox" name="verified" /><span>Verified listings</span></label>
+              <label class="chip-pick"><input type="checkbox" name="deals" /><span>Deals</span></label>
             </div>
             <fieldset>
               <legend>Amenities</legend>
@@ -234,7 +240,7 @@
           <h2 id="results-title" aria-live="polite"></h2>
           <div class="results-tools">
             <label>Type <select name="kind" form="search-form"><option value="all">Homes and hotels</option><option value="homes">Homes</option><option value="hotels">Hotel rooms</option></select></label>
-            <label>Sort by <select name="sort" form="search-form"><option value="default">Relevance</option><option value="rating">Top rated</option><option value="price">Lowest price</option></select></label>
+            <label>Sort by <select name="sort" form="search-form"><option value="default">Relevance</option><option value="rating">Top rated</option><option value="price">Lowest price</option><option value="distance">Nearest</option></select></label>
           </div>
         </div>
         <p class="area-note" id="area-note" hidden>Searching the area of the map. <button class="linkbtn" id="clear-area" type="button">Back to the city</button></p>
@@ -244,7 +250,7 @@
       </section>
     </main>
     <script>
-      window.AKOSTE_SEARCH = {"lang": "en", "locale": "en-GB", "start": "Where would you like to go?", "needPlace": "Enter a city to search.", "searching": "Searching…", "prelaunch": "Akoste is in pre-launch: search opens with the first listings.", "network": "The search could not reach Akoste. Check your connection and try again.", "failed": "The search was refused: {why}.", "refusedTitle": "Search refused", "noneTitle": "No place free {where}", "noneBody": "Try other dates, fewer filters or a higher price, or move the map.", "found": "{found} {where}", "places": ["{n} result", "{n} results"], "inCity": "in {city}", "inArea": "in this area", "addDates": "Add your dates to see the total price and only what is free.", "aNight": "a night", "aRoom": "a room, a night", "total": "{total} for {nights}, all in", "roomsTotal": "{rooms} · {total} for {nights}", "nights": ["{n} night", "{n} nights"], "rooms": ["{n} room", "{n} rooms"], "guests": ["{n} guest", "{n} guests"], "freeRooms": ["{n} room free", "{n} rooms free"], "freeW": "Free", "exampleW": "Example", "verifiedW": "Verified", "hotelW": "Hotel", "errors": {"DatesNotPaired": "Give both the check-in and the check-out date, or neither.", "NoNight": "The check-out date must be after the check-in date.", "InvalidMaxPrice": "The maximum price is a positive amount.", "InvalidDate": "This date is not valid.", "InvalidGuests": "The number of guests is a whole number, at least 1.", "SearchNeedsCityOrArea": "Enter a city or a region to search.", "UnknownRegion": "This region is not known: a search by region covers the regions of France.", "InvalidMinRating": "The minimum rating is from 1 to 5.", "UnknownCancellationFilter": "This cancellation policy is not known."}, "placeNotFound": "We could not find “{city}” on the map: check its name, or search the town alone.", "around": "within {km} km of {city}", "widened": "Nothing within {from} km: search widened to {km} km.", "period": "{nights} between {from} and {to}: pick your dates among the free ones.", "freeDates": "Free dates", "window": "{from} – {to}", "noneFlexible": "No home has these nights free in the period: try a longer period, fewer nights or a wider radius.", "periodNeeded": "Say the period: between which date and which date.", "nightsNeeded": "Say the number of nights, from 1 to 30.", "periodTooLong": "The period lasts {max} days at most, and must hold the nights asked."};
+      window.AKOSTE_SEARCH = {"lang": "en", "locale": "en-GB", "start": "Where would you like to go?", "needPlace": "Enter a city to search.", "searching": "Searching…", "prelaunch": "Akoste is in pre-launch: search opens with the first listings.", "network": "The search could not reach Akoste. Check your connection and try again.", "failed": "The search was refused: {why}.", "refusedTitle": "Search refused", "noneTitle": "No place free {where}", "noneBody": "Try other dates, fewer filters or a higher price, or move the map.", "found": "{found} {where}", "places": ["{n} result", "{n} results"], "inCity": "in {city}", "inArea": "in this area", "addDates": "Add your dates to see the total price and only what is free.", "aNight": "a night", "aRoom": "a room, a night", "total": "{total} for {nights}, all in", "roomsTotal": "{rooms} · {total} for {nights}", "nights": ["{n} night", "{n} nights"], "rooms": ["{n} room", "{n} rooms"], "guests": ["{n} guest", "{n} guests"], "freeRooms": ["{n} room free", "{n} rooms free"], "freeW": "Free", "exampleW": "Example", "verifiedW": "Verified", "hotelW": "Hotel", "errors": {"DatesNotPaired": "Give both the check-in and the check-out date, or neither.", "NoNight": "The check-out date must be after the check-in date.", "InvalidMaxPrice": "The maximum price is a positive amount.", "InvalidDate": "This date is not valid.", "InvalidGuests": "The number of guests is a whole number, at least 1.", "SearchNeedsCityOrArea": "Enter a city or a region to search.", "UnknownRegion": "This region is not known: a search by region covers the regions of France.", "InvalidMinRating": "The minimum rating is from 1 to 5.", "UnknownCancellationFilter": "This cancellation policy is not known.", "DealsNeedDates": "Give your dates to see the deals: a discount is on a stay.", "InvalidWrittenIn": "This language is not known.", "DistanceNeedsAnArea": "Sorting by distance needs an area of the map or a radius around a town.", "TravelTimesNotConfigured": "Travel times are not available yet: search within a radius of the town.", "TravelTimesUnavailable": "Travel times could not be worked out: try again, or search within a radius of the town."}, "journey": "within {minutes} min {mode} of {city}", "journeyAway": "{minutes} min away {mode}", "modes": {"driving": "by car", "cycling": "by bike", "walking": "on foot", "transit": "by train"}, "placeNotFound": "We could not find “{city}” on the map: check its name, or search the town alone.", "around": "within {km} km of {city}", "widened": "Nothing within {from} km: search widened to {km} km.", "period": "{nights} between {from} and {to}: pick your dates among the free ones.", "freeDates": "Free dates", "window": "{from} – {to}", "noneFlexible": "No home has these nights free in the period: try a longer period, fewer nights or a wider radius.", "periodNeeded": "Say the period: between which date and which date.", "nightsNeeded": "Say the number of nights, from 1 to 30.", "periodTooLong": "The period lasts {max} days at most, and must hold the nights asked."};
     </script>
     <script src="../../examples.js"></script>
     <script src="../../api.js"></script>

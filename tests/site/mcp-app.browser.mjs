@@ -2372,7 +2372,7 @@ test('the road trip says when a stage has no free accommodation, and gives no to
   await context.close();
 });
 
-test('a kept trip (ADR 175): its name, a booked stage without options, each visit under the stage whose days hold it', async () => {
+test('a kept trip (ADR 177): its name, a booked stage without options, each visit under the stage whose days hold it', async () => {
   const full = roadTrip();
   const kept = {
     ...full,

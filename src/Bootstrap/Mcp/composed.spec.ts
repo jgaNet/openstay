@@ -194,7 +194,7 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(await refused({ start: '2027-05-01', stages: [{ nights: 2 }, two[1]] })).toBe('InvalidPlace');
     expect(await refused({ start: '2027-05-01', stages: two })).toBe('answered');
   });
-  it('plan a kept trip (ADR 175): a stage with its booking answered with it, the others searched on their dates, the visits beside', async () => {
+  it('plan a kept trip (ADR 177): a stage with its booking answered with it, the others searched on their dates, the visits beside', async () => {
     const asked: { tool: string; args: Record<string, unknown> }[] = [];
     const ask: Ask = async (tool, args) => {
       asked.push({ tool, args });

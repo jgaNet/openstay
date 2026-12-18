@@ -10,7 +10,7 @@ import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripReposito
 import { AttachBookingCommandEvent } from './AttachBookingCommandEvent';
 
 /**
- * The traveller of a booking attaches it to a stage of the same dates (ADR 175). Booking states the booking through the port Trips
+ * The traveller of a booking attaches it to a stage of the same dates (ADR 177). Booking states the booking through the port Trips
  * owns; the trip decides. The result is `{ id }`, the stage's.
  */
 export class AttachBookingCommandHandler extends CommandHandler<AttachBookingCommandEvent> {

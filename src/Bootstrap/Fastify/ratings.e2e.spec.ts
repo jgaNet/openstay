@@ -306,7 +306,7 @@ describe('Booking → sort by rating', () => {
     expect(defaults.headers.get('x-order')).toBe('default');
     expect((await request('GET', '/listings?city=Lisbon')).headers.get('x-order')).toBe('default');
 
-    expect((await request('GET', '/listings?city=Lisbon&sort=price')).status).toBe(400);
+    expect((await request('GET', '/listings?city=Lisbon&sort=cheapest')).status).toBe(400);
   });
 });
 
