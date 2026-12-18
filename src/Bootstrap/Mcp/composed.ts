@@ -1118,7 +1118,7 @@ const PRICING: ComposedTool = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// A road trip (plan_road_trip)
+// A trip (plan_trip): one place or several in turn
 
 const MAX_STAGES = 8;
 const MAX_STAGE_NIGHTS = 14;
@@ -1126,7 +1126,7 @@ const MAX_TRIP_NIGHTS = 45;
 const MAX_OPTIONS = 5;
 const DEFAULT_OPTIONS = 3;
 
-/** One stage of a road trip: a place, as search_places takes it, and the nights spent there. */
+/** One stage of a trip: a place, as search_places takes it, and the nights spent there. */
 export interface Stage extends Place {
   nights: number;
 }
@@ -1165,24 +1165,36 @@ export function cheapestOf(stages: { options: { total: number; currency: string 
 
 const invalidTrip = (message: string): Answer => ({ refusal: { error: 'InvalidTrip', message, status: 400 } });
 
-const ROAD_TRIP_VIEW = viewOf('road-trip');
+const TRIP_VIEW = viewOf('trip');
 
-const ROAD_TRIP: ComposedTool = {
-  view: ROAD_TRIP_VIEW,
+/** A stage's place as a kept trip names it (create_trip): its label or its city or region, its point or its area's centre. */
+export function keptPlaceOf(place: Place, index: number): { name: string; lat: number | null; lng: number | null } {
+  const name = text(place.label) || text(place.city) || text(place.region) || `${index + 1}`;
+  if (typeof place.latitude === 'number' && typeof place.longitude === 'number')
+    return { name, lat: place.latitude, lng: place.longitude };
+  if ([place.south, place.west, place.north, place.east].every(each => typeof each === 'number'))
+    return { name, lat: (place.south! + place.north!) / 2, lng: (place.west! + place.east!) / 2 };
+  return { name, lat: null, lng: null };
+}
+
+const TRIP: ComposedTool = {
+  view: TRIP_VIEW,
   asks: ['search_accommodations', 'calculate_total_price', 'get_trip'],
   tool: {
-    name: 'plan_road_trip',
-    title: 'plan road trip',
+    name: 'plan_trip',
+    title: 'plan trip',
     description:
-      'Plan a road trip: the stages one after the other from `start` (YYYY-MM-DD, today or later), each a place as ' +
-      'search_places takes it (a city, a region, a point with radiusKm, an area) and the nights spent there (1 to 14; 2 to 8 stages, ' +
-      '45 nights at most), the check-out of a stage being the check-in of the next. Answers each stage with its dates and up ' +
-      'to `options` accommodations (3 by default, at most 5) free on those dates, each with the full price of the stay there, ' +
-      'and the trip’s cheapest total. A point or an area that finds nothing is widened, twice at most (widen, true by ' +
-      'default): say how far. Use it whenever the person names several places to visit in turn; ask the order and the nights ' +
-      'of each when they are not given. Shown as a calendar where the client renders views. Then quote the stays they choose, ' +
-      'one per stage, and book each on its own approval. With `tripId`, a trip the person keeps (create_trip), the stages are ' +
-      'the trip’s own and `start` and `stages` are left out: a stage that already has its booking is answered with it, only the ' +
+      'Plan a trip: a stay in one place or several places in turn. Its stages one after the other from `start` (YYYY-MM-DD, ' +
+      'today or later), each a place as search_places takes it (a city, a region, a point with radiusKm, an area) and the ' +
+      'nights spent there (1 to 14; 1 to 8 stages, 45 nights at most), the check-out of a stage being the check-in of the next. ' +
+      'Answers each stage with its dates and up to `options` accommodations (3 by default, at most 5) free on those dates, each ' +
+      'with the full price of the stay there, the trip’s cheapest total, and `keep`: the trip ready to keep, the arguments ' +
+      'create_trip takes but its name. A point or an area that finds nothing is widened, twice at most (widen, true by default): ' +
+      'say how far. Use it whenever the person plans a trip; ask the order and the nights of each place when they are not ' +
+      'given. Shown as a calendar where the client renders views. It keeps nothing: offer to keep the trip in their trips, ' +
+      'shared with their group, with create_trip({ name, ...keep }) once they agree; then quote the stays they choose, one per ' +
+      'stage, and book each on its own approval. With `tripId`, a trip the person keeps (get_my_trips), the stages are the ' +
+      'trip’s own and `start` and `stages` are left out: a stage that already has its booking is answered with it, only the ' +
       'others are searched, and the trip’s visits are answered beside them; a booking made for a stage attaches itself to it.',
     inputSchema: {
       type: 'object',
@@ -1194,7 +1206,7 @@ const ROAD_TRIP: ComposedTool = {
         start: { type: 'string', description: 'The first arrival, YYYY-MM-DD' },
         stages: {
           type: 'array',
-          minItems: 2,
+          minItems: 1,
           maxItems: MAX_STAGES,
           items: {
             ...PLACE_SCHEMA,
@@ -1235,11 +1247,12 @@ const ROAD_TRIP: ComposedTool = {
         stages: { type: 'array', items: { type: 'object' } },
         cheapest: { type: ['object', 'null'] },
         trip: { type: 'object' },
+        keep: { type: 'object' },
         visits: { type: 'array', items: { type: 'object' } },
       },
     },
     annotations: READ_ONLY,
-    _meta: meta('Planning the road trip…', 'Road trip planned', null, 'L0', ROAD_TRIP_VIEW),
+    _meta: meta('Planning the trip…', 'Trip planned', null, 'L0', TRIP_VIEW),
   },
   async compose(args, ask, today) {
     const wanted = Math.min(Math.max(Number(args.options ?? DEFAULT_OPTIONS) || DEFAULT_OPTIONS, 1), MAX_OPTIONS);
@@ -1275,14 +1288,13 @@ const ROAD_TRIP: ComposedTool = {
     const start = String(args.start ?? '');
     const stages = Array.isArray(args.stages) ? (args.stages as Stage[]) : [];
     if (!DAY.test(start) || start < today) return invalidTrip('start is a day (YYYY-MM-DD), today or later');
-    if (stages.length < 2 || stages.length > MAX_STAGES)
-      return invalidTrip(`a road trip has 2 to ${MAX_STAGES} stages`);
+    if (stages.length < 1 || stages.length > MAX_STAGES) return invalidTrip(`a trip has 1 to ${MAX_STAGES} stages`);
     const bad = stages.findIndex(
       stage => !Number.isInteger(stage.nights) || stage.nights < 1 || stage.nights > MAX_STAGE_NIGHTS,
     );
     if (bad >= 0) return invalidTrip(`stages[${bad}] spends 1 to ${MAX_STAGE_NIGHTS} nights`);
     const nights = stages.reduce((sum, stage) => sum + stage.nights, 0);
-    if (nights > MAX_TRIP_NIGHTS) return invalidTrip(`a road trip lasts ${MAX_TRIP_NIGHTS} nights at most`);
+    if (nights > MAX_TRIP_NIGHTS) return invalidTrip(`a trip lasts ${MAX_TRIP_NIGHTS} nights at most`);
     const places = placesOf({
       places: stages.map(stage => Object.fromEntries(Object.entries(stage).filter(([key]) => key !== 'nights'))),
     });
@@ -1304,6 +1316,9 @@ const ROAD_TRIP: ComposedTool = {
         guests,
         stages: shown,
         cheapest: cheapestOf(shown),
+        keep: {
+          stages: places.map((place, index) => ({ place: keptPlaceOf(place, index), ...days[index] })),
+        },
       },
     };
   },
@@ -1372,7 +1387,7 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): P
   };
 }
 
-export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, ROAD_TRIP];
+export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, TRIP];
 
 export const COMPOSED_BY_NAME: ReadonlyMap<string, ComposedTool> = new Map(
   COMPOSED_TOOLS.map(composed => [composed.tool.name, composed]),

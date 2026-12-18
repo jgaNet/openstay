@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: trips
 intent: >-
-  A traveller keeps a trip (a stay or a road trip), with or without an Akoste booking, shares it with their group by an invitation
+  A traveller keeps a trip (a stay in one place or several places in turn), with or without an Akoste booking, shares it with their group by an invitation
   link, and adds to it, day by day, the places to visit; on the site or by the assistant, which writes them in the same format. Each
   member follows the trip, its nights and its visits, in their own calendar.
 done: true
@@ -33,9 +33,10 @@ hotSpots:
   decision: >-
     No: the person's word in the conversation is enough, nothing in a trip moves money or commits anyone else. The assistant adds
     several visits in one call.
-- question: Can a road trip planned by plan_road_trip be kept?
+- question: Can a trip planned by the assistant (plan_trip, formerly plan_road_trip) be kept?
   decision: >-
-    Yes, in one call: the trip is created with its stages (places and dates); each stay is then booked and attached to its stage.
+    Yes, in one call: the trip is created with its stages (places and dates), which plan_trip answers ready to keep; each stay is
+    then booked and attached to its stage.
 - question: Is the group told of a change?
   decision: >-
     Not now. A trip shows who added each stage and visit.
@@ -50,13 +51,15 @@ hotSpots:
     or changes a trip (NotATripMember); only its owner removes, renews or deletes (NotTheTripOwner).
 - question: Is it a trip, or a road trip?
   decision: >-
-    A trip ("voyage"): a stay is a trip of one stage, a road trip a trip of several. The road-trip view of the assistant is the
-    trip's view, its visits shown on their days.
+    A trip ("voyage"): a stay is a trip of one stage, several places in turn a trip of several. Revised by the maintainer after
+    the first review, the same day ("on parlera que de trip"): there is one word, the trip, on the site and in the assistant
+    alike; the assistant's road trip becomes plan_trip, which plans a trip of one stage or more and answers it ready to keep, and
+    its view is the trip's, its visits shown on their days.
 - question: Does a booking made for a stage attach itself?
   decision: >-
     Yes. When Booking says a booking was requested or confirmed, the stage of a trip of the traveller's, of the same dates and with
     no booking, takes it (BookingAttached); the first such stage, if several.
-- question: Can plan_road_trip work on a kept trip?
+- question: Can plan_trip (formerly plan_road_trip) work on a kept trip?
   decision: >-
     Yes. Given a trip, it searches for the stages that have no booking yet, on their dates, as it searches the stages it is given.
 contexts:

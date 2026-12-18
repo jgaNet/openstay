@@ -152,7 +152,7 @@ subdomains:
     name: Trips
     kind: supporting
     why: >-
-      Keeping a stay or a road trip the way the people travelling prepare it together: where they sleep each night, booked here,
+      Keeping a trip, a stay in one place or several in turn, the way the people travelling prepare it together: where they sleep each night, booked here,
       elsewhere or not yet, and what they will visit each day, followed in their own calendars. It brings travellers back to
       Akoste before and during the trip, and has no rule of its own worth competing on (ADR 179).
     contexts:
@@ -484,7 +484,7 @@ contexts:
     language:
       - term: Trip
         meaning: >-
-          a stay or a road trip as its members prepare it: a name, its stages and its visits, its members and its invitation; it may
+          a stay in one place or several in turn, as its members prepare it: a name, its stages and its visits, its members and its invitation; it may
           hold no booking at all.
       - term: Stage
         meaning: >-

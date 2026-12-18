@@ -11,7 +11,7 @@ const FRIEND = 'friend-1';
 let secret = 0;
 const next = () => `secret-${++secret}`;
 
-const roadTrip = () =>
+const severalStages = () =>
   Trip.plan({
     ownerId: OWNER,
     name: 'Atlantic coast',
@@ -25,7 +25,7 @@ const roadTrip = () =>
   });
 
 const planned = () => {
-  const trip = roadTrip().data! as Trip;
+  const trip = severalStages().data! as Trip;
   trip.pullDomainEvents();
   return trip;
 };
@@ -35,8 +35,8 @@ const refusal = (result: { isFailure(): boolean; error?: unknown }) =>
   (result as { error: { type: string } }).error.type;
 
 describe('Trip: planning', () => {
-  it('keeps a road trip in one go, its days those of its stages, its owner its first member, and records TripCreated', () => {
-    const result = roadTrip();
+  it('keeps a planned trip in one go, its days those of its stages, its owner its first member, and records TripCreated', () => {
+    const result = severalStages();
     expect(result.isSuccess()).toBe(true);
     const trip = result.data as Trip;
     expect(trip.toSnapshot()).toMatchObject({

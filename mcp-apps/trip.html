@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  A road trip, an MCP Apps view (ADR 135, ADR 171, ADR 179): the stages plan_road_trip answers, one after the other, as a calendar of the
+  A trip, an MCP Apps view (ADR 135, ADR 171, ADR 179): the stages plan_trip answers, one after the other, as a calendar of the
   trip's nights, each night the colour of its stage, then each stage with its dates, how far its search was widened and the
   accommodations free on its dates, each with the full price of the stay there. Presentation only: it ranks nothing and decides
   nothing; the advice is the assistant's, in the conversation. Quoting a stay is the person's request sent in the conversation
@@ -35,6 +35,7 @@
       .summary { font-size: 1.05rem; }
       .booked { font-weight: 600; }
       .leg h3 { font-size: 0.95rem; margin: 12px 0 0; }
+      .keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 0; }
       .visits { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
       .visits li { border-left: 3px solid var(--os-border); padding-left: 8px; overflow-wrap: anywhere; }
       .visits .when { font-variant-numeric: tabular-nums; color: var(--os-muted); margin-right: 6px; }
@@ -43,7 +44,7 @@
   <body>
     <main id="app" aria-live="polite" aria-busy="true">
       <div class="skeleton" style="height: 200px"></div>
-      <p class="muted">Préparation du roadtrip…</p>
+      <p class="muted">Préparation du voyage…</p>
     </main>
     <script data-include="shared/view.js"></script>
     <script>
@@ -52,22 +53,22 @@
         const TEXTS = {
           fr: {
             locale: 'fr-FR',
-            loading: 'Préparation du roadtrip…',
+            loading: 'Préparation du voyage…',
             refreshing: 'Actualisation…',
             refresh: 'Actualiser',
-            refreshed: 'Roadtrip actualisé.',
+            refreshed: 'Voyage actualisé.',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'Akoste a refusé ce roadtrip',
-            failed: 'Le roadtrip n’a pas abouti.',
-            cancelled: 'Le roadtrip a été annulé.',
+            refused: 'Akoste a refusé ce voyage',
+            failed: 'Le voyage n’a pas abouti.',
+            cancelled: 'Le voyage a été annulé.',
             colon: ' : ',
             photoMissing: 'Photo indisponible',
             noCover: 'Pas encore de photo',
             coverOf: 'Photo de couverture',
-            title: 'Votre roadtrip',
-            calendar: 'Les nuits du roadtrip',
-            trip: (from, to, nights, stages) => `Du ${from} au ${to} · ${nights} nuit${nights > 1 ? 's' : ''} · ${stages} étapes`,
+            title: 'Votre voyage',
+            calendar: 'Les nuits du voyage',
+            trip: (from, to, nights, stages) => `Du ${from} au ${to} · ${nights} nuit${nights > 1 ? 's' : ''} · ${stages} étape${stages > 1 ? 's' : ''}`,
             cheapest: total => `À partir de ${total} pour tout le séjour`,
             incomplete: 'Une étape n’a pas encore d’hébergement libre : changez ses dates, son lieu ou élargissez la recherche.',
             weekdays: ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'],
@@ -85,27 +86,30 @@
             bookingCancelled: 'La réservation de cette étape a été annulée : choisissez un autre hébergement.',
             visits: 'À visiter',
             otherVisits: 'Autres visites du voyage',
+            keep: 'Garder ce voyage',
+            keepAsk: 'Garde ce voyage dans mes voyages, pour le partager avec mon groupe.',
+            keepNote: 'Vous le retrouverez dans vos voyages sur Akoste, à partager avec votre groupe.',
             visitsOn: n => `${n} visite${n > 1 ? 's' : ''}`,
             minutes: m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`),
           },
           en: {
             locale: 'en-GB',
-            loading: 'Planning the road trip…',
+            loading: 'Planning the trip…',
             refreshing: 'Refreshing…',
             refresh: 'Refresh',
-            refreshed: 'Road trip refreshed.',
+            refreshed: 'Trip refreshed.',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'Akoste refused this road trip',
-            failed: 'The road trip did not complete.',
-            cancelled: 'The road trip was cancelled.',
+            refused: 'Akoste refused this trip',
+            failed: 'The trip did not complete.',
+            cancelled: 'The trip was cancelled.',
             colon: ': ',
             photoMissing: 'Photo unavailable',
             noCover: 'No photo yet',
             coverOf: 'Cover photo',
-            title: 'Your road trip',
-            calendar: 'The road trip’s nights',
-            trip: (from, to, nights, stages) => `${from} to ${to} · ${nights} night${nights > 1 ? 's' : ''} · ${stages} stages`,
+            title: 'Your trip',
+            calendar: 'The trip’s nights',
+            trip: (from, to, nights, stages) => `${from} to ${to} · ${nights} night${nights > 1 ? 's' : ''} · ${stages} stage${stages > 1 ? 's' : ''}`,
             cheapest: total => `From ${total} for the whole trip`,
             incomplete: 'A stage has no free accommodation yet: change its dates or its place, or widen the search.',
             weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -123,6 +127,9 @@
             bookingCancelled: 'This stage’s booking was cancelled: choose another place to stay.',
             visits: 'To visit',
             otherVisits: 'The trip’s other visits',
+            keep: 'Keep this trip',
+            keepAsk: 'Keep this trip in my trips, to share it with my group.',
+            keepNote: 'You will find it in your trips on Akoste, to share with your group.',
             visitsOn: n => `${n} visit${n > 1 ? 's' : ''}`,
             minutes: m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`),
           },
@@ -240,14 +247,23 @@
             calendar,
             stages.map(section),
             elsewhere.length ? el('section', { class: 'leg' }, el('h2', { text: t.otherVisits }), visitList(elsewhere)) : null,
+            // A trip planned and not kept yet: keeping it is asked in the conversation, where the person agrees (ADR 179).
+            trip.keep && !trip.trip
+              ? el(
+                  'p',
+                  { class: 'keep' },
+                  el('button', { type: 'button', onclick: async () => status((await message(t.keepAsk)) ? t.asked : t.notAsked), text: t.keep }),
+                  el('span', { class: 'muted', text: t.keepNote }),
+                )
+              : null,
             toolbar(),
           );
           if (refreshed) status(t.refreshed);
         }
 
         akosteView({
-          appName: 'akoste-road-trip',
-          tool: 'plan_road_trip',
+          appName: 'akoste-trip',
+          tool: 'plan_trip',
           texts: TEXTS,
           argsOf: (_answer, input) => ({ ...input }),
           isAnswer: answer => answer && Array.isArray(answer.stages),

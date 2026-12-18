@@ -47,7 +47,7 @@ export interface BookingToAttach {
 }
 
 /**
- * A traveller's trip (ADR 179): a stay or a road trip as its members prepare it. The trip is the consistency boundary of its stages, its
+ * A traveller's trip (ADR 179): a stay in one place or several in turn, as its members prepare it. The trip is the consistency boundary of its stages, its
  * visits and its members: two stages never share a night, a visit falls on a day of the trip, and it holds at most 20 stages, 300
  * visits and 20 members. Every member changes its stages and visits; only its owner removes a member, renews its invitation or
  * deletes it. A stage follows the booking attached to it without erasing anything. Its id is born here.
@@ -79,7 +79,7 @@ export class Trip extends AggregateRoot {
   }
 
   /**
-   * Plans a trip: its name and its stages, if any (a road trip kept in one go). Its days are those given, or else those of its stages;
+   * Plans a trip: its name and its stages, if any (a trip planned by the assistant, kept in one go). Its days are those given, or else those of its stages;
    * a trip with neither is refused. Its owner is its first member, with a calendar link of their own.
    */
   static plan(input: {

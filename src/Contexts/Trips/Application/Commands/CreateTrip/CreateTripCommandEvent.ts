@@ -9,5 +9,5 @@ export interface CreateTripPayload {
   stages?: StageInput[];
 }
 
-/** A signed-in account plans a trip: a name, its days or its stages (a road trip kept in one go). */
+/** A signed-in account plans a trip: a name, its days or its stages (a trip planned by the assistant, kept in one go). */
 export class CreateTripCommandEvent extends CommandEvent<CreateTripPayload> {}

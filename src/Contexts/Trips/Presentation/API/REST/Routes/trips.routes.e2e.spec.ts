@@ -2,7 +2,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Trips over HTTP (ADR 179, storm trips): a road trip kept in one go, shared by its invitation, visits added by any member, a booking
+ * Trips over HTTP (ADR 179, storm trips): a planned trip kept in one go, shared by its invitation, visits added by any member, a booking
  * made for a stage's dates attached by itself, a stage that follows its booking's change of dates and cancellation without erasing
  * anything, and each member's calendar link, which stops answering once they leave.
  */
@@ -83,13 +83,13 @@ async function eventually<T>(read: () => Promise<T>, until: (value: T) => boolea
 }
 
 describe('Trips', () => {
-  it('keeps a road trip, shares it with the group, and follows its booking and calendar', async () => {
+  it('keeps a planned trip, shares it with the group, and follows its booking and calendar', async () => {
     const owner = await account('trips-owner@example.com', ['traveller']);
     const friend = await account('trips-friend@example.com', ['traveller']);
     const stranger = await account('trips-stranger@example.com', ['traveller']);
     const host = await account('trips-host@example.com', ['host']);
 
-    // A road trip kept in one go: its days are its stages'.
+    // A planned trip kept in one go: its days are its stages'.
     expect((await request('POST', '/trips', { name: 'Atlantic' })).status).toBe(401);
     const created = await command(
       'POST',

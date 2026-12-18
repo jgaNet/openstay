@@ -153,7 +153,7 @@ describe('the MCP channel', () => {
         'search_flexible_dates',
         'show_comparison',
         'get_pricing_advice',
-        'plan_road_trip',
+        'plan_trip',
         'get_assistant_journal',
       ].sort(),
     );
@@ -1447,7 +1447,7 @@ describe('the MCP channel', () => {
     expect(text).toContain('Book nothing');
     await close();
   });
-  it('keeps a trip with the group (ADR 179): created with its stages, its visits added in one call, joined by the link, planned by its id', async () => {
+  it('keeps a trip with the group (ADR 179): planned, kept with its stages in one call, its visits added in one call, joined by the link, planned by its id', async () => {
     const owner = await account(`mcp-trip-${Date.now()}@example.com`, ['traveller']);
     const friend = await account(`mcp-trip-friend-${Date.now()}@example.com`, ['traveller']);
     const asOwner = await mcp({ auth: { subjectId: owner.id, role: 'USER' } });
@@ -1457,12 +1457,24 @@ describe('the MCP channel', () => {
       expect({ name, refusal: refusal(result) }).toEqual({ name, refusal: undefined });
       return structured(result);
     };
-    const created = await call(asOwner.client, 'create_trip', {
-      name: 'Au bord du fleuve',
+    // One word, the trip: planned first, it is answered ready to keep, and kept in one call with its name.
+    const plan = await call(asOwner.client, 'plan_trip', {
+      start: '2031-06-01',
+      stages: [
+        { city: 'Porto', nights: 2 },
+        { city, nights: 2 },
+      ],
+    });
+    expect(plan.trip).toBeUndefined();
+    expect(plan.keep).toEqual({
       stages: [
         { place: { name: 'Porto', lat: null, lng: null }, checkIn: '2031-06-01', checkOut: '2031-06-03' },
         { place: { name: city, lat: null, lng: null }, checkIn: '2031-06-03', checkOut: '2031-06-05' },
       ],
+    });
+    const created = await call(asOwner.client, 'create_trip', {
+      name: 'Au bord du fleuve',
+      ...(plan.keep as Record<string, unknown>),
     });
     const tripId = created.id as string;
     expect(created).toMatchObject({ name: 'Au bord du fleuve', from: '2031-06-01', to: '2031-06-05' });
@@ -1481,7 +1493,7 @@ describe('the MCP channel', () => {
     const link = await call(asFriend.client, 'get_trip_calendar_link', { tripId });
     expect(link.url).toMatch(/^\/v1\/trip-calendars\/[^/]+\.ics$/);
 
-    const planned = await call(asFriend.client, 'plan_road_trip', { tripId });
+    const planned = await call(asFriend.client, 'plan_trip', { tripId });
     expect(planned.trip).toEqual({ id: tripId, name: 'Au bord du fleuve' });
     expect(
       (planned.stages as { label: string; booking: unknown }[]).map(stage => [stage.label, stage.booking]),
