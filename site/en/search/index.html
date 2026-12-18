@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
     <link rel="stylesheet" href="../../search.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="search">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -247,6 +248,42 @@
         <ul class="cards" id="results" aria-label="Results"></ul>
       </section>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/" aria-current="page">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../search/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_SEARCH = {"lang": "en", "locale": "en-GB", "start": "Where would you like to go?", "needPlace": "Enter a city to search.", "searching": "Searching…", "prelaunch": "Akoste is in pre-launch: search opens with the first listings.", "network": "The search could not reach Akoste. Check your connection and try again.", "failed": "The search was refused: {why}.", "refusedTitle": "Search refused", "noneTitle": "No place free {where}", "noneBody": "Try other dates, fewer filters or a higher price, or move the map.", "found": "{found} {where}", "places": ["{n} result", "{n} results"], "inCity": "in {city}", "inArea": "in this area", "addDates": "Add your dates to see the total price and only what is free.", "aNight": "a night", "aRoom": "a room, a night", "total": "{total} for {nights}, all in", "roomsTotal": "{rooms} · {total} for {nights}", "nights": ["{n} night", "{n} nights"], "rooms": ["{n} room", "{n} rooms"], "guests": ["{n} guest", "{n} guests"], "freeRooms": ["{n} room free", "{n} rooms free"], "freeW": "Free", "exampleW": "Example", "verifiedW": "Verified", "hotelW": "Hotel", "errors": {"DatesNotPaired": "Give both the check-in and the check-out date, or neither.", "NoNight": "The check-out date must be after the check-in date.", "InvalidMaxPrice": "The maximum price is a positive amount.", "InvalidDate": "This date is not valid.", "InvalidGuests": "The number of guests is a whole number, at least 1.", "SearchNeedsCityOrArea": "Enter a city or a region to search.", "UnknownRegion": "This region is not known: a search by region covers the regions of France.", "InvalidMinRating": "The minimum rating is from 1 to 5.", "UnknownCancellationFilter": "This cancellation policy is not known.", "DealsNeedDates": "Give your dates to see the deals: a discount is on a stay.", "InvalidWrittenIn": "This language is not known.", "DistanceNeedsAnArea": "Sorting by distance needs an area of the map or a radius around a town.", "TravelTimesNotConfigured": "Travel times are not available yet: search within a radius of the town.", "TravelTimesUnavailable": "Travel times could not be worked out: try again, or search within a radius of the town."}, "journey": "within {minutes} min {mode} of {city}", "journeyAway": "{minutes} min away {mode}", "modes": {"driving": "by car", "cycling": "by bike", "walking": "on foot", "transit": "by train"}, "placeNotFound": "We could not find “{city}” on the map: check its name, or search the town alone.", "around": "within {km} km of {city}", "widened": "Nothing within {from} km: search widened to {km} km.", "period": "{nights} between {from} and {to}: pick your dates among the free ones.", "freeDates": "Free dates", "window": "{from} – {to}", "noneFlexible": "No home has these nights free in the period: try a longer period, fewer nights or a wider radius.", "periodNeeded": "Say the period: between which date and which date.", "nightsNeeded": "Say the number of nights, from 1 to 30.", "periodTooLong": "The period lasts {max} days at most, and must hold the nights asked."};
     </script>

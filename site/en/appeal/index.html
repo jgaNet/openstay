@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="appeal">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -123,6 +124,42 @@
         </form>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../appeal/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "loading": "Loading…", "working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "prelaunch": "Akoste is in pre-launch: appeals open with the first hosts.", "noReport": "This link does not say which decision to appeal. Open it from the notification that told you of it.", "sent": "Your appeal is sent. Another administrator reviews it; you will receive the answer as a notification and by e-mail.", "errors": {"NotTheOwner": "This decision is not about a content of yours.", "DecisionNotUpheld": "This decision took nothing down: there is nothing to appeal.", "AlreadyAppealed": "This decision is already appealed.", "AppealPeriodOver": "The six months to appeal this decision have passed.", "InvalidAppealReason": "The reason is 1 to 2,000 characters.", "ReportNotFound": "No decision has this number.", "unknown": "Refused: {name}."}};
     </script>

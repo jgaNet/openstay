@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="../home.css" />
     <link rel="stylesheet" href="../account.css" />
     <link rel="stylesheet" href="../invoice.css" />
+    <link rel="stylesheet" href="../nav.css" />
   </head>
   <body data-page="invoice">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -122,6 +123,42 @@
         <div id="documents"><p class="muted">Chargement…</p></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.</p>
+        <nav class="foot-cols" aria-label="Pied de page">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Rechercher</a>
+            <a href="../#heberger">Héberger</a>
+            <a href="../#prix">Le prix</a>
+            <a href="../donate/">Faire un don</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Assistants IA</p>
+            <a href="../connect/">Connecter votre IA</a>
+            <a href="../assistant/hosts/">L’assistant des hôtes</a>
+            <a href="../assistant/travellers/">L’assistant des voyageurs</a>
+            <a href="../developers/">Développeurs</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Aide et légal</p>
+            <a href="../support/">Aide</a>
+            <a href="../terms/">Conditions</a>
+            <a href="../terms/#mentions-legales">Mentions légales</a>
+            <a href="../privacy/">Confidentialité</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">Le code</a>
+          <a href="../llms.txt">llms.txt</a>
+          <a href="../en/invoice/" lang="en" hreflang="en">English</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "fr-FR", "loading": "Chargement…", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "prelaunch": "Akoste est en pré-lancement.", "notFound": "Aucune facture n’a été demandée pour ce séjour, ou elle n’est pas la vôtre.", "awaiting": "Cette facture attend les coordonnées de facturation de l’hôte : elle sera émise, et le voyageur prévenu, dès qu’il les aura renseignées.", "print": "Imprimer ou enregistrer en PDF", "back": "← Retour à la réservation", "invoice": "Facture", "creditNote": "Avoir", "number": "N°", "date": "Date d’émission", "seller": "Émise par", "billedTo": "Adressée à", "registration": "N° d’immatriculation", "vatNumber": "N° de TVA", "stay": "Séjour du {from} au {to}, {guests} voyageur(s) — réservation {booking}", "credits": "Avoir sur la facture n° {number}, pour un remboursement.", "item": "Désignation", "amount": "Montant TTC", "total": "Total TTC", "totalCredit": "Total remboursé TTC", "footer": "Document émis par l’hôte, vendeur du séjour, via Akoste, qui ne vend rien et ne prélève aucune commission.", "cancels": "Avoir annulant la facture n° {number}, remplacée après correction du destinataire.", "replaces": "Annule et remplace la facture n° {number}.", "replacedBy": "Facture annulée et remplacée par la facture n° {number}.", "labels": {"Nights": "Nuitées", "Cleaning fee": "Frais de ménage", "Tourist tax": "Taxe de séjour", "cardFee": "Frais de paiement par carte", "Extra guests": "Voyageurs supplémentaires", "Weekly discount": "Réduction à la semaine", "Monthly discount": "Réduction au mois", "Last-minute discount": "Réduction de dernière minute", "Stay": "Séjour", "Refund": "Remboursement", "Cancellation": "Annulation"}};
     </script>

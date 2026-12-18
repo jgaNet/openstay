@@ -25,6 +25,9 @@ import {
   listingPage,
   money,
   paths,
+  SiteChrome,
+  dressed,
+  siteChrome,
   sitemap,
   slugOf,
 } from './indexablePages';
@@ -61,16 +64,32 @@ async function inBatches<T, R>(items: T[], width: number, work: (item: T) => Pro
   return done;
 }
 
-async function write(site: string, path: string, content: string): Promise<void> {
-  const file = join(site, path.endsWith('/') ? `${path}index.html` : path);
+/** The site's navigation, as its listing page carries it in each language (ADR 178): the one place it is written. */
+async function siteChromes(site: string): Promise<Record<Language, SiteChrome>> {
+  const of = async (from: string) => siteChrome(await readFile(join(site, from, 'index.html'), 'utf8'), from);
+  return { fr: await of('/listing/'), en: await of('/en/listing/') };
+}
+
+async function write(
+  site: string,
+  path: string,
+  content: string,
+  chrome?: Record<Language, SiteChrome>,
+): Promise<void> {
+  const page = path.endsWith('/');
+  const file = join(site, page ? `${path}index.html` : path);
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, content);
+  await writeFile(
+    file,
+    page && chrome ? dressed(content, chrome[path.startsWith('/en/') ? 'en' : 'fr'], path) : content,
+  );
 }
 
 export async function writeIndexablePages(api: string, site: string): Promise<{ pages: number }> {
   const words = Object.fromEntries(
     await Promise.all(LANGUAGES.map(async language => [language, await siteWords(site, language, api)])),
   ) as Record<Language, Words>;
+  const chrome = await siteChromes(site);
 
   const listingIndex = await read<ListingIndexEntry[]>(api, '/listing-index');
   const establishmentIndex = await read<EstablishmentIndexEntry[]>(api, '/establishment-index');
@@ -107,13 +126,14 @@ export async function writeIndexablePages(api: string, site: string): Promise<{ 
         site,
         paths.listing(language, entry.id),
         listingPage(each[language], entry.rating, words[language], language),
+        chrome,
       );
     }
     pairs.push({ fr: paths.listing('fr', entry.id), en: paths.listing('en', entry.id) });
   }
   for (const { entry, read: each } of establishments) {
     for (const language of LANGUAGES) {
-      await write(site, paths.establishment(language, entry.id), establishmentPage(each[language], language));
+      await write(site, paths.establishment(language, entry.id), establishmentPage(each[language], language), chrome);
     }
     pairs.push({ fr: paths.establishment('fr', entry.id), en: paths.establishment('en', entry.id) });
   }
@@ -146,14 +166,14 @@ export async function writeIndexablePages(api: string, site: string): Promise<{ 
   const sorted = [...cities.values()].sort((a, b) => a.fr.city.localeCompare(b.fr.city, 'fr'));
   for (const city of sorted) {
     for (const language of LANGUAGES)
-      await write(site, paths.city(language, city[language].city), cityPage(city[language], language));
+      await write(site, paths.city(language, city[language].city), cityPage(city[language], language), chrome);
     pairs.push({ fr: paths.city('fr', city.fr.city), en: paths.city('en', city.fr.city) });
   }
   const counts = sorted.map(city => ({
     city: city.fr.city,
     count: city.fr.listings.length + city.fr.establishments.length,
   }));
-  for (const language of LANGUAGES) await write(site, paths.cities(language), citiesPage(counts, language));
+  for (const language of LANGUAGES) await write(site, paths.cities(language), citiesPage(counts, language), chrome);
   pairs.push({ fr: paths.cities('fr'), en: paths.cities('en') });
 
   await write(site, '/sitemap-pages.xml', sitemap(pairs));

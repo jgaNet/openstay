@@ -84,39 +84,6 @@ pre code {
   margin: 0 auto;
   padding: 0 16px;
 }
-header.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 0;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  font-size: 1.15rem;
-  color: var(--text);
-  text-decoration: none;
-}
-.brand svg {
-  width: 28px;
-  height: 28px;
-}
-nav.menu {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  font-size: 0.95rem;
-}
-nav.menu a {
-  color: var(--muted);
-  text-decoration: none;
-}
-nav.menu a:hover {
-  color: var(--text);
-}
 .hero {
   padding: 56px 0 40px;
   display: grid;
@@ -377,18 +344,6 @@ details p {
 .facts dd {
   margin: 0;
 }
-footer {
-  border-top: 1px solid var(--line);
-  padding: 28px 0 40px;
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-footer .wrap {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 @media (max-width: 820px) {
   .hero {
     grid-template-columns: 1fr;
@@ -406,13 +361,6 @@ footer .wrap {
   .facts dd {
     margin-bottom: 10px;
   }
-  nav.menu {
-    display: none;
-  }
-}
-nav.menu a.lang {
-  color: var(--accent-ink);
-  font-weight: 600;
 }
 
 /* The privacy, terms and help pages: a table of the data kept, read on a phone as well. */
@@ -441,20 +389,6 @@ nav.menu a.lang {
 }
 .legal-table th {
   background: var(--code-bg);
-}
-/* The header carries the lockup: the arch, the name outlined, the quay and "BY EXOSTIC" under its end, in the
-   text's colour (the brand's charter). */
-.brand {
-  white-space: nowrap;
-}
-.brand svg {
-  width: auto;
-  height: 44px;
-}
-@media (max-width: 640px) {
-  .brand svg {
-    height: 36px;
-  }
 }
 
 /* A terms version, read as it is written (terms-text.js): articles, paragraphs, tables, and their contents above. */

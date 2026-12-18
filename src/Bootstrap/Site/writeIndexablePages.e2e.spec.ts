@@ -103,9 +103,19 @@ describe('the indexable pages (ADR 136)', () => {
     const fr = await page(`logements/${shown}`);
     const en = await page(`en/homes/${shown}`);
     expect(fr).toContain('<html lang="fr">');
-    // A policy that runs no script and reaches nothing (the site is static files: a <meta>, as the site's own pages carry).
+    // A policy that runs the site's own navigation and nothing inline, and reaches nothing (the site is static files: a <meta>,
+    // as the site's own pages carry).
     expect(fr).toContain(`<meta http-equiv="Content-Security-Policy" content="${INDEXABLE_POLICY}" />`);
-    expect(INDEXABLE_POLICY).toContain("script-src 'none'");
+    expect(INDEXABLE_POLICY).toContain("script-src 'self'");
+    expect(INDEXABLE_POLICY).toContain("connect-src 'none'");
+    // The site's header and footer, as its listing page carries them, with addresses that reach the site from here (ADR 178).
+    expect(fr).toContain('<script src="../../nav.js"></script>');
+    expect(fr).toContain('<header class="bar" data-root="../../">');
+    expect(fr).toContain('<footer class="site-foot">');
+    expect(fr).toContain('href="../../search/"');
+    expect(fr).toContain(`id="other-lang" href="../../en/homes/${shown}/"`);
+    expect(en).toContain(`id="other-lang" href="../../../logements/${shown}/"`);
+    expect(en).toContain('href="../../../en/search/"');
     expect(fr).toContain('A cabin by the lagoon');
     expect(fr).toContain('Jardin');
     expect(en).toContain('Garden');

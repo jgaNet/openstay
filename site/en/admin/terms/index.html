@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="../../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../../home.css" />
     <link rel="stylesheet" href="../../../account.css" />
+    <link rel="stylesheet" href="../../../nav.css" />
   </head>
   <body data-page="admin-terms">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -147,6 +148,42 @@
         </section>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../../search/">Search</a>
+            <a href="../../#host">Host</a>
+            <a href="../../#price">The price</a>
+            <a href="../../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../../connect/">Connect your AI</a>
+            <a href="../../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../../support/">Help</a>
+            <a href="../../terms/">Terms</a>
+            <a href="../../terms/#mentions-legales">Legal notice</a>
+            <a href="../../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../../llms.txt">llms.txt</a>
+          <a href="../../../admin/terms/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "loading": "Loading…", "working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still under way; reload in a moment.", "prelaunch": "Akoste is in pre-launch: administration opens with the first hosts.", "none": "No version is published yet: the first takes effect as soon as it is published.", "inForce": "Version {version}, in force since {date}.", "upcoming": "Version {version} announced on {published}, takes effect on {date}.", "noUpcoming": "No new version announced.", "hintFirst": "Leave empty: the first version takes effect as soon as it is published.", "hintNext": "On {date} at the earliest (fifteen days). Empty: that date. For an important change for professional hosts, thirty days at least: {date30}.", "placeholders": "The text still has passages to fill in: {list}.", "confirm": "Publish version {version}? It cannot be changed afterwards, and every account is told.", "confirmPlaceholders": "The text still has passages in square brackets to fill in. Publish anyway?", "published": "Version {version} is published.", "contents": "Contents", "emptyPreview": "The text will show here.", "errors": {"NotAllowed": "Your account is not an administrator.", "NotAnAdministrator": "Your account is not an administrator.", "MalformedTermsVersion": "A version is 1 to 20 letters, digits, dots or dashes.", "TermsTextLength": "The text is 1 to 100,000 characters.", "TermsVersionExists": "This version is published already: give another number.", "MalformedEffectiveAt": "The date it takes effect is not a valid date.", "TermsNoticeTooShort": "A new version takes effect at least fifteen days after it is published.", "unknown": "Refused: {name}."}};
     </script>

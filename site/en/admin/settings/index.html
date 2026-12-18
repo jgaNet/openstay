@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="../../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../../home.css" />
     <link rel="stylesheet" href="../../../account.css" />
+    <link rel="stylesheet" href="../../../nav.css" />
   </head>
   <body data-page="admin-settings">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -118,6 +119,42 @@
         <div id="queue"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../../search/">Search</a>
+            <a href="../../#host">Host</a>
+            <a href="../../#price">The price</a>
+            <a href="../../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../../connect/">Connect your AI</a>
+            <a href="../../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../../support/">Help</a>
+            <a href="../../terms/">Terms</a>
+            <a href="../../terms/#mentions-legales">Legal notice</a>
+            <a href="../../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../../llms.txt">llms.txt</a>
+          <a href="../../../admin/settings/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "prelaunch": "Akoste is in pre-launch: the administration opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "notAnAdmin": "Your account is not an administrator.", "count": "{n} proposal(s) waiting, the oldest first.", "empty": "No proposal waiting.", "openedOn": "Proposed on {when}", "family": "Family proposed", "listings": "Listings that propose it", "seePage": "see the page", "accept": "Accept", "name": "Search name (lower case and hyphens)", "namePlaceholder": "lake-house", "labelFr": "French label", "labelEn": "English label", "acceptBtn": "Accept", "accepted": "\"{wording}\" joins the list as \"{setting}\".", "merge": "Merge into a setting of the list", "into": "Setting of the list", "mergeBtn": "Merge", "merged": "\"{wording}\" is merged into \"{setting}\".", "refuse": "Refuse", "reason": "Reason, read by the host", "reasonHint": "Say why, and which setting of the list fits if one does.", "refuseBtn": "Refuse", "refused": "\"{wording}\" is refused.", "errors": {"NotAllowed": "Your account is not an administrator.", "SettingProposalAlreadyDecided": "This proposal is already decided.", "SettingAlreadyListed": "This name is already on the list.", "InvalidSettingName": "The name is lower case words joined by hyphens, 2 to 40 characters.", "InvalidSettingLabel": "A label is 1 to 40 characters.", "UnknownSettingFamily": "Choose a family.", "UnknownSetting": "This setting is not on the list.", "InvalidSettingRefusalReason": "The reason is 1 to 500 characters.", "unknown": "Refused: {name}."}};
     </script>

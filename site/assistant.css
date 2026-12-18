@@ -92,16 +92,6 @@ a {
   gap: clamp(28px, 4vw, 64px);
   align-items: center;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font:
-    500 20px 'Fraunces',
-    Inter,
-    sans-serif;
-  margin-bottom: clamp(24px, 4vw, 48px);
-}
 .hero h1 {
   color: #fff;
   max-width: 14ch;
@@ -153,7 +143,7 @@ button:focus-visible {
   display: grid;
   gap: 12px;
 }
-.bar {
+.chat-bar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -162,7 +152,7 @@ button:focus-visible {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
-.bar b {
+.chat-bar b {
   color: var(--ink);
   font-weight: 600;
 }
@@ -504,11 +494,6 @@ button:focus-visible {
 .connect a {
   color: #fff;
 }
-footer {
-  text-align: center;
-  color: var(--muted);
-  font-size: 14px;
-}
 @media (max-width: 900px) {
   .hero .in,
   .two {
@@ -556,10 +541,6 @@ footer {
   align-items: center;
   min-height: 32px;
 }
-.brand {
-  color: #fff;
-  text-decoration: none;
-}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -567,21 +548,4 @@ footer {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-footer p + p {
-  margin-top: 8px;
-}
-/* The header carries the lockup: the arch, the name outlined, the quay and "BY EXOSTIC" under its end, in the
-   text's colour (the brand's charter). */
-.brand {
-  white-space: nowrap;
-}
-.brand svg {
-  width: auto;
-  height: 44px;
-}
-@media (max-width: 640px) {
-  .brand svg {
-    height: 36px;
-  }
 }

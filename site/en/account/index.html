@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="account">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -288,6 +289,42 @@
 
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../account/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"prelaunch": "Akoste is in pre-launch: accounts open with the first listings.", "working": "One moment…", "show": "Show", "hide": "Hide", "badShape": "The request is malformed.", "network": "Akoste cannot be reached. Check your connection and try again.", "stillPending": "Still in progress; reload the page in a moment.", "saved": "Saved.", "codeSent": "Code sent. Check your inbox.", "verified": "Email verified.", "termsAccepted": "Terms accepted.", "errors": {"EmailAlreadyVerified": "This email is already verified.", "MalformedEmailCode": "The code has six digits.", "WrongEmailCode": "That is not the right code.", "EmailCodeExpired": "This code has expired; ask for a new one.", "NoValidEmailCode": "No code in progress; ask for a new one.", "NotTheCurrentTerms": "This version is no longer in force; reload the page.", "MalformedTermsVersion": "Malformed version.", "MalformedLanguage": "A language is a code such as en, fr or en-GB.", "AccountIsSuspended": "This account is suspended.", "AccountIsClosed": "This account is closed.", "unknown": "Refused: {name}.", "StayToCome": "A stay is to come on this account, as traveller or as host: the account closes once the stay is past or cancelled.", "WrongTwoFactorCode": "This code is not the right one. Check your phone's time, and enter the code it shows now.", "TwoFactorAlreadyOn": "Two-factor authentication is on already.", "TwoFactorNotOn": "Two-factor authentication is not on.", "TwoFactorNotStarted": "Start again.", "WrongPassword": "That is not the right password.", "TooManyWrongProofs": "Too many wrong passwords or codes: try again in a quarter of an hour.", "TwoFactorRequired": "Also enter the code from your authenticator app, or a recovery code.", "EmailCodeAskedTooSoon": "A new code is sent a minute after the last one: wait a moment.", "TooManyEmailCodes": "Ten codes were sent today: ask for another tomorrow.", "EmailVerificationLocked": "Too many wrong codes today: verify your email tomorrow.", "EmailAlreadyUsed": "An account already uses this email.", "InvalidEmailFormat": "This email does not look like an address.", "AdministratorEmailReserved": "This address is reserved.", "NotWhileActingAs": "An administrator acting as this account cannot do this: only the person can.", "TraderLegalNameLength": "The company name has 1 to 200 characters.", "TraderRegistrationNumberLength": "The registration number has 1 to 50 characters.", "TraderAddressLength": "The address has 1 to 500 characters.", "TraderMediatorNameLength": "The mediator's name has 1 to 200 characters.", "TraderMediatorWebsite": "The mediator's website is an https:// address of at most 300 characters."}, "roleNames": {"traveller": "traveller", "host": "host"}, "locale": "en-GB", "tfa": {"on": "Two-factor authentication is on: at each sign-in, Akoste asks for the code from your authenticator app.", "off": "Protect your account: at each sign-in, Akoste will also ask for a 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy…). An administrator needs it to act as an account.", "turnOn": "Turn on two-factor authentication", "step1": "Scan this QR code with your authenticator app.", "qr": "QR code of the secret", "manual": "Or type this secret:", "step2": "Enter the 6-digit code it shows.", "code": "Code", "confirm": "Confirm", "turnedOn": "Two-factor authentication is on.", "recovery": "Your recovery codes: keep them somewhere safe. Each works once, if you lose your phone.", "copy": "Copy the codes", "copied": "Codes copied.", "copyByHand": "Copy them by hand: the browser does not let them be copied.", "kept": "I have kept them", "codeOrRecovery": "App code, or recovery code", "turnOff": "Turn off", "turnedOff": "Two-factor authentication is off.", "password": "Current password"}};
       window.AKOSTE_UI.labels = {"termsAccept": "I am 18 or older and accept the terms of use (version {version})", "termsDone": "Version {version} accepted", "termsNone": "No version of the terms is published yet.", "termsPub": "In force since {date}", "agentsNone": "No assistant is connected to your account.", "agentGranted": "Granted on {granted} · last used on {used}", "agentRevoked": "Access revoked", "revoke": "Revoke access", "revoked": "Access revoked.", "scopeNames": {"accommodation:read": "read listings", "accommodation:write": "manage your listings", "booking:read": "read your bookings", "booking:write": "book and cancel", "payment:read": "read your payments", "payment:write": "pay", "message:read": "read your messages", "message:write": "write messages", "profile:read": "read your profile", "profile:write": "change your profile", "moderation:read": "read moderation", "moderation:write": "decide in moderation"}, "exportName": "akoste-my-data.json", "closeConfirm": "Close your account? You will no longer be able to sign in, and it cannot be undone.", "closed": "Your account is closed.", "emailNew": "New email", "emailPassword": "Current password", "emailCode": "Authenticator app code, or recovery code", "emailChange": "Change email", "emailChanged": "Email changed: verify the new address. Every other session of yours is signed out, and the old address is told.", "sessionsConfirm": "Sign out every session, on all your devices, this one included?", "sessionsEnded": "Every session is signed out. Sign in again.", "termsNext": "A new version, {version}, takes effect on {date}. You can read it on the terms page and accept it now.", "termsNextDone": "A new version, {version}, takes effect on {date}. You have already accepted it.", "traderDeclared": "Your professional information is declared: travellers see it on your listings.", "traderCleared": "Your professional information is removed.", "traderUpdate": "Update", "traderDeclare": "Declare", "termsContents": "Contents"};
