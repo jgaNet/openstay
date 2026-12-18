@@ -281,6 +281,49 @@ for (const t of PAGES) {
     }
   });
 
+  test(`${t.path} sends the deals and the language of the listing to the API, and keeps them`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Lisbonne&guests=2&checkIn=2027-03-12&checkOut=2027-03-19`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      await page.locator('.search-filters summary').click();
+      await page.locator('label.chip-pick', { has: page.locator('input[name="deals"]') }).click();
+      await page.selectOption('#writtenIn', 'en');
+      w.asked.length = 0;
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /writtenIn=en/.test(location.search));
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(search.get('deals'), 'true');
+      assert.equal(search.get('writtenIn'), 'en');
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), "a hotel's rooms answer neither");
+      await page.reload();
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.equal(await page.isChecked('input[name="deals"]'), true);
+      assert.equal(await page.inputValue('#writtenIn'), 'en');
+      assert.deepEqual(await axe(page), []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} asks the API for the nearest first around a town, and keeps a city alone in its order`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Lyon&radius=20&guests=2&sort=distance`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.ok(w.asked.some(a => a.startsWith('/listings?') && a.includes('sort=distance')));
+      assert.equal(await page.inputValue('select[name="sort"]'), 'distance');
+    } finally {
+      await context.close();
+    }
+    const alone = await open(`${t.path}?city=Lisbonne&sort=distance`);
+    try {
+      await alone.page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.ok(!alone.w.asked.some(a => a.includes('sort=distance')), 'a city alone has no centre to measure from');
+    } finally {
+      await alone.context.close();
+    }
+  });
+
   test(`${t.path} asks the API for the event venues the home page sends to it, and keeps asking while the search changes`, async () => {
     const { page, context, w } = await open(`${t.path}?city=Lisbonne&venues=true`);
     try {

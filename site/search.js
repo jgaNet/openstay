@@ -21,7 +21,7 @@
   const mapBox = document.getElementById('results-map');
   const AREA = ['south', 'west', 'north', 'east'];
   const KINDS = ['all', 'homes', 'hotels'];
-  const SORTS = ['default', 'rating', 'price'];
+  const SORTS = ['default', 'rating', 'price', 'distance'];
   const LIST = ['amenities', 'settings'];
   const RADII = ['20', '50', '100'];
   const MAX_RADIUS = 300;
@@ -85,6 +85,8 @@
       flexibleCancellation: p.get('cancellation') === 'flexible',
       verified: p.get('verified') === 'true',
       minRating: RATINGS.includes(p.get('minRating')) ? p.get('minRating') : '',
+      deals: p.get('deals') === 'true',
+      writtenIn: LANGUAGES.includes(p.get('writtenIn')) ? p.get('writtenIn') : '',
       venues: p.get('venues') === 'true',
       amenities: list('amenities'),
       settings: list('settings'),
@@ -100,13 +102,17 @@
 
   // The quick filters (instant booking, flexible cancellation, verified, a lowest rating) are the API's own parameters, and the
   // same in the page's address; a hotel's rooms answer none of them, so a search that asks one shows the homes alone.
+  // A deal (a discount on the stay) and the language a listing is written in are the same kind: the homes' alone, in the address.
   const RATINGS = ['4', '4.5'];
-  const quickOnes = q => [q.instant, q.flexibleCancellation, q.verified, q.minRating];
+  const LANGUAGES = ['fr', 'en', 'es', 'de', 'it', 'pt', 'nl'];
+  const quickOnes = q => [q.instant, q.flexibleCancellation, q.verified, q.minRating, q.deals, q.writtenIn];
   function quick(q, p) {
     if (q.instant) p.set('instant', 'true');
     if (q.flexibleCancellation) p.set('cancellation', 'flexible');
     if (q.verified) p.set('verified', 'true');
     if (q.minRating) p.set('minRating', q.minRating);
+    if (q.deals) p.set('deals', 'true');
+    if (q.writtenIn) p.set('writtenIn', q.writtenIn);
   }
 
   /** The address of a search: only what differs from the defaults, the API's own parameter kept (where it is heard). */
@@ -149,6 +155,8 @@
     F.flexibleCancellation.checked = q.flexibleCancellation;
     F.verified.checked = q.verified;
     F.minRating.value = q.minRating;
+    F.deals.checked = q.deals;
+    F.writtenIn.value = q.writtenIn;
     for (const k of LIST)
       for (const box of form.querySelectorAll(`input[name="${k}"]`)) box.checked = q[k].includes(box.value);
     F.kind.value = q.kind;
@@ -185,6 +193,8 @@
       flexibleCancellation: F.flexibleCancellation.checked,
       verified: F.verified.checked,
       minRating: F.minRating.value,
+      deals: F.deals.checked,
+      writtenIn: F.writtenIn.value,
       // The event venues are asked from the address (the home page's « Trouver un lieu »), and kept while the search changes.
       venues: asked().venues,
       amenities: checked('amenities'),
@@ -419,6 +429,9 @@
     if (q.venues) p.set('venues', 'true');
     for (const k of LIST) if (q[k].length) p.set(k, q[k].join(','));
     if (q.sort === 'rating') p.set('sort', 'rating');
+    // The nearest first is measured from the centre of an area: the map's, or the circle around a town; a city alone keeps its order.
+    const areaSearched = q.around || (q.area && !codeOf(q));
+    if (q.sort === 'distance' && areaSearched) p.set('sort', 'distance');
     return get(`/listings?${p}`);
   }
 
