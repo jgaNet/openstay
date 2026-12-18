@@ -1,5 +1,7 @@
 import { Client, types } from 'pg';
 
+import { PostgresLeadership } from './PostgresLeadership';
+
 // COUNT and SUM are int8 in PostgreSQL: read them as numbers, as SQLite did. Every value the
 // application stores is far below 2^53.
 types.setTypeParser(20, value => Number(value));
@@ -282,6 +284,14 @@ export class PostgresDatabase {
       await client.end().catch(() => undefined);
       throw error;
     }
+  }
+
+  /**
+   * Which one of the processes sharing this database leads (docs/adr/0182), on a connection of its own: the sweeps and the sending of
+   * the owed notices run where it answers true.
+   */
+  leadership(): PostgresLeadership {
+    return new PostgresLeadership(this.#url);
   }
 
   async close(): Promise<void> {

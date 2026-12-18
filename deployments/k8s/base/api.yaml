@@ -1,6 +1,7 @@
-# The API server, which also serves MCP over HTTP at /mcp (src/Bootstrap/Mcp/http.ts). One replica: the sweeps that
-# expire quotes, requests and unpaid bookings run inside the process every JOBS_INTERVAL_SECONDS, and two replicas would
-# run each one twice. Its settings are the ConfigMap akoste-config (in the overlay) and the Secret akoste-secrets
+# The API server, which also serves MCP over HTTP at /mcp (src/Bootstrap/Mcp/http.ts). One replica for now: the sweeps
+# that expire quotes, requests and unpaid bookings, and the sending of the owed notices, run inside the process every
+# JOBS_INTERVAL_SECONDS, but only in the replica that holds the PostgreSQL leader lock (ADR 182), so a second replica
+# would not run them twice; the writes are serialized in PostgreSQL either way. Its settings are the ConfigMap akoste-config (in the overlay) and the Secret akoste-secrets
 # (created by hand, see README.md); DATABASE_URL is built here from the in-cluster PostgreSQL's password.
 apiVersion: v1
 kind: Service

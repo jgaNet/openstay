@@ -1240,7 +1240,16 @@ export async function createApplication({
   // without their metadata, a few each time, until none is owed (ADR 160). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
+  // However many processes serve the application, they run in one only: the one that leads (ADR 182), asked at each tick, so that
+  // another takes over within a tick when it stops.
+  const leadership = database.leadership();
+  app.fastify.addHook('onClose', async () => leadership.close());
   const jobs = setInterval(() => {
+    void leadership.leads().then(leads => {
+      if (leads) sweep();
+    });
+  }, jobsIntervalSeconds * 1000);
+  const sweep = () => {
     for (const command of [
       ExpireBookingRequestsCommandEvent.set({}),
       LapseUnpaidBookingsCommandEvent.set({}),
@@ -1261,7 +1270,7 @@ export async function createApplication({
     rateLimitCounts
       .forgetPast()
       .catch(error => logger.error('The passed rate-limit windows could not be forgotten', error));
-  }, jobsIntervalSeconds * 1000);
+  };
   jobs.unref();
   app.fastify.addHook('onClose', async () => clearInterval(jobs));
 
@@ -1269,11 +1278,13 @@ export async function createApplication({
   // running is not doubled: a notice is offered again only after its attempt has ended (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
   if (reactions && delivery) {
     let delivering = false;
+    // The owed notices are offered by the process that leads (ADR 182): two would offer the same notice twice.
     const deliver = setInterval(() => {
       if (delivering) return;
       delivering = true;
-      delivery
-        .deliverOwed(app.executionContext('notices'))
+      leadership
+        .leads()
+        .then(leads => (leads ? delivery.deliverOwed(app.executionContext('notices')) : undefined))
         .catch(error => logger.error('Notices could not be delivered', error))
         .finally(() => {
           delivering = false;
