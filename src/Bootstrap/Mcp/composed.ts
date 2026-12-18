@@ -384,7 +384,7 @@ const TODO: ComposedTool = {
 // Flexible places (search_places, and the places of search_flexible_dates)
 
 /**
- * A place a person has in mind, as a search reads it: a city; a region of France by its ISO 3166-2 code (FR-BRE), the listings whose
+ * A place a person has in mind, as a search reads it: a city; a region or a département of France by its ISO 3166-2 code (FR-BRE, FR-29), the listings whose
  * address's postal code is in it; a point and how far around it (radiusKm, 30 by default, at most 300); or an area's four edges.
  * `label` names it in the answer, the place's own words otherwise.
  */
@@ -404,7 +404,7 @@ export interface Place {
 const PLACE_SCHEMA = {
   type: 'object',
   description:
-    'One place: a city; or a region of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971…), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.',
+    'One place: a city; or a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-971…; FR-29 for Finistère, FR-74, FR-2A), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.',
   properties: {
     label: { type: 'string' },
     city: { type: 'string' },

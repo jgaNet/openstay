@@ -26,7 +26,7 @@ export type SearchListingsQuery = {
   west?: unknown;
   north?: unknown;
   east?: unknown;
-  /** A region, by its ISO 3166-2 code (`FR-BRE`): the listings whose address's postal code is in it. */
+  /** A region or a département, by its ISO 3166-2 code (`FR-BRE`, `FR-29`): the listings whose address's postal code is in it. */
   region?: unknown;
   checkIn?: unknown;
   checkOut?: unknown;

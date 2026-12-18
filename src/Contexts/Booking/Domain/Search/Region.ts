@@ -1,7 +1,8 @@
 /**
  * A region a search may name, by its ISO 3166-2 code, and what it is made of: the country its listings are in and the prefixes their
  * postal codes start with. A French postal code starts with its département (two digits; three overseas; 20 for both of Corsica's),
- * so a region is the départements it groups. A listing whose address gave no postal code is in no region.
+ * so a region is the départements it groups, and a département (FR-29, FR-2A) is a region of its own. A listing whose address gave
+ * no postal code is in no region.
  */
 export interface SearchRegion {
   code: string;
@@ -31,12 +32,30 @@ const FRANCE: Record<string, string[]> = {
   'FR-976': ['976'],
 };
 
-/** The codes a search may name, in the order of the list. */
-export const REGION_CODES: readonly string[] = Object.keys(FRANCE);
+/**
+ * The départements of metropolitan France, each by its own code (FR-29), its postal codes starting with its number. Corsica's two
+ * share the prefix 20: Corse-du-Sud's postal codes start with 200 and 201, Haute-Corse's with 202 and 206. Paris is FR-75C since
+ * 2019, and FR-75 is still heard; the overseas départements are the overseas regions above.
+ */
+const DEPARTEMENTS: Record<string, string[]> = {
+  ...Object.fromEntries(
+    Object.entries(FRANCE)
+      .filter(([code]) => !['FR-20R', 'FR-971', 'FR-972', 'FR-973', 'FR-974', 'FR-976'].includes(code))
+      .flatMap(([, numbers]) => numbers.map(number => [`FR-${number}`, [number]])),
+  ),
+  'FR-75C': ['75'],
+  'FR-2A': ['200', '201'],
+  'FR-2B': ['202', '206'],
+};
+
+const ALL: Record<string, string[]> = { ...FRANCE, ...DEPARTEMENTS };
+
+/** The codes a search may name: the regions, then the départements. */
+export const REGION_CODES: readonly string[] = Object.keys(ALL);
 
 /** The region of a code, whatever its case, or `null` when the list has none. */
 export function regionOf(code: string): SearchRegion | null {
   const key = code.trim().toUpperCase();
-  const prefixes = FRANCE[key];
+  const prefixes = ALL[key];
   return prefixes ? { code: key, country: 'FR', prefixes: [...prefixes] } : null;
 }

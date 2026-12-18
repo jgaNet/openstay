@@ -317,7 +317,8 @@
     const parts = F.city.value.split(',');
     parts[parts.length - 1] = parts.length > 1 ? ` ${town.name}` : town.name;
     F.city.value = parts.join(',');
-    points.set(keyOf(apiCity(town.name)), Promise.resolve({ latitude: town.latitude, longitude: town.longitude }));
+    if (!town.area)
+      points.set(keyOf(apiCity(town.name)), Promise.resolve({ latitude: town.latitude, longitude: town.longitude }));
     closeSuggestions();
     F.city.focus();
   }
@@ -330,9 +331,15 @@
   async function suggest() {
     const text = typed();
     const mine = ++typing;
-    if (text.length < 2 || !window.AkostePlaces) return closeSuggestions();
-    const towns = await window.AkostePlaces.suggest(text, T.lang);
+    // A region or a département of France ("Fin", "29") is proposed first, when the destination is one place, not a list of towns.
+    if (text.length < 2) return closeSuggestions();
+    const areas =
+      U && !F.city.value.includes(',')
+        ? U.areasLike(text, T.lang).map(label => ({ name: label, label, area: true }))
+        : [];
+    const found = window.AkostePlaces ? await window.AkostePlaces.suggest(text, T.lang) : [];
     if (mine !== typing || document.activeElement !== F.city) return;
+    const towns = [...areas, ...found].slice(0, 6);
     if (!towns.length) return closeSuggestions();
     offered = towns;
     active = -1;

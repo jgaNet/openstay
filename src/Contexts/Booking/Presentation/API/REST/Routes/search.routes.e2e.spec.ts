@@ -255,7 +255,17 @@ describe('GET /listings', () => {
   ])('refuses a search with %s as a 400', async (_, query) => {
     const response = await search(query);
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { message: string }).message).toEqual(expect.any(String));
+    expect(await response.json()).toEqual({ error: expect.any(String), message: expect.any(String) });
+  });
+
+  it.each([
+    ['SearchNeedsCityOrArea', '?guests=2'],
+    ['UnknownRegion', '?region=FR-XYZ'],
+    ['DatesNotPaired', '?city=Lisbon&checkIn=2027-03-01'],
+  ])('names the rule %s a refused search broke, for a client to say it in its words', async (rule, query) => {
+    const response = await search(query);
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toBe(rule);
   });
 });
 
@@ -330,7 +340,7 @@ describe('GET /listings with filters', () => {
   ])('refuses a search with %s as a 400', async (_, query) => {
     const response = await search(query);
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { message: string }).message).toEqual(expect.any(String));
+    expect(await response.json()).toEqual({ error: expect.any(String), message: expect.any(String) });
   });
 });
 

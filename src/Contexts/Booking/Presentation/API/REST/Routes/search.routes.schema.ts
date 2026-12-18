@@ -15,7 +15,7 @@ export const SearchQuerySchema = {
     region: {
       type: 'string',
       description:
-        "A region of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-PAC, FR-971…): the listings whose address's postal code is in one of its départements",
+        "A region or a département of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-971…; FR-29, FR-74, FR-2A): the listings whose address's postal code starts with one of its départements' numbers",
     },
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
@@ -52,9 +52,11 @@ export const SearchQuerySchema = {
   },
 } as const;
 
+// A refused search names the rule it broke (error), which a client translates, beside a message in English.
 const RefusedSchema = {
   type: 'object',
-  properties: { message: { type: 'string' } },
+  required: ['error', 'message'],
+  properties: { error: { type: 'string' }, message: { type: 'string' } },
 } as const;
 
 const ListingSchema = {
@@ -186,7 +188,7 @@ export const SearchListingsResSchema = {
     },
     description: 'The listings found, in the order the search states, which the X-Order header names',
   },
-  400: { ...RefusedSchema, description: 'A search that makes no sense; the message names the rule it broke' },
+  400: { ...RefusedSchema, description: 'A search that makes no sense; error names the rule it broke' },
 } as const;
 
 /** A listing the search shows, as the index answers it (ADR 136): its page reads the rest of it from GET /listings/{id}. */

@@ -29972,7 +29972,7 @@
     {
       "name": "search_accommodations",
       "title": "search accommodations",
-      "description": "To show the person what a search finds, call show_search_results with the same criteria: the same listings, as cards where the client renders views. Call this tool instead only to read the data for another tool, or where the client renders no view. Search the published accommodations: by city, by an area (south, west, north, east, decimal degrees), or by a region of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-ARA, FR-971…; it finds the listings whose address's postal code is in one of its départements, and none whose host gave no postal code), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), settings (a comma-separated list from get_listing_settings: countryside, city, seaside, sea-view, cabin…; a listing is kept when it has every one), pets allowed, free (`true` finds only the listings hosted for free, whose stays cost nothing and are asked for with an introduction), and a sort (default, or rating). Example listings, which show what Akoste looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Listings their host unlisted are never in it: read one by its id. Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
+      "description": "To show the person what a search finds, call show_search_results with the same criteria: the same listings, as cards where the client renders views. Call this tool instead only to read the data for another tool, or where the client renders no view. Search the published accommodations: by city, by an area (south, west, north, east, decimal degrees), or by a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971, or a département: FR-29 for Finistère, FR-74, FR-2A; it finds the listings whose address's postal code starts with its départements' numbers, and none whose host gave no postal code), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), settings (a comma-separated list from get_listing_settings: countryside, city, seaside, sea-view, cabin…; a listing is kept when it has every one), pets allowed, free (`true` finds only the listings hosted for free, whose stays cost nothing and are asked for with an introduction), and a sort (default, or rating). Example listings, which show what Akoste looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Listings their host unlisted are never in it: read one by its id. Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -29993,7 +29993,7 @@
           },
           "region": {
             "type": "string",
-            "description": "A region of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-PAC, FR-971…): the listings whose address's postal code is in one of its départements"
+            "description": "A region or a département of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-971…; FR-29, FR-74, FR-2A): the listings whose address's postal code starts with one of its départements' numbers"
           },
           "checkIn": {
             "type": "string"
@@ -46261,7 +46261,7 @@
           },
           "region": {
             "type": "string",
-            "description": "A region of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-PAC, FR-971…): the listings whose address's postal code is in one of its départements"
+            "description": "A region or a département of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-971…; FR-29, FR-74, FR-2A): the listings whose address's postal code starts with one of its départements' numbers"
           },
           "checkIn": {
             "type": "string"
@@ -49956,7 +49956,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "One place: a city; or a region of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971…), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
+              "description": "One place: a city; or a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-971…; FR-29 for Finistère, FR-74, FR-2A), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
               "properties": {
                 "label": {
                   "type": "string"
@@ -50131,7 +50131,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "One place: a city; or a region of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971…), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
+              "description": "One place: a city; or a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-971…; FR-29 for Finistère, FR-74, FR-2A), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
               "properties": {
                 "label": {
                   "type": "string"
@@ -50455,7 +50455,7 @@
             "maxItems": 8,
             "items": {
               "type": "object",
-              "description": "One place: a city; or a region of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971…), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
+              "description": "One place: a city; or a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-971…; FR-29 for Finistère, FR-74, FR-2A), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
               "properties": {
                 "label": {
                   "type": "string"

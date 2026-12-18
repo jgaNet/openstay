@@ -161,6 +161,21 @@ describe('Search', () => {
     expect(Search.create({ city: 'Brest', region: 'FR-BRE' }).data?.value.city).toBe('Brest');
   });
 
+  it("names a département of France by its own code: its number is its postal codes' prefix, Corsica's two by their first three digits", () => {
+    expect(Search.create({ region: 'FR-29' }).data?.value.region).toEqual({
+      code: 'FR-29',
+      country: 'FR',
+      prefixes: ['29'],
+    });
+    expect(Search.create({ region: 'fr-01' }).data?.value.region?.prefixes).toEqual(['01']);
+    expect(Search.create({ region: 'FR-75C' }).data?.value.region?.prefixes).toEqual(['75']);
+    expect(Search.create({ region: 'FR-75' }).data?.value.region?.prefixes).toEqual(['75']);
+    expect(Search.create({ region: 'FR-2A' }).data?.value.region?.prefixes).toEqual(['200', '201']);
+    expect(Search.create({ region: 'FR-2B' }).data?.value.region?.prefixes).toEqual(['202', '206']);
+    expect(Search.create({ region: 'FR-20' }).error?.type).toBe('UnknownRegion');
+    expect(Search.create({ region: 'FR-96' }).error?.type).toBe('UnknownRegion');
+  });
+
   it('refuses a region that is not on the list as UnknownRegion, and a search with no city, area or region', () => {
     expect(Search.create({ region: 'Bretagne' }).error?.type).toBe('UnknownRegion');
     expect(Search.create({ region: 'ES-CT' }).error?.type).toBe('UnknownRegion');
