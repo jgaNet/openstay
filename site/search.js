@@ -3,6 +3,7 @@
 // for the rooms — with each home's total for the stay (GET /listings/{id}/price), on cards and on a map whose "search this
 // area" searches the rectangle it shows. What is asked is the page's address, so a search can be shared, kept and gone
 // back to. A refusal is the name of the rule, in the page's words. The cards are built from text, never from markup.
+// A destination may name several towns, separated by commas: each is searched, their results one from each in turn.
 // A flexible place is a radius around a town (its point from OpenStreetMap's Nominatim): the area around it is searched, and
 // doubled twice at most when it finds nothing, the page saying how far. Flexible dates are a period and a number of nights: each
 // home's free nights in the period (GET /listings/{id}/calendar) give up to three stays that fit, each priced as the home prices
@@ -23,6 +24,7 @@
   const LIST = ['amenities', 'settings'];
   const RADII = ['20', '50', '100'];
   const MAX_RADIUS = 300;
+  const MAX_TOWNS = 5;
   const MAX_PERIOD = 62;
   const MAX_FLEXIBLE = 12;
   const MAX_WINDOWS = 3;
@@ -245,6 +247,17 @@
     return found;
   }
 
+  /** The towns a destination names: one, or several separated by commas (five at most). */
+  const citiesOf = text =>
+    [
+      ...new Set(
+        String(text || '')
+          .split(',')
+          .map(town => town.trim())
+          .filter(Boolean),
+      ),
+    ].slice(0, MAX_TOWNS);
+
   // A town's point, asked once a page: the same town searched again is not asked again.
   const points = new Map();
   async function pointOf(city) {
@@ -440,21 +453,23 @@
     title.textContent = T.searching;
     say('');
     cards.setAttribute('aria-busy', 'true');
-    // Around a town: its point, then the area around it, doubled twice at most while nothing is found.
-    let point = null;
-    let km = 0;
-    if (!q.area && q.city && q.radius) {
-      point = await pointOf(apiCity(q.city));
+    // Several towns, separated by commas: each searched, their results one from each in turn, each once.
+    const towns = q.area ? [null] : citiesOf(q.city);
+    // Around a town: its point, then the area around it, doubled twice at most while nothing is found anywhere.
+    let km = q.area || !q.radius ? 0 : Number(q.radius);
+    let missing = [];
+    let points = towns.map(() => null);
+    if (km) {
+      points = await Promise.all(towns.map(town => pointOf(apiCity(town))));
       if (mine !== run) return;
-      if (!point) {
+      missing = towns.filter((_, i) => !points[i]);
+      if (missing.length === towns.length) {
         cards.removeAttribute('aria-busy');
         title.textContent = T.refusedTitle;
-        return void say(fill(T.placeNotFound, { city: q.city }), 'error');
+        return void say(fill(T.placeNotFound, { city: missing.join(', ') }), 'error');
       }
-      km = Number(q.radius);
     }
-    // Flexible dates: the homes are searched without dates, and each one's free nights decide; the hotels' rooms are not.
-    const asked = point ? { ...q, around: areaAround(point, km) } : q;
+    const searched = towns.map((town, i) => ({ town, point: points[i] })).filter(each => !km || each.point);
     const both = async a =>
       Promise.all([
         a.kind === 'hotels' ? { status: 200, data: [] } : homes(a),
@@ -462,23 +477,41 @@
           ? { status: 200, data: [] }
           : rooms(a),
       ]);
-    let [h, r] = await both(asked);
-    const none = (x, y) =>
-      x.status === 200 && !(Array.isArray(x.data) && x.data.length) && !(Array.isArray(y.data) && y.data.length);
-    for (let step = 0; point && step < 2 && none(h, r) && km < MAX_RADIUS; step++) {
+    const askedOf = each =>
+      each.point ? { ...q, around: areaAround(each.point, km) } : each.town ? { ...q, city: each.town } : q;
+    const all = () => Promise.all(searched.map(each => both(askedOf(each))));
+    let answers = await all();
+    if (mine !== run) return;
+    const found = ([x, y]) => (Array.isArray(x.data) && x.data.length) || (Array.isArray(y.data) && y.data.length);
+    for (let step = 0; km && step < 2 && !answers.some(found) && km < MAX_RADIUS; step++) {
       km = Math.min(km * 2, MAX_RADIUS);
-      [h, r] = await both({ ...q, around: areaAround(point, km) });
+      answers = await all();
       if (mine !== run) return;
     }
-    if (mine !== run) return;
     cards.removeAttribute('aria-busy');
-    if (h.status !== 200) {
+    // Every town refused for the same reason: the API's refusal is the search's.
+    const refused = answers.find(([x]) => x.status !== 200);
+    if (refused && answers.every(([x]) => x.status !== 200)) {
       title.textContent = T.refusedTitle;
-      return void say(refusal(h), 'error');
+      return void say(refusal(refused[0]), 'error');
     }
-    const list = Array.isArray(h.data) ? h.data : [];
+    const interleave = lists => {
+      const seen = new Set();
+      const out = [];
+      for (let rank = 0; rank < Math.max(0, ...lists.map(l => l.length)); rank++)
+        for (const l of lists) {
+          const item = l[rank];
+          if (item && !seen.has(item.id)) {
+            seen.add(item.id);
+            out.push(item);
+          }
+        }
+      return out;
+    };
+    const rows = x => (x.status === 200 && Array.isArray(x.data) ? x.data : []);
+    const list = interleave(answers.map(([x]) => rows(x)));
     const maxCents = q.maxPrice ? Number(q.maxPrice) * 100 : Infinity;
-    const types = (r.status === 200 && Array.isArray(r.data) ? r.data : []).filter(
+    const types = interleave(answers.map(([, y]) => rows(y))).filter(
       t => Math.ceil(q.guests / t.capacity) <= Math.min(10, t.freeUnits) && t.nightlyPrice <= maxCents,
     );
     let windows = list.map(() => null);
@@ -528,21 +561,24 @@
         .map((c, i) => ({ c, i }))
         .sort((a, b) => a.c.price - b.c.price || a.i - b.i)
         .map(x => x.c);
-    const where = q.area
-      ? T.inArea
-      : point
-        ? fill(T.around, { km, city: shownCity(q.city) })
-        : fill(T.inCity, { city: shownCity(q.city) });
-    const widened = point && km > Number(q.radius) ? fill(T.widened, { from: q.radius, km }) : '';
+    const named = searched
+      .filter(each => each.town)
+      .map(each => shownCity(apiCity(each.town)))
+      .join(', ');
+    const where = q.area ? T.inArea : km ? fill(T.around, { km, city: named }) : fill(T.inCity, { city: named });
+    const widened = km && km > Number(q.radius) ? fill(T.widened, { from: q.radius, km }) : '';
+    const unknown = missing.length ? fill(T.placeNotFound, { city: missing.join(', ') }) : '';
     const period = q.flexible
       ? fill(T.period, { nights: plural(q.nights, T.nights), from: shortDay(q.from), to: shortDay(q.to) })
       : '';
     if (!shown.length) {
       title.textContent = fill(T.noneTitle, { where });
-      say([widened, q.flexible ? T.noneFlexible : T.noneBody].filter(Boolean).join(' '), 'info');
+      say([unknown, widened, q.flexible ? T.noneFlexible : T.noneBody].filter(Boolean).join(' '), 'info');
     } else {
       title.textContent = fill(T.found, { found: plural(shown.length, T.places), where });
-      const notes = [widened, period, !q.flexible && !(q.checkIn && q.checkOut) ? T.addDates : ''].filter(Boolean);
+      const notes = [unknown, widened, period, !q.flexible && !(q.checkIn && q.checkOut) ? T.addDates : ''].filter(
+        Boolean,
+      );
       if (notes.length) say(notes.join(' '), 'info');
     }
     cards.replaceChildren(...shown.map(c => c.node));

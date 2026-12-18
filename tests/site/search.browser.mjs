@@ -54,6 +54,9 @@ const HOMES = [
   { id: 'l-1', title: 'Flat by the river', city: 'Lisbon', capacity: 4, nightlyPrice: 12000, currency: 'EUR', free: false, example: false, verified: true, photos: [], location: { latitude: 38.71, longitude: -9.14 }, rating: { overall: 4.8, count: 12 } }, // prettier-ignore
   { id: 'l-2', title: 'Room with a view', city: 'Lisbon', capacity: 2, nightlyPrice: 6000, currency: 'EUR', free: false, example: false, verified: false, photos: [], location: { latitude: 38.72, longitude: -9.13 }, rating: null }, // prettier-ignore
 ];
+const PORTO = [
+  { id: 'l-3', title: 'House by the Douro', city: 'Porto', capacity: 4, nightlyPrice: 9000, currency: 'EUR', free: false, example: false, verified: false, photos: [], location: { latitude: 41.14, longitude: -8.61 }, rating: null }, // prettier-ignore
+];
 const ROOMS = [
   { id: 't-1', establishmentId: 'e-1', establishmentName: 'Hotel Tejo', city: 'Lisbon', country: 'PT', location: { latitude: 38.7, longitude: -9.15 }, name: 'Double room', description: '', capacity: 2, nightlyPrice: 9000, currency: 'EUR', freeUnits: 3, coverPhotoUrl: null, language: 'en' }, // prettier-ignore
 ];
@@ -72,6 +75,7 @@ function answer(w, method, url) {
         data: Number(u.searchParams.get('north')) - Number(u.searchParams.get('south')) < 0.5 ? [] : HOMES,
       };
     if (u.searchParams.get('city') === 'Nowhere') return { status: 400, data: { message: 'A search names a city' } };
+    if (u.searchParams.get('city') === 'Porto') return { status: 200, data: PORTO };
     return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : HOMES };
   }
   if (path === '/room-types' && u.searchParams.get('south')) return { status: 200, data: [] };
@@ -90,7 +94,7 @@ function answer(w, method, url) {
   }
   const price = /^\/listings\/([^/]+)\/price$/.exec(path);
   if (price) {
-    const home = HOMES.find(h => h.id === price[1]);
+    const home = [...HOMES, ...PORTO].find(h => h.id === price[1]);
     const nights = (Date.parse(u.searchParams.get('checkOut')) - Date.parse(u.searchParams.get('checkIn'))) / 86400000;
     return { status: 200, data: { total: home.nightlyPrice * nights + 3000, nights, currency: 'EUR' } };
   }
@@ -371,6 +375,41 @@ for (const t of FLEX) {
       await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
       await fits(page);
       assert.deepEqual(await axe(page), []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const t of [
+  { path: '/search/', title: '4 résultats à Lisbonne, Porto', notFound: /Nous n'avons pas trouvé « Atlantis »/ },
+  { path: '/en/search/', title: '4 results in Lisbon, Porto', notFound: /We could not find “Atlantis”/ },
+]) {
+  test(`${t.path} searches several towns at once, one result from each in turn, each once`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?city=Lisbon,%20Porto&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 4);
+      assert.equal((await page.locator('#results-title').textContent()).trim(), t.title);
+      assert.deepEqual(await cardTitles(page), ['Flat by the river', 'House by the Douro', 'Room with a view', 'Double room']); // prettier-ignore
+      const cities = w.asked
+        .filter(a => a.startsWith('/listings?'))
+        .map(a => new URLSearchParams(a.split('?')[1]).get('city'));
+      assert.deepEqual(cities, ['Lisbon', 'Porto']);
+      assert.equal(await page.inputValue('#city'), 'Lisbon, Porto');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} searches around several towns, says which one is not on the map, and widens them together`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Lyon,Atlantis&radius=20`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
+      const said = (await page.locator('#search-status').textContent()).replace(/\s/g, ' ');
+      assert.match(said, t.notFound);
+      assert.match(said, /40 km/);
+      assert.deepEqual(w.geocoded.sort(), ['Atlantis', 'Lyon']);
     } finally {
       await context.close();
     }
