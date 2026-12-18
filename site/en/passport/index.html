@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
     <link rel="stylesheet" href="../../passport.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="passport">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -208,6 +209,42 @@
         </div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../passport/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"prelaunch": "Akoste is in pre-launch: accounts open with the first listings.", "working": "One moment…", "badShape": "The request is malformed.", "network": "Akoste cannot be reached. Check your connection and try again.", "stillPending": "Still running; reload the page in a moment.", "saved": "Saved.", "photoSaved": "Photo saved.", "photoRemoved": "Photo removed.", "locale": "en-GB", "noName": "Akoste traveller", "travellerTitle": "The traveller's passport", "travellerLede": "What this traveller shows you, because they asked you for a stay or booked with you.", "notShared": "This passport is not shown to you: only the host of one of this traveller's requests or bookings sees it.", "travellerNotFound": "No traveller has this id.", "photoAlt": "The traveller's photo", "since": "Travelling with Akoste since {month}", "visaEmail": "Visa · email verified", "visaTwoFactor": "Visa · two-factor authentication", "visaMissing": "to obtain", "speaks": "Speaks", "reviews": "{count} reviews by hosts", "noReviews": "No reviews by hosts yet", "appreciations": {"exemplary": "Exemplary", "careful": "Careful", "spotless": "Spotless", "quiet": "Quiet", "follows-house-rules": "Follows the house rules", "on-time": "On time", "great-communicator": "Great communicator", "easy-going": "Easy-going", "self-sufficient": "Self-sufficient", "warm": "Warm", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curious", "thoughtful": "Thoughtful", "welcome-back": "Welcome back anytime", "lovely-family": "Lovely family"}, "stampsTitle": "Stamps", "welcome": "Welcome", "noStamps": "No stay stamp yet: the first comes at the end of your first stay.", "lookingFor": "What I look for", "always": ["First name and initial", "Visas", "Welcome stamp", "Reviews by hosts"], "alwaysShown": "Always shown", "showToHost": "Show the host: {element}", "elements": {"photo": ["Photo", "Your face helps the host welcome you"], "presentation": ["About you", "A few lines about you"], "languages": ["Languages", "The languages you speak"], "city": ["City", "Where you come from"], "since": ["Travelling since", "The month of your first stay"], "stamps": ["Stamps", "Your completed stays, city, month and the host’s appreciation"]}, "errors": {"InvalidPassportName": "The first name has 1 to 40 characters, the last name at most 40.", "PassportPresentationTooLong": "The presentation has at most 500 characters.", "InvalidPassportLanguages": "At most 10 languages, each of 1 to 30 characters.", "InvalidPassportCity": "The city has at most 80 characters.", "UnknownPassportElement": "This element does not exist.", "PassportPhotoRefused": "This photo is not accepted: a JPEG, PNG or WebP image of 5 MB at most.", "NoPassportPhoto": "There is no photo.", "InvalidTravelGuests": "1 to 16 adults and 0 to 16 children.", "UnknownPreferredSetting": "This criterion no longer exists; reload the page.", "InvalidCurrency": "This currency is not offered.", "AccountIsSuspended": "This account is suspended.", "unknown": "Refused: {name}."}, "photoShownState": "The hosts you ask to stay with see it.", "photoHiddenState": "Hidden from hosts: they see your initial. Turn on “Photo” under “What the host sees” to show it to them.", "photoSavedHidden": "Photo saved. It stays hidden from hosts until you show it."};
     </script>

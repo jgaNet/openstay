@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="donate">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -161,6 +162,42 @@
         </section>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/" aria-current="page">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../donate/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "prelaunch": "Akoste is in pre-launch: donations will open with the first listings.", "working": "One moment…", "badShape": "The request is malformed.", "network": "Akoste cannot be reached. Check your connection and try again.", "stillPending": "The payment page is not ready yet; reload the page in a moment.", "thanks": "Thank you! Your donation counts as soon as the provider confirms the payment.", "notAnAmount": "An amount in euros, such as 10 or 7.50.", "giveMonthly": "Give every month", "giveOnce": "Give once", "monthlyHint": "Taken every month by the provider, until you stop it.", "onceHint": "A single payment.", "errors": {"NoPaymentProvider": "Donations are not open yet: no payment provider is configured.", "InvalidDonationAmount": "A donation is at least €1.", "InvalidDonationName": "Give the name to show (100 characters at most).", "MonthlyDonationNotYours": "This monthly donation is not yours.", "MonthlyDonationEnded": "This monthly donation has already ended.", "MonthlyDonationNotActive": "The amount can be changed once the first month is paid.", "NotFound": "This monthly donation no longer exists.", "unknown": "Refused: {name}."}, "labels": {"none": "No monthly donation yet.", "perMonth": "{amount} a month", "monthsPaid": "{n} month(s) given", "since": "since {date}", "ended": "ended on {date}", "publicAs": "shown as “{name}”", "payFirst": "Pay the first month", "stop": "Stop", "stopConfirm": "Stop this monthly donation? No further month will be taken.", "stopped": "Your monthly donation is stopped. Thank you for the months given!", "newAmount": "New amount (€)", "change": "Change", "changed": "The new amount counts from next month.", "status": {"pending": "waiting for the first payment", "active": "running", "stopped": "stopped", "lapsed": "interrupted (payment refused)", "abandoned": "abandoned (first month never paid)"}}};
     </script>

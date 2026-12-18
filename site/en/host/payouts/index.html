@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../../home.css" />
     <link rel="stylesheet" href="../../../account.css" />
+    <link rel="stylesheet" href="../../../nav.css" />
   </head>
   <body data-page="payouts">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -124,6 +125,42 @@
         <section class="auth-card" id="payouts" hidden></section>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../../search/">Search</a>
+            <a href="../../#host">Host</a>
+            <a href="../../#price">The price</a>
+            <a href="../../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../../connect/">Connect your AI</a>
+            <a href="../../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../../support/">Help</a>
+            <a href="../../terms/">Terms</a>
+            <a href="../../terms/#mentions-legales">Legal notice</a>
+            <a href="../../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../../llms.txt">llms.txt</a>
+          <a href="../../../host/payouts/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "stripeLocale": "en-GB", "loginHref": "../../login/", "homeHref": "../../", "signupHref": "../../signup/?role=host", "bookingsHref": "../../bookings/", "prelaunch": "Akoste is in pre-launch: payouts will open with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "notAHost": "Your account does not have the host role.", "becomeHost": "Become a host", "why": "To receive the money of your stays paid by card, open your payout account. You complete it right here: your identity and bank account, checked by Stripe, our payment provider. Akoste neither sees nor keeps them.", "open": "Receive my payouts", "status": {"pending": "to complete", "enabled": "enabled", "disabled": "disabled"}, "statusNote": {"pending": "Complete your onboarding below: your payouts start as soon as Stripe has approved it.", "enabled": "Your payouts are paid to your bank account.", "disabled": "Stripe disabled this account; your payouts are waiting. The notices below say what to do."}, "linkNote": "Your onboarding is done on our payment provider's page.", "complete": "Complete my onboarding", "providerUnreachable": "Stripe's form could not be loaded. Reload the page in a moment.", "parts": {"account_onboarding": "Your onboarding", "account_management": "Your account", "payouts": "Transfers to your bank", "notification_banner": ""}, "scheduleTitle": "When are you paid?", "scheduleNote": "A stay's money is released once the traveller's arrival is confirmed, or 24 hours after the arrival time; it is then paid to you on this schedule.", "daily": "Every day", "weekly": "Once a week", "weekday": "On", "save": "Save", "saved": "Payout schedule saved.", "weekdays": {"monday": "Monday", "tuesday": "Tuesday", "wednesday": "Wednesday", "thursday": "Thursday", "friday": "Friday", "saturday": "Saturday", "sunday": "Sunday"}, "payoutsTitle": "Your payouts", "payoutsNote": "What Akoste paid you, stay by stay, the provider's fee taken off; Akoste takes no commission.", "noPayouts": "No payout yet.", "deducted": "{amount} kept for what you owe", "debtTitle": "What you owe Akoste", "debtNote": "A refund granted to a traveller after your payout (a claim decided for them) was paid by Akoste: it is deducted from your next payouts, never beyond their amount; the rest waits for the following ones.", "debtOwed": "You owe {amount}: it will be deducted from your next payouts.", "debtMovements": {"incurred": "Refund after a payout", "deducted": "Deducted from a payout", "restored": "Payout failed: owed again", "cancelled": "Payout failed: already deducted by the next one"}, "columns": {"at": "Date", "amount": "Amount", "status": "Status", "bookings": "Bookings"}, "payoutStatus": {"pending": "in progress", "paid": "paid", "failed": "failed, will be retried"}, "errors": {"PaymentProviderNotConfigured": "Payouts are not configured on this server yet.", "PaymentProviderUnavailable": "Our payment provider is not answering; try again in a moment.", "NotAHost": "Your account does not have the host role.", "NotFound": "You have no payout account yet.", "InvalidPayoutSchedule": "Choose every day or once a week.", "InvalidWeekday": "Choose a day of the week.", "unknown": "Refused: {name}."}};
     </script>

@@ -201,13 +201,13 @@ interface Page {
 }
 
 /**
- * The Content-Security-Policy of an indexable page, as a <meta> (the site is static files: no header of ours). The page runs no
- * script (its JSON-LD is data, not run) and reaches nothing: its styles, fonts and icons are the site's, its photos any https
+ * The Content-Security-Policy of an indexable page, as a <meta> (the site is static files: no header of ours). The page runs the
+ * site's own navigation script and nothing inline (its JSON-LD is data, not run), and reaches nothing: its styles, fonts and icons are the site's, its photos any https
  * address. The site's own pages carry theirs, written by csp/csp.mjs.
  */
 export const INDEXABLE_POLICY = [
   "default-src 'self'",
-  "script-src 'none'",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self'",
@@ -246,6 +246,7 @@ function page({ language, path, alternate, title, description, body, data, image
     <link rel="stylesheet" href="${root}fonts/fonts.css" />
     <link rel="stylesheet" href="${root}home.css" />
     <link rel="stylesheet" href="${root}account.css" />
+    <link rel="stylesheet" href="${root}nav.css" />
     ${jsonLd(data)}
   </head>
   <body data-page="indexable">
@@ -553,4 +554,48 @@ export function sitemap(pairs: { fr: string; en: string }[]): string {
 ${pairs.flatMap(pair => [url(pair.fr, pair), url(pair.en, pair)]).join('\n')}
 </urlset>
 `;
+}
+
+/**
+ * The navigation every page of the site carries (ADR 180), as nav/nav.mjs writes it into one of the site's own pages: its header
+ * and its footer, read from that page at `from` (its path from the site's root, `/listing/`), so that they are written once.
+ */
+export interface SiteChrome {
+  from: string;
+  header: string;
+  footer: string;
+}
+
+/** The header and the footer of a page of the site, written between nav/nav.mjs's markers; throws if the page has none. */
+export function siteChrome(html: string, from: string): SiteChrome {
+  const header = /<!-- nav:start[^>]*-->\n([\s\S]*?)\n\s*<!-- nav:end -->/.exec(html)?.[1];
+  const footer = /<!-- footer:start[^>]*-->\n([\s\S]*?)\n\s*<!-- footer:end -->/.exec(html)?.[1];
+  if (!header || !footer) throw new Error(`The site's page ${from} carries no navigation written by nav/nav.mjs`);
+  return { from, header, footer };
+}
+
+/**
+ * An indexable page at `path`, given the site's navigation: its own bar is replaced by the site's header and the site's footer
+ * follows its main. Every address of the navigation is read from the page it was written for and written again from this one;
+ * the link to the other language goes to this page's other language, and no link says it is the page shown.
+ */
+export function dressed(html: string, chrome: SiteChrome, path: string): string {
+  const own = /<header class="bar">[\s\S]*?<a class="small" href="([^"]*)"[\s\S]*?<\/header>/.exec(html);
+  if (!own) throw new Error(`The page ${path} has no bar of its own`);
+  const alternate = own[1];
+  const otherOfChrome = /id="other-lang" href="([^"]*)"/.exec(chrome.header)?.[1];
+  const root = rootOf(path);
+  const rebased = (fragment: string) =>
+    fragment
+      .replace(/ aria-current="page"/g, '')
+      .replace(/ data-root="[^"]*"/g, ` data-root="${root}"`)
+      .replace(/ (href|src)="([^"]*)"/g, (whole, attribute: string, value: string) => {
+        if (value === otherOfChrome) return ` ${attribute}="${alternate}"`;
+        if (/^([a-z]+:|#|\/)/i.test(value)) return whole;
+        const url = new URL(value, `${SITE}${chrome.from}`);
+        return ` ${attribute}="${root}${url.pathname.slice(1)}${url.search}${url.hash}"`;
+      });
+  return html
+    .replace(own[0], () => rebased(chrome.header).trimStart())
+    .replace(/<\/main>\n/, () => `</main>\n    ${rebased(chrome.footer).trimStart()}\n`);
 }

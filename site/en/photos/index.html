@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../home.css" />
     <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../nav.css" />
   </head>
   <body data-page="photo-upload">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -118,6 +119,42 @@
         <div id="upload"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Search</a>
+            <a href="../#host">Host</a>
+            <a href="../#price">The price</a>
+            <a href="../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../connect/">Connect your AI</a>
+            <a href="../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../support/">Help</a>
+            <a href="../terms/">Terms</a>
+            <a href="../terms/#mentions-legales">Legal notice</a>
+            <a href="../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../photos/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "prelaunch": "Akoste is in pre-launch: sending photos opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "count": "{n} photo(s) on the listing; you may add {left} more.", "until": "This link is valid until {when}.", "choose": "Choose photos", "hint": "JPEG, PNG or WebP, 10 MB at most each. You may choose several at once; the listing's first photo is its cover, and the order is changed afterwards with your assistant or on the site.", "full": "The listing already has its 20 photos.", "sending": "Sending photo {i} of {n}…", "added": "The photo was added to the listing.", "addedMany": "{n} photos were added to the listing.", "addedSome": "{n} photo(s) added. These did not go through:", "errors": {"PhotoUploadLinkNotFound": "This upload link does not exist. Ask your assistant for a new link.", "PhotoUploadLinkExpired": "This upload link has expired (it lasts 30 minutes). Ask your assistant for a new link.", "PhotoUploadLinkClosed": "This upload link was closed, or replaced by a newer one. Ask your assistant for a new link.", "UnsupportedPhotoType": "This file is not a JPEG, PNG or WebP photo (an iPhone HEIC photo must first be exported as JPEG).", "InvalidPhotoSize": "A photo is 10 MB at most.", "TooManyPhotos": "The listing already has its 20 photos.", "ListingIsArchived": "The listing is archived.", "PhotosNotConfigured": "Sending photos is not open on this server yet.", "InvalidPhotoName": "The file's name is 1 to 200 characters.", "unknown": "Refused: {name}."}};
     </script>

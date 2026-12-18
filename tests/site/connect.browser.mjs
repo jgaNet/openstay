@@ -321,7 +321,7 @@ test('the keyboard: the skip link comes first, and every focus is visible', asyn
   }
 });
 
-test('on a phone, the header is one line: the logo and the language, sticky as the page scrolls', async () => {
+test('on a phone, the header is the site’s, one line, sticky as the page scrolls; the page’s sections follow it', async () => {
   for (const [path, lang] of [
     ['/connect/', 'English'],
     ['/en/connect/', 'Français'],
@@ -329,9 +329,9 @@ test('on a phone, the header is one line: the logo and the language, sticky as t
     const { page, context } = await open(path, { device: PHONE, colorScheme: 'dark' });
     try {
       const bar = await page.locator('header.bar').boundingBox();
-      assert.ok(bar.height <= 64, `the header is ${bar.height}px high`);
-      assert.equal(await page.locator('header.bar a.sec:visible').count(), 0);
-      assert.equal(await page.locator('header.bar a.lang').innerText(), lang);
+      assert.ok(bar.height <= 72, `the header is ${bar.height}px high`);
+      assert.equal((await page.locator('#other-lang').textContent()).trim(), lang);
+      assert.equal(await page.locator('.page-toc a:visible').count(), 2);
       await page.mouse.wheel(0, 1500);
       await page.waitForFunction(() => window.scrollY > 1000);
       assert.equal((await page.locator('header.bar').boundingBox()).y, 0);
@@ -341,7 +341,10 @@ test('on a phone, the header is one line: the logo and the language, sticky as t
   }
   const { page, context } = await open('/en/connect/');
   try {
-    assert.equal(await page.locator('header.bar a.sec:visible').count(), 3);
+    assert.deepEqual(await page.locator('.page-toc a').evaluateAll(links => links.map(a => a.getAttribute('href'))), [
+      '#assistants',
+      '#examples',
+    ]);
   } finally {
     await context.close();
   }
