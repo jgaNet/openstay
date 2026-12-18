@@ -164,7 +164,7 @@ test("the search page's address carries every criterion read, and only those", (
   );
   assert.equal(
     searchQuery(read('Une cabane dans les arbres en Dordogne')),
-    'south=44.5&west=0&north=45.7&east=1.5&guests=2&settings=treehouse',
+    'south=44.5&west=0&north=45.7&east=1.5&region=Dordogne&guests=2&settings=treehouse',
   );
   assert.equal(searchQuery(read('un hôtel à Lyon')), 'city=Lyon&guests=2&kind=hotels');
 });
@@ -178,11 +178,20 @@ test('the place blank takes a town or a region, in either language', () => {
     city: null,
     region: 'Bretagne',
     area: { south: '47.2', west: '-5.2', north: '48.95', east: '-1' },
+    radius: null,
   });
   assert.deepEqual(here(U.placeOf('Brittany', 'en')).region, 'Brittany');
-  assert.deepEqual(here(U.placeOf('saint-malo', 'fr')), { city: 'Saint-Malo', region: null, area: null });
-  assert.deepEqual(here(U.placeOf('plougastel', 'fr')), { city: 'Plougastel', region: null, area: null });
-  assert.deepEqual(here(U.placeOf('  ', 'fr')), { city: null, region: null, area: null });
+  assert.deepEqual(here(U.placeOf('saint-malo', 'fr')), { city: 'Saint-Malo', region: null, area: null, radius: null });
+  assert.deepEqual(here(U.placeOf('plougastel', 'fr')), { city: 'Plougastel', region: null, area: null, radius: null });
+  assert.deepEqual(here(U.placeOf('  ', 'fr')), { city: null, region: null, area: null, radius: null });
+  assert.deepEqual(here(U.placeOf("autour d'Annecy", 'fr')), {
+    city: 'Annecy',
+    region: null,
+    area: null,
+    radius: '50',
+  });
+  assert.deepEqual(here(U.placeOf('Lisbonne, Porto', 'fr')).city, 'Lisbonne, Porto');
+  assert.deepEqual(here(U.placeOf('within 20 km of Lyon', 'en')).radius, '20');
   assert.ok(U.placeNames('fr').includes('Lisbonne') && !U.placeNames('fr').includes('Lisbon'));
   assert.ok(U.placeNames('en').includes('Brittany'));
 });
@@ -243,5 +252,53 @@ test('the sentence an assistant is sent says what the blanks say, and leaves the
   assert.equal(
     U.sentence(read('A cabin in the Alps for two, sea view', 'en'), 'en'),
     "I'm looking for a place to stay in the Alps for 2 guests, sea view, cabin.",
+  );
+});
+
+test('several towns, said one or the other, searched together, in the order said', () => {
+  expect("Une chambre d'hôtel à Lisbonne ou à Porto ce week-end", { city: 'Lisbonne, Porto', radius: null });
+  expect('Un appartement à Saint-Malo ou Rennes', { city: 'Saint-Malo, Rennes' });
+  expect('A flat in London or Paris', { city: 'London, Paris' }, 'en');
+  const q = read("Une chambre d'hôtel à Lisbonne ou à Porto ce week-end");
+  assert.equal(U.blanks(q, 'fr').place.text, 'à Lisbonne ou Porto');
+  assert.match(searchQuery(q), /^city=Lisbonne%2C\+Porto&/);
+});
+
+test('a radius around the town: the kilometres said, rounded up to one the search offers, or 50 km for "around"', () => {
+  expect("Une maison à 30 km autour d'Annecy", { city: 'Annecy', radius: '50' });
+  expect('Un gîte près de Lyon', { city: 'Lyon', radius: '50' });
+  expect('Un gîte à 10 km de Lyon', { city: 'Lyon', radius: '20' });
+  expect('A cottage within 150 km of Bordeaux', { city: 'Bordeaux', radius: '100' }, 'en');
+  expect('Une maison en Bretagne à moins de 90 €', { city: null, radius: null });
+  const q = read("Une maison à 30 km autour d'Annecy");
+  assert.equal(U.blanks(q, 'fr').place.text.replace(/\s/g, ' '), "à 50 km autour d'Annecy");
+  assert.equal(U.blanks(read('Un gîte près de Lyon'), 'fr').place.text, 'à 50 km autour de Lyon');
+  assert.equal(U.blanks(read('A cottage near Lyon', 'en'), 'en').place.text, 'within 50 km of Lyon');
+  assert.match(searchQuery(q), /^city=Annecy&radius=50&/);
+});
+
+test('a month and its nights, no day, are searched as flexible dates over the month', () => {
+  assert.equal(
+    searchQuery(read('Une maison en Bretagne, une semaine en juillet'), { today }),
+    'region=Bretagne&from=2027-07-01&to=2027-08-01&nights=7&guests=2&kind=homes',
+  );
+  // This month, from today.
+  assert.match(searchQuery(read('3 nuits à Lyon en décembre'), { today }), /from=2026-12-14&to=2027-01-01&nights=3/);
+  // No day to read from, or no nights: no period.
+  assert.doesNotMatch(searchQuery(read('Une maison en Bretagne, une semaine en juillet')), /from=/);
+  assert.doesNotMatch(searchQuery(read('Lyon en juillet'), { today }), /from=/);
+});
+
+test('a region of France is searched by its ISO 3166-2 code, named in either language; any other place by its area', () => {
+  assert.equal(U.regionCode('Bretagne'), 'FR-BRE');
+  assert.equal(U.regionCode('brittany'), 'FR-BRE');
+  assert.equal(U.regionCode('Occitanie'), 'FR-OCC');
+  assert.equal(U.regionCode('Alpes'), null);
+  expect("Une maison en Provence-Alpes-Côte d'Azur", { region: "Provence-Alpes-Côte d'Azur" });
+  expect('Un gîte en Occitanie pour 4', { region: 'Occitanie', guests: 4 });
+  assert.equal(searchQuery(read('Un gîte en Occitanie pour 4')), 'region=Occitanie&guests=4&kind=homes');
+  assert.match(
+    searchQuery(read('Un chalet dans les Alpes')),
+    /^south=44&west=5\.5&north=46\.5&east=7\.8&region=Alpes&/,
   );
 });

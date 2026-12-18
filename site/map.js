@@ -132,7 +132,8 @@ window.AkosteMap = (() => {
       fail(el);
     }
   }
-  // A host's picker: starts at the point it has, or at its city found by its name; onPick({ latitude, longitude }).
+  // A host's picker: starts at the point it has, or at its city found by its name; onPick({ latitude, longitude }, found), where
+  // `found` carries the postal code of an address found by its name ({ postalCode }), and nothing for a point moved by hand.
   async function picker(el, { latitude, longitude, query }, onPick) {
     try {
       const L = await load();
@@ -141,7 +142,7 @@ window.AkosteMap = (() => {
       const has = Number.isFinite(latitude) && Number.isFinite(longitude);
       const map = base(L, box, has ? [latitude, longitude] : [46.6, 2.4], has ? 16 : 5);
       let marker = null;
-      const set = (lat, lng, move) => {
+      const set = (lat, lng, move, found = {}) => {
         const at = [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
         if (marker) marker.setLatLng(at);
         else {
@@ -152,7 +153,7 @@ window.AkosteMap = (() => {
           });
         }
         if (move) map.setView(at, Math.max(map.getZoom(), 16));
-        onPick({ latitude: at[0], longitude: at[1] });
+        onPick({ latitude: at[0], longitude: at[1] }, found);
       };
       if (has) set(latitude, longitude, false);
       map.on('click', e => set(e.latlng.lat, e.latlng.lng, false));
@@ -162,14 +163,18 @@ window.AkosteMap = (() => {
         if (!q) return;
         try {
           const r = await fetch(
-            'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q),
+            'https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&q=' +
+              encodeURIComponent(q),
             {
               headers: { accept: 'application/json' },
             },
           );
           const found = await r.json();
           if (!found.length) return void (el.querySelector('p').textContent = T().notFound);
-          set(Number(found[0].lat), Number(found[0].lon), true);
+          const postcode = found[0].address && found[0].address.postcode;
+          set(Number(found[0].lat), Number(found[0].lon), true, {
+            postalCode: typeof postcode === 'string' ? postcode : undefined,
+          });
         } catch {
           el.querySelector('p').textContent = T().notFound;
         }

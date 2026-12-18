@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com https://nominatim.openstreetmap.org http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com https://nominatim.openstreetmap.org https://photon.komoot.io http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Search for a place to stay — Akoste</title>
     <meta name="description" content="Search for a home or a hotel room on Akoste: the city or the map, the dates, the guests and what matters to you, with the total price of the stay and 0% commission." />
@@ -136,17 +136,39 @@
       <p class="lede">The homes and hotel rooms free for your stay, with the total price: nights, cleaning and tourist tax included, 0% commission.</p>
       <form class="search-form" id="search-form" role="search" novalidate>
         <div class="search-fields">
-          <div class="field grow">
+          <div class="field grow city-field">
             <label for="city">Destination</label>
-            <input id="city" name="city" type="search" autocomplete="off" placeholder="City, for example Lisbon" enterkeyhint="search" />
+            <input id="city" name="city" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="city-suggestions" placeholder="One town or several: Lyon, Annecy" enterkeyhint="search" />
+            <ul class="city-suggestions" id="city-suggestions" role="listbox" aria-label="Suggested towns" hidden></ul>
           </div>
-          <div class="field">
+          <div class="field radius">
+            <label for="radius">Around</label>
+            <select id="radius" name="radius">
+              <option value="">Town only</option>
+              <option value="20">20 km</option>
+              <option value="50">50 km</option>
+              <option value="100">100 km</option>
+            </select>
+          </div>
+          <div class="field" data-exact>
             <label for="checkIn">Check-in</label>
             <input id="checkIn" name="checkIn" type="date" />
           </div>
-          <div class="field">
+          <div class="field" data-exact>
             <label for="checkOut">Check-out</label>
             <input id="checkOut" name="checkOut" type="date" />
+          </div>
+          <div class="field" data-flexible hidden>
+            <label for="from">Between</label>
+            <input id="from" name="from" type="date" />
+          </div>
+          <div class="field" data-flexible hidden>
+            <label for="to">And</label>
+            <input id="to" name="to" type="date" />
+          </div>
+          <div class="field narrow" data-flexible hidden>
+            <label for="nights">Nights</label>
+            <input id="nights" name="nights" type="number" min="1" max="30" step="1" inputmode="numeric" />
           </div>
           <div class="field narrow">
             <label for="guests">Guests</label>
@@ -154,6 +176,7 @@
           </div>
           <button class="pill-btn primary search-go" type="submit"><svg aria-hidden="true"><use href="#ic-search"/></svg>Search</button>
         </div>
+        <label class="chip-pick flexible-toggle"><input type="checkbox" name="flexible" id="flexible" /><span>My dates are flexible</span></label>
         <details class="search-filters">
           <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Filters<span id="filters-count"></span></summary>
           <div class="filters-body">
@@ -212,11 +235,13 @@
       </section>
     </main>
     <script>
-      window.AKOSTE_SEARCH = {"lang": "en", "locale": "en-GB", "start": "Where would you like to go?", "needPlace": "Enter a city to search.", "searching": "Searching…", "prelaunch": "Akoste is in pre-launch: search opens with the first listings.", "network": "The search could not reach Akoste. Check your connection and try again.", "failed": "The search was refused: {why}.", "refusedTitle": "Search refused", "noneTitle": "No place free {where}", "noneBody": "Try other dates, fewer filters or a higher price, or move the map.", "found": "{found} {where}", "places": ["{n} result", "{n} results"], "inCity": "in {city}", "inArea": "in this area", "addDates": "Add your dates to see the total price and only what is free.", "aNight": "a night", "aRoom": "a room, a night", "total": "{total} for {nights}, all in", "roomsTotal": "{rooms} · {total} for {nights}", "nights": ["{n} night", "{n} nights"], "rooms": ["{n} room", "{n} rooms"], "guests": ["{n} guest", "{n} guests"], "freeRooms": ["{n} room free", "{n} rooms free"], "freeW": "Free", "exampleW": "Example", "verifiedW": "Verified", "hotelW": "Hotel", "errors": {"DatesNotPaired": "Give both the check-in and the check-out date, or neither.", "NoNight": "The check-out date must be after the check-in date.", "InvalidMaxPrice": "The maximum price is a positive amount.", "InvalidDate": "This date is not valid.", "InvalidGuests": "The number of guests is a whole number, at least 1.", "SearchNeedsCityOrArea": "Enter a city to search."}};
+      window.AKOSTE_SEARCH = {"lang": "en", "locale": "en-GB", "start": "Where would you like to go?", "needPlace": "Enter a city to search.", "searching": "Searching…", "prelaunch": "Akoste is in pre-launch: search opens with the first listings.", "network": "The search could not reach Akoste. Check your connection and try again.", "failed": "The search was refused: {why}.", "refusedTitle": "Search refused", "noneTitle": "No place free {where}", "noneBody": "Try other dates, fewer filters or a higher price, or move the map.", "found": "{found} {where}", "places": ["{n} result", "{n} results"], "inCity": "in {city}", "inArea": "in this area", "addDates": "Add your dates to see the total price and only what is free.", "aNight": "a night", "aRoom": "a room, a night", "total": "{total} for {nights}, all in", "roomsTotal": "{rooms} · {total} for {nights}", "nights": ["{n} night", "{n} nights"], "rooms": ["{n} room", "{n} rooms"], "guests": ["{n} guest", "{n} guests"], "freeRooms": ["{n} room free", "{n} rooms free"], "freeW": "Free", "exampleW": "Example", "verifiedW": "Verified", "hotelW": "Hotel", "errors": {"DatesNotPaired": "Give both the check-in and the check-out date, or neither.", "NoNight": "The check-out date must be after the check-in date.", "InvalidMaxPrice": "The maximum price is a positive amount.", "InvalidDate": "This date is not valid.", "InvalidGuests": "The number of guests is a whole number, at least 1.", "SearchNeedsCityOrArea": "Enter a city to search."}, "placeNotFound": "We could not find “{city}” on the map: check its name, or search the town alone.", "around": "within {km} km of {city}", "widened": "Nothing within {from} km: search widened to {km} km.", "period": "{nights} between {from} and {to}: pick your dates among the free ones.", "freeDates": "Free dates", "window": "{from} – {to}", "noneFlexible": "No home has these nights free in the period: try a longer period, fewer nights or a wider radius.", "periodNeeded": "Say the period: between which date and which date.", "nightsNeeded": "Say the number of nights, from 1 to 30.", "periodTooLong": "The period lasts {max} days at most, and must hold the nights asked."};
     </script>
     <script src="../../examples.js"></script>
     <script src="../../api.js"></script>
     <script src="../../map.js"></script>
+    <script src="../../understand.js"></script>
+    <script src="../../places.js"></script>
     <script src="../../search.js"></script>
   </body>
 </html>

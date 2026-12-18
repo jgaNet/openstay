@@ -8,6 +8,7 @@ describe('Search', () => {
     expect(search.data.value).toEqual({
       city: 'Lisbon',
       area: null,
+      region: null,
       stay: null,
       guests: 1,
       filters: {
@@ -149,5 +150,21 @@ describe('Search', () => {
       const search = Search.create({ city: 'Lisbon', example });
       expect(search.isFailure() && search.error.type).toBe('UnknownExampleFilter');
     }
+  });
+
+  it("names a region of France by its ISO 3166-2 code, whatever its case: its country and its départements' prefixes", () => {
+    const search = Search.create({ region: 'fr-bre' });
+    expect(search.data?.value.region).toEqual({ code: 'FR-BRE', country: 'FR', prefixes: ['22', '29', '35', '56'] });
+    expect(search.data?.value.city).toBeNull();
+    expect(Search.create({ region: 'FR-20R' }).data?.value.region?.prefixes).toEqual(['20']);
+    expect(Search.create({ region: 'FR-971' }).data?.value.region?.prefixes).toEqual(['971']);
+    expect(Search.create({ city: 'Brest', region: 'FR-BRE' }).data?.value.city).toBe('Brest');
+  });
+
+  it('refuses a region that is not on the list as UnknownRegion, and a search with no city, area or region', () => {
+    expect(Search.create({ region: 'Bretagne' }).error?.type).toBe('UnknownRegion');
+    expect(Search.create({ region: 'ES-CT' }).error?.type).toBe('UnknownRegion');
+    expect(Search.create({ region: 3 }).error?.type).toBe('UnknownRegion');
+    expect(Search.create({}).error?.type).toBe('SearchNeedsCityOrArea');
   });
 });

@@ -54,6 +54,7 @@ export function policyOf(text) {
   const map = loads('map.js');
   const qr = loads('account.js');
   const payouts = loads('payouts.js');
+  const places = loads('places.js');
   const directives = [
     ['default-src', ["'self'"]],
     ['script-src', ["'self'", "'unsafe-inline'", ...(map || qr ? [CDNJS] : []), ...(payouts ? STRIPE : [])]],
@@ -62,7 +63,14 @@ export function policyOf(text) {
     ['font-src', ["'self'"]],
     [
       'connect-src',
-      ["'self'", API, ...(map ? ['https://nominatim.openstreetmap.org'] : []), ...(payouts ? STRIPE : []), ...LOCAL],
+      [
+        "'self'",
+        API,
+        ...(map ? ['https://nominatim.openstreetmap.org'] : []),
+        ...(places ? ['https://photon.komoot.io'] : []),
+        ...(payouts ? STRIPE : []),
+        ...LOCAL,
+      ],
     ],
     ['frame-src', ["'self'", ...(payouts ? STRIPE : [])]],
     ['object-src', ["'none'"]],

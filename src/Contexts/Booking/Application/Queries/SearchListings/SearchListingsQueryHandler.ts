@@ -26,6 +26,8 @@ export type SearchListingsQuery = {
   west?: unknown;
   north?: unknown;
   east?: unknown;
+  /** A region, by its ISO 3166-2 code (`FR-BRE`): the listings whose address's postal code is in it. */
+  region?: unknown;
   checkIn?: unknown;
   checkOut?: unknown;
   guests?: unknown;
@@ -95,8 +97,13 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const display = displayCurrency(query.display);
     if (display.isFailure()) return Result.fail(display.error);
 
-    const { city, area, guests, stay, filters, sort, examples } = search.data.value;
-    const found = await this.queries.findPublished({ city, area }, guests, filters, query.acceptLanguage ?? null);
+    const { city, area, region, guests, stay, filters, sort, examples } = search.data.value;
+    const found = await this.queries.findPublished(
+      { city, area, region },
+      guests,
+      filters,
+      query.acceptLanguage ?? null,
+    );
     // A suspended host's listings are left out of the search, whatever the place (request 66).
     const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
     // A demo host's listings are examples: left out by default, and the only ones found when the search asks for them.

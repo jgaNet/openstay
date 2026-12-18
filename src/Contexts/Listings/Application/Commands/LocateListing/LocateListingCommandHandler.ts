@@ -13,7 +13,8 @@ import { LocateListingCommandEvent } from './LocateListingCommandEvent';
 
 /**
  * Places the host's listing on the map, when its host asks and it is not archived: at the point the geocoder finds for its address,
- * in the listing's country, or at the latitude and the longitude given. The point is the listing's to validate either way; the time
+ * in the listing's country, with the postal code it names there, or at the latitude and the longitude given, with the postal code
+ * given if one is. The point is the listing's to validate either way; the time
  * zone `zones` finds there is the one the listing reads its times in, unless its host side set one (feature arrival-held-payout).
  */
 export class LocateListingCommandHandler extends CommandHandler<LocateListingCommandEvent> {
@@ -33,7 +34,11 @@ export class LocateListingCommandHandler extends CommandHandler<LocateListingCom
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    let point: { latitude: unknown; longitude: unknown } = { latitude: payload.latitude, longitude: payload.longitude };
+    let point: { latitude: unknown; longitude: unknown; postalCode?: unknown } = {
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      postalCode: payload.postalCode,
+    };
     if (typeof payload.address === 'string') {
       const found = await this.geocoder.locate(payload.address, listing.country.code);
       if (found.isFailure()) return found;

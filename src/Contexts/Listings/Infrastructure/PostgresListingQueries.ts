@@ -70,6 +70,7 @@ type Row = {
   check_in_from: string;
   check_out_before: string;
   latitude: number | null;
+  postal_code: string | null;
   longitude: number | null;
   min_notice_days: number;
   max_advance_days: number;
@@ -301,9 +302,15 @@ export class PostgresListingQueries implements IListingQueries {
     const petsClause = filters.petsAllowed ? 'AND pets = 1' : '';
     const areaClause = place.area ? 'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?' : '';
     if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
+    // A region is the listings of its country whose postal code starts with one of its prefixes; a NULL postal code is in none.
+    const codes = place.postalCodes ?? null;
+    const postalClause = codes
+      ? `AND country = ? AND (${codes.prefixes.length ? codes.prefixes.map(() => 'postal_code LIKE ?').join(' OR ') : 'FALSE'})`
+      : '';
+    if (codes) params.push(codes.country, ...codes.prefixes.map(prefix => `${prefix.replace(/[%_\\]/g, '')}%`));
     const rows = await this.database.all<Row>(
       `SELECT * FROM listings
-        WHERE status = 'published' AND unlisted = 0 AND visibility IS DISTINCT FROM 'unlisted' AND COALESCE(venue_attendees, capacity) >= ? ${currencyClause} ${priceClause} ${freeClause} ${venuesClause} ${petsClause} ${areaClause}
+        WHERE status = 'published' AND unlisted = 0 AND visibility IS DISTINCT FROM 'unlisted' AND COALESCE(venue_attendees, capacity) >= ? ${currencyClause} ${priceClause} ${freeClause} ${venuesClause} ${petsClause} ${areaClause} ${postalClause}
         ORDER BY currency COLLATE "C" ASC, CASE WHEN free_max_nights IS NOT NULL THEN 0 ELSE nightly_price END ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
       ...params,
     );
@@ -408,7 +415,9 @@ function toView(
 function locationOf(row: Row, reader: LocationReader): LocationView | null {
   if (row.latitude === null || row.longitude === null) return null;
   const point = { latitude: row.latitude, longitude: row.longitude };
-  return reader === 'host' ? exactLocation(point) : publicLocation(row.id, point, row.unlisted === 1);
+  return reader === 'host'
+    ? { ...exactLocation(point), postalCode: row.postal_code ?? null }
+    : publicLocation(row.id, point, row.unlisted === 1);
 }
 
 function toPhotoView({ id, url, type, size, added_at }: PhotoRow): ListingPhotoView {

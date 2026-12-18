@@ -61,6 +61,7 @@ export const LISTINGS_SCHEMA = `
     check_out_before TEXT NOT NULL DEFAULT '11:00',
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
+    postal_code TEXT,
     weekly_discount_percent INTEGER NOT NULL DEFAULT 0,
     monthly_discount_percent INTEGER NOT NULL DEFAULT 0,
     min_notice_days INTEGER NOT NULL DEFAULT 0,
@@ -87,6 +88,7 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS check_out_before TEXT NOT NULL DEFAULT '11:00';
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS postal_code TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS weekly_discount_percent INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS monthly_discount_percent INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS min_notice_days INTEGER NOT NULL DEFAULT 0;
@@ -228,6 +230,7 @@ type Row = {
   check_out_before: string;
   latitude: number | null;
   longitude: number | null;
+  postal_code: string | null;
   min_notice_days: number;
   max_advance_days: number;
   check_in_days_json: string;
@@ -392,7 +395,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, settings_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, visibility, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, local_tips, free_max_nights, free_card_required, venue_attendees, venue_sleeps, venue_event_types_json, venue_deposit, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, settings_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, postal_code, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, visibility, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, local_tips, free_max_nights, free_card_required, venue_attendees, venue_sleeps, venue_event_types_json, venue_deposit, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -451,7 +454,7 @@ export class PostgresListings implements IListingRepository {
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, settings_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, visibility = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, local_tips = ?, free_max_nights = ?, free_card_required = ?, venue_attendees = ?, venue_sleeps = ?, venue_event_types_json = ?, venue_deposit = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, settings_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, postal_code = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, visibility = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, local_tips = ?, free_max_nights = ?, free_card_required = ?, venue_attendees = ?, venue_sleeps = ?, venue_event_types_json = ?, venue_deposit = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -656,7 +659,9 @@ function toSnapshot(
       checkOutBefore: row.check_out_before,
     },
     location:
-      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+      row.latitude === null || row.longitude === null
+        ? null
+        : { latitude: row.latitude, longitude: row.longitude, postalCode: row.postal_code ?? null },
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {
       checkInDays: JSON.parse(row.check_in_days_json) as string[],
@@ -721,8 +726,8 @@ function toSnapshot(
 }
 
 /** The place as the two columns that keep it: both `NULL` until the host places the listing. */
-function locationColumns(location: ListingSnapshot['location']): [number | null, number | null] {
-  return location ? [location.latitude, location.longitude] : [null, null];
+function locationColumns(location: ListingSnapshot['location']): [number | null, number | null, string | null] {
+  return location ? [location.latitude, location.longitude, location.postalCode ?? null] : [null, null, null];
 }
 
 /** The house rules as the five columns that keep them, flags as 0 or 1. */

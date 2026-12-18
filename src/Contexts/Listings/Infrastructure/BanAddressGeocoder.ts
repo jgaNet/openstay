@@ -19,7 +19,7 @@ const ENDPOINT = 'https://data.geopf.fr/geocodage/search';
 type BanAnswer = {
   features?: {
     geometry?: { coordinates?: [number, number] };
-    properties?: { score?: number; city?: string };
+    properties?: { score?: number; city?: string; postcode?: string };
   }[];
 };
 
@@ -69,6 +69,12 @@ export class BanAddressGeocoder implements IAddressGeocoder {
     const [longitude, latitude] = best?.geometry?.coordinates ?? [];
     if (typeof latitude !== 'number' || typeof longitude !== 'number') return Result.fail(new AddressNotFound(address));
     if ((best?.properties?.score ?? 0) < this.#minScore) return Result.fail(new AddressNotFound(address));
-    return Result.ok({ latitude, longitude, city: best?.properties?.city ?? null });
+    const postcode = best?.properties?.postcode;
+    return Result.ok({
+      latitude,
+      longitude,
+      city: best?.properties?.city ?? null,
+      postalCode: typeof postcode === 'string' && postcode ? postcode : null,
+    });
   }
 }

@@ -122,6 +122,7 @@ When the person wants to see something, call the view tool; a client without vie
 | Signed-in person opens the conversation | `show_my_todo`, then propose the first one or two items |
 | A period, not dates | `search_flexible_dates`, then quote the stay chosen |
 | No place in mind ("somewhere by the sea") | Ask sea, mountains, countryside or city, and which country or region; then `search_places` with the areas you know for it and the settings (`get_listing_settings`) |
+| A region of France ("in Brittany", "en Occitanie") | `search_places` with the region's ISO 3166-2 code (`FR-BRE`, `FR-OCC`…): the listings whose address's postal code is in it. A listing its host placed without a postal code is not in it: add the region's area as a second place to find those too |
 | A place and a distance ("within an hour of Lyon") | `search_places` with the city's point and a radius (an hour's drive is about 60 to 80 km) |
 | Several places named | `search_places` with each; present the results by place |
 | A road trip, places to visit in turn | Ask the order, the first arrival and the nights at each stage when not given, then `plan_road_trip`; propose the option you would choose at each stage, with your reasons, then quote and book each stay on its own approval |

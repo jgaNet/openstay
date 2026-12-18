@@ -11,6 +11,7 @@ type SearchQuerystring = {
   west?: string;
   north?: string;
   east?: string;
+  region?: string;
   checkIn?: string;
   checkOut?: string;
   guests?: string;
@@ -42,6 +43,7 @@ export class FastifySearchController {
       west,
       north,
       east,
+      region,
       checkIn,
       checkOut,
       guests,
@@ -66,6 +68,7 @@ export class FastifySearchController {
         west,
         north,
         east,
+        region,
         checkIn,
         checkOut,
         guests: guests === undefined ? undefined : Number(guests),

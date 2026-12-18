@@ -290,8 +290,9 @@
       </form>
       <a class="announce" href="assistant/hosts/"><b>Hosts</b><span>Let and manage your place with your&nbsp;AI</span><span class="announce-more">In ChatGPT, Claude…</span><span aria-hidden="true">→</span></a>
       <div class="chips" aria-label="Example requests">
-        <button type="button" class="chip" data-ask="A hotel room in Lisbon this weekend, under €90">Hotel in Lisbon this weekend</button>
-        <button type="button" class="chip" data-ask="A house in Brittany for 5, a week in July, with my dog">Family week in Brittany</button>
+        <button type="button" class="chip" data-ask="A hotel room in Lisbon or Porto this weekend, under €90">Lisbon or Porto this weekend</button>
+        <button type="button" class="chip" data-ask="A house in Brittany for 5, a week in July, with my dog">A week in July in Brittany</button>
+        <button type="button" class="chip" data-ask="A house within 50 km of Annecy, 4 nights in July, for 4">Around Annecy</button>
         <button type="button" class="chip" data-ask="A chalet in the Alps from 20 to 27 February for 6">Chalet in the Alps</button>
         <button type="button" class="chip" data-ask="A free stay in Porto for 1, 3 nights">Free stay in Porto</button>
       </div>
@@ -544,7 +545,7 @@
   const now = new Date();
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const towns = [...new Set(listings.map(l => l.c.split(',')[0].trim()))];
-  const EMPTY = () => ({ city: null, region: null, area: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [] });
+  const EMPTY = () => ({ city: null, region: null, area: null, radius: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [] });
   const KEPT = 'akoste.askCriteria';
   let q = EMPTY();
   try { q = { ...EMPTY(), ...JSON.parse(sessionStorage.getItem(KEPT) || '{}') }; } catch { /* nothing kept */ }
@@ -691,7 +692,7 @@
     // Where is the one blank a search cannot do without being asked.
     if (!q.city && !q.region) return void openEditor('place');
     const keep = window.Akoste && window.Akoste.keep ? window.Akoste.keep.slice(1) + '&' : '';
-    location.href = `search/?${keep}${U.searchQuery(q)}`;
+    location.href = `search/?${keep}${U.searchQuery(q, { today })}`;
   });
   // A suggestion fills every blank, as if the person had said it; it goes to an assistant straight away, and to Akoste's
   // search once the person has read it and pressed Demander.

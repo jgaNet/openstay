@@ -68,7 +68,7 @@ async function save(
     amenities?: AmenityName[];
     settings?: SettingName[];
     pets?: boolean;
-    location?: { latitude: number; longitude: number };
+    location?: { latitude: number; longitude: number; postalCode?: string };
     currency?: CurrencyCode;
   } = {},
 ): Promise<string> {
@@ -294,6 +294,47 @@ describe('PostgresListingQueries.findPublished in several currencies', () => {
   });
 });
 
+describe('PostgresListingQueries.findPublished by postal codes (a region)', () => {
+  const BRITTANY = { country: 'FR', prefixes: ['22', '29', '35', '56'] };
+
+  it("finds the listings of the country whose address's postal code starts with a prefix, and none placed without one", async () => {
+    const host = Id.generate();
+    const brest = await save(host, { location: { latitude: 48.39, longitude: -4.49, postalCode: '29200' } });
+    const vannes = await save(host, { location: { latitude: 47.66, longitude: -2.76, postalCode: '56000' } });
+    await save(host, { location: { latitude: 47.22, longitude: -1.55, postalCode: '44000' } });
+    await save(host, { location: { latitude: 48.11, longitude: -1.68 } });
+    await save(host, {});
+
+    const found = await queries.findPublished({ city: null, area: null, postalCodes: BRITTANY }, 1, NO_FILTERS);
+
+    expect(found.map(each => each.id).sort()).toEqual([brest, vannes].sort());
+    expect(
+      await queries.findPublished(
+        { city: null, area: null, postalCodes: { country: 'FR', prefixes: [] } },
+        1,
+        NO_FILTERS,
+      ),
+    ).toEqual([]);
+  });
+
+  it('narrows by the city too, and answers the postal code to the host alone', async () => {
+    const host = Id.generate();
+    const point = { latitude: 48.39, longitude: -4.49 };
+    const brest = await save(host, { city: 'Brest', location: { ...point, postalCode: '29200' } });
+    await save(host, { city: 'Quimper', location: { latitude: 48, longitude: -4.1, postalCode: '29000' } });
+
+    const found = await queries.findPublished({ city: 'brest', area: null, postalCodes: BRITTANY }, 1, NO_FILTERS);
+
+    expect(found.map(each => each.id)).toEqual([brest]);
+    expect((await queries.findView(brest, null, 'host'))?.location).toEqual({
+      ...point,
+      withinMetres: 0,
+      postalCode: '29200',
+    });
+    expect((await queries.findView(brest, null, 'anyone'))?.location).not.toHaveProperty('postalCode');
+  });
+});
+
 describe('PostgresListingQueries.findPublished by an area', () => {
   const BOX: ListingArea = { south: 38.7, west: -9.2, north: 38.8, east: -9.1 };
 
@@ -329,10 +370,14 @@ describe('PostgresListingQueries.findPublished by an area', () => {
     expect(moved.withinMetres).toBe(100);
     expect((await queries.findView(placed))?.location).toEqual(moved);
     expect((await queries.findView(placed, null, 'anyone'))?.location).toEqual(moved);
-    expect((await queries.findView(placed, null, 'host'))?.location).toEqual({ ...point, withinMetres: 0 });
+    expect((await queries.findView(placed, null, 'host'))?.location).toEqual({
+      ...point,
+      withinMetres: 0,
+      postalCode: null,
+    });
     expect(
       (await queries.findByHostOrOrganisations(host.value, [])).find(each => each.id === placed)?.location,
-    ).toEqual({ ...point, withinMetres: 0 });
+    ).toEqual({ ...point, withinMetres: 0, postalCode: null });
     expect((await queries.findView(unplaced))?.location).toBeNull();
   });
 

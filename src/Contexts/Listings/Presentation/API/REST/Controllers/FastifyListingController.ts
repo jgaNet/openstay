@@ -93,7 +93,10 @@ export class FastifyListingController {
 
   /** Accepted at once: the place is checked by the domain when the operation runs; a latitude or a longitude out of range is its error. */
   async locate(
-    req: FastifyRequest<{ Params: { id: string }; Body: { latitude: number; longitude: number } }>,
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { latitude?: number; longitude?: number; address?: string; postalCode?: string };
+    }>,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(LocateListingCommandEvent.set({ listingId: req.params.id, ...req.body }));

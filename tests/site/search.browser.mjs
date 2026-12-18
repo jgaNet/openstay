@@ -54,6 +54,9 @@ const HOMES = [
   { id: 'l-1', title: 'Flat by the river', city: 'Lisbon', capacity: 4, nightlyPrice: 12000, currency: 'EUR', free: false, example: false, verified: true, photos: [], location: { latitude: 38.71, longitude: -9.14 }, rating: { overall: 4.8, count: 12 } }, // prettier-ignore
   { id: 'l-2', title: 'Room with a view', city: 'Lisbon', capacity: 2, nightlyPrice: 6000, currency: 'EUR', free: false, example: false, verified: false, photos: [], location: { latitude: 38.72, longitude: -9.13 }, rating: null }, // prettier-ignore
 ];
+const PORTO = [
+  { id: 'l-3', title: 'House by the Douro', city: 'Porto', capacity: 4, nightlyPrice: 9000, currency: 'EUR', free: false, example: false, verified: false, photos: [], location: { latitude: 41.14, longitude: -8.61 }, rating: null }, // prettier-ignore
+];
 const ROOMS = [
   { id: 't-1', establishmentId: 'e-1', establishmentName: 'Hotel Tejo', city: 'Lisbon', country: 'PT', location: { latitude: 38.7, longitude: -9.15 }, name: 'Double room', description: '', capacity: 2, nightlyPrice: 9000, currency: 'EUR', freeUnits: 3, coverPhotoUrl: null, language: 'en' }, // prettier-ignore
 ];
@@ -65,25 +68,69 @@ function answer(w, method, url) {
   w.asked.push(path + u.search);
   if (method !== 'GET') return { status: 404, data: { error: 'NotFound' } };
   if (path === '/listings') {
+    // Around a town: the 20 km area finds nothing, the area widened to 40 km finds the homes.
+    if (u.searchParams.get('south'))
+      return {
+        status: 200,
+        data: Number(u.searchParams.get('north')) - Number(u.searchParams.get('south')) < 0.5 ? [] : HOMES,
+      };
     if (u.searchParams.get('city') === 'Nowhere') return { status: 400, data: { message: 'A search names a city' } };
+    if (u.searchParams.get('city') === 'Porto') return { status: 200, data: PORTO };
     return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : HOMES };
   }
+  if (path === '/room-types' && u.searchParams.get('south')) return { status: 200, data: [] };
   if (path === '/room-types') return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : ROOMS };
+  // The nights of a period: every night free, but the second home's second night taken.
+  const calendar = /^\/listings\/([^/]+)\/calendar$/.exec(path);
+  if (calendar) {
+    const nights = [];
+    for (let day = u.searchParams.get('from'); day < u.searchParams.get('to');) {
+      nights.push({ date: day, available: !(calendar[1] === 'l-2' && nights.length === 1) });
+      const next = new Date(`${day}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      day = next.toISOString().slice(0, 10);
+    }
+    return { status: 200, data: nights };
+  }
   const price = /^\/listings\/([^/]+)\/price$/.exec(path);
   if (price) {
-    const home = HOMES.find(h => h.id === price[1]);
+    const home = [...HOMES, ...PORTO].find(h => h.id === price[1]);
     const nights = (Date.parse(u.searchParams.get('checkOut')) - Date.parse(u.searchParams.get('checkIn'))) / 86400000;
     return { status: 200, data: { total: home.nightlyPrice * nights + 3000, nights, currency: 'EUR' } };
   }
   return { status: 404, data: { error: 'NotFound' } };
 }
 
+// The towns the fake Photon knows: Lyon, and a Lyons that is not it.
+const TOWNS = [
+  { name: 'Lyon', state: 'Auvergne-Rhône-Alpes', country: 'France', at: [4.8357, 45.764] },
+  { name: 'Lyons', state: 'Colorado', country: 'United States', at: [-105.2705, 40.2247] },
+];
+
 async function open(path, { device = DESKTOP, colorScheme = 'light' } = {}) {
-  const w = { asked: [] };
+  const w = { asked: [], geocoded: [], suggested: [] };
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const request = route.request();
     const url = request.url();
+    // Photon (komoot), faked: the towns whose name starts like the text asked. A town's point is asked for one town (two
+    // features), the suggestions for several.
+    if (url.startsWith('https://photon.komoot.io/')) {
+      const params = new URL(url).searchParams;
+      const q = params.get('q');
+      (params.get('limit') === '2' ? w.geocoded : w.suggested).push(q);
+      const features = TOWNS.filter(town => town.name.toLowerCase().startsWith(q.toLowerCase())).map(town => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: town.at },
+        properties: { osm_key: 'place', osm_value: 'city', name: town.name, state: town.state, country: town.country },
+      }));
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ type: 'FeatureCollection', features }),
+      });
+    }
     if (url.startsWith(API)) {
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
       const { status, data } = answer(w, request.method(), url);
@@ -261,3 +308,234 @@ for (const t of PAGES) {
     }
   });
 }
+
+// ---- A flexible place (a radius around a town) and flexible dates (a period and its nights). ----
+const FLEX = [
+  { path: '/search/', around: 'à 40 km autour de Lyon', widened: 'Rien à 20 km : recherche élargie à 40 km.', notFound: /Nous n'avons pas trouvé « Atlantis »/, toggle: 'Mes dates sont flexibles', nightsNeeded: 'Indiquez le nombre de nuits, de 1 à 30.', freeDates: 'Dates libres' }, // prettier-ignore
+  { path: '/en/search/', around: 'within 40 km of Lyon', widened: 'Nothing within 20 km: search widened to 40 km.', notFound: /We could not find “Atlantis”/, toggle: 'My dates are flexible', nightsNeeded: 'Say the number of nights, from 1 to 30.', freeDates: 'Free dates' }, // prettier-ignore
+];
+const PERIOD = 'city=Lisbon&from=2027-07-01&to=2027-07-08&nights=3&guests=2';
+
+for (const t of FLEX) {
+  test(`${t.path} searches around a town, widens the radius when nothing is found and says how far`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?city=Lyon&radius=20&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
+      assert.match((await page.locator('#results-title').textContent()).replace(/\s/g, ' '), new RegExp(t.around));
+      assert.match((await page.locator('#search-status').textContent()).replace(/\s/g, ' '), new RegExp(t.widened));
+      assert.deepEqual(w.geocoded, ['Lyon']);
+      const areas = w.asked
+        .filter(a => a.startsWith('/listings?'))
+        .map(a => new URLSearchParams(a.split('?')[1]))
+        .map(p => Math.round((Number(p.get('north')) - Number(p.get('south'))) * 111.195));
+      assert.deepEqual(areas, [40, 80], 'the 20 km area, then the 40 km one, each side of the point');
+      assert.equal(await page.inputValue('#radius'), '20');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} says so when the town is not on the map, and asks the API nothing`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Atlantis&radius=50`);
+    try {
+      await page.locator('#search-status.error').waitFor();
+      assert.match((await page.locator('#search-status').textContent()).replace(/\s/g, ' '), t.notFound);
+      assert.ok(!w.asked.some(a => a.startsWith('/listings')));
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} finds the free stays of a period, each priced, each a link to the home on those dates`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?${PERIOD}`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
+      assert.equal(await page.isChecked('#flexible'), true);
+      assert.equal(await page.isVisible('#nights'), true);
+      assert.equal(await page.isVisible('#checkIn'), false);
+      const [first, second] = await page.locator('#results > li').all();
+      const links = async card => card.locator('.windows a').evaluateAll(as => as.map(a => new URL(a.href).search));
+      assert.deepEqual(await links(first), ['?checkIn=2027-07-01&checkOut=2027-07-04&guests=2', '?checkIn=2027-07-04&checkOut=2027-07-07&guests=2']); // prettier-ignore
+      // The second home's second night is taken: its first run of three free nights starts on the third.
+      assert.deepEqual(await links(second), ['?checkIn=2027-07-03&checkOut=2027-07-06&guests=2']);
+      assert.match((await first.locator('.windows a').first().textContent()).replace(/\s/g, ' '), /390 €|€390/);
+      assert.equal(await first.locator('.windows').getAttribute('aria-label'), t.freeDates);
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'the hotels’ rooms are not searched on a period');
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(search.get('checkIn'), null, 'the homes are searched without dates');
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+      await shot(page, `search-flexible-${t.path.includes('/en/') ? 'en' : 'fr'}`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} turns the dates flexible from the form, and says what is missing before asking`, async () => {
+    const { page, context } = await open(`${t.path}?city=Lisbon`, { device: PHONE });
+    try {
+      await page.locator('label.flexible-toggle').click();
+      assert.equal(await page.isVisible('#from'), true);
+      await page.fill('#from', '2027-07-01');
+      await page.fill('#to', '2027-07-08');
+      await page.locator('.search-fields button[type="submit"]').click();
+      assert.equal((await page.locator('#search-status').textContent()).trim(), t.nightsNeeded);
+      await page.fill('#nights', '3');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /nights=3/.test(location.search));
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const t of [
+  { path: '/search/', title: '4 résultats à Lisbonne, Porto', notFound: /Nous n'avons pas trouvé « Atlantis »/ },
+  { path: '/en/search/', title: '4 results in Lisbon, Porto', notFound: /We could not find “Atlantis”/ },
+]) {
+  test(`${t.path} searches several towns at once, one result from each in turn, each once`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?city=Lisbon,%20Porto&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 4);
+      assert.equal((await page.locator('#results-title').textContent()).trim(), t.title);
+      assert.deepEqual(await cardTitles(page), ['Flat by the river', 'House by the Douro', 'Room with a view', 'Double room']); // prettier-ignore
+      const cities = w.asked
+        .filter(a => a.startsWith('/listings?'))
+        .map(a => new URLSearchParams(a.split('?')[1]).get('city'));
+      assert.deepEqual(cities, ['Lisbon', 'Porto']);
+      assert.equal(await page.inputValue('#city'), 'Lisbon, Porto');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} searches around several towns, says which one is not on the map, and widens them together`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Lyon,Atlantis&radius=20`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
+      const said = (await page.locator('#search-status').textContent()).replace(/\s/g, ' ');
+      assert.match(said, t.notFound);
+      assert.match(said, /40 km/);
+      assert.deepEqual(w.geocoded.sort(), ['Atlantis', 'Lyon']);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const t of [
+  { path: '/search/', label: 'Villes proposées', around: 'à 20 km autour de Lyon' },
+  { path: '/en/search/', label: 'Suggested towns', around: 'within 20 km of Lyon' },
+]) {
+  test(`${t.path} suggests the towns of the world as one types, picked with the keyboard, and searches around the one picked`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?guests=2`);
+    try {
+      await page.locator('#city').fill('Lisbon, Ly');
+      await page.locator('#city-suggestions li').nth(1).waitFor();
+      assert.equal(await page.getAttribute('#city', 'aria-expanded'), 'true');
+      assert.equal(await page.getAttribute('#city-suggestions', 'aria-label'), t.label);
+      assert.deepEqual(await page.locator('#city-suggestions li').allTextContents(), ['Lyon, Auvergne-Rhône-Alpes, France', 'Lyons, Colorado, United States']); // prettier-ignore
+      assert.deepEqual(w.suggested, ['Ly'], 'only the town being typed is asked, once the typing pauses');
+      assert.deepEqual(await axe(page), []);
+      await shot(page, `search-suggestions-${t.path.includes('/en/') ? 'en' : 'fr'}`);
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.getAttribute('#city', 'aria-activedescendant'), 'city-option-0');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.inputValue('#city'), 'Lisbon, Lyon');
+      assert.equal(await page.isVisible('#city-suggestions'), false);
+      assert.equal(await page.getAttribute('#city', 'aria-expanded'), 'false');
+
+      await page.locator('#city').fill('Lyon');
+      await page.locator('#city-suggestions li').first().waitFor();
+      await page.locator('#city-suggestions li').first().click();
+      await page.selectOption('#radius', '20');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
+      assert.match(
+        (await page.locator('#results-title').textContent()).replace(/\s/g, ' '),
+        new RegExp(t.around.replace('20', '40')),
+      );
+      assert.deepEqual(w.geocoded, [], 'the point of a town picked is the one suggested, not asked again');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} closes the suggestions with Escape, and suggests nothing for one letter`, async () => {
+    const { page, context, w } = await open(`${t.path}?guests=2`);
+    try {
+      await page.locator('#city').fill('L');
+      await page.waitForTimeout(400);
+      assert.deepEqual(w.suggested, []);
+      await page.locator('#city').fill('Lyo');
+      await page.locator('#city-suggestions li').first().waitFor();
+      await page.keyboard.press('Escape');
+      assert.equal(await page.isVisible('#city-suggestions'), false);
+      assert.equal(await page.inputValue('#city'), 'Lyo');
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const t of [
+  { path: '/search/', region: 'Bretagne', title: '2 résultats en Bretagne' },
+  { path: '/en/search/', region: 'Brittany', title: '2 results in Brittany' },
+]) {
+  test(`${t.path} finds the free weeks of a month in a region by its code, as the home page's Brittany example asks, and says the region`, async () => {
+    const { page, context, w, errors } = await open(
+      `${t.path}?region=${t.region}&from=2027-07-01&to=2027-08-01&nights=7&guests=5&pets=true&kind=homes`,
+    );
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length > 0);
+      assert.equal(await page.isChecked('#flexible'), true);
+      assert.equal((await page.locator('#results-title').textContent()).replace(/\s/g, ' ').trim(), t.title);
+      assert.equal(await page.inputValue('#city'), t.region, 'the region is the destination');
+      assert.equal(await page.isVisible('#area-note'), false, 'a region is not the map’s zone');
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(
+        search.get('region'),
+        'FR-BRE',
+        "a region of France is searched by its code: its listings' postal codes",
+      );
+      assert.equal(search.get('south'), null);
+      assert.equal(search.get('pets'), 'true');
+      assert.equal(search.get('checkIn'), null);
+      assert.deepEqual(w.geocoded, [], 'a region is no town to find');
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a hotel has no postal code yet');
+      assert.deepEqual(errors, []);
+      // Searched again from the form, the region stays a region: its area, its name.
+      await page.fill('#nights', '5');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /nights=5/.test(location.search));
+      const again = new URL(page.url()).searchParams;
+      assert.equal(again.get('region'), t.region);
+      assert.equal(again.get('south'), null);
+      assert.equal(again.get('city'), null);
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length > 0);
+      await shot(page, `search-region-flexible-${t.path.includes('/en/') ? 'en' : 'fr'}`);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('/search/ searches a region that is no region of France (the Alps) by its area, and says its name', async () => {
+  const { page, context, w } = await open('/search/?south=44&west=5.5&north=46.5&east=7.8&region=Alpes&guests=2');
+  try {
+    await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+    const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+    assert.equal(search.get('south'), '44');
+    assert.equal(search.get('region'), null);
+    assert.match((await page.locator('#results-title').textContent()).replace(/\s/g, ' '), /dans les Alpes/);
+  } finally {
+    await context.close();
+  }
+});

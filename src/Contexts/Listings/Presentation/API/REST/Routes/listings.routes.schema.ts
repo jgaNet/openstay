@@ -131,7 +131,15 @@ export const SetStayLimitsBodySchema = {
  */
 export const LocateListingBodySchema = {
   type: 'object',
-  properties: { address: { type: 'string' }, latitude: { type: 'number' }, longitude: { type: 'number' } },
+  properties: {
+    address: { type: 'string' },
+    latitude: { type: 'number' },
+    longitude: { type: 'number' },
+    postalCode: {
+      type: 'string',
+      description: 'The postal code of the address, with the coordinates: a search by region reads it',
+    },
+  },
 } as const;
 
 /** The shape only: the amount is a whole number of cents, 0 or more, which is the domain's to refuse. */
@@ -271,7 +279,12 @@ export const HouseRulesSchema = {
 const LocationSchema = {
   type: ['object', 'null'],
   required: ['latitude', 'longitude', 'withinMetres'],
-  properties: { latitude: { type: 'number' }, longitude: { type: 'number' }, withinMetres: { type: 'integer' } },
+  properties: {
+    latitude: { type: 'number' },
+    longitude: { type: 'number' },
+    withinMetres: { type: 'integer' },
+    postalCode: { type: ['string', 'null'], description: 'The postal code of its address, to its host only' },
+  },
 } as const;
 
 /** The shape only: both are whole numbers of days, which is the domain's to refuse when out of its range. */

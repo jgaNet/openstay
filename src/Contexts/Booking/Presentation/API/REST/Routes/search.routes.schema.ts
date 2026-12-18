@@ -1,6 +1,6 @@
 /**
  * The search's query string is checked for its shape only: each parameter is text when it is given. Which
- * searches make sense (a city or an area or both, an area's four edges in range and in order, dates given in pairs,
+ * searches make sense (a city, an area or a region, a region from the list, an area's four edges in range and in order, dates given in pairs,
  * a stay of a night, a number of guests of 1 or more, a highest price of 0 or more, amenities and settings from their lists, pets
  * true or false, the free filter true or false, a sort of default or rating, an example filter of `only`) is the domain's to refuse, as a 400 that names the rule.
  */
@@ -12,6 +12,11 @@ export const SearchQuerySchema = {
     west: { type: 'string' },
     north: { type: 'string' },
     east: { type: 'string' },
+    region: {
+      type: 'string',
+      description:
+        "A region of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-PAC, FR-971…): the listings whose address's postal code is in one of its départements",
+    },
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
     guests: { type: 'string' },

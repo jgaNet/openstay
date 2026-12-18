@@ -8,12 +8,23 @@ export class SearchNeedsCity extends Exception {
 }
 
 /** A search names a city, an area of the map, or both: one that names neither is refused. */
+export class UnknownRegion extends Exception {
+  constructor(region: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownRegion',
+      message: 'A region is named by its ISO 3166-2 code, one of the regions of France (FR-BRE, FR-NOR, FR-971…)',
+      context: { region },
+    });
+  }
+}
+
 export class SearchNeedsCityOrArea extends Exception {
   constructor() {
     super({
       service: 'Booking',
       type: 'SearchNeedsCityOrArea',
-      message: 'A search names a city, an area of the map, or both',
+      message: 'A search names a city, an area of the map or a region, or several of them',
       context: {},
     });
   }

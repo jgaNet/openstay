@@ -384,12 +384,14 @@ const TODO: ComposedTool = {
 // Flexible places (search_places, and the places of search_flexible_dates)
 
 /**
- * A place a person has in mind, as a search reads it: a city; a point and how far around it (radiusKm, 30 by default, at most 300);
- * or an area's four edges. `label` names it in the answer, the place's own words otherwise.
+ * A place a person has in mind, as a search reads it: a city; a region of France by its ISO 3166-2 code (FR-BRE), the listings whose
+ * address's postal code is in it; a point and how far around it (radiusKm, 30 by default, at most 300); or an area's four edges.
+ * `label` names it in the answer, the place's own words otherwise.
  */
 export interface Place {
   label?: string;
   city?: string;
+  region?: string;
   latitude?: number;
   longitude?: number;
   radiusKm?: number;
@@ -402,10 +404,11 @@ export interface Place {
 const PLACE_SCHEMA = {
   type: 'object',
   description:
-    'One place: a city; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.',
+    'One place: a city; or a region of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-PAC, FR-971…), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.',
   properties: {
     label: { type: 'string' },
     city: { type: 'string' },
+    region: { type: 'string' },
     latitude: { type: 'number', minimum: -90, maximum: 90 },
     longitude: { type: 'number', minimum: -180, maximum: 180 },
     radiusKm: { type: 'number', minimum: 1, maximum: 300 },
@@ -467,24 +470,27 @@ const hasPoint = (place: Place) => typeof place.latitude === 'number' && typeof 
 const labelOf = (place: Place, index: number): string =>
   place.label?.trim() ||
   place.city?.trim() ||
+  place.region?.trim() ||
   (hasPoint(place)
     ? `${place.latitude}, ${place.longitude} (${place.radiusKm ?? DEFAULT_RADIUS_KM} km)`
     : `area ${index + 1}`);
 
-/** A place is one of the three: a city, a point, or an area; the search decides the rest. */
-const validPlace = (place: Place) => Boolean(place.city?.trim()) || hasPoint(place) || hasArea(place);
+/** A place is one of the four: a city, a region, a point, or an area; the search decides the rest. */
+const validPlace = (place: Place) =>
+  Boolean(place.city?.trim()) || Boolean(place.region?.trim()) || hasPoint(place) || hasArea(place);
 
 /** The criteria of a search, less what says where it is or when it is flexible: the same for every place. */
 const criteriaOf = (args: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(args).filter(
-      ([key]) => !['places', 'widen', 'from', 'to', 'nights', 'city', 'south', 'west', 'north', 'east'].includes(key),
+      ([key]) =>
+        !['places', 'widen', 'from', 'to', 'nights', 'city', 'region', 'south', 'west', 'north', 'east'].includes(key),
     ),
   );
 
 /**
  * Each place searched with the same criteria, and, when `widen` and nothing was found anywhere, each point's radius doubled and each
- * area grown, twice at most: a city is not widened (a nearby city or a point is what to propose). Each place says what it found and
+ * area grown, twice at most: a city or a region is not widened (a nearby city or a point is what to propose). Each place says what it found and
  * how far it was widened.
  */
 async function searchEach(places: Place[], criteria: Row, ask: Ask, widen: boolean): Promise<Searched[]> {
@@ -494,6 +500,7 @@ async function searchEach(places: Place[], criteria: Row, ask: Ask, widen: boole
     let widenedKm: number | undefined;
     let widenedTo: Row | undefined;
     if (place.city?.trim()) where = { city: place.city.trim() };
+    else if (place.region?.trim()) where = { region: place.region.trim() };
     else if (hasPoint(place)) {
       const km = Math.min((place.radiusKm ?? DEFAULT_RADIUS_KM) * 2 ** step, MAX_RADIUS_KM);
       if (step) widenedKm = km;
@@ -517,9 +524,10 @@ async function searchEach(places: Place[], criteria: Row, ask: Ask, widen: boole
   };
   let searched = await Promise.all(places.map((place, index) => once(place, index, 0)));
   for (let step = 1; widen && step <= 2 && searched.every(each => each.listings.length === 0); step++) {
-    if (!places.some(place => !place.city?.trim())) break;
+    const fixed = (place: Place) => Boolean(place.city?.trim() || place.region?.trim());
+    if (!places.some(place => !fixed(place))) break;
     searched = await Promise.all(
-      places.map((place, index) => (place.city?.trim() ? searched[index] : once(place, index, step))),
+      places.map((place, index) => (fixed(place) ? searched[index] : once(place, index, step))),
     );
   }
   return searched;
@@ -545,14 +553,14 @@ export function mergePlaces(searched: { label: string; listings: Row[] }[], byRa
   return merged;
 }
 
-/** The places of a call, or a refusal by name for one that is none of a city, a point or an area. */
+/** The places of a call, or a refusal by name for one that is none of a city, a region, a point or an area. */
 function placesOf(args: Record<string, unknown>): Place[] | ToolRefusal {
   const places = (args.places as Place[] | undefined) ?? [];
   const bad = places.findIndex(place => !validPlace(place));
   if (bad >= 0)
     return {
       error: 'InvalidPlace',
-      message: `places[${bad}] is none of a city, a point (latitude and longitude) or an area (south, west, north, east)`,
+      message: `places[${bad}] is none of a city, a region, a point (latitude and longitude) or an area (south, west, north, east)`,
       status: 400,
     };
   return places;
@@ -1125,7 +1133,7 @@ const ROAD_TRIP: ComposedTool = {
     title: 'plan road trip',
     description:
       'Plan a road trip: the stages one after the other from `start` (YYYY-MM-DD, today or later), each a place as ' +
-      'search_places takes it (a city, a point with radiusKm, an area) and the nights spent there (1 to 14; 2 to 8 stages, ' +
+      'search_places takes it (a city, a region, a point with radiusKm, an area) and the nights spent there (1 to 14; 2 to 8 stages, ' +
       '45 nights at most), the check-out of a stage being the check-in of the next. Answers each stage with its dates and up ' +
       'to `options` accommodations (3 by default, at most 5) free on those dates, each with the full price of the stay there, ' +
       'and the trip’s cheapest total. A point or an area that finds nothing is widened, twice at most (widen, true by ' +
