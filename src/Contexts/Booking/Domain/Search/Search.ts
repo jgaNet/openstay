@@ -341,7 +341,11 @@ function parseDegrees(raw: unknown, limit: number): number | null {
  * Not given: no journey. Given: the point (`latitude,longitude`) and the minutes, both; the mode `driving` when none is named. The
  * point is in range, the minutes a whole number from 1 to 240, the mode one of the three.
  */
-function parseTravel(raw: { travelFrom?: unknown; travelMinutes?: unknown; travelMode?: unknown }): IResult<SearchTravel | null> {
+function parseTravel(raw: {
+  travelFrom?: unknown;
+  travelMinutes?: unknown;
+  travelMode?: unknown;
+}): IResult<SearchTravel | null> {
   const none = (value: unknown) => value === undefined || value === null || value === '';
   if (none(raw.travelFrom) && none(raw.travelMinutes) && none(raw.travelMode)) return Result.ok(null);
   if (none(raw.travelFrom) || none(raw.travelMinutes)) return Result.fail(new TravelPartial());

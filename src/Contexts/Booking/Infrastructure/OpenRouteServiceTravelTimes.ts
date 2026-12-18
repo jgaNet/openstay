@@ -70,7 +70,8 @@ export class OpenRouteServiceTravelTimes implements ITravelTimes {
     }
     const row = (body as { durations?: unknown })?.durations;
     const durations = Array.isArray(row) && Array.isArray(row[0]) ? (row[0] as unknown[]) : null;
-    if (durations === null || durations.length !== to.length) return Result.fail(new TravelTimesUnavailable('no durations'));
+    if (durations === null || durations.length !== to.length)
+      return Result.fail(new TravelTimesUnavailable('no durations'));
     return Result.ok(
       durations.map(seconds =>
         typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds / 60) : null,

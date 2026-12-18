@@ -411,6 +411,24 @@ for (const t of FLEX) {
     }
   });
 
+  test(`${t.path} searches within a journey from a town: its point, the minutes and the mode, and no hotel rooms`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?city=Lyon&travel=cycling-30&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelector('#results-title')?.textContent.includes('30'));
+      assert.deepEqual(w.geocoded, ['Lyon']);
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.match(search.get('travelFrom'), /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/);
+      assert.equal(search.get('travelMinutes'), '30');
+      assert.equal(search.get('travelMode'), 'cycling');
+      assert.equal(search.get('city'), null, 'the journey says where, not the city');
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a journey is timed for the homes alone');
+      assert.equal(await page.inputValue('#radius'), 'cycling-30');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`${t.path} says so when the town is not on the map, and asks the API nothing`, async () => {
     const { page, context, w } = await open(`${t.path}?city=Atlantis&radius=50`);
     try {

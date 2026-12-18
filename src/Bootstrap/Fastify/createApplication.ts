@@ -255,8 +255,10 @@ import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/
 import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 import { NoTravelTimes } from '@Contexts/Booking/Infrastructure/NoTravelTimes';
-import { OpenRouteServiceTravelTimes } from '@Contexts/Booking/Infrastructure/OpenRouteServiceTravelTimes';
-import { ITravelTimes } from '@Contexts/Booking/Application/Ports/ITravelTimes';
+import {
+  OPENROUTESERVICE_URL,
+  OpenRouteServiceTravelTimes,
+} from '@Contexts/Booking/Infrastructure/OpenRouteServiceTravelTimes';
 import { BanAddressGeocoder } from '@Contexts/Listings/Infrastructure/BanAddressGeocoder';
 import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressGeocoder';
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
@@ -416,9 +418,8 @@ export async function createApplication({
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
   calendarNetwork = {},
   geocoder = new BanAddressGeocoder(),
-  travelTimes = process.env.OPENROUTESERVICE_API_KEY
-    ? new OpenRouteServiceTravelTimes(process.env.OPENROUTESERVICE_API_KEY)
-    : new NoTravelTimes(),
+  openRouteServiceApiKey = process.env.OPENROUTESERVICE_API_KEY || undefined,
+  openRouteServiceUrl = process.env.OPENROUTESERVICE_URL || OPENROUTESERVICE_URL,
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -511,10 +512,12 @@ export async function createApplication({
   /** Where an address is, for a listing placed from its address: the Base Adresse Nationale when not given; a test gives a fake. */
   geocoder?: IAddressGeocoder;
   /**
-   * How long a journey takes, for a search by journey (ADR 175): openrouteservice with the key `OPENROUTESERVICE_API_KEY` names, none
-   * without it (a search by journey is then refused, every other one runs); a test gives a fake.
+   * The key of openrouteservice, which times a search by journey (ADR 175; `OPENROUTESERVICE_API_KEY`, a secret): none, and a search
+   * by journey is refused, every other one runs.
    */
-  travelTimes?: ITravelTimes;
+  openRouteServiceApiKey?: string;
+  /** Where openrouteservice answers (`OPENROUTESERVICE_URL`): its public API when not given; a test gives a fake's. */
+  openRouteServiceUrl?: string;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -866,7 +869,10 @@ export async function createApplication({
     new CityTouristTaxesOfRegulations(regulations.queries),
     // The outside calendars a host links are fetched through the guarded fetch of an address a person gave (ADR 157).
     new HttpOutsideCalendars(calendarNetwork),
-    travelTimes,
+    // A search by journey is timed by openrouteservice when the server has its key (ADR 175), and refused when it has none.
+    openRouteServiceApiKey
+      ? new OpenRouteServiceTravelTimes(openRouteServiceApiKey, fetch, openRouteServiceUrl)
+      : new NoTravelTimes(),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.

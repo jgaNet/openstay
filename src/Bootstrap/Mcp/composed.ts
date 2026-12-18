@@ -608,6 +608,17 @@ const SEARCH_CRITERIA = {
     type: 'string',
     description: "A language's ISO 639-1 code: only the listings their host wrote in it (own text or translation)",
   },
+  travelFrom: {
+    type: 'string',
+    description:
+      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes',
+  },
+  travelMinutes: { type: 'string', description: 'The longest journey, 1 to 240 minutes, with travelFrom' },
+  travelMode: {
+    type: 'string',
+    enum: ['driving', 'cycling', 'walking'],
+    description: 'How the journey is made: driving (the default), cycling or walking; there is no train',
+  },
   sort: { type: 'string', enum: ['default', 'rating', 'price', 'distance'] },
   language: { type: 'string' },
 } as const;
@@ -737,6 +748,9 @@ const FLEXIBLE: ComposedTool = {
         minRating: SEARCH_CRITERIA.minRating,
         deals: SEARCH_CRITERIA.deals,
         writtenIn: SEARCH_CRITERIA.writtenIn,
+        travelFrom: SEARCH_CRITERIA.travelFrom,
+        travelMinutes: SEARCH_CRITERIA.travelMinutes,
+        travelMode: SEARCH_CRITERIA.travelMode,
         sort: { type: 'string' },
       },
       additionalProperties: false,
