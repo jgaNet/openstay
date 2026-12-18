@@ -319,15 +319,28 @@
     return { region: null, words: [] };
   }
 
-  function townOf(text, t, lang, known, regionWords) {
+  // The towns a sentence names, in the order it names them ("Lisbonne ou Porto"), five at most as the search takes them:
+  // the known towns wherever they stand, else the one name said after a word of place.
+  function townsOf(text, t, lang, known, regionWords) {
+    const found = [];
     for (const town of known) {
-      if (CAPITAL_ONLY.has(town)) {
-        if (new RegExp(`(^|[^\\p{L}])${town}($|[^\\p{L}])`, 'u').test(text)) return town;
-        continue;
-      }
-      const n = norm(town);
-      if (new RegExp(`(^|[^a-z])${n.replace(/[-]/g, '[- ]')}($|[^a-z])`).test(t)) return town;
+      const m = CAPITAL_ONLY.has(town)
+        ? new RegExp(`(^|[^\\p{L}])${town}($|[^\\p{L}])`, 'u').exec(text)
+        : new RegExp(`(^|[^a-z])${norm(town).replace(/[-]/g, '[- ]')}($|[^a-z])`).exec(t);
+      if (m) found.push({ town, at: m.index + m[1].length, end: m.index + m[0].length - m[2].length });
     }
+    const towns = found
+      .filter(a => !found.some(b => b !== a && b.at <= a.at && b.end >= a.end && b.end - b.at > a.end - a.at))
+      .sort((a, b) => a.at - b.at)
+      .map(f => f.town)
+      .filter((town, i, all) => all.indexOf(town) === i)
+      .slice(0, 5);
+    if (towns.length) return towns;
+    const town = townOf(text, lang, regionWords);
+    return town ? [town] : [];
+  }
+
+  function townOf(text, lang, regionWords) {
     const re = new RegExp(
       `${WORDS[lang].places.source}([A-ZÀ-Ý][\\wÀ-ÿ'’-]+(?:[ -](?:sur|en|les|la|le|de|du|d')?[ -]?[A-ZÀ-Ý][\\wÀ-ÿ'’-]+)*)`,
       'u',
@@ -338,6 +351,16 @@
     const n = norm(name);
     if (NOT_A_TOWN.has(n) || regionWords.includes(n) || REGIONS.some(r => r.words.includes(n))) return null;
     return name;
+  }
+
+  // How far around the town: the kilometres said, rounded up to a radius the search page offers, or 50 km for "autour de",
+  // "près de", "around", "near".
+  const RADII = [20, 50, 100];
+  function radiusOf(t, lang) {
+    const km = t.match(/(\d+)\s*(?:km|kilom)/);
+    if (km) return String(RADII.find(r => r >= Number(km[1])) || 100);
+    const near = lang === 'fr' ? /\b(autour|pres|environs|alentours)\b/ : /\b(around|near|nearby|within)\b/;
+    return near.test(t) ? '50' : null;
   }
 
   function guestsOf(t, lang) {
@@ -456,7 +479,8 @@
     const t = norm(text || '');
     const W = WORDS[lang];
     const { region, words } = regionOf(t, lang);
-    const town = townOf(text || '', t, lang, [...towns, ...TOWNS], words);
+    const named = townsOf(text || '', t, lang, [...towns, ...TOWNS], words);
+    const town = named.length ? named.join(', ') : null;
     const settings = [];
     for (const [re, name] of SETTING_WORDS[lang]) if (re.test(t) && !settings.includes(name)) settings.push(name);
     if (!town)
@@ -476,6 +500,7 @@
       city: town,
       region: town ? null : region && region.region,
       area: town ? null : region && region.area,
+      radius: town ? radiusOf(t, lang) : null,
       checkIn: dates && dates.checkIn,
       checkOut: dates && dates.checkOut,
       nights: dates ? dates.nights : nightsSaid(t, lang),
@@ -520,7 +545,7 @@
   function chips(q, lang = 'fr') {
     const L = LABELS[lang];
     const out = [];
-    if (q.city) out.push({ field: 'place', text: q.city });
+    if (q.city) out.push({ field: 'place', text: q.radius ? `${q.city} · ${q.radius} km` : q.city });
     else if (q.region) out.push({ field: 'place', text: q.region });
     if (q.checkIn) {
       const nights = q.checkOut ? nightsBetween(q.checkIn, q.checkOut) : 0;
@@ -550,14 +575,28 @@
   // The whole map: a sentence that names no place is searched everywhere, as the search page searches an area.
   const WORLD = { south: '-85', west: '-180', north: '85', east: '180' };
 
-  /** The search page's address for the criteria: its own parameters, the ones the page would write itself. */
-  function searchQuery(q) {
+  /**
+   * The search page's address for the criteria: its own parameters, the ones the page would write itself. A month and its
+   * nights, with no day, are searched as flexible dates: the month, from `today` when it is this one, and the nights.
+   */
+  function searchQuery(q, { today } = {}) {
     const p = new URLSearchParams();
     if (q.city) p.set('city', q.city);
     else for (const [k, v] of Object.entries(q.area || WORLD)) p.set(k, v);
+    if (q.city && q.radius) p.set('radius', q.radius);
     if (q.checkIn && q.checkOut) {
       p.set('checkIn', q.checkIn);
       p.set('checkOut', q.checkOut);
+    } else if (today && q.month !== null && q.month !== undefined && q.nights) {
+      const t = parseDay(today);
+      // This month is searched from today; another, from its first day, this year's or next year's.
+      const from = new Date(t).getUTCMonth() === q.month ? t : parseDay(nextDay(today, q.month, 1));
+      const to = Date.UTC(new Date(from).getUTCFullYear(), new Date(from).getUTCMonth() + 1, 1);
+      if ((to - from) / DAY >= q.nights) {
+        p.set('from', isoOf(from));
+        p.set('to', isoOf(to));
+        p.set('nights', String(q.nights));
+      }
     }
     p.set('guests', String(q.guests || 2));
     if (q.maxPrice) p.set('maxPrice', String(q.maxPrice));
@@ -577,11 +616,17 @@
   /** A place a person names in the place blank: one of the regions, searched as its area, or a town. */
   function placeOf(name, lang = 'fr') {
     const n = norm((name || '').trim());
-    if (!n) return { city: null, region: null, area: null };
+    if (!n) return { city: null, region: null, area: null, radius: null };
     const r = REGIONS.find(x => x.words.includes(n) || norm(x[lang]) === n);
-    if (r) return { city: null, region: r[lang], area: { south: String(r.area[0]), west: String(r.area[1]), north: String(r.area[2]), east: String(r.area[3]) } }; // prettier-ignore
+    if (r) return { city: null, region: r[lang], area: { south: String(r.area[0]), west: String(r.area[1]), north: String(r.area[2]), east: String(r.area[3]) }, radius: null }; // prettier-ignore
     const known = TOWNS.find(t => norm(t) === n);
-    return { city: known || name.trim().replace(/^./, c => c.toUpperCase()), region: null, area: null };
+    if (known) return { city: known, region: null, area: null, radius: null };
+    // Several towns, or one with a distance around it: "Lisbonne, Porto", "autour d'Annecy", "within 30 km of Lyon".
+    if (/[,\d]/.test(n) || n.split(/\s+/).length > 1) {
+      const said = understand(name, { lang, today: '2000-01-01' });
+      if (said.city) return { city: said.city, region: null, area: null, radius: said.radius };
+    }
+    return { city: name.trim().replace(/^./, c => c.toUpperCase()), region: null, area: null, radius: null };
   }
 
   /** Every place the place blank proposes: the towns, then the regions, in the page's language. */
@@ -591,13 +636,13 @@
     fr: {
       kinds: { all: 'un logement', homes: 'une maison ou un appartement', hotels: "une chambre d'hôtel", free: 'un accueil gratuit' },
       where: 'où ?', at: 'à {p}', in: 'en {p}', when: 'quand ?', anyPrice: 'à tout prix', max: 'à {p} max la nuit',
-      span: 'du {a} au {b}', looseMonth: 'en {m}',
+      span: 'du {a} au {b}', looseMonth: 'en {m}', around: 'à {km} km autour de {p}', or: 'ou',
       lead: 'Je cherche', for: 'pour',
     },
     en: {
       kinds: { all: 'a place to stay', homes: 'a house or a flat', hotels: 'a hotel room', free: 'a free stay' },
       where: 'where?', at: 'in {p}', in: 'in {p}', when: 'when?', anyPrice: 'at any price', max: 'at {p} max a night',
-      span: 'from {a} to {b}', looseMonth: 'in {m}',
+      span: 'from {a} to {b}', looseMonth: 'in {m}', around: 'within {km} km of {p}', or: 'or',
       lead: "I'm looking for", for: 'for',
     },
   }; // prettier-ignore
@@ -611,8 +656,11 @@
     const L = LABELS[lang];
     const fmt = (iso, opts) =>
       new Intl.DateTimeFormat(L.locale, { ...opts, timeZone: 'UTC' }).format(new Date(parseDay(iso)));
+    // Several towns are said one or the other; a radius, around them ("autour d'Annecy").
+    const elide = (words, p) => (/^[aeiouyàâéèêëîïôûh]/i.test(p) ? words.replace('de {p}', "d'{p}") : words);
+    const towns = q.city && q.city.split(/\s*,\s*/).join(` ${B.or} `);
     const place = q.city
-      ? { text: fill(B.at, { p: q.city }) }
+      ? { text: q.radius ? fill(elide(B.around, towns), { km: q.radius, p: towns }) : fill(B.at, { p: towns }) }
       : q.region
         ? { text: REGION_IN[lang][q.region] || fill(B.in, { p: q.region }) }
         : { text: B.where, empty: true };

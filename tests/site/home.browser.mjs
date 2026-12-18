@@ -200,3 +200,32 @@ for (const [path, empty, town, filled, search] of [
     }
   });
 }
+
+for (const [path, chip, place, dates] of [
+  ['/', 'Annecy', "à 50 km autour d'Annecy", 'en juillet (4 nuits)'],
+  ['/en/', 'Annecy', 'within 50 km of Annecy', 'in July (4 nights)'],
+]) {
+  test(`${path} suggests a flexible place and flexible dates, and opens the search with a radius and a period`, async () => {
+    const { page, close } = await open(path, { width: 1280, height: 860 });
+    try {
+      await page.route(/^https:\/\/photon\./, route => route.abort());
+      await page.locator('.chips .chip', { hasText: chip }).click();
+      const said = (await page.locator('#ask-sentence').innerText()).replace(/\s+/g, ' ');
+      assert.ok(said.includes(place), said);
+      assert.ok(said.includes(dates), said);
+      await page.click('#ask-go');
+      await page.click('[data-dest="akoste"]');
+      await page.waitForURL(/\/search\/\?/);
+      const asked = new URL(page.url()).searchParams;
+      assert.equal(asked.get('city'), 'Annecy');
+      assert.equal(asked.get('radius'), '50');
+      assert.equal(asked.get('nights'), '4');
+      assert.match(asked.get('from'), /^\d{4}-07-01$/);
+      assert.match(asked.get('to'), /^\d{4}-08-01$/);
+      assert.equal(await page.isChecked('#flexible'), true);
+      assert.equal(await page.inputValue('#radius'), '50');
+    } finally {
+      await close();
+    }
+  });
+}
