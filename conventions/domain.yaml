@@ -148,6 +148,16 @@ subdomains:
     contexts:
       - Distribution
 
+  - id: trips
+    name: Trips
+    kind: supporting
+    why: >-
+      Keeping a trip, a stay in one place or several in turn, the way the people travelling prepare it together: where they sleep each night, booked here,
+      elsewhere or not yet, and what they will visit each day, followed in their own calendars. It brings travellers back to
+      Akoste before and during the trip, and has no rule of its own worth competing on (ADR 179).
+    contexts:
+      - Trips
+
 contexts:
   - id: Tracker
     purpose: >-
@@ -466,6 +476,34 @@ contexts:
         meaning: >-
           a booking of a unit, made on OpenStay and paid there, told to the channel manager as a reservation of its type, prepaid
           through OpenStay; its changes of dates and its cancellation are told the same way.
+  - id: Trips
+    purpose: >-
+      A traveller's trip, kept and shared with their group: its stages (where they sleep, on which nights, with or without an Akoste
+      booking) and its visits (what they see, on which day), added by the members on the site or by the assistant on their word,
+      and followed in each member's own calendar (ADR 179).
+    language:
+      - term: Trip
+        meaning: >-
+          a stay in one place or several in turn, as its members prepare it: a name, its stages and its visits, its members and its invitation; it may
+          hold no booking at all.
+      - term: Stage
+        meaning: >-
+          a place where the members sleep, from an arrival to a departure; optionally a booking of the member who attached it, which
+          the stage then follows: marked when the booking is cancelled, moved when its dates change, never erased.
+      - term: Visit
+        meaning: >-
+          something to see or do on a day of the trip: a title, an optional time and duration, a place by its name with optional
+          coordinates, a note, a link. Written by a member or by the assistant on a member's word; never Akoste's data.
+      - term: Member
+        meaning: >-
+          an account that takes part in a trip: its owner, who created it, or one who joined by the invitation. Every member edits
+          the stages and the visits; only the owner removes a member, renews the invitation or deletes the trip.
+      - term: Invitation
+        meaning: a secret link to the trip; whoever opens it signed in joins. Renewing it makes the old one answer no more.
+      - term: Calendar link
+        meaning: >-
+          a member's own secret address of the trip as an iCalendar file (its stages and its visits); it stops answering once the
+          member leaves or is removed, and the member renews it.
 
 relationships:
   - upstream: Booking
@@ -1315,3 +1353,35 @@ relationships:
       An administrator reads the operations every account made, and who is an administrator is Accounts' fact (an account whose address
       is listed, verified, open and not suspended), never a role the token carries: Tracker asks through the port IAdministrators it
       owns, answered from Accounts' read model (ADR 155).
+  - upstream: Booking
+    downstream: Trips
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A member attaches a booking of their own to a stage: Trips asks Booking, through a port it owns, for that booking's traveller,
+      its listing's title, its dates and its status, in its own words (ADR 179).
+  - upstream: Booking
+    downstream: Trips
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    why: >-
+      A booking made for a stage attaches itself, and a stage follows its booking without erasing anything: when Booking says a booking
+      was requested or confirmed the stage of the same dates takes it, when it says a booking was cancelled the stage is marked so, and when
+      it says its dates changed the stage takes the new ones; Trips consumes Booking's published facts through anti-corruption
+      handlers (ADR 179).
+  - upstream: Accounts
+    downstream: Trips
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A trip shows who its members are and who added what: Trips asks Accounts, through a port it owns, for the name each member is
+      shown by (ADR 179).
+  - upstream: Listings
+    downstream: Trips
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A stage shows the place its booking is at: Trips reads the booked listing's title through the same port it owns for the booking
+      (ADR 179).

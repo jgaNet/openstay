@@ -33,6 +33,7 @@ contexts:
   - Sustainability
   - Hotels
   - Distribution
+  - Trips
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts

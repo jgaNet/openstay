@@ -1,0 +1,15 @@
+operation: GetMyTrips
+context: Trips
+mcp:
+  name: get_my_trips
+  description: >-
+    The trips the signed-in account is a member of, the soonest first: each with its name, its days, its owner and how many
+    stages, visits and members it has. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

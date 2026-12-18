@@ -1,0 +1,17 @@
+operation: GetTrip
+context: Trips
+mcp:
+  name: get_trip
+  description: >-
+    One trip, as its members read it: its members (by first name and initial), its stages in order (place, dates, nights, and the
+    booking attached, with its status, whether it was cancelled and its listing's title), its visits by day and time (title, time,
+    duration in minutes, place, note, link, who added it), and invitationUrl, the link to give the people travelling together:
+    whoever opens it signed in joins the trip. Refused NotATripMember to anyone else. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

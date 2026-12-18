@@ -1,0 +1,182 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { AddStageCommandEvent } from '@Contexts/Trips/Application/Commands/AddStage/AddStageCommandEvent';
+import { AddVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/AddVisits/AddVisitsCommandEvent';
+import { AttachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/AttachBooking/AttachBookingCommandEvent';
+import { ChangeStageCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandEvent';
+import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
+import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
+import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
+import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandEvent';
+import { DetachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/DetachBooking/DetachBookingCommandEvent';
+import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandEvent';
+import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandEvent';
+import { RemoveTripMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandEvent';
+import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
+import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
+import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
+import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
+import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
+import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
+import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
+import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
+import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
+import { PlaceInput, StageInput, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
+
+/** The address a member's trip calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
+export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}.ics`;
+
+type Id = { Params: { id: string } };
+type StageId = { Params: { id: string; stageId: string } };
+type VisitId = { Params: { id: string; visitId: string } };
+
+/** Trips over HTTP (ADR 179). A command is answered 202 with its operation, as request 1 says; a refusal is named by its rule. */
+export class FastifyTripsController {
+  #module: Module;
+
+  constructor({ module }: { module: Module }) {
+    this.#module = module;
+  }
+
+  async createTrip(
+    req: FastifyRequest<{ Body: { name: string; from?: string; to?: string; stages?: StageInput[] } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(CreateTripCommandEvent.set(req.body));
+  }
+
+  async changeTrip(
+    req: FastifyRequest<Id & { Body: { name?: string; from?: string; to?: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(ChangeTripCommandEvent.set({ tripId: req.params.id, ...req.body }));
+  }
+
+  async deleteTrip(req: FastifyRequest<Id>, reply: FastifyReply) {
+    return reply.acceptCommand(DeleteTripCommandEvent.set({ tripId: req.params.id }));
+  }
+
+  async addStage(req: FastifyRequest<Id & { Body: StageInput }>, reply: FastifyReply) {
+    return reply.acceptCommand(AddStageCommandEvent.set({ tripId: req.params.id, ...req.body }));
+  }
+
+  async changeStage(
+    req: FastifyRequest<StageId & { Body: { place?: PlaceInput; checkIn?: string; checkOut?: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ChangeStageCommandEvent.set({ tripId: req.params.id, stageId: req.params.stageId, ...req.body }),
+    );
+  }
+
+  async removeStage(req: FastifyRequest<StageId>, reply: FastifyReply) {
+    return reply.acceptCommand(RemoveStageCommandEvent.set({ tripId: req.params.id, stageId: req.params.stageId }));
+  }
+
+  async attachBooking(req: FastifyRequest<StageId & { Body: { bookingId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      AttachBookingCommandEvent.set({
+        tripId: req.params.id,
+        stageId: req.params.stageId,
+        bookingId: req.body.bookingId,
+      }),
+    );
+  }
+
+  async detachBooking(req: FastifyRequest<StageId>, reply: FastifyReply) {
+    return reply.acceptCommand(DetachBookingCommandEvent.set({ tripId: req.params.id, stageId: req.params.stageId }));
+  }
+
+  async addVisits(req: FastifyRequest<Id & { Body: { visits: VisitInput[] } }>, reply: FastifyReply) {
+    return reply.acceptCommand(AddVisitsCommandEvent.set({ tripId: req.params.id, visits: req.body.visits }));
+  }
+
+  async changeVisit(req: FastifyRequest<VisitId & { Body: Partial<VisitInput> }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      ChangeVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId, changes: req.body ?? {} }),
+    );
+  }
+
+  async removeVisit(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    return reply.acceptCommand(RemoveVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }));
+  }
+
+  /** Joining answers at once with the trip's id, so that the page opens the trip. */
+  async joinTrip(req: FastifyRequest<{ Params: { invitation: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(JoinTripCommandEvent.set({ invitation: req.params.invitation }), {
+      present: result => ({ id: (result as { id: string }).id }),
+    });
+  }
+
+  async leaveTrip(req: FastifyRequest<Id>, reply: FastifyReply) {
+    return reply.acceptCommand(LeaveTripCommandEvent.set({ tripId: req.params.id }));
+  }
+
+  async removeMember(req: FastifyRequest<{ Params: { id: string; accountId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      RemoveTripMemberCommandEvent.set({ tripId: req.params.id, accountId: req.params.accountId }),
+    );
+  }
+
+  /** Answered at once with the new invitation; the old one answers no more. */
+  async renewInvitation(req: FastifyRequest<Id>, reply: FastifyReply) {
+    return reply.awaitCommand(RenewInvitationCommandEvent.set({ tripId: req.params.id }), {
+      present: result => ({ invitation: (result as { invitation: string }).invitation }),
+    });
+  }
+
+  /** Answered at once with the caller's new calendar address; the old one reads nothing from then on. */
+  async renewCalendarLink(req: FastifyRequest<Id>, reply: FastifyReply) {
+    return reply.awaitCommand(RenewTripCalendarLinkCommandEvent.set({ tripId: req.params.id }), {
+      present: result => ({ url: tripCalendarUrl((result as { secret: string }).secret) }),
+    });
+  }
+
+  async listMyTrips(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module.getQuery(GetMyTripsQueryHandler).handle({}, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async getTrip(req: FastifyRequest<Id>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module.getQuery(GetTripQueryHandler).handle({ id: req.params.id }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async getCalendarLink(req: FastifyRequest<Id>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetTripCalendarLinkQueryHandler)
+      .handle({ id: req.params.id }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return { url: tripCalendarUrl(result.data.secret) };
+  }
+
+  /** What an invitation is to, before one joins; no sign-in is asked. */
+  async getInvitation(req: FastifyRequest<{ Params: { invitation: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetTripInvitationQueryHandler)
+      .handle({ invitation: req.params.invitation }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** A member's calendar file, as text; an address that is no member's is a 404. No sign-in is asked. */
+  async exportCalendar(req: FastifyRequest<{ Params: { secret: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(ExportTripCalendarQueryHandler)
+      .handle({ secret: req.params.secret }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return reply.header('content-type', 'text/calendar; charset=utf-8').send(result.data);
+  }
+
+  #refuse(reply: FastifyReply, type: string, message: string) {
+    const status = type === 'NotATripMember' ? 403 : type === 'NotFound' ? 404 : type === 'NotAllowed' ? 401 : 400;
+    return reply.code(status).send({ error: type, message });
+  }
+}

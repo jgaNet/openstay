@@ -1,0 +1,102 @@
+import { Exception, IResult, Result } from '@Architecture/Domain';
+
+import { PlaceInput, StageInput, TRIP_LIMITS, TripPlace, TripVisit, VisitInput } from './DTOs';
+import { InvalidStage, InvalidTripDates, InvalidTripName, InvalidVisit, TripTooLong } from './TripExceptions';
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DAY_MS = 86_400_000;
+
+/** Whether a text is a real day, YYYY-MM-DD. */
+export function isDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !DAY.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/** The number of days from one day to another. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/** The day `days` after a day. */
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** A trip's name: 1 to 120 characters, and not only spaces; kept trimmed. */
+export function checkName(name: string): IResult<string> {
+  const trimmed = name.trim();
+  return trimmed.length >= 1 && trimmed.length <= 120
+    ? Result.ok(trimmed)
+    : Result.fail(new InvalidTripName(name.length));
+}
+
+/** A trip's days: real days, the first not after the last, 60 days at most from one to the other. */
+export function checkSpan(from: string, to: string): IResult<{ from: string; to: string }> {
+  if (!isDay(from) || !isDay(to) || to < from) return Result.fail(new InvalidTripDates(String(from), String(to)));
+  const days = daysBetween(from, to);
+  if (days > TRIP_LIMITS.days) return Result.fail(new TripTooLong(days));
+  return Result.ok({ from, to });
+}
+
+/** A place: a name of 1 to 120 characters, and coordinates that are real, both or neither. */
+export function checkPlace(
+  place: PlaceInput | null | undefined,
+  refuse: (reason: string) => Exception,
+): IResult<TripPlace> {
+  if (!place || typeof place.name !== 'string') return Result.fail(refuse('a place has a name'));
+  const name = place.name.trim();
+  if (name.length < 1 || name.length > 120) return Result.fail(refuse('a place is named in 1 to 120 characters'));
+  const lat = place.lat ?? null;
+  const lng = place.lng ?? null;
+  if ((lat === null) !== (lng === null)) return Result.fail(refuse('a place has both coordinates or neither'));
+  if (lat !== null && lng !== null && (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180))) {
+    return Result.fail(refuse('coordinates are a latitude within 90 and a longitude within 180 degrees'));
+  }
+  return Result.ok({ name, lat, lng });
+}
+
+/** A stage's place and dates: a named place and at least one night. */
+export function checkStage(input: StageInput): IResult<StageInput & { place: TripPlace }> {
+  const place = checkPlace(input.place, reason => new InvalidStage(reason));
+  if (place.isFailure()) return Result.fail(place.error);
+  if (!isDay(input.checkIn) || !isDay(input.checkOut)) return Result.fail(new InvalidStage('its days are YYYY-MM-DD'));
+  if (input.checkOut <= input.checkIn) return Result.fail(new InvalidStage('it lasts one night or more'));
+  return Result.ok({ place: place.data, checkIn: input.checkIn, checkOut: input.checkOut });
+}
+
+/** A visit's fields: a title, a real day, and what is optional about it, each as the storm says. */
+export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'addedBy'>> {
+  const fail = (reason: string) => Result.fail(new InvalidVisit(reason));
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  if (title.length < 1 || title.length > 120) return fail('its title is 1 to 120 characters');
+  if (!isDay(input.day)) return fail('its day is YYYY-MM-DD');
+  const time = input.time ?? null;
+  if (time !== null && !TIME.test(time)) return fail('its time is HH:MM');
+  const duration = input.duration ?? null;
+  if (duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 1440)) {
+    return fail('its duration is 1 to 1,440 minutes');
+  }
+  let place: TripPlace | null = null;
+  if (input.place) {
+    const checked = checkPlace(input.place, reason => new InvalidVisit(reason));
+    if (checked.isFailure()) return Result.fail(checked.error);
+    place = checked.data;
+  }
+  const note = input.note?.trim() ? input.note.trim() : null;
+  if (note !== null && note.length > 2000) return fail('its note is at most 2,000 characters');
+  const url = input.url?.trim() ? input.url.trim() : null;
+  if (url !== null && !isWebLink(url)) return fail('its link is an http or https address');
+  return Result.ok({ title, day: input.day, time, duration, place, note, url });
+}
+
+function isWebLink(value: string): boolean {
+  if (value.length > 2000) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}

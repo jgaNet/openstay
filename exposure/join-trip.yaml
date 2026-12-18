@@ -1,0 +1,15 @@
+operation: JoinTrip
+context: Trips
+mcp:
+  name: join_trip
+  description: >-
+    Joins the signed-in account to the trip an invitation is to, given the invitation (the part after # in the link a member
+    shared). Answers the trip's id. Refused TripFull (20 members at most); an invitation renewed is not found.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

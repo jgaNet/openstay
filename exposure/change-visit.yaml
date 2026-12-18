@@ -1,0 +1,15 @@
+operation: ChangeVisit
+context: Trips
+mcp:
+  name: change_trip_visit
+  description: >-
+    Changes a visit: what is given replaces what it was, a null clears an optional field. Refused InvalidVisit, VisitOutsideTrip,
+    NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

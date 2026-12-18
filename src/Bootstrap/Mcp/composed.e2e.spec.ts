@@ -328,13 +328,13 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     await close();
   });
 
-  it('plans a road trip: each stage on its own dates, with the accommodations free then, priced, and the trip’s cheapest total', async () => {
-    const next = `Roadtripville-${Date.now()}`;
+  it('plans a trip: each stage on its own dates, with the accommodations free then, priced, and the trip’s cheapest total', async () => {
+    const next = `Tripville-${Date.now()}`;
     const mill = await listing(host.token, next, 'The yellow mill', 9000);
     const { client, close } = await mcp();
     const planned = structured(
       await client.callTool({
-        name: 'plan_road_trip',
+        name: 'plan_trip',
         arguments: {
           start: day(5),
           stages: [
@@ -362,7 +362,7 @@ describe('the assistant’s composed tools (ADR 171)', () => {
       currency: first_.options[0].currency,
     });
     const past = await client.callTool({
-      name: 'plan_road_trip',
+      name: 'plan_trip',
       arguments: {
         start: day(-1),
         stages: [

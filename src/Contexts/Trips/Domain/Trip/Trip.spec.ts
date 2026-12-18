@@ -1,0 +1,365 @@
+import { Trip } from './Trip';
+import { renderTripCalendar } from './TripCalendar';
+
+/**
+ * A traveller's trip (ADR 179, storm trips): planned with or without stages, shared by its invitation, every member an editor and its
+ * owner alone removing, renewing and deleting; a stage follows its booking without erasing anything; a visit falls on a day of the trip.
+ */
+const AT = new Date('2027-07-01T10:00:00Z');
+const OWNER = 'owner-1';
+const FRIEND = 'friend-1';
+let secret = 0;
+const next = () => `secret-${++secret}`;
+
+const severalStages = () =>
+  Trip.plan({
+    ownerId: OWNER,
+    name: 'Atlantic coast',
+    stages: [
+      { place: { name: 'La Rochelle', lat: 46.16, lng: -1.15 }, checkIn: '2027-07-10', checkOut: '2027-07-13' },
+      { place: { name: 'Île de Ré' }, checkIn: '2027-07-13', checkOut: '2027-07-15' },
+    ],
+    invitation: 'invite-1',
+    calendarSecret: next(),
+    at: AT,
+  });
+
+const planned = () => {
+  const trip = severalStages().data! as Trip;
+  trip.pullDomainEvents();
+  return trip;
+};
+
+const names = (trip: Trip) => trip.pullDomainEvents().map(event => event.name);
+const refusal = (result: { isFailure(): boolean; error?: unknown }) =>
+  (result as { error: { type: string } }).error.type;
+
+describe('Trip: planning', () => {
+  it('keeps a planned trip in one go, its days those of its stages, its owner its first member, and records TripCreated', () => {
+    const result = severalStages();
+    expect(result.isSuccess()).toBe(true);
+    const trip = result.data as Trip;
+    expect(trip.toSnapshot()).toMatchObject({
+      name: 'Atlantic coast',
+      ownerId: OWNER,
+      from: '2027-07-10',
+      to: '2027-07-15',
+      members: [{ accountId: OWNER }],
+      deleted: false,
+      version: 0,
+    });
+    expect(trip.toSnapshot().stages.map(s => s.place.name)).toEqual(['La Rochelle', 'Île de Ré']);
+    expect(names(trip)).toEqual(['TripCreatedEvent']);
+  });
+
+  it('plans a stay with its days and no stage', () => {
+    const trip = Trip.plan({
+      ownerId: OWNER,
+      name: 'Lyon',
+      from: '2027-05-01',
+      to: '2027-05-04',
+      invitation: 'i',
+      calendarSecret: 's',
+      at: AT,
+    });
+    expect(trip.isSuccess()).toBe(true);
+  });
+
+  it.each([
+    [{ name: ' ' }, 'InvalidTripName'],
+    [{ name: 'x'.repeat(121) }, 'InvalidTripName'],
+    [{ from: '2027-05-04', to: '2027-05-01' }, 'InvalidTripDates'],
+    [{ from: null, to: null, stages: [] }, 'InvalidTripDates'],
+    [{ from: '2027-05-01', to: '2027-07-01' }, 'TripTooLong'],
+    [{ stages: [{ place: { name: '' }, checkIn: '2027-05-01', checkOut: '2027-05-02' }] }, 'InvalidStage'],
+    [{ stages: [{ place: { name: 'Nice' }, checkIn: '2027-05-02', checkOut: '2027-05-02' }] }, 'InvalidStage'],
+    [
+      { stages: [{ place: { name: 'Nice', lat: 95, lng: 7 }, checkIn: '2027-05-01', checkOut: '2027-05-02' }] },
+      'InvalidStage',
+    ],
+    [
+      {
+        stages: [
+          { place: { name: 'Nice' }, checkIn: '2027-05-01', checkOut: '2027-05-04' },
+          { place: { name: 'Menton' }, checkIn: '2027-05-03', checkOut: '2027-05-05' },
+        ],
+      },
+      'StagesOverlap',
+    ],
+    [
+      {
+        from: '2027-05-01',
+        to: '2027-05-03',
+        stages: [{ place: { name: 'Nice' }, checkIn: '2027-05-02', checkOut: '2027-05-05' }],
+      },
+      'StageOutsideTrip',
+    ],
+  ])('refuses %j as %s', (input, type) => {
+    const result = Trip.plan({ ownerId: OWNER, name: 'Trip', invitation: 'i', calendarSecret: 's', at: AT, ...input });
+    expect(result.isFailure()).toBe(true);
+    expect(refusal(result)).toBe(type);
+  });
+
+  it('refuses a 21st stage, TooManyStages', () => {
+    const stages = Array.from({ length: 21 }, (_, i) => ({
+      place: { name: `Stop ${i}` },
+      checkIn: `2027-05-${String(i + 1).padStart(2, '0')}`,
+      checkOut: `2027-05-${String(i + 2).padStart(2, '0')}`,
+    }));
+    expect(
+      refusal(Trip.plan({ ownerId: OWNER, name: 'Long', stages, invitation: 'i', calendarSecret: 's', at: AT })),
+    ).toBe('TooManyStages');
+  });
+});
+
+describe('Trip: members', () => {
+  it('lets anyone with the invitation join, once, with a calendar link of their own; to anyone else it refuses NotATripMember', () => {
+    const trip = planned();
+    expect(trip.addVisits({ by: FRIEND, visits: [{ title: 'Port', day: '2027-07-11' }], at: AT }).isFailure()).toBe(
+      true,
+    );
+    expect(refusal(trip.addVisits({ by: FRIEND, visits: [{ title: 'Port', day: '2027-07-11' }], at: AT }))).toBe(
+      'NotATripMember',
+    );
+
+    expect(trip.join({ accountId: FRIEND, invitation: 'wrong', calendarSecret: next(), at: AT }).isFailure()).toBe(
+      true,
+    );
+    expect(
+      trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: 'friend-cal', at: AT }).isSuccess(),
+    ).toBe(true);
+    expect(trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: 'again', at: AT }).isSuccess()).toBe(
+      true,
+    );
+    expect(names(trip)).toEqual(['MemberJoinedEvent']);
+    expect(trip.toSnapshot().members.find(m => m.accountId === FRIEND)?.calendarSecret).toBe('friend-cal');
+    expect(trip.addVisits({ by: FRIEND, visits: [{ title: 'Port', day: '2027-07-11' }], at: AT }).isSuccess()).toBe(
+      true,
+    );
+  });
+
+  it('holds 20 members at most, TripFull', () => {
+    const trip = planned();
+    for (let i = 0; i < 19; i++)
+      trip.join({ accountId: `m${i}`, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    expect(
+      refusal(trip.join({ accountId: 'one-too-many', invitation: 'invite-1', calendarSecret: next(), at: AT })),
+    ).toBe('TripFull');
+  });
+
+  it('lets only the owner remove a member, renew the invitation or delete the trip, NotTheTripOwner; the owner does not leave', () => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    trip.pullDomainEvents();
+    expect(refusal(trip.renewInvitation({ by: FRIEND, invitation: 'new', at: AT }))).toBe('NotTheTripOwner');
+    expect(refusal(trip.removeMember({ by: FRIEND, accountId: OWNER, at: AT }))).toBe('NotTheTripOwner');
+    expect(refusal(trip.delete({ by: FRIEND, at: AT }))).toBe('NotTheTripOwner');
+    expect(refusal(trip.leave({ by: OWNER, at: AT }))).toBe('OwnerCannotLeave');
+
+    expect(trip.renewInvitation({ by: OWNER, invitation: 'invite-2', at: AT }).data).toBe('invite-2');
+    expect(trip.join({ accountId: 'late', invitation: 'invite-1', calendarSecret: next(), at: AT }).isFailure()).toBe(
+      true,
+    );
+    expect(trip.removeMember({ by: OWNER, accountId: FRIEND, at: AT }).isSuccess()).toBe(true);
+    expect(trip.isMember(FRIEND)).toBe(false);
+    expect(trip.delete({ by: OWNER, at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual(['InvitationRenewedEvent', 'TripMemberRemovedEvent', 'TripDeletedEvent']);
+    expect(trip.isMember(OWNER)).toBe(false);
+  });
+
+  it('lets a member leave and renew their own calendar link', () => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: 'old', at: AT });
+    expect(trip.renewCalendarLink({ by: FRIEND, calendarSecret: 'new', at: AT }).data).toBe('new');
+    expect(trip.leave({ by: FRIEND, at: AT }).isSuccess()).toBe(true);
+    expect(trip.isMember(FRIEND)).toBe(false);
+  });
+});
+
+describe('Trip: stages', () => {
+  it('adds, changes and removes stages within the trip, sharing no night', () => {
+    const trip = Trip.plan({
+      ownerId: OWNER,
+      name: 'Alps',
+      from: '2027-02-01',
+      to: '2027-02-10',
+      invitation: 'i',
+      calendarSecret: 's',
+      at: AT,
+    }).data as Trip;
+    trip.pullDomainEvents();
+    const id = trip.addStage({
+      by: OWNER,
+      place: { name: 'Chamonix' },
+      checkIn: '2027-02-01',
+      checkOut: '2027-02-04',
+      at: AT,
+    }).data!;
+    expect(
+      refusal(
+        trip.addStage({ by: OWNER, place: { name: 'Annecy' }, checkIn: '2027-02-03', checkOut: '2027-02-05', at: AT }),
+      ),
+    ).toBe('StagesOverlap');
+    expect(
+      refusal(
+        trip.addStage({ by: OWNER, place: { name: 'Annecy' }, checkIn: '2027-02-09', checkOut: '2027-02-12', at: AT }),
+      ),
+    ).toBe('StageOutsideTrip');
+    expect(trip.changeStage({ by: OWNER, stageId: id, checkOut: '2027-02-03', at: AT }).isSuccess()).toBe(true);
+    expect(trip.removeStage({ by: OWNER, stageId: id, at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual(['StageAddedEvent', 'StageChangedEvent', 'StageRemovedEvent']);
+  });
+});
+
+describe('Trip: bookings', () => {
+  const booking = { bookingId: 'b-1', travellerId: OWNER, checkIn: '2027-07-10', checkOut: '2027-07-13' };
+
+  it('attaches a booking of the caller to a stage of its dates, once; NotYourBooking, BookingDatesDiffer, BookingAlreadyAttached', () => {
+    const trip = planned();
+    const [first, second] = trip.toSnapshot().stages;
+    expect(
+      refusal(
+        trip.attachBooking({ by: OWNER, stageId: first.id, booking: { ...booking, travellerId: FRIEND }, at: AT }),
+      ),
+    ).toBe('NotYourBooking');
+    expect(refusal(trip.attachBooking({ by: OWNER, stageId: second.id, booking, at: AT }))).toBe('BookingDatesDiffer');
+    expect(trip.attachBooking({ by: OWNER, stageId: first.id, booking, at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual(['BookingAttachedEvent']);
+    const moved = { ...booking, checkIn: '2027-07-13', checkOut: '2027-07-15' };
+    expect(refusal(trip.attachBooking({ by: OWNER, stageId: second.id, booking: moved, at: AT }))).toBe(
+      'BookingAlreadyAttached',
+    );
+    expect(trip.detachBooking({ by: OWNER, stageId: first.id, at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual(['BookingDetachedEvent']);
+  });
+
+  it("takes a booking made for a stage's dates by a member, once, and nothing else", () => {
+    const trip = planned();
+    expect(trip.takeBooking({ booking: { ...booking, travellerId: 'stranger' }, at: AT })).toBe(false);
+    expect(trip.takeBooking({ booking: { ...booking, checkOut: '2027-07-12' }, at: AT })).toBe(false);
+    expect(trip.takeBooking({ booking, at: AT })).toBe(true);
+    expect(trip.takeBooking({ booking, at: AT })).toBe(false);
+    expect(trip.toSnapshot().stages[0].bookingId).toBe('b-1');
+    expect(names(trip)).toEqual(['BookingAttachedEvent']);
+  });
+
+  it('marks the stage of a cancelled booking and keeps it and its visits; moves it with its booking, widening the trip', () => {
+    const trip = planned();
+    trip.takeBooking({ booking, at: AT });
+    trip.addVisits({ by: OWNER, visits: [{ title: 'Towers', day: '2027-07-11' }], at: AT });
+    trip.pullDomainEvents();
+
+    expect(trip.bookingMoved({ bookingId: 'b-1', checkIn: '2027-07-08', at: AT })).toBe(true);
+    expect(trip.toSnapshot()).toMatchObject({
+      from: '2027-07-08',
+      stages: [{ checkIn: '2027-07-08', checkOut: '2027-07-11' }, {}],
+    });
+    expect(trip.bookingMoved({ bookingId: 'b-1', checkIn: '2027-07-08', checkOut: '2027-07-11', at: AT })).toBe(false);
+
+    expect(trip.bookingCancelled({ bookingId: 'b-1', at: AT })).toBe(true);
+    expect(trip.bookingCancelled({ bookingId: 'b-1', at: AT })).toBe(false);
+    expect(trip.toSnapshot().stages[0]).toMatchObject({ bookingId: 'b-1', bookingCancelled: true });
+    expect(trip.toSnapshot().visits).toHaveLength(1);
+    expect(names(trip)).toEqual(['StageDatesFollowedEvent', 'StageBookingCancelledEvent']);
+  });
+});
+
+describe('Trip: visits', () => {
+  it('adds visits in one go, sorted by day and time, all or none', () => {
+    const trip = planned();
+    const added = trip.addVisits({
+      by: OWNER,
+      visits: [
+        {
+          title: 'Lighthouse',
+          day: '2027-07-14',
+          time: '10:00',
+          duration: 90,
+          place: { name: 'Phare des Baleines', lat: 46.24, lng: -1.56 },
+        },
+        { title: 'Old port', day: '2027-07-11', note: 'At sunset', url: 'https://example.org/port' },
+      ],
+      at: AT,
+    });
+    expect(added.data).toHaveLength(2);
+    expect(trip.toSnapshot().visits.map(v => v.title)).toEqual(['Old port', 'Lighthouse']);
+    expect(names(trip)).toEqual(['VisitsAddedEvent']);
+
+    expect(
+      refusal(
+        trip.addVisits({
+          by: OWNER,
+          visits: [
+            { title: 'Ok', day: '2027-07-12' },
+            { title: 'Late', day: '2027-07-20' },
+          ],
+          at: AT,
+        }),
+      ),
+    ).toBe('VisitOutsideTrip');
+    expect(trip.toSnapshot().visits).toHaveLength(2);
+  });
+
+  it.each([
+    [{ title: '' }, 'title'],
+    [{ day: '2027-02-30' }, 'day'],
+    [{ time: '25:00' }, 'time'],
+    [{ duration: 0 }, 'duration'],
+    [{ note: 'x'.repeat(2001) }, 'note'],
+    [{ url: 'javascript:alert(1)' }, 'link'],
+  ])('refuses a visit with %j (its %s), InvalidVisit', (change: object, _field: string) => {
+    const trip = planned();
+    const result = trip.addVisits({ by: OWNER, visits: [{ title: 'Visit', day: '2027-07-11', ...change }], at: AT });
+    expect(refusal(result)).toBe('InvalidVisit');
+  });
+
+  it('holds 300 visits at most, TooManyVisits', () => {
+    const trip = planned();
+    const many = Array.from({ length: 300 }, (_, i) => ({ title: `Visit ${i}`, day: '2027-07-11' }));
+    expect(trip.addVisits({ by: OWNER, visits: many, at: AT }).isSuccess()).toBe(true);
+    expect(refusal(trip.addVisits({ by: OWNER, visits: [{ title: 'One more', day: '2027-07-11' }], at: AT }))).toBe(
+      'TooManyVisits',
+    );
+  });
+
+  it('changes and removes a visit, and refuses a trip shortened past it', () => {
+    const trip = planned();
+    const [id] = trip.addVisits({ by: OWNER, visits: [{ title: 'Port', day: '2027-07-15' }], at: AT }).data!;
+    expect(
+      trip.changeVisit({ by: OWNER, visitId: id, changes: { time: '09:30', note: null }, at: AT }).isSuccess(),
+    ).toBe(true);
+    expect(refusal(trip.change({ by: OWNER, to: '2027-07-14', at: AT }))).toBe('StageOutsideTrip');
+    expect(trip.removeVisit({ by: OWNER, visitId: id, at: AT }).isSuccess()).toBe(true);
+    expect(trip.change({ by: OWNER, name: 'Atlantic', at: AT }).isSuccess()).toBe(true);
+  });
+});
+
+describe('Trip: its calendar', () => {
+  it('renders stages over their nights and visits at their time or over their day, escaped and folded', () => {
+    const trip = planned();
+    trip.addVisits({
+      by: OWNER,
+      visits: [
+        {
+          title: 'Lighthouse, at last; climb',
+          day: '2027-07-14',
+          time: '23:30',
+          duration: 60,
+          place: { name: 'Phare', lat: 46.24, lng: -1.56 },
+        },
+        { title: 'Market', day: '2027-07-11', note: 'Bring a bag\nand cash', url: 'https://example.org/market' },
+      ],
+      at: AT,
+    });
+    const s = trip.toSnapshot();
+    const ics = renderTripCalendar({ id: s.id, name: s.name, stages: s.stages, visits: s.visits }, AT);
+    expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270710\r\nDTEND;VALUE=DATE:20270713\r\nSUMMARY:La Rochelle\r\n');
+    expect(ics).toContain('GEO:46.16;-1.15');
+    expect(ics).toContain('DTSTART:20270714T233000\r\nDTEND:20270715T003000\r\nSUMMARY:Lighthouse\\, at last\\; climb');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270711\r\nDTEND;VALUE=DATE:20270712');
+    expect(ics).toContain('DESCRIPTION:Bring a bag\\nand cash\\nhttps://example.org/market');
+    expect(ics.split('\r\n').every(line => Buffer.byteLength(line) <= 75)).toBe(true);
+    expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
+  });
+});

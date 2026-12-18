@@ -1,0 +1,15 @@
+operation: ChangeTrip
+context: Trips
+mcp:
+  name: change_trip
+  description: >-
+    Renames a trip or changes its days (from, to). Any member may. Its stages and visits must still fall within its days.
+    Refused InvalidTripName, InvalidTripDates, TripTooLong, StageOutsideTrip, VisitOutsideTrip, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
