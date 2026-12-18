@@ -34,6 +34,26 @@ export abstract class Application {
     if (!this.#eventBus) {
       throw new Error('You have to call setEventBus before registering modules');
     }
+    if (this.#modules.has(module.name)) {
+      throw new Error(`Module ${module.name} is registered twice`);
+    }
+    // One bus routes by name: a command or a domain event another context already lists would reach that context's
+    // handlers too (ARCH-ONE-HANDLER, ADR 181). The application refuses to start rather than answer with the wrong one.
+    for (const other of this.#modules.values()) {
+      for (const [kind, ours, theirs] of [
+        ['command', module.commands, other.commands],
+        ['domain event', module.domainEvents, other.domainEvents],
+      ] as const) {
+        const taken = new Set(theirs.map(({ event }) => event.name));
+        const clash = ours.find(({ event }) => taken.has(event.name));
+        if (clash) {
+          throw new Error(
+            `The ${kind} ${clash.event.name} of module ${module.name} has the name of one module ${other.name} lists: ` +
+              `one bus routes by name, so each context names its own (ADR 181)`,
+          );
+        }
+      }
+    }
     this.#modules.set(module.name, module);
     return this;
   }
