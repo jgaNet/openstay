@@ -101,21 +101,34 @@ function answer(w, method, url) {
   return { status: 404, data: { error: 'NotFound' } };
 }
 
+// The towns the fake Photon knows: Lyon, and a Lyons that is not it.
+const TOWNS = [
+  { name: 'Lyon', state: 'Auvergne-Rhône-Alpes', country: 'France', at: [4.8357, 45.764] },
+  { name: 'Lyons', state: 'Colorado', country: 'United States', at: [-105.2705, 40.2247] },
+];
+
 async function open(path, { device = DESKTOP, colorScheme = 'light' } = {}) {
-  const w = { asked: [], geocoded: [] };
+  const w = { asked: [], geocoded: [], suggested: [] };
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const request = route.request();
     const url = request.url();
-    // OpenStreetMap's Nominatim, faked: Lyon is found, any other name is not.
-    if (url.startsWith('https://nominatim.openstreetmap.org/')) {
-      const q = new URL(url).searchParams.get('q');
-      w.geocoded.push(q);
+    // Photon (komoot), faked: the towns whose name starts like the text asked. A town's point is asked for one town (two
+    // features), the suggestions for several.
+    if (url.startsWith('https://photon.komoot.io/')) {
+      const params = new URL(url).searchParams;
+      const q = params.get('q');
+      (params.get('limit') === '2' ? w.geocoded : w.suggested).push(q);
+      const features = TOWNS.filter(town => town.name.toLowerCase().startsWith(q.toLowerCase())).map(town => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: town.at },
+        properties: { osm_key: 'place', osm_value: 'city', name: town.name, state: town.state, country: town.country },
+      }));
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify(q === 'Lyon' ? [{ lat: '45.7640', lon: '4.8357' }] : []),
+        body: JSON.stringify({ type: 'FeatureCollection', features }),
       });
     }
     if (url.startsWith(API)) {
@@ -410,6 +423,62 @@ for (const t of [
       assert.match(said, t.notFound);
       assert.match(said, /40 km/);
       assert.deepEqual(w.geocoded.sort(), ['Atlantis', 'Lyon']);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const t of [
+  { path: '/search/', label: 'Villes proposées', around: 'à 20 km autour de Lyon' },
+  { path: '/en/search/', label: 'Suggested towns', around: 'within 20 km of Lyon' },
+]) {
+  test(`${t.path} suggests the towns of the world as one types, picked with the keyboard, and searches around the one picked`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?guests=2`);
+    try {
+      await page.locator('#city').fill('Lisbon, Ly');
+      await page.locator('#city-suggestions li').nth(1).waitFor();
+      assert.equal(await page.getAttribute('#city', 'aria-expanded'), 'true');
+      assert.equal(await page.getAttribute('#city-suggestions', 'aria-label'), t.label);
+      assert.deepEqual(await page.locator('#city-suggestions li').allTextContents(), ['Lyon, Auvergne-Rhône-Alpes, France', 'Lyons, Colorado, United States']); // prettier-ignore
+      assert.deepEqual(w.suggested, ['Ly'], 'only the town being typed is asked, once the typing pauses');
+      assert.deepEqual(await axe(page), []);
+      await shot(page, `search-suggestions-${t.path.includes('/en/') ? 'en' : 'fr'}`);
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.getAttribute('#city', 'aria-activedescendant'), 'city-option-0');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.inputValue('#city'), 'Lisbon, Lyon');
+      assert.equal(await page.isVisible('#city-suggestions'), false);
+      assert.equal(await page.getAttribute('#city', 'aria-expanded'), 'false');
+
+      await page.locator('#city').fill('Lyon');
+      await page.locator('#city-suggestions li').first().waitFor();
+      await page.locator('#city-suggestions li').first().click();
+      await page.selectOption('#radius', '20');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
+      assert.match(
+        (await page.locator('#results-title').textContent()).replace(/\s/g, ' '),
+        new RegExp(t.around.replace('20', '40')),
+      );
+      assert.deepEqual(w.geocoded, [], 'the point of a town picked is the one suggested, not asked again');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} closes the suggestions with Escape, and suggests nothing for one letter`, async () => {
+    const { page, context, w } = await open(`${t.path}?guests=2`);
+    try {
+      await page.locator('#city').fill('L');
+      await page.waitForTimeout(400);
+      assert.deepEqual(w.suggested, []);
+      await page.locator('#city').fill('Lyo');
+      await page.locator('#city-suggestions li').first().waitFor();
+      await page.keyboard.press('Escape');
+      assert.equal(await page.isVisible('#city-suggestions'), false);
+      assert.equal(await page.inputValue('#city'), 'Lyo');
     } finally {
       await context.close();
     }

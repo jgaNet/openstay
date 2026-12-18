@@ -2,7 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com https://nominatim.openstreetmap.org http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com https://nominatim.openstreetmap.org https://photon.komoot.io http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Rechercher un logement — Akoste</title>
     <meta name="description" content="Chercher un logement ou une chambre d&#x27;hôtel sur Akoste : la ville ou la carte, les dates, les voyageurs et vos critères, avec le prix total du séjour et 0 % de commission." />
@@ -136,9 +136,10 @@
       <p class="lede">Les logements et les chambres d&#x27;hôtel libres pour votre séjour, avec le prix total : nuits, ménage et taxe de séjour compris, 0 % de commission.</p>
       <form class="search-form" id="search-form" role="search" novalidate>
         <div class="search-fields">
-          <div class="field grow">
+          <div class="field grow city-field">
             <label for="city">Destination</label>
-            <input id="city" name="city" type="search" autocomplete="off" placeholder="Une ville ou plusieurs : Lyon, Annecy" enterkeyhint="search" />
+            <input id="city" name="city" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="city-suggestions" placeholder="Une ville ou plusieurs : Lyon, Annecy" enterkeyhint="search" />
+            <ul class="city-suggestions" id="city-suggestions" role="listbox" aria-label="Villes proposées" hidden></ul>
           </div>
           <div class="field radius">
             <label for="radius">Autour</label>
@@ -239,6 +240,7 @@
     <script src="../examples.js"></script>
     <script src="../api.js"></script>
     <script src="../map.js"></script>
+    <script src="../places.js"></script>
     <script src="../search.js"></script>
   </body>
 </html>

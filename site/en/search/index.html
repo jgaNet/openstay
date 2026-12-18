@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com https://nominatim.openstreetmap.org http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com https://nominatim.openstreetmap.org https://photon.komoot.io http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Search for a place to stay — Akoste</title>
     <meta name="description" content="Search for a home or a hotel room on Akoste: the city or the map, the dates, the guests and what matters to you, with the total price of the stay and 0% commission." />
@@ -136,9 +136,10 @@
       <p class="lede">The homes and hotel rooms free for your stay, with the total price: nights, cleaning and tourist tax included, 0% commission.</p>
       <form class="search-form" id="search-form" role="search" novalidate>
         <div class="search-fields">
-          <div class="field grow">
+          <div class="field grow city-field">
             <label for="city">Destination</label>
-            <input id="city" name="city" type="search" autocomplete="off" placeholder="One town or several: Lyon, Annecy" enterkeyhint="search" />
+            <input id="city" name="city" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="city-suggestions" placeholder="One town or several: Lyon, Annecy" enterkeyhint="search" />
+            <ul class="city-suggestions" id="city-suggestions" role="listbox" aria-label="Suggested towns" hidden></ul>
           </div>
           <div class="field radius">
             <label for="radius">Around</label>
@@ -239,6 +240,7 @@
     <script src="../../examples.js"></script>
     <script src="../../api.js"></script>
     <script src="../../map.js"></script>
+    <script src="../../places.js"></script>
     <script src="../../search.js"></script>
   </body>
 </html>

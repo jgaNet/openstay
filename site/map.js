@@ -1,7 +1,7 @@
 // The maps of the site, on Leaflet and OpenStreetMap's tiles, loaded only when a page shows one. Three uses: a place
 // (a hotel's exact point, or a home's to within the hundred metres the API answers it, ADR 115), the results of a
 // search (each with its link, and "search this area"), and a picker for a host (a click, a dragged marker, or an
-// address found with OpenStreetMap's Nominatim); and the point of a town a search looks around (geocode). Its texts follow the page's language.
+// address found with OpenStreetMap's Nominatim). Its texts follow the page's language.
 window.AkosteMap = (() => {
   const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
   let loading = null;
@@ -186,21 +186,5 @@ window.AkosteMap = (() => {
       fail(el);
     }
   }
-  /** A place's point, by its name (OpenStreetMap's Nominatim, as the picker asks it), or null when it is not found. */
-  async function geocode(q) {
-    try {
-      const r = await fetch(
-        'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q),
-        { headers: { accept: 'application/json' } },
-      );
-      const found = await r.json();
-      if (!Array.isArray(found) || !found.length) return null;
-      const latitude = Number(found[0].lat);
-      const longitude = Number(found[0].lon);
-      return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
-    } catch {
-      return null;
-    }
-  }
-  return { place, results, picker, geocode };
+  return { place, results, picker };
 })();

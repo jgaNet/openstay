@@ -4,7 +4,8 @@
 // area" searches the rectangle it shows. What is asked is the page's address, so a search can be shared, kept and gone
 // back to. A refusal is the name of the rule, in the page's words. The cards are built from text, never from markup.
 // A destination may name several towns, separated by commas: each is searched, their results one from each in turn.
-// A flexible place is a radius around a town (its point from OpenStreetMap's Nominatim): the area around it is searched, and
+// The destination suggests the towns of the world as one types (places.js). A flexible place is a radius around a town (its point
+// from the suggestion picked, or asked of the same service): the area around it is searched, and
 // doubled twice at most when it finds nothing, the page saying how far. Flexible dates are a period and a number of nights: each
 // home's free nights in the period (GET /listings/{id}/calendar) give up to three stays that fit, each priced as the home prices
 // it (GET /listings/{id}/price); a home with none is left out. The page decides nothing the API does not.
@@ -258,13 +259,94 @@
       ),
     ].slice(0, MAX_TOWNS);
 
-  // A town's point, asked once a page: the same town searched again is not asked again.
+  // A town's point, asked once a page: the same town searched again is not asked again, and a town picked among the
+  // suggestions is not asked at all.
   const points = new Map();
+  const keyOf = city => norm(city);
   async function pointOf(city) {
-    if (!points.has(city))
-      points.set(city, window.AkosteMap && window.AkosteMap.geocode ? window.AkosteMap.geocode(city) : null);
-    return points.get(city);
+    if (!points.has(keyOf(city)))
+      points.set(keyOf(city), window.AkostePlaces ? window.AkostePlaces.point(city, T.lang) : null);
+    return points.get(keyOf(city));
   }
+
+  // ---- The destination suggests towns as one types (a combobox): the town being typed is the text after the last comma. ----
+  const suggestions = document.getElementById('city-suggestions');
+  let offered = [];
+  let active = -1;
+  let typing = 0;
+  let timer = null;
+  const closeSuggestions = () => {
+    offered = [];
+    active = -1;
+    suggestions.replaceChildren();
+    suggestions.hidden = true;
+    F.city.setAttribute('aria-expanded', 'false');
+    F.city.removeAttribute('aria-activedescendant');
+  };
+  const typed = () => {
+    const parts = F.city.value.split(',');
+    return parts[parts.length - 1].trim();
+  };
+  function pick(index) {
+    const town = offered[index];
+    if (!town) return;
+    const parts = F.city.value.split(',');
+    parts[parts.length - 1] = parts.length > 1 ? ` ${town.name}` : town.name;
+    F.city.value = parts.join(',');
+    points.set(keyOf(apiCity(town.name)), Promise.resolve({ latitude: town.latitude, longitude: town.longitude }));
+    closeSuggestions();
+    F.city.focus();
+  }
+  function highlight(index) {
+    active = index;
+    [...suggestions.children].forEach((option, i) => option.setAttribute('aria-selected', String(i === index)));
+    if (index >= 0) F.city.setAttribute('aria-activedescendant', `city-option-${index}`);
+    else F.city.removeAttribute('aria-activedescendant');
+  }
+  async function suggest() {
+    const text = typed();
+    const mine = ++typing;
+    if (text.length < 2 || !window.AkostePlaces) return closeSuggestions();
+    const towns = await window.AkostePlaces.suggest(text, T.lang);
+    if (mine !== typing || document.activeElement !== F.city) return;
+    if (!towns.length) return closeSuggestions();
+    offered = towns;
+    active = -1;
+    suggestions.replaceChildren(
+      ...towns.map((town, i) => {
+        const option = el('li', { id: `city-option-${i}`, role: 'option', 'aria-selected': 'false' }, town.label);
+        // Picked on the press, before the field loses its focus.
+        option.addEventListener('mousedown', event => {
+          event.preventDefault();
+          pick(i);
+        });
+        return option;
+      }),
+    );
+    suggestions.hidden = false;
+    F.city.setAttribute('aria-expanded', 'true');
+  }
+  F.city.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(suggest, 250);
+  });
+  F.city.addEventListener('keydown', event => {
+    if (suggestions.hidden) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      highlight((active + 1) % offered.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      highlight(active <= 0 ? offered.length - 1 : active - 1);
+    } else if (event.key === 'Enter' && active >= 0) {
+      event.preventDefault();
+      pick(active);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSuggestions();
+    }
+  });
+  F.city.addEventListener('blur', () => setTimeout(closeSuggestions, 100));
 
   async function homes(q) {
     const p = new URLSearchParams({ ...(q.around || place(q)), guests: String(q.guests) });

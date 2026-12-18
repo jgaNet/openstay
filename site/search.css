@@ -267,3 +267,36 @@ ul.cards {
 .windows a:focus-visible {
   border-color: var(--teal);
 }
+/* The towns suggested as the destination is typed. */
+.city-field {
+  position: relative;
+}
+.city-suggestions {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(420px, calc(100vw - 32px));
+  top: 100%;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.city-suggestions li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.city-suggestions li:hover,
+.city-suggestions li[aria-selected='true'] {
+  background: var(--teal-soft);
+}
