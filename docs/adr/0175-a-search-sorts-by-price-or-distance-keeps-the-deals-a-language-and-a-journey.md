@@ -31,8 +31,8 @@ point, and ordered by none but the rating.
   `OPENROUTESERVICE_API_KEY` names; the key is a secret, read from the environment and never stored or answered. Without it, a
   search by journey is refused (`TravelTimesNotConfigured`), and an answer it cannot read, or none in 10 seconds, too
   (`TravelTimesUnavailable`): a refusal, 400, never a 5xx; every other search runs.
-- **There is no train**: openrouteservice times roads, paths and tracks. A journey by public transport would be another adapter of
-  the same port (Navitia, for instance), and a mode of its own.
+- **There is no train here**: openrouteservice times roads, paths and tracks. A journey by public transport is another adapter of
+  the same port and a mode of its own, `transit`, timed by Navitia ([ADR 176](0176-a-journey-by-public-transport-is-timed-by-the-timetables.md)).
 - **The assistant** passes them through `search_accommodations` and `search_places` (and the deals and the language through
   `search_flexible_dates` and `plan_road_trip`); its guide says how. **The site** offers the nearest first (sent when a radius or the
   map gives a centre), a "deals" chip, a select of the listing's language, and the journeys beside the radii around a town (30 min

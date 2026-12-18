@@ -25,7 +25,7 @@
   const LIST = ['amenities', 'settings'];
   const RADII = ['20', '50', '100'];
   // A journey from the town instead of a radius around it (ADR 175): a mode and its minutes, timed by the API's travel-time service.
-  const JOURNEYS = ['driving-30', 'driving-60', 'cycling-30', 'walking-15'];
+  const JOURNEYS = ['driving-30', 'driving-60', 'transit-60', 'transit-120', 'cycling-30', 'walking-15'];
   const journeyOf = travel => {
     const [mode, minutes] = travel.split('-');
     return { mode, minutes: Number(minutes) };

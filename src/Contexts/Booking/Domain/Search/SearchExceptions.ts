@@ -360,26 +360,26 @@ export class InvalidTravelMinutes extends Exception {
   }
 }
 
-/** A journey is by car (driving), by bike (cycling) or on foot (walking). */
+/** A journey is by car (driving), by bike (cycling), on foot (walking) or by public transport (transit). */
 export class UnknownTravelMode extends Exception {
   constructor(travelMode: unknown) {
     super({
       service: 'Booking',
       type: 'UnknownTravelMode',
-      message: 'A journey is driving, cycling or walking',
+      message: 'A journey is driving, cycling, walking or transit',
       context: { travelMode },
     });
   }
 }
 
-/** No travel-time service is configured on this server: a search by journey is refused, and every other search runs. */
+/** No travel-time service for this mode is configured on this server: such a journey is refused, and every other search runs. */
 export class TravelTimesNotConfigured extends Exception {
-  constructor() {
+  constructor(mode?: string) {
     super({
       service: 'Booking',
       type: 'TravelTimesNotConfigured',
-      message: 'No travel-time service is configured on this server',
-      context: {},
+      message: 'No travel-time service is configured on this server for this way of travelling',
+      context: { mode },
     });
   }
 }

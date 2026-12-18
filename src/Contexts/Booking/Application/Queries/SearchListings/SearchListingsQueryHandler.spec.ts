@@ -756,9 +756,11 @@ describe('SearchListingsQueryHandler, within a journey (ADR 175)', () => {
   ];
   // The service answers 50 minutes to "far", 12 to "near", and no way at all to "island".
   const asked: { to: number; mode: string }[] = [];
+  const journeys: { within: number; departAt: Date }[] = [];
   const travelTimes: ITravelTimes = {
-    minutesFrom: async (_, to, mode) => {
+    minutesFrom: async (_, to, { mode, within, departAt }) => {
       asked.push({ to: to.length, mode });
+      journeys.push({ within, departAt });
       return Result.ok(to.map(point => (point.longitude < -30 ? null : point.latitude > 38.8 ? 50 : 12)));
     },
   };
@@ -788,6 +790,15 @@ describe('SearchListingsQueryHandler, within a journey (ADR 175)', () => {
     const result = await search({ ...journey, travelMinutes: '60', sort: 'distance' });
     expect(result.data?.listings.map(each => each.id)).toEqual(['near', 'far']);
     expect(asked[0].mode).toBe('driving');
+  });
+
+  it('times a journey within its minutes, leaving now without dates and on the morning of the arrival with them', async () => {
+    journeys.length = 0;
+    await search({ ...journey, travelMode: 'transit' });
+    await search({ ...journey, checkIn: '2026-07-01', checkOut: '2026-07-03' });
+    expect(journeys.map(each => each.within)).toEqual([30, 30]);
+    expect(journeys[0].departAt).toEqual(clock());
+    expect(journeys[1].departAt.toISOString()).toBe('2026-07-01T09:00:00.000Z');
   });
 
   it('refuses a journey given in part or out of range, and one this server has no service for', async () => {

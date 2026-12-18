@@ -1,7 +1,9 @@
+import { TravelMode } from '@Contexts/Booking/Domain/Search/Search';
 import { OpenRouteServiceTravelTimes } from '@Contexts/Booking/Infrastructure/OpenRouteServiceTravelTimes';
 
 describe('OpenRouteServiceTravelTimes (ADR 175)', () => {
   const from = { latitude: 48.85, longitude: 2.35 };
+  const journeyBy = (mode: TravelMode) => ({ mode, within: 60, departAt: new Date('2026-12-18T09:00:00Z') });
   const points = (n: number) => Array.from({ length: n }, (_, i) => ({ latitude: 48 + i / 100, longitude: 2 }));
 
   it("asks the matrix of the mode's profile with the key, the point first, and answers the minutes rounded up", async () => {
@@ -11,7 +13,7 @@ describe('OpenRouteServiceTravelTimes (ADR 175)', () => {
       return new Response(JSON.stringify({ durations: [[61, null, 0]] }), { status: 200 });
     }) as unknown as typeof fetch;
     const times = new OpenRouteServiceTravelTimes('the-key', fetcher, 'https://ors.test');
-    const answered = await times.minutesFrom(from, points(3), 'walking');
+    const answered = await times.minutesFrom(from, points(3), journeyBy('walking'));
     expect(answered.data).toEqual([2, null, 0]);
     expect(calls[0].url).toBe('https://ors.test/v2/matrix/foot-walking');
     expect((calls[0].init.headers as Record<string, string>).authorization).toBe('the-key');
@@ -28,7 +30,11 @@ describe('OpenRouteServiceTravelTimes (ADR 175)', () => {
       sizes.push(n);
       return new Response(JSON.stringify({ durations: [Array.from({ length: n }, () => 600)] }), { status: 200 });
     }) as unknown as typeof fetch;
-    const answered = await new OpenRouteServiceTravelTimes('k', fetcher).minutesFrom(from, points(120), 'driving');
+    const answered = await new OpenRouteServiceTravelTimes('k', fetcher).minutesFrom(
+      from,
+      points(120),
+      journeyBy('driving'),
+    );
     expect(sizes).toEqual([50, 50, 20]);
     expect(answered.data).toHaveLength(120);
   });
@@ -38,7 +44,7 @@ describe('OpenRouteServiceTravelTimes (ADR 175)', () => {
       new OpenRouteServiceTravelTimes('k', (async () => response()) as unknown as typeof fetch).minutesFrom(
         from,
         points(1),
-        'cycling',
+        journeyBy('cycling'),
       );
     expect((await answer(async () => new Response('no', { status: 403 }))).error?.type).toBe('TravelTimesUnavailable');
     expect((await answer(async () => new Response('{}', { status: 200 }))).error?.type).toBe('TravelTimesUnavailable');
@@ -49,5 +55,17 @@ describe('OpenRouteServiceTravelTimes (ADR 175)', () => {
         })
       ).error?.type,
     ).toBe('TravelTimesUnavailable');
+  });
+
+  it('times no journey by public transport: it has no timetable', async () => {
+    const fetcher = (async () => {
+      throw new Error('never asked');
+    }) as unknown as typeof fetch;
+    const answered = await new OpenRouteServiceTravelTimes('k', fetcher).minutesFrom(
+      from,
+      points(1),
+      journeyBy('transit'),
+    );
+    expect(answered.error?.type).toBe('TravelTimesNotConfigured');
   });
 });

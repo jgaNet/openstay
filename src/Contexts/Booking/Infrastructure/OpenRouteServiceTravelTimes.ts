@@ -1,6 +1,7 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { ITravelTimes, TravelPoint } from '@Contexts/Booking/Application/Ports/ITravelTimes';
+import { ITravelTimes, TimedJourney, TravelPoint } from '@Contexts/Booking/Application/Ports/ITravelTimes';
+import { TravelTimesNotConfigured } from '@Contexts/Booking/Domain/Search/SearchExceptions';
 import { TravelMode } from '@Contexts/Booking/Domain/Search/Search';
 import { TravelTimesUnavailable } from '@Contexts/Booking/Domain/Search/SearchExceptions';
 
@@ -13,8 +14,8 @@ export const OPENROUTESERVICE_TIMEOUT_MS = 10_000;
 /** The most points one request asks for, the starting point aside: the public plan's matrix takes a few thousand routes. */
 export const OPENROUTESERVICE_BATCH = 50;
 
-/** openrouteservice's profile for each mode. */
-const PROFILES: Record<TravelMode, string> = {
+/** openrouteservice's profile for each mode it times: the roads, paths and tracks, no timetable. */
+const PROFILES: Partial<Record<TravelMode, string>> = {
   driving: 'driving-car',
   cycling: 'cycling-regular',
   walking: 'foot-walking',
@@ -32,7 +33,9 @@ export class OpenRouteServiceTravelTimes implements ITravelTimes {
     private readonly baseUrl: string = OPENROUTESERVICE_URL,
   ) {}
 
-  async minutesFrom(from: TravelPoint, to: TravelPoint[], mode: TravelMode): Promise<IResult<(number | null)[]>> {
+  async minutesFrom(from: TravelPoint, to: TravelPoint[], journey: TimedJourney): Promise<IResult<(number | null)[]>> {
+    const mode = journey.mode;
+    if (!PROFILES[mode]) return Result.fail(new TravelTimesNotConfigured(mode));
     const minutes: (number | null)[] = [];
     for (let start = 0; start < to.length; start += OPENROUTESERVICE_BATCH) {
       const batch = to.slice(start, start + OPENROUTESERVICE_BATCH);

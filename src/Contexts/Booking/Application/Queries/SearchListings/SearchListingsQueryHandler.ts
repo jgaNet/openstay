@@ -156,7 +156,9 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const free = stay ? await this.freeForStay(visible, stay, at) : visible;
     const priced = pricesStay ? await this.pricedForStay(free, stay, guests, at) : new Map<string, StayPrice>();
     const dealt = filters.deals ? free.filter(listing => priced.get(listing.id)?.discounted === true) : free;
-    const journeys = travel ? await this.journeysTo(dealt, travel) : null;
+    // A timetable's journey leaves at a time: the morning of the arrival day when the search has one, now otherwise (Akoste's one clock).
+    const departAt = stay ? new Date(Math.max(stay.checkIn.getTime() + MORNING_MS, at.getTime())) : at;
+    const journeys = travel ? await this.journeysTo(dealt, travel, departAt) : null;
     if (journeys?.isFailure()) return Result.fail(journeys.error);
     const minutes = journeys?.data ?? null;
     const listings = minutes ? dealt.filter(listing => minutes.has(listing.id)) : dealt;
@@ -247,13 +249,17 @@ export class SearchListingsQueryHandler extends QueryHandler<
    * The minutes of the journey to each placed listing within the time asked, as the travel-time service answers them; a listing
    * with no place, or none it finds a way to, or farther, is not kept. No service, or none that answers, refuses the search.
    */
-  private async journeysTo(listings: ListingTerms[], travel: SearchTravel): Promise<IResult<Map<string, number>>> {
+  private async journeysTo(
+    listings: ListingTerms[],
+    travel: SearchTravel,
+    departAt: Date,
+  ): Promise<IResult<Map<string, number>>> {
     const placed = listings.filter(listing => listing.location);
     // Asked even with nothing to place: a server with no service refuses every search by journey the same way.
     const answered = await this.travelTimes.minutesFrom(
       travel.from,
       placed.map(listing => listing.location as { latitude: number; longitude: number }),
-      travel.mode,
+      { mode: travel.mode, within: travel.minutes, departAt },
     );
     if (answered.isFailure()) return Result.fail(answered.error);
     const within = new Map<string, number>();
@@ -284,6 +290,9 @@ interface StayPrice {
 }
 
 const isoDay = (day: Date) => day.toISOString().slice(0, 10);
+
+/** When a journey to a stay leaves, after the start of its arrival day: nine in the morning, UTC. */
+const MORNING_MS = 9 * 60 * 60 * 1000;
 
 /** An amount in euros at the rates of the moment, to compare prices in several currencies; `null` when either has no rate. */
 function inEuros(amount: number, currency: string, rates: ExchangeRateTable): number | null {

@@ -110,14 +110,14 @@ export interface SearchArea {
 export type SearchSort = 'default' | 'rating' | 'price' | 'distance';
 
 /**
- * How a traveller goes from their point to a listing (ADR 175): by car, by bike or on foot. A journey by train is not one of them
- * yet: it is another outside system, behind the same port, when it comes.
+ * How a traveller goes from their point to a listing (ADR 175): by car, by bike, on foot, or by public transport — the trains and
+ * coaches of the timetables (`transit`, ADR 176).
  */
-export const TRAVEL_MODES = ['driving', 'cycling', 'walking'] as const;
+export const TRAVEL_MODES = ['driving', 'cycling', 'walking', 'transit'] as const;
 export type TravelMode = (typeof TRAVEL_MODES)[number];
 
 /** The fastest a mode goes in a straight line, in km/h: the area around the point a journey of so many minutes cannot leave. */
-export const TRAVEL_SPEEDS: Record<TravelMode, number> = { driving: 110, cycling: 25, walking: 6 };
+export const TRAVEL_SPEEDS: Record<TravelMode, number> = { driving: 110, cycling: 25, walking: 6, transit: 250 };
 
 /** The longest journey a search asks for, in minutes: four hours. */
 export const TRAVEL_MINUTES_MAX = 240;
@@ -339,7 +339,7 @@ function parseDegrees(raw: unknown, limit: number): number | null {
 
 /**
  * Not given: no journey. Given: the point (`latitude,longitude`) and the minutes, both; the mode `driving` when none is named. The
- * point is in range, the minutes a whole number from 1 to 240, the mode one of the three.
+ * point is in range, the minutes a whole number from 1 to 240, the mode one of the four.
  */
 function parseTravel(raw: {
   travelFrom?: unknown;

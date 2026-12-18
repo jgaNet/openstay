@@ -423,6 +423,18 @@ for (const t of FLEX) {
       assert.equal(search.get('city'), null, 'the journey says where, not the city');
       assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a journey is timed for the homes alone');
       assert.equal(await page.inputValue('#radius'), 'cycling-30');
+      await page.selectOption('#radius', 'transit-120');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /travel=transit-120/.test(location.search));
+      await page.waitForFunction(() => document.querySelector('#results-title')?.textContent.includes('120'));
+      const byTrain = new URLSearchParams(
+        w.asked
+          .filter(a => a.startsWith('/listings?'))
+          .at(-1)
+          .split('?')[1],
+      );
+      assert.equal(byTrain.get('travelMode'), 'transit');
+      assert.equal(byTrain.get('travelMinutes'), '120');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

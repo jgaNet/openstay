@@ -616,8 +616,9 @@ const SEARCH_CRITERIA = {
   travelMinutes: { type: 'string', description: 'The longest journey, 1 to 240 minutes, with travelFrom' },
   travelMode: {
     type: 'string',
-    enum: ['driving', 'cycling', 'walking'],
-    description: 'How the journey is made: driving (the default), cycling or walking; there is no train',
+    enum: ['driving', 'cycling', 'walking', 'transit'],
+    description:
+      'How the journey is made: driving (the default), cycling, walking, or transit (train and coach, from the timetables: leaving on the morning of the arrival, its minutes an upper bound)',
   },
   sort: { type: 'string', enum: ['default', 'rating', 'price', 'distance'] },
   language: { type: 'string' },
