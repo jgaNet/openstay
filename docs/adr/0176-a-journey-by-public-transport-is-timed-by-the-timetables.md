@@ -1,6 +1,8 @@
 # 176. A journey by public transport is timed by the timetables
 
-Date: 2026-12-18. **Accepted**, by the maintainer, who asked for the train once ADR 175 had timed the roads alone.
+Date: 2026-12-18. **Accepted**, by the maintainer, who asked for the train once ADR 175 had timed the roads alone. Its provider,
+Navitia, is **superseded** by [ADR 177](0177-akoste-times-a-journey-by-train-from-the-sncf-timetable.md): Akoste works the journeys out
+from the SNCF's timetable itself.
 
 ## Context
 

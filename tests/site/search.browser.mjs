@@ -74,6 +74,22 @@ function answer(w, method, url) {
         status: 200,
         data: Number(u.searchParams.get('north')) - Number(u.searchParams.get('south')) < 0.5 ? [] : HOMES,
       };
+    // A journey by road with no road service: the minutes estimated, what to check, the way on Google Maps; a way anywhere else
+    // is never linked.
+    if (u.searchParams.get('travelFrom') && u.searchParams.get('travelMode') !== 'transit')
+      return {
+        status: 200,
+        data: HOMES.map((home, i) => ({
+          ...home,
+          travelMinutes: 20 + i,
+          travelEstimated: true,
+          travelAdvice: i === 0 ? ['Mountains'] : [],
+          travelDirections:
+            i === 0
+              ? 'https://www.google.com/maps/dir/?api=1&origin=45.76400,4.83570&destination=45.80,4.90&travelmode=bicycling'
+              : 'https://evil.example/maps/dir/',
+        })),
+      };
     if (u.searchParams.get('city') === 'Nowhere') return { status: 400, data: { message: 'A search names a city' } };
     if (u.searchParams.get('city') === 'Porto') return { status: 200, data: PORTO };
     return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : HOMES };
@@ -423,6 +439,23 @@ for (const t of FLEX) {
       assert.equal(search.get('city'), null, 'the journey says where, not the city');
       assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a journey is timed for the homes alone');
       assert.equal(await page.inputValue('#radius'), 'cycling-30');
+      // Estimated: about so many minutes, what to check on the way, the Google Maps way, and a word on how it was estimated.
+      const first = page.locator('#results > li').first();
+      assert.match(await first.textContent(), t.path.startsWith('/en/') ? /about 20 min/ : /environ 20 min/);
+      assert.match(
+        await first.locator('.journey-note').textContent(),
+        t.path.startsWith('/en/') ? /Mountain roads/ : /Routes de montagne/,
+      );
+      assert.equal(
+        await first.locator('.journey-note a').getAttribute('href'),
+        'https://www.google.com/maps/dir/?api=1&origin=45.76400,4.83570&destination=45.80,4.90&travelmode=bicycling',
+      );
+      assert.equal(
+        await page.locator('#results > li').nth(1).locator('.journey-note').count(),
+        0,
+        'only Google Maps is linked',
+      );
+      assert.match(await page.locator('#search-status').textContent(), /Google Maps/);
       await page.selectOption('#radius', 'transit-120');
       await page.locator('.search-fields button[type="submit"]').click();
       await page.waitForFunction(() => /travel=transit-120/.test(location.search));
@@ -435,6 +468,7 @@ for (const t of FLEX) {
       );
       assert.equal(byTrain.get('travelMode'), 'transit');
       assert.equal(byTrain.get('travelMinutes'), '120');
+      assert.match(await page.locator('#search-status').textContent(), /SNCF.*ODbL/, 'the timetable is credited');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

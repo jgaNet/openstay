@@ -4,7 +4,7 @@ import { ITravelTimes, TimedJourney, TravelPoint } from '@Contexts/Booking/Appli
 import { TravelMode } from '@Contexts/Booking/Domain/Search/Search';
 
 /**
- * Each mode timed by its own service (ADR 176): the roads by openrouteservice, the timetables by Navitia. A mode with no service is
+ * Each mode timed by its own service (ADR 176): the roads by openrouteservice, the timetables by Akoste (ADR 177). A mode with no service is
  * answered by the one given for it all the same, which refuses it when it has no key.
  */
 export class TravelTimesByMode implements ITravelTimes {
