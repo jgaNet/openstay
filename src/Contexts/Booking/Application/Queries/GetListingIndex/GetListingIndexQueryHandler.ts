@@ -18,6 +18,10 @@ const EVERY_LISTING: SearchFilters = {
   free: false,
   venues: false,
   eventType: null,
+  instant: false,
+  cancellation: null,
+  verified: false,
+  minRating: null,
 };
 
 /** The query takes nothing: the index is the same for everyone. */

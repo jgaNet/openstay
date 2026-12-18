@@ -20,6 +20,10 @@ describe('Search', () => {
         free: false,
         venues: false,
         eventType: null,
+        instant: false,
+        cancellation: null,
+        verified: false,
+        minRating: null,
       },
       sort: 'default',
       examples: 'none',
@@ -43,6 +47,10 @@ describe('Search', () => {
       free: false,
       venues: false,
       eventType: null,
+      instant: false,
+      cancellation: null,
+      verified: false,
+      minRating: null,
     });
   });
 
@@ -70,6 +78,10 @@ describe('Search', () => {
       free: false,
       venues: false,
       eventType: null,
+      instant: false,
+      cancellation: null,
+      verified: false,
+      minRating: null,
     });
   });
 

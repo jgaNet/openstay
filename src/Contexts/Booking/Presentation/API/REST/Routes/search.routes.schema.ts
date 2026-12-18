@@ -2,7 +2,8 @@
  * The search's query string is checked for its shape only: each parameter is text when it is given. Which
  * searches make sense (a city, an area or a region, a region from the list, an area's four edges in range and in order, dates given in pairs,
  * a stay of a night, a number of guests of 1 or more, a highest price of 0 or more, amenities and settings from their lists, pets
- * true or false, the free filter true or false, a sort of default or rating, an example filter of `only`) is the domain's to refuse, as a 400 that names the rule.
+ * true or false, the free, instant and verified filters true or false, a cancellation of flexible or moderate, a lowest rating from 1 to 5,
+ * a sort of default or rating, an example filter of `only`) is the domain's to refuse, as a 400 that names the rule.
  */
 export const SearchQuerySchema = {
   type: 'object',
@@ -42,6 +43,24 @@ export const SearchQuerySchema = {
     eventType: {
       type: 'string',
       description: 'One event, as GET /event-types lists them: only the venues that take it.',
+    },
+    instant: {
+      type: 'string',
+      description: 'Set to `true` to find only the listings booked at once, without a request for the host to accept.',
+    },
+    cancellation: {
+      type: 'string',
+      description:
+        'The strictest cancellation policy kept: `flexible` keeps the flexible listings, `moderate` the flexible and the moderate ones.',
+    },
+    verified: {
+      type: 'string',
+      description: 'Set to `true` to find only the listings an administrator verified.',
+    },
+    minRating: {
+      type: 'string',
+      description:
+        'The lowest overall rating kept, from 1 to 5 (4.5 keeps the listings rated 4.5 or more); a listing with no review yet is left out.',
     },
     sort: { type: 'string' },
     example: {

@@ -227,3 +227,51 @@ export class InvalidEventTypeFilter extends Exception {
     });
   }
 }
+
+/** The instant-booking filter is `true` or `false`: anything else is refused. */
+export class InvalidInstantFilter extends Exception {
+  constructor(instant: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidInstantFilter',
+      message: 'The instant filter is true or false',
+      context: { instant },
+    });
+  }
+}
+
+/** The cancellation filter names the strictest policy kept, `flexible` or `moderate`: anything else is refused. */
+export class UnknownCancellationFilter extends Exception {
+  constructor(cancellation: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownCancellationFilter',
+      message: 'The cancellation filter is flexible or moderate: the strictest cancellation policy kept',
+      context: { cancellation },
+    });
+  }
+}
+
+/** The verified filter is `true` or `false`: anything else is refused. */
+export class InvalidVerifiedFilter extends Exception {
+  constructor(verified: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidVerifiedFilter',
+      message: 'The verified filter is true or false',
+      context: { verified },
+    });
+  }
+}
+
+/** The lowest rating is a number from 1 to 5: anything else is refused. */
+export class InvalidMinRating extends Exception {
+  constructor(minRating: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidMinRating',
+      message: 'The lowest rating is a number from 1 to 5',
+      context: { minRating },
+    });
+  }
+}

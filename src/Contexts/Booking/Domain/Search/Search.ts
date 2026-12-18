@@ -1,4 +1,4 @@
-import { IResult, Result, ValueObject } from '@Architecture/Domain';
+import { Exception, IResult, Result, ValueObject } from '@Architecture/Domain';
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 import { Currency } from '@SharedKernel/Domain/Money';
@@ -11,6 +11,10 @@ import {
   InvalidGuests,
   InvalidMaxPrice,
   InvalidFreeFilter,
+  InvalidInstantFilter,
+  InvalidMinRating,
+  InvalidVerifiedFilter,
+  UnknownCancellationFilter,
   InvalidVenuesFilter,
   InvalidEventTypeFilter,
   InvalidPets,
@@ -54,7 +58,22 @@ export interface SearchFilters {
   venues: boolean;
   /** Only the venues that take this event (the event-venues storm); `null` filters nothing. */
   eventType: string | null;
+  /** Only the listings booked at once, with no request for the host to accept: `false`, the default, finds both. */
+  instant: boolean;
+  /**
+   * The strictest cancellation policy kept: `flexible` keeps the flexible listings, `moderate` the flexible and the moderate ones;
+   * `null` keeps every policy.
+   */
+  cancellation: CancellationFilter | null;
+  /** Only the listings an administrator verified (feature 70): `false`, the default, finds them with the others. */
+  verified: boolean;
+  /** The lowest overall rating kept, from 1 to 5 (ADR 61); a listing with no published review has none and is left out. `null` keeps every listing. */
+  minRating: number | null;
 }
+
+/** The cancellation policies a search may keep, from the most lenient: a listing is kept when its policy is no stricter. */
+export const CANCELLATION_ORDER = ['flexible', 'moderate', 'strict'] as const;
+export type CancellationFilter = 'flexible' | 'moderate';
 
 /**
  * A box of the map, in degrees: its southern and northern latitudes and its western and eastern longitudes. Its
@@ -125,6 +144,10 @@ export class Search extends ValueObject<SearchDetails> {
       free?: unknown;
       venues?: unknown;
       eventType?: unknown;
+      instant?: unknown;
+      cancellation?: unknown;
+      verified?: unknown;
+      minRating?: unknown;
       sort?: unknown;
       example?: unknown;
     },
@@ -188,6 +211,10 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.free === b.filters.free &&
       a.filters.venues === b.filters.venues &&
       a.filters.eventType === b.filters.eventType &&
+      a.filters.instant === b.filters.instant &&
+      a.filters.cancellation === b.filters.cancellation &&
+      a.filters.verified === b.filters.verified &&
+      a.filters.minRating === b.filters.minRating &&
       a.filters.amenities.length === b.filters.amenities.length &&
       a.filters.amenities.every((name, i) => name === b.filters.amenities[i]) &&
       a.filters.settings.length === b.filters.settings.length &&
@@ -260,6 +287,10 @@ function parseFilters(
     free?: unknown;
     venues?: unknown;
     eventType?: unknown;
+    instant?: unknown;
+    cancellation?: unknown;
+    verified?: unknown;
+    minRating?: unknown;
   },
   settingNames: readonly string[],
 ): IResult<SearchFilters> {
@@ -279,6 +310,14 @@ function parseFilters(
   if (venues.isFailure()) return Result.fail(venues.error);
   const eventType = parseEventType(raw.eventType);
   if (eventType.isFailure()) return Result.fail(eventType.error);
+  const instant = parseFlag(raw.instant, value => new InvalidInstantFilter(value));
+  if (instant.isFailure()) return Result.fail(instant.error);
+  const cancellation = parseCancellation(raw.cancellation);
+  if (cancellation.isFailure()) return Result.fail(cancellation.error);
+  const verified = parseFlag(raw.verified, value => new InvalidVerifiedFilter(value));
+  if (verified.isFailure()) return Result.fail(verified.error);
+  const minRating = parseMinRating(raw.minRating);
+  if (minRating.isFailure()) return Result.fail(minRating.error);
   return Result.ok({
     currency: currency ? (currency.data as Currency).code : null,
     maxPrice: maxPrice.data,
@@ -288,7 +327,33 @@ function parseFilters(
     free: free.data,
     venues: venues.data,
     eventType: eventType.data,
+    instant: instant.data,
+    cancellation: cancellation.data,
+    verified: verified.data,
+    minRating: minRating.data,
   });
+}
+
+/** Not given, or `false`: no filter. `true`: the filter applies. Anything else is refused with the filter's own rule. */
+function parseFlag(raw: unknown, refusal: (value: unknown) => Exception): IResult<boolean> {
+  if (raw === undefined || raw === 'false' || raw === false) return Result.ok(false);
+  if (raw === 'true' || raw === true) return Result.ok(true);
+  return Result.fail(refusal(raw));
+}
+
+/** Not given: every policy. Given: `flexible` or `moderate`, the strictest policy kept; `strict` keeps them all and is no filter. */
+function parseCancellation(raw: unknown): IResult<CancellationFilter | null> {
+  if (raw === undefined) return Result.ok(null);
+  if (raw === 'flexible' || raw === 'moderate') return Result.ok(raw);
+  return Result.fail(new UnknownCancellationFilter(raw));
+}
+
+/** Not given: no lowest rating. Given: a number from 1 to 5, as text from a query or as a number. */
+function parseMinRating(raw: unknown): IResult<number | null> {
+  if (raw === undefined) return Result.ok(null);
+  const value = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isFinite(value) || value < 1 || value > 5) return Result.fail(new InvalidMinRating(raw));
+  return Result.ok(value);
 }
 
 /** Not given: no highest price. Given: a whole number of cents, 0 or more, as text from a query or as a number. */

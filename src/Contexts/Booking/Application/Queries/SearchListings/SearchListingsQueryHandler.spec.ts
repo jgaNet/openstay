@@ -19,6 +19,10 @@ const NO_FILTERS: SearchFilters = {
   free: false,
   venues: false,
   eventType: null,
+  instant: false,
+  cancellation: null,
+  verified: false,
+  minRating: null,
 };
 
 const context = {} as ExecutionContext;
@@ -237,6 +241,10 @@ describe('SearchListingsQueryHandler', () => {
           free: false,
           venues: false,
           eventType: null,
+          instant: false,
+          cancellation: null,
+          verified: false,
+          minRating: null,
         },
       },
     ]);
@@ -519,5 +527,69 @@ describe('a search that asks for a display currency (feature 88)', () => {
       noDemoHosts,
     ).handle({ city: 'Lisbon', display: 'USD' }, context);
     expect(result.isFailure()).toBe(true);
+  });
+});
+
+describe('SearchListingsQueryHandler, with the quick filters', () => {
+  const found = [
+    listing('instant-flexible', { bookingMode: 'instant', cancellationPolicy: 'flexible', verified: true }),
+    listing('request-moderate', { bookingMode: 'request', cancellationPolicy: 'moderate', verified: true }),
+    listing('instant-strict', { bookingMode: 'instant', cancellationPolicy: 'strict', verified: false }),
+  ];
+  const rated: IListingRatings = {
+    findRatings: async () =>
+      new Map<string, ListingRatingView>([
+        ['instant-flexible', { cleanliness: 4.8, accuracy: 4.8, communication: 4.8, overall: 4.8, count: 3 }],
+        ['request-moderate', { cleanliness: 4.2, accuracy: 4.2, communication: 4.2, overall: 4.2, count: 1 }],
+      ]),
+  };
+  const search = (query: Record<string, unknown>) =>
+    new SearchListingsQueryHandler(
+      new FakeListingTerms(found),
+      new FakeCalendars(),
+      rated,
+      clock,
+      nobodySuspended,
+      noRates,
+      noDemoHosts,
+    ).handle({ city: 'Lisbon', ...query }, context);
+  const ids = async (query: Record<string, unknown>) => (await search(query)).data?.listings.map(each => each.id);
+
+  it('finds every listing with no quick filter', async () => {
+    expect(await ids({})).toEqual(['instant-flexible', 'request-moderate', 'instant-strict']);
+  });
+
+  it('keeps only the listings booked at once with instant=true', async () => {
+    expect(await ids({ instant: 'true' })).toEqual(['instant-flexible', 'instant-strict']);
+    expect(await ids({ instant: 'false' })).toEqual(['instant-flexible', 'request-moderate', 'instant-strict']);
+  });
+
+  it('keeps the policies no stricter than the one asked', async () => {
+    expect(await ids({ cancellation: 'flexible' })).toEqual(['instant-flexible']);
+    expect(await ids({ cancellation: 'moderate' })).toEqual(['instant-flexible', 'request-moderate']);
+  });
+
+  it('keeps only the verified listings with verified=true', async () => {
+    expect(await ids({ verified: 'true' })).toEqual(['instant-flexible', 'request-moderate']);
+  });
+
+  it('keeps the listings rated at least the lowest rating asked, never an unrated one, in the order found', async () => {
+    expect(await ids({ minRating: '4.5' })).toEqual(['instant-flexible']);
+    expect(await ids({ minRating: '4' })).toEqual(['instant-flexible', 'request-moderate']);
+  });
+
+  it('combines the filters: each one only removes listings', async () => {
+    expect(await ids({ instant: 'true', verified: 'true', minRating: '4' })).toEqual(['instant-flexible']);
+  });
+
+  it.each([
+    ['instant', 'yes', 'InvalidInstantFilter'],
+    ['cancellation', 'strict', 'UnknownCancellationFilter'],
+    ['verified', '1', 'InvalidVerifiedFilter'],
+    ['minRating', '6', 'InvalidMinRating'],
+    ['minRating', '0.5', 'InvalidMinRating'],
+    ['minRating', 'good', 'InvalidMinRating'],
+  ])('refuses %s=%s by its rule', async (name, value, rule) => {
+    expect((await search({ [name]: value })).error?.type).toBe(rule);
   });
 });

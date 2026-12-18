@@ -81,6 +81,10 @@
       maxPrice: p.get('maxPrice') || '',
       pets: p.get('pets') === 'true',
       free: p.get('free') === 'true',
+      instant: p.get('instant') === 'true',
+      flexibleCancellation: p.get('cancellation') === 'flexible',
+      verified: p.get('verified') === 'true',
+      minRating: RATINGS.includes(p.get('minRating')) ? p.get('minRating') : '',
       venues: p.get('venues') === 'true',
       amenities: list('amenities'),
       settings: list('settings'),
@@ -92,6 +96,17 @@
       to: p.get('to') || '',
       nights: Number.parseInt(p.get('nights') || '', 10) || 0,
     };
+  }
+
+  // The quick filters (instant booking, flexible cancellation, verified, a lowest rating) are the API's own parameters, and the
+  // same in the page's address; a hotel's rooms answer none of them, so a search that asks one shows the homes alone.
+  const RATINGS = ['4', '4.5'];
+  const quickOnes = q => [q.instant, q.flexibleCancellation, q.verified, q.minRating];
+  function quick(q, p) {
+    if (q.instant) p.set('instant', 'true');
+    if (q.flexibleCancellation) p.set('cancellation', 'flexible');
+    if (q.verified) p.set('verified', 'true');
+    if (q.minRating) p.set('minRating', q.minRating);
   }
 
   /** The address of a search: only what differs from the defaults, the API's own parameter kept (where it is heard). */
@@ -114,6 +129,7 @@
     if (q.maxPrice) p.set('maxPrice', q.maxPrice);
     if (q.pets) p.set('pets', 'true');
     if (q.free) p.set('free', 'true');
+    quick(q, p);
     if (q.venues) p.set('venues', 'true');
     for (const k of LIST) if (q[k].length) p.set(k, q[k].join(','));
     if (q.kind !== 'all') p.set('kind', q.kind);
@@ -129,6 +145,10 @@
     F.maxPrice.value = q.maxPrice;
     F.pets.checked = q.pets;
     F.free.checked = q.free;
+    F.instant.checked = q.instant;
+    F.flexibleCancellation.checked = q.flexibleCancellation;
+    F.verified.checked = q.verified;
+    F.minRating.value = q.minRating;
     for (const k of LIST)
       for (const box of form.querySelectorAll(`input[name="${k}"]`)) box.checked = q[k].includes(box.value);
     F.kind.value = q.kind;
@@ -142,7 +162,7 @@
     // The map's own zone is said as such; a region is its name, not a zone.
     document.getElementById('area-note').hidden = !q.area || Boolean(q.region);
     document.getElementById('clear-area').hidden = !q.city;
-    const chosen = q.amenities.length + q.settings.length + (q.pets ? 1 : 0) + (q.free ? 1 : 0);
+    const chosen = q.amenities.length + q.settings.length + [q.pets, q.free, ...quickOnes(q)].filter(Boolean).length;
     document.getElementById('filters-count').textContent = chosen ? ` (${chosen})` : '';
   }
 
@@ -161,6 +181,10 @@
       maxPrice: F.maxPrice.value.trim().replace(',', '.'),
       pets: F.pets.checked,
       free: F.free.checked,
+      instant: F.instant.checked,
+      flexibleCancellation: F.flexibleCancellation.checked,
+      verified: F.verified.checked,
+      minRating: F.minRating.value,
       // The event venues are asked from the address (the home page's « Trouver un lieu »), and kept while the search changes.
       venues: asked().venues,
       amenities: checked('amenities'),
@@ -391,6 +415,7 @@
     }
     if (q.pets) p.set('pets', 'true');
     if (q.free) p.set('free', 'true');
+    quick(q, p);
     if (q.venues) p.set('venues', 'true');
     for (const k of LIST) if (q[k].length) p.set(k, q[k].join(','));
     if (q.sort === 'rating') p.set('sort', 'rating');
@@ -588,7 +613,14 @@
     const both = async a =>
       Promise.all([
         a.kind === 'hotels' ? { status: 200, data: [] } : homes(a),
-        a.kind === 'homes' || a.flexible || a.venues || a.free || a.pets || a.amenities.length || a.settings.length
+        a.kind === 'homes' ||
+        a.flexible ||
+        a.venues ||
+        a.free ||
+        a.pets ||
+        a.amenities.length ||
+        a.settings.length ||
+        quickOnes(a).some(Boolean)
           ? { status: 200, data: [] }
           : rooms(a),
       ]);

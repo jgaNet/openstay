@@ -24,6 +24,10 @@ type SearchQuerystring = {
   free?: string;
   venues?: string;
   eventType?: string;
+  instant?: string;
+  cancellation?: string;
+  verified?: string;
+  minRating?: string;
   sort?: string;
   example?: string;
 };
@@ -56,6 +60,10 @@ export class FastifySearchController {
       free,
       venues,
       eventType,
+      instant,
+      cancellation,
+      verified,
+      minRating,
       sort,
       example,
     } = req.query;
@@ -81,6 +89,10 @@ export class FastifySearchController {
         free,
         venues,
         eventType,
+        instant,
+        cancellation,
+        verified,
+        minRating,
         sort,
         example,
         acceptLanguage: req.headers['accept-language'] ?? null,
