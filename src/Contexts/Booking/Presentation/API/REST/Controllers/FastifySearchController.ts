@@ -28,6 +28,8 @@ type SearchQuerystring = {
   cancellation?: string;
   verified?: string;
   minRating?: string;
+  deals?: string;
+  writtenIn?: string;
   sort?: string;
   example?: string;
 };
@@ -64,6 +66,8 @@ export class FastifySearchController {
       cancellation,
       verified,
       minRating,
+      deals,
+      writtenIn,
       sort,
       example,
     } = req.query;
@@ -93,6 +97,8 @@ export class FastifySearchController {
         cancellation,
         verified,
         minRating,
+        deals,
+        writtenIn,
         sort,
         example,
         acceptLanguage: req.headers['accept-language'] ?? null,

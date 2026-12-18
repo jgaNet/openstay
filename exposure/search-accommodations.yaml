@@ -14,7 +14,10 @@ mcp:
     finds only the listings hosted for free, whose stays cost nothing and are asked for with an introduction), instant (`true`
     finds only the listings booked at once, without a request to the host), cancellation (`flexible`, or `moderate` for
     flexible or moderate: the strictest policy kept), verified (`true` finds only the listings an administrator verified),
-    minRating (the lowest overall rating, 1 to 5; an unrated listing is left out), and a sort (default, or rating). Example listings, which show what Akoste looks like and cannot be booked, are left out unless
+    minRating (the lowest overall rating, 1 to 5; an unrated listing is left out), deals (`true` with dates: only the
+    listings whose stay has a weekly, monthly or last-minute discount), writtenIn (a language's ISO 639-1 code: only the listings
+    written in it by their host, own text or translation, for a traveller who wants a host they can talk to), and a sort (default; rating; price, the lowest first:
+    the whole stay's with dates, the nightly price without; distance, the nearest first from the centre of the area searched). Example listings, which show what Akoste looks like and cannot be booked, are left out unless
     `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Listings their host
     unlisted are never in it: read one by its id. Answers the listings in the stated order, with stable ids to pass to the
     other tools. Prices are in the minor unit of the currency.

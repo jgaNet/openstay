@@ -62,7 +62,21 @@ export const SearchQuerySchema = {
       description:
         'The lowest overall rating kept, from 1 to 5 (4.5 keeps the listings rated 4.5 or more); a listing with no review yet is left out.',
     },
-    sort: { type: 'string' },
+    deals: {
+      type: 'string',
+      description:
+        'Set to `true` to find only the listings whose price for the stay has a discount (a weekly, monthly or last-minute one): a search with dates only.',
+    },
+    writtenIn: {
+      type: 'string',
+      description:
+        "A language's ISO 639-1 code (en, fr, de…): only the listings written in it, their own text or a translation their host gave; each is answered in it.",
+    },
+    sort: {
+      type: 'string',
+      description:
+        "default, rating (the best rated first), price (the lowest first: the whole stay's price with dates, the nightly price without) or distance (the nearest first from the centre of the area searched; an area is needed).",
+    },
     example: {
       type: 'string',
       description:

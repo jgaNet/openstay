@@ -198,7 +198,7 @@ export class UnknownSort extends Exception {
     super({
       service: 'Booking',
       type: 'UnknownSort',
-      message: 'A search is sorted by default or by rating',
+      message: 'A search is sorted by default, by rating, by price or by distance',
       context: { sort },
     });
   }
@@ -272,6 +272,54 @@ export class InvalidMinRating extends Exception {
       type: 'InvalidMinRating',
       message: 'The lowest rating is a number from 1 to 5',
       context: { minRating },
+    });
+  }
+}
+
+/** The deals filter is `true` or `false`: anything else is refused. */
+export class InvalidDealsFilter extends Exception {
+  constructor(deals: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidDealsFilter',
+      message: 'The deals filter is true or false',
+      context: { deals },
+    });
+  }
+}
+
+/** A deal is a discount on a stay: a search for deals gives the stay's dates. */
+export class DealsNeedDates extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'DealsNeedDates',
+      message: 'A search for deals gives the dates of the stay: a deal is a discount on its price',
+      context: {},
+    });
+  }
+}
+
+/** A search sorted by distance measures from the centre of an area: a search by city alone has no such point. */
+export class DistanceNeedsAnArea extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'DistanceNeedsAnArea',
+      message: 'A search sorted by distance names an area of the map: the distance is measured from its centre',
+      context: {},
+    });
+  }
+}
+
+/** A language is named by its ISO 639-1 code, two letters (`en`, `fr`): anything else is refused. */
+export class InvalidWrittenIn extends Exception {
+  constructor(writtenIn: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidWrittenIn',
+      message: 'A language is named by its ISO 639-1 code, two letters (en, fr, de…)',
+      context: { writtenIn },
     });
   }
 }

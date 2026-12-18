@@ -24,6 +24,8 @@ describe('Search', () => {
         cancellation: null,
         verified: false,
         minRating: null,
+        deals: false,
+        writtenIn: null,
       },
       sort: 'default',
       examples: 'none',
@@ -51,6 +53,8 @@ describe('Search', () => {
       cancellation: null,
       verified: false,
       minRating: null,
+      deals: false,
+      writtenIn: null,
     });
   });
 
@@ -82,6 +86,8 @@ describe('Search', () => {
       cancellation: null,
       verified: false,
       minRating: null,
+      deals: false,
+      writtenIn: null,
     });
   });
 
@@ -147,8 +153,8 @@ describe('Search', () => {
     }
   });
 
-  it('refuses an order other than default or rating as UnknownSort', () => {
-    for (const sort of ['price', 'Rating', '']) {
+  it('refuses an order other than default, rating, price or distance as UnknownSort', () => {
+    for (const sort of ['cheapest', 'Rating', '']) {
       const search = Search.create({ city: 'Lisbon', sort });
       expect(search.isFailure()).toBe(true);
       if (search.isFailure()) expect(search.error.type).toBe('UnknownSort');

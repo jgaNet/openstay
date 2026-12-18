@@ -638,6 +638,7 @@ export function bookingWiring(
         suspended,
         exchangeRates,
         demoHosts,
+        stayPrices,
       ),
       new GetListingIndexQueryHandler(listingTerms, ratings, suspended, demoHosts, clock),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),

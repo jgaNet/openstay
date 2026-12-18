@@ -10,10 +10,14 @@ import {
   InvalidDate,
   InvalidGuests,
   InvalidMaxPrice,
+  DealsNeedDates,
+  DistanceNeedsAnArea,
+  InvalidDealsFilter,
   InvalidFreeFilter,
   InvalidInstantFilter,
   InvalidMinRating,
   InvalidVerifiedFilter,
+  InvalidWrittenIn,
   UnknownCancellationFilter,
   InvalidVenuesFilter,
   InvalidEventTypeFilter,
@@ -69,6 +73,13 @@ export interface SearchFilters {
   verified: boolean;
   /** The lowest overall rating kept, from 1 to 5 (ADR 61); a listing with no published review has none and is left out. `null` keeps every listing. */
   minRating: number | null;
+  /** Only the listings whose price for the stay has a discount (ADR 175): a search with dates only. `false` keeps every listing. */
+  deals: boolean;
+  /**
+   * Only the listings written in this language, ISO 639-1 (`en`): their own title and description, or a translation their host
+   * gave (ADR 175). `null` keeps every listing.
+   */
+  writtenIn: string | null;
 }
 
 /** The cancellation policies a search may keep, from the most lenient: a listing is kept when its policy is no stricter. */
@@ -88,9 +99,11 @@ export interface SearchArea {
 
 /**
  * How a search orders the listings it finds: `default` is the order the port gives, and `rating` is the highest rating
- * first, with the unrated last (ADR 64). Sorting only changes the order: it never finds other listings.
+ * first, with the unrated last (ADR 64); `price` the lowest price first (the whole stay's when the search has dates, the nightly
+ * price otherwise; ADR 175); `distance` the nearest first, from the centre of the area searched, the listings with no place last.
+ * Sorting only changes the order: it never finds other listings.
  */
-export type SearchSort = 'default' | 'rating';
+export type SearchSort = 'default' | 'rating' | 'price' | 'distance';
 
 /**
  * Which listings a search finds by their hosts: `none`, the default, leaves out the example listings (those of a demo host), and
@@ -148,6 +161,8 @@ export class Search extends ValueObject<SearchDetails> {
       cancellation?: unknown;
       verified?: unknown;
       minRating?: unknown;
+      deals?: unknown;
+      writtenIn?: unknown;
       sort?: unknown;
       example?: unknown;
     },
@@ -175,6 +190,10 @@ export class Search extends ValueObject<SearchDetails> {
 
     const sort = parseSort(raw.sort);
     if (sort.isFailure()) return Result.fail(sort.error);
+    // A distance is measured from a point: the centre of the area searched. A city alone has none the search knows.
+    if (sort.data === 'distance' && area.data === null) return Result.fail(new DistanceNeedsAnArea());
+    // A deal is a discount on a stay's price: with no dates there is no stay to price.
+    if (filters.data.deals && stay.data === null) return Result.fail(new DealsNeedDates());
 
     const examples = parseExamples(raw.example);
     if (examples.isFailure()) return Result.fail(examples.error);
@@ -215,6 +234,8 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.cancellation === b.filters.cancellation &&
       a.filters.verified === b.filters.verified &&
       a.filters.minRating === b.filters.minRating &&
+      a.filters.deals === b.filters.deals &&
+      a.filters.writtenIn === b.filters.writtenIn &&
       a.filters.amenities.length === b.filters.amenities.length &&
       a.filters.amenities.every((name, i) => name === b.filters.amenities[i]) &&
       a.filters.settings.length === b.filters.settings.length &&
@@ -291,6 +312,8 @@ function parseFilters(
     cancellation?: unknown;
     verified?: unknown;
     minRating?: unknown;
+    deals?: unknown;
+    writtenIn?: unknown;
   },
   settingNames: readonly string[],
 ): IResult<SearchFilters> {
@@ -318,6 +341,10 @@ function parseFilters(
   if (verified.isFailure()) return Result.fail(verified.error);
   const minRating = parseMinRating(raw.minRating);
   if (minRating.isFailure()) return Result.fail(minRating.error);
+  const deals = parseFlag(raw.deals, value => new InvalidDealsFilter(value));
+  if (deals.isFailure()) return Result.fail(deals.error);
+  const writtenIn = parseWrittenIn(raw.writtenIn);
+  if (writtenIn.isFailure()) return Result.fail(writtenIn.error);
   return Result.ok({
     currency: currency ? (currency.data as Currency).code : null,
     maxPrice: maxPrice.data,
@@ -331,6 +358,8 @@ function parseFilters(
     cancellation: cancellation.data,
     verified: verified.data,
     minRating: minRating.data,
+    deals: deals.data,
+    writtenIn: writtenIn.data,
   });
 }
 
@@ -346,6 +375,13 @@ function parseCancellation(raw: unknown): IResult<CancellationFilter | null> {
   if (raw === undefined) return Result.ok(null);
   if (raw === 'flexible' || raw === 'moderate') return Result.ok(raw);
   return Result.fail(new UnknownCancellationFilter(raw));
+}
+
+/** Not given: every language. Given: a language's ISO 639-1 code, two letters, whatever their case. */
+function parseWrittenIn(raw: unknown): IResult<string | null> {
+  if (raw === undefined) return Result.ok(null);
+  if (typeof raw !== 'string' || !/^[a-z]{2}$/i.test(raw.trim())) return Result.fail(new InvalidWrittenIn(raw));
+  return Result.ok(raw.trim().toLowerCase());
 }
 
 /** Not given: no lowest rating. Given: a number from 1 to 5, as text from a query or as a number. */
@@ -424,11 +460,19 @@ function parseEventType(raw: unknown): IResult<string | null> {
   return Result.ok(raw);
 }
 
-/** Not given, or `default`: the order the port gives. `rating`: the highest rating first. Any other value is refused. */
+/**
+ * Not given, or `default`: the order the port gives. `rating`: the highest rating first; `price`: the lowest price first;
+ * `distance`: the nearest first. Any other value is refused.
+ */
 function parseSort(raw: unknown): IResult<SearchSort> {
   if (raw === undefined || raw === 'default') return Result.ok('default');
-  if (raw === 'rating') return Result.ok('rating');
+  if (raw === 'rating' || raw === 'price' || raw === 'distance') return Result.ok(raw);
   return Result.fail(new UnknownSort(raw));
+}
+
+/** The centre of an area, in degrees: the point a search sorted by distance measures from. */
+export function centreOf(area: SearchArea): { latitude: number; longitude: number } {
+  return { latitude: (area.south + area.north) / 2, longitude: (area.west + area.east) / 2 };
 }
 
 /** Not given: the example listings are left out. `only`: they are the only ones found. Any other value is refused. */
