@@ -117,7 +117,12 @@
     },
     { words: ['corse', 'corsica'], fr: 'Corse', en: 'Corsica', code: 'FR-20R', area: [41.3, 8.5, 43.1, 9.6] },
     { words: ['alsace'], fr: 'Alsace', en: 'Alsace', area: [47.4, 6.8, 49.1, 8.3] },
-    { words: ['dordogne', 'perigord'], fr: 'Dordogne', en: 'Dordogne', area: [44.5, 0.0, 45.7, 1.5] },
+    { words: ['perigord'], fr: 'Périgord', en: 'Périgord', code: 'FR-24', area: [44.57, -0.04, 45.72, 1.45] },
+    { words: ['guadeloupe'], fr: 'Guadeloupe', en: 'Guadeloupe', code: 'FR-971', area: [15.83, -61.81, 16.52, -61.0] },
+    { words: ['martinique'], fr: 'Martinique', en: 'Martinique', code: 'FR-972', area: [14.38, -61.24, 14.88, -60.8] },
+    { words: ['guyane', 'french guiana'], fr: 'Guyane', en: 'French Guiana', code: 'FR-973', area: [2.11, -54.6, 5.75, -51.63] },
+    { words: ['la reunion', 'reunion'], fr: 'La Réunion', en: 'Réunion', code: 'FR-974', area: [-21.39, 55.21, -20.87, 55.84] },
+    { words: ['mayotte'], fr: 'Mayotte', en: 'Mayotte', code: 'FR-976', area: [-13.0, 45.01, -12.63, 45.31] },
     { words: ['portugal'], fr: 'Portugal', en: 'Portugal', area: [36.9, -9.6, 42.2, -6.2] },
     { words: ['espagne', 'spain'], fr: 'Espagne', en: 'Spain', area: [36.0, -9.3, 43.8, 3.3] },
     { words: ['italie', 'italy'], fr: 'Italie', en: 'Italy', area: [36.6, 6.6, 47.1, 18.5] },
@@ -133,6 +138,141 @@
     'Séville', 'Seville', 'Barcelone', 'Barcelona', 'Madrid', 'Londres', 'London', 'Rome', 'Bruxelles', 'Brussels',
     'Genève', 'Geneva', 'Amsterdam', 'Berlin',
   ]; // prettier-ignore
+
+  // The départements of France, by their number and their name: searched by the postal codes of their listings' addresses, as a
+  // region (GET /listings?region=FR-29), their area only drawing the map. The overseas ones are the overseas regions above.
+  // prettier-ignore
+  const DEPARTEMENTS = [
+    ['01', 'Ain', 45.61, 4.73, 46.51, 6.17],
+    ['02', 'Aisne', 48.84, 2.96, 50.07, 4.26],
+    ['03', 'Allier', 45.93, 2.28, 46.8, 4.0],
+    ['04', 'Alpes-de-Haute-Provence', 43.67, 5.5, 44.66, 6.96],
+    ['05', 'Hautes-Alpes', 44.19, 5.42, 45.13, 7.08],
+    ['06', 'Alpes-Maritimes', 43.48, 6.64, 44.36, 7.72],
+    ['07', 'Ardèche', 44.26, 3.86, 45.37, 4.89],
+    ['08', 'Ardennes', 49.23, 4.03, 50.16, 5.39],
+    ['09', 'Ariège', 42.57, 0.83, 43.32, 2.18],
+    ['10', 'Aube', 47.92, 3.39, 48.71, 4.86],
+    ['11', 'Aude', 42.65, 1.69, 43.45, 3.24],
+    ['12', 'Aveyron', 43.69, 1.84, 44.94, 3.45],
+    ['13', 'Bouches-du-Rhône', 43.16, 4.23, 43.92, 5.8],
+    ['14', 'Calvados', 48.75, -1.16, 49.43, 0.45],
+    ['15', 'Cantal', 44.62, 2.06, 45.48, 3.36],
+    ['16', 'Charente', 45.19, -0.46, 46.14, 0.94],
+    ['17', 'Charente-Maritime', 45.09, -1.56, 46.37, 0.01],
+    ['18', 'Cher', 46.42, 1.78, 47.63, 3.08],
+    ['19', 'Corrèze', 44.92, 1.23, 45.76, 2.53],
+    ['21', 'Côte-d\'Or', 46.9, 4.07, 48.03, 5.52],
+    ['22', 'Côtes-d\'Armor', 48.03, -3.66, 48.87, -1.91],
+    ['23', 'Creuse', 45.66, 1.37, 46.45, 2.61],
+    ['24', 'Dordogne', 44.58, -0.04, 45.71, 1.45],
+    ['25', 'Doubs', 46.55, 5.7, 47.56, 7.06],
+    ['26', 'Drôme', 44.12, 4.65, 45.34, 5.83],
+    ['27', 'Eure', 48.67, 0.3, 49.48, 1.8],
+    ['28', 'Eure-et-Loir', 47.95, 0.77, 48.94, 1.99],
+    ['29', 'Finistère', 47.76, -5.1, 48.73, -3.39],
+    ['2A', 'Corse-du-Sud', 41.37, 8.55, 42.38, 9.41],
+    ['2B', 'Haute-Corse', 41.83, 8.57, 43.01, 9.56],
+    ['30', 'Gard', 43.46, 3.26, 44.46, 4.84],
+    ['31', 'Haute-Garonne', 42.69, 0.44, 43.92, 2.05],
+    ['32', 'Gers', 43.31, -0.28, 44.08, 1.2],
+    ['33', 'Gironde', 44.19, -1.26, 45.56, 0.32],
+    ['34', 'Hérault', 43.21, 2.55, 43.97, 4.19],
+    ['35', 'Ille-et-Vilaine', 47.63, -2.29, 48.7, -1.02],
+    ['36', 'Indre', 46.35, 0.87, 47.28, 2.2],
+    ['37', 'Indre-et-Loire', 46.74, 0.05, 47.71, 1.37],
+    ['38', 'Isère', 44.7, 4.74, 45.88, 6.36],
+    ['39', 'Jura', 46.26, 5.26, 47.3, 6.21],
+    ['40', 'Landes', 43.49, -1.52, 44.53, 0.14],
+    ['41', 'Loir-et-Cher', 47.19, 0.58, 48.13, 2.25],
+    ['42', 'Loire', 45.23, 3.69, 46.28, 4.76],
+    ['43', 'Haute-Loire', 44.74, 3.1, 45.43, 4.49],
+    ['44', 'Loire-Atlantique', 46.86, -2.56, 47.83, -0.95],
+    ['45', 'Loiret', 47.48, 1.51, 48.34, 3.13],
+    ['46', 'Lot', 44.2, 0.98, 45.05, 2.21],
+    ['47', 'Lot-et-Garonne', 43.98, -0.14, 44.76, 1.08],
+    ['48', 'Lozère', 44.11, 2.98, 44.97, 4.0],
+    ['49', 'Maine-et-Loire', 46.98, -1.34, 47.81, 0.23],
+    ['50', 'Manche', 48.46, -1.95, 49.73, -0.74],
+    ['51', 'Marne', 48.52, 3.4, 49.41, 5.04],
+    ['52', 'Haute-Marne', 47.58, 4.64, 48.69, 5.89],
+    ['53', 'Mayenne', 47.73, -1.24, 48.56, -0.05],
+    ['54', 'Meurthe-et-Moselle', 48.35, 5.46, 49.56, 7.12],
+    ['55', 'Meuse', 48.42, 4.89, 49.62, 5.85],
+    ['56', 'Morbihan', 47.28, -3.73, 48.2, -2.04],
+    ['57', 'Moselle', 48.53, 5.89, 49.51, 7.64],
+    ['58', 'Nièvre', 46.65, 2.85, 47.59, 4.23],
+    ['59', 'Nord', 49.97, 2.07, 51.09, 4.23],
+    ['60', 'Oise', 49.06, 1.69, 49.76, 3.16],
+    ['61', 'Orne', 48.18, -0.86, 48.97, 0.97],
+    ['62', 'Pas-de-Calais', 50.04, 1.56, 51.01, 3.19],
+    ['63', 'Puy-de-Dôme', 45.29, 2.39, 46.25, 3.98],
+    ['64', 'Pyrénées-Atlantiques', 42.78, -1.79, 43.6, 0.03],
+    ['65', 'Hautes-Pyrénées', 42.67, -0.33, 43.61, 0.65],
+    ['66', 'Pyrénées-Orientales', 42.33, 1.73, 42.92, 3.17],
+    ['67', 'Bas-Rhin', 48.12, 6.96, 49.07, 8.23],
+    ['68', 'Haut-Rhin', 47.42, 6.85, 48.31, 7.62],
+    ['69', 'Rhône', 45.45, 4.25, 46.3, 5.16],
+    ['70', 'Haute-Saône', 47.25, 5.37, 48.02, 6.82],
+    ['71', 'Saône-et-Loire', 46.16, 3.63, 47.16, 5.46],
+    ['72', 'Sarthe', 47.57, -0.45, 48.48, 0.91],
+    ['73', 'Savoie', 45.05, 5.62, 45.94, 7.18],
+    ['74', 'Haute-Savoie', 45.68, 5.81, 46.41, 7.04],
+    ['75', 'Paris', 48.82, 2.22, 48.9, 2.46],
+    ['76', 'Seine-Maritime', 49.25, 0.07, 50.07, 1.79],
+    ['77', 'Seine-et-Marne', 48.12, 2.4, 49.12, 3.56],
+    ['78', 'Yvelines', 48.44, 1.45, 49.08, 2.23],
+    ['79', 'Deux-Sèvres', 45.97, -0.89, 47.11, 0.22],
+    ['80', 'Somme', 49.57, 1.38, 50.36, 3.18],
+    ['81', 'Tarn', 43.38, 1.54, 44.2, 2.94],
+    ['82', 'Tarn-et-Garonne', 43.77, 0.74, 44.39, 1.99],
+    ['83', 'Var', 42.98, 5.66, 43.81, 6.93],
+    ['84', 'Vaucluse', 43.66, 4.65, 44.42, 5.76],
+    ['85', 'Vendée', 46.27, -2.4, 47.08, -0.54],
+    ['86', 'Vienne', 46.05, -0.1, 47.18, 1.21],
+    ['87', 'Haute-Vienne', 45.44, 0.63, 46.4, 1.9],
+    ['88', 'Vosges', 47.81, 5.41, 48.51, 7.2],
+    ['89', 'Yonne', 47.31, 2.85, 48.4, 4.34],
+    ['90', 'Territoire de Belfort', 47.43, 6.76, 47.82, 7.14],
+    ['91', 'Essonne', 48.29, 1.91, 48.78, 2.59],
+    ['92', 'Hauts-de-Seine', 48.73, 2.15, 48.95, 2.34],
+    ['93', 'Seine-Saint-Denis', 48.81, 2.29, 49.01, 2.59],
+    ['94', 'Val-de-Marne', 48.69, 2.31, 48.86, 2.61],
+    ['95', 'Val-d\'Oise', 48.91, 1.61, 49.23, 2.59],
+  ];
+  // A département whose name is also a common word or a town ("pas cher", "en somme", Paris) is found only typed alone in the
+  // place field, or by its number, never in a sentence.
+  const NOT_IN_A_SENTENCE = new Set([
+    'ain',
+    'aube',
+    'cher',
+    'lot',
+    'manche',
+    'nord',
+    'orne',
+    'paris',
+    'somme',
+    'var',
+    'vienne',
+  ]);
+  const DEPTS = DEPARTEMENTS.map(([number, name, s, w, n, e]) => ({
+    number,
+    name,
+    label: `${name} (${number})`,
+    word: norm(name),
+    code: `FR-${number}`,
+    area: [s, w, n, e],
+  }));
+  /** The département a person typed alone in the place field: its number ("29"), its name ("Finistère") or both, or null. */
+  function deptOf(typed) {
+    const n = norm(String(typed || '').trim()).replace(/\s+/g, ' ');
+    if (!n) return null;
+    return (
+      DEPTS.find(d => d.number.toLowerCase() === n || norm(d.label) === n) ||
+      DEPTS.find(d => d.word === n && !TOWNS.some(t => norm(t) === n)) ||
+      null
+    );
+  }
   // Towns whose name is also a word ("a nice flat", "guided tours"): found only with their capital.
   const CAPITAL_ONLY = new Set(['Nice', 'Tours', 'Porto', 'Arles']);
   const NOT_A_TOWN = new Set([
@@ -318,22 +458,30 @@
   function regionCode(name) {
     const n = norm(String(name || '').trim());
     const r = REGIONS.find(x => x.words.includes(n) || norm(x.fr) === n || norm(x.en) === n);
-    return (r && r.code) || null;
+    if (r) return r.code || null;
+    const d = deptOf(name);
+    return d ? d.code : null;
+  }
+
+  const areaOf = a => ({ south: String(a[0]), west: String(a[1]), north: String(a[2]), east: String(a[3]) });
+
+  // A département said in a sentence comes after a word of place ("dans le Finistère", "en Haute-Savoie", "in Finistère"), so
+  // that "Pays de la Loire" is not the Loire and a word that is also a département's name is not read as one.
+  function deptIn(t) {
+    for (const d of [...DEPTS].sort((a, b) => b.word.length - a.word.length)) {
+      if (NOT_IN_A_SENTENCE.has(d.word)) continue;
+      if (new RegExp(`(^|[^a-z])(dans (le|la|les)\\s|dans l'|en\\s|in\\s)${d.word}($|[^a-z-])`).test(t)) return d;
+    }
+    return null;
   }
 
   function regionOf(t, lang) {
+    const d = deptIn(t);
+    if (d) return { region: { region: d.label, area: areaOf(d.area) }, words: [d.word] };
     for (const r of REGIONS)
       for (const w of r.words)
         if (new RegExp(`(^|[^a-z])${w}($|[^a-z])`).test(t)) {
-          const region = {
-            region: r[lang],
-            area: {
-              south: String(r.area[0]),
-              west: String(r.area[1]),
-              north: String(r.area[2]),
-              east: String(r.area[3]),
-            },
-          };
+          const region = { region: r[lang], area: areaOf(r.area) };
           // A town said beside the region is the place; the region is only where it is.
           return { region, words: r.words };
         }
@@ -370,7 +518,13 @@
     if (!m) return null;
     const name = m[1].replace(/[’]/g, "'");
     const n = norm(name);
-    if (NOT_A_TOWN.has(n) || regionWords.includes(n) || REGIONS.some(r => r.words.includes(n))) return null;
+    // The first word of a region said whole ("Pays" of "Pays de la Loire") is not a town either.
+    if (
+      NOT_A_TOWN.has(n) ||
+      regionWords.some(w => w === n || w.startsWith(`${n} `)) ||
+      REGIONS.some(r => r.words.includes(n))
+    )
+      return null;
     return name;
   }
 
@@ -637,12 +791,34 @@
     en: { Alps: 'in the Alps', Pyrenees: 'in the Pyrenees', 'Basque Country': 'in the Basque Country', 'French Riviera': 'on the French Riviera' },
   }; // prettier-ignore
 
+  /** How a sentence says it is in a region: "en Bretagne", "dans les Alpes", "dans le département Finistère (29)". */
+  function regionIn(region, lang = 'fr') {
+    if (REGION_IN[lang][region]) return REGION_IN[lang][region];
+    if (DEPTS.some(d => d.label === region)) return fill(BLANKS[lang].inDept, { p: region });
+    return fill(BLANKS[lang].in, { p: region });
+  }
+
+  /** The regions and départements whose name or number starts with what is typed, for the place field to suggest. */
+  function areasLike(typed, lang = 'fr', limit = 3) {
+    const n = norm(String(typed || '').trim());
+    if (!n) return [];
+    const regions = REGIONS.filter(
+      r => r.code && (norm(r[lang]).startsWith(n) || r.words.some(w => w.startsWith(n))),
+    ).map(r => r[lang]);
+    const depts = DEPTS.filter(
+      d => d.number.toLowerCase().startsWith(n) || d.word.startsWith(n) || d.word.includes(`-${n}`),
+    ).map(d => d.label);
+    return [...regions, ...depts].slice(0, limit);
+  }
+
   /** A place a person names in the place blank: one of the regions, searched as its area, or a town. */
   function placeOf(name, lang = 'fr') {
     const n = norm((name || '').trim());
     if (!n) return { city: null, region: null, area: null, radius: null };
     const r = REGIONS.find(x => x.words.includes(n) || norm(x[lang]) === n);
-    if (r) return { city: null, region: r[lang], area: { south: String(r.area[0]), west: String(r.area[1]), north: String(r.area[2]), east: String(r.area[3]) }, radius: null }; // prettier-ignore
+    if (r) return { city: null, region: r[lang], area: areaOf(r.area), radius: null };
+    const d = deptOf(name);
+    if (d) return { city: null, region: d.label, area: areaOf(d.area), radius: null };
     const known = TOWNS.find(t => norm(t) === n);
     if (known) return { city: known, region: null, area: null, radius: null };
     // Several towns, or one with a distance around it: "Lisbonne, Porto", "autour d'Annecy", "within 30 km of Lyon".
@@ -659,13 +835,13 @@
   const BLANKS = {
     fr: {
       kinds: { all: 'un logement', homes: 'une maison ou un appartement', hotels: "une chambre d'hôtel", free: 'un accueil gratuit' },
-      where: 'où ?', at: 'à {p}', in: 'en {p}', when: 'quand ?', anyPrice: 'à tout prix', max: 'à {p} max la nuit',
+      where: 'où ?', at: 'à {p}', in: 'en {p}', inDept: 'dans le département {p}', when: 'quand ?', anyPrice: 'à tout prix', max: 'à {p} max la nuit',
       span: 'du {a} au {b}', looseMonth: 'en {m}', around: 'à {km} km autour de {p}', or: 'ou',
       lead: 'Je cherche', for: 'pour',
     },
     en: {
       kinds: { all: 'a place to stay', homes: 'a house or a flat', hotels: 'a hotel room', free: 'a free stay' },
-      where: 'where?', at: 'in {p}', in: 'in {p}', when: 'when?', anyPrice: 'at any price', max: 'at {p} max a night',
+      where: 'where?', at: 'in {p}', in: 'in {p}', inDept: 'in {p}', when: 'when?', anyPrice: 'at any price', max: 'at {p} max a night',
       span: 'from {a} to {b}', looseMonth: 'in {m}', around: 'within {km} km of {p}', or: 'or',
       lead: "I'm looking for", for: 'for',
     },
@@ -686,7 +862,7 @@
     const place = q.city
       ? { text: q.radius ? fill(elide(B.around, towns), { km: q.radius, p: towns }) : fill(B.at, { p: towns }) }
       : q.region
-        ? { text: REGION_IN[lang][q.region] || fill(B.in, { p: q.region }) }
+        ? { text: regionIn(q.region, lang) }
         : { text: B.where, empty: true };
     let dates = { text: B.when, empty: true };
     if (q.checkIn && q.checkOut) {
@@ -739,7 +915,8 @@
     addDays,
     placeOf,
     regionCode,
-    regionIn: (region, lang = 'fr') => REGION_IN[lang][region] || fill(BLANKS[lang].in, { p: region }),
+    regionIn,
+    areasLike,
     placeNames,
     blanks,
     sentence,

@@ -164,7 +164,7 @@ test("the search page's address carries every criterion read, and only those", (
   );
   assert.equal(
     searchQuery(read('Une cabane dans les arbres en Dordogne')),
-    'south=44.5&west=0&north=45.7&east=1.5&region=Dordogne&guests=2&settings=treehouse',
+    'region=Dordogne+%2824%29&guests=2&settings=treehouse',
   );
   assert.equal(searchQuery(read('un hôtel à Lyon')), 'city=Lyon&guests=2&kind=hotels');
 });
@@ -294,6 +294,25 @@ test('a region of France is searched by its ISO 3166-2 code, named in either lan
   assert.equal(U.regionCode('brittany'), 'FR-BRE');
   assert.equal(U.regionCode('Occitanie'), 'FR-OCC');
   assert.equal(U.regionCode('Alpes'), null);
+  // A département, by its name, its number or both, is a region of its own; a town of the same name stays the town.
+  assert.equal(U.regionCode('Finistère'), 'FR-29');
+  assert.equal(U.regionCode('Finistère (29)'), 'FR-29');
+  assert.equal(U.regionCode('2a'), 'FR-2A');
+  assert.equal(U.regionCode('Guadeloupe'), 'FR-971');
+  assert.equal(U.placeOf('29').region, 'Finistère (29)');
+  assert.equal(U.placeOf('haute-savoie').region, 'Haute-Savoie (74)');
+  assert.equal(U.placeOf('Paris').city, 'Paris');
+  assert.equal(U.regionIn('Finistère (29)'), 'dans le département Finistère (29)');
+  assert.deepEqual([...U.areasLike('savoie')], ['Savoie (73)', 'Haute-Savoie (74)']);
+  assert.deepEqual([...U.areasLike('bret')], ['Bretagne']);
+  expect('Une maison dans le Finistère pour 4', { region: 'Finistère (29)', guests: 4 });
+  assert.equal(
+    searchQuery(read('Une maison dans le Finistère pour 4')),
+    'region=Finist%C3%A8re+%2829%29&guests=4&kind=homes',
+  );
+  // Said in a sentence, a département comes after a word of place, and a common word is never one.
+  assert.equal(read('Un appartement pas cher à Lyon').region, null);
+  expect('Une semaine en Pays de la Loire', { region: 'Pays de la Loire', city: null });
   expect("Une maison en Provence-Alpes-Côte d'Azur", { region: "Provence-Alpes-Côte d'Azur" });
   expect('Un gîte en Occitanie pour 4', { region: 'Occitanie', guests: 4 });
   assert.equal(searchQuery(read('Un gîte en Occitanie pour 4')), 'region=Occitanie&guests=4&kind=homes');

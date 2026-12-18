@@ -527,6 +527,41 @@ for (const t of [
   });
 }
 
+for (const t of [
+  { path: '/search/', title: /dans le département Finistère \(29\)/ },
+  { path: '/en/search/', title: /in Finistère \(29\)/ },
+]) {
+  test(`${t.path} suggests a département as one types its name, and searches it by its code`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?guests=2`);
+    try {
+      await page.locator('#city').fill('Finist');
+      await page.locator('#city-suggestions li').first().waitFor();
+      assert.equal(await page.locator('#city-suggestions li').first().textContent(), 'Finistère (29)');
+      await page.locator('#city-suggestions li').first().click();
+      assert.equal(await page.inputValue('#city'), 'Finistère (29)');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /region=/.test(location.search));
+      await page.waitForFunction(() => document.querySelector('#results-title')?.textContent.trim());
+      const search = new URLSearchParams(w.asked.findLast(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(search.get('region'), 'FR-29', "a département is searched by its code: its listings' postal codes");
+      assert.equal(search.get('south'), null);
+      assert.match((await page.locator('#results-title').textContent()).replace(/\s/g, ' '), t.title);
+      assert.deepEqual(w.geocoded, [], 'a département is no town to find');
+      assert.deepEqual(errors, []);
+
+      // Typed by its number, it is the same département.
+      w.asked.length = 0;
+      await page.goto(page.url().replace(/region=[^&]*/, 'region=29'));
+      await page.waitForFunction(() => document.querySelector('#results-title')?.textContent.trim());
+      assert.equal(await page.inputValue('#city'), 'Finistère (29)');
+      const again = new URLSearchParams(w.asked.findLast(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(again.get('region'), 'FR-29');
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test('/search/ searches a region that is no region of France (the Alps) by its area, and says its name', async () => {
   const { page, context, w } = await open('/search/?south=44&west=5.5&north=46.5&east=7.8&region=Alpes&guests=2');
   try {

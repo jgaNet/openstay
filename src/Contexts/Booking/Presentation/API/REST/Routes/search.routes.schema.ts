@@ -15,7 +15,7 @@ export const SearchQuerySchema = {
     region: {
       type: 'string',
       description:
-        "A region of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-PAC, FR-971…): the listings whose address's postal code is in one of its départements",
+        "A region or a département of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-971…; FR-29, FR-74, FR-2A): the listings whose address's postal code starts with one of its départements' numbers",
     },
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },

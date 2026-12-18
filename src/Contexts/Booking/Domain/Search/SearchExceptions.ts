@@ -7,13 +7,14 @@ export class SearchNeedsCity extends Exception {
   }
 }
 
-/** A region is one of France's, by its ISO 3166-2 code: any other is refused. */
+/** A region is one of France's regions or départements, by its ISO 3166-2 code: any other is refused. */
 export class UnknownRegion extends Exception {
   constructor(region: unknown) {
     super({
       service: 'Booking',
       type: 'UnknownRegion',
-      message: 'A region is named by its ISO 3166-2 code, one of the regions of France (FR-BRE, FR-NOR, FR-971…)',
+      message:
+        'A region is named by its ISO 3166-2 code, one of the regions or départements of France (FR-BRE, FR-29, FR-2A, FR-971…)',
       context: { region },
     });
   }

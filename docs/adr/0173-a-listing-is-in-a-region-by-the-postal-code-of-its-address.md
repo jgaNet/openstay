@@ -27,6 +27,13 @@ départements it groups.
   rectangle stands in for it: the maintainer chose the address over the box.
 - **The site** searches a region of France by its code and says it by its name ("2 résultats en Bretagne"); a place that is no
   region of France (the Alps, the Basque Country, a country) is still searched as its area.
+- **A département is a region of its own**, by its ISO 3166-2 code (`FR-29`, `FR-74`; `FR-75C` for Paris, and `FR-75` still heard),
+  its postal codes starting with its number. Corsica's two share the prefix 20: Corse-du-Sud is `FR-2A` (200, 201), Haute-Corse
+  `FR-2B` (202, 206). The overseas départements are the overseas regions. A refused search names its rule (`error`) beside its
+  message, so that the site says it in the reader's words.
+- **The site** knows the départements by their name, their number or both ("Finistère", "29", "Finistère (29)"), suggests them
+  with the regions as one types the destination, and reads one in a sentence after a word of place ("dans le Finistère", "en
+  Haute-Savoie"). A name that is also a common word or a town (Cher, Somme, Nord, Paris…) is read only typed alone or by its number.
 
 ## Consequences
 

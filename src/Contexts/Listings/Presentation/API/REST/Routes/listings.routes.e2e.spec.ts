@@ -401,10 +401,22 @@ describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
     expect(
       ((await (await request('GET', '/listings?region=FR-PDL')).json()) as { id: string }[]).map(e => e.id),
     ).toContain(nantes);
+    // A département is a region of its own: Brest's postal code starts with 29, Finistère's number.
+    const finistere = ((await (await request('GET', '/listings?region=FR-29')).json()) as { id: string }[]).map(
+      e => e.id,
+    );
+    expect(finistere).toContain(brest);
+    expect(finistere).not.toContain(nantes);
+    expect(
+      ((await (await request('GET', '/listings?region=FR-35')).json()) as { id: string }[]).map(e => e.id),
+    ).not.toContain(brest);
 
     const refused = await request('GET', '/listings?region=Bretagne');
     expect(refused.status).toBe(400);
-    expect(await refused.json()).toMatchObject({ message: expect.stringContaining('ISO 3166-2') });
+    expect(await refused.json()).toMatchObject({
+      error: 'UnknownRegion',
+      message: expect.stringContaining('ISO 3166-2'),
+    });
     expect(
       (
         await command(
