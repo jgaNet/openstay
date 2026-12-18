@@ -1,0 +1,15 @@
+operation: DeleteTrip
+context: Trips
+mcp:
+  name: delete_trip
+  description: >-
+    Deletes a trip for every member. Only its owner may (NotTheTripOwner); the bookings attached to it are not touched. Ask the
+    person before deleting: it cannot be undone.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

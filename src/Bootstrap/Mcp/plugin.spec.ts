@@ -190,7 +190,7 @@ describe('the plugin package', () => {
       'search_flexible_dates',
       'show_comparison',
       'get_pricing_advice',
-      'plan_road_trip',
+      'plan_trip',
       'get_assistant_journal',
     ]);
     expect(contract.instructions.length).toBeGreaterThan(0);

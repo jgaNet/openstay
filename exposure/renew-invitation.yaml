@@ -1,0 +1,15 @@
+operation: RenewInvitation
+context: Trips
+mcp:
+  name: renew_trip_invitation
+  description: >-
+    The owner renews a trip's invitation: the old link stops working, and get_trip answers the new invitationUrl. Use it when
+    a link went further than meant. Refused NotTheTripOwner.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

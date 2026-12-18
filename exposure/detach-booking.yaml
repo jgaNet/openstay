@@ -1,0 +1,14 @@
+operation: DetachBooking
+context: Trips
+mcp:
+  name: detach_booking_from_stage
+  description: >-
+    Detaches the booking from a stage; the stage and the booking both stay as they are.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

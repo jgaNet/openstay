@@ -1,0 +1,16 @@
+operation: AddStage
+context: Trips
+mcp:
+  name: add_trip_stage
+  description: >-
+    Adds a stage to a trip: a place ({ name, lat, lng }) and its arrival and departure. Any member may. Refused InvalidStage,
+    StagesOverlap (two stages never share a night), StageOutsideTrip (change the trip's days first with change_trip),
+    TooManyStages, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

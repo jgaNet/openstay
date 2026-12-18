@@ -31,6 +31,8 @@ const PAGES = [
   'h/',
   'request/',
   'bookings/',
+  'trips/',
+  'trips/join/',
   'invoice/',
   'messages/',
   'notifications/',
@@ -178,6 +180,7 @@ const WORDS = {
     entries: {
       account: 'Mon compte',
       bookings: 'Mes réservations',
+      trips: 'Mes voyages',
       messages: 'Messages',
       notifications: 'Notifications',
       passport: 'Mon passeport',
@@ -213,6 +216,7 @@ const WORDS = {
     entries: {
       account: 'My account',
       bookings: 'My bookings',
+      trips: 'My trips',
       messages: 'Messages',
       notifications: 'Notifications',
       passport: 'My passport',
@@ -228,6 +232,7 @@ const WORDS = {
 const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   bookings: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  trips: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
   messages:
     '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/>',
   notifications: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
@@ -256,6 +261,7 @@ const CHEVRON =
 const ACCOUNT = [
   { key: 'account', path: 'account/', when: 'in', current: ['account/'] },
   { key: 'bookings', path: 'bookings/', when: 'in', current: ['bookings/', 'invoice/', 'request/', 'host-bookings/'] },
+  { key: 'trips', path: 'trips/', when: 'in', current: ['trips/', 'trips/join/'] },
   { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
   { key: 'notifications', path: 'notifications/', when: 'in', current: ['notifications/'], notices: true },
   { key: 'passport', path: 'passport/', when: 'in', current: ['passport/', 'passport-photo/'] },

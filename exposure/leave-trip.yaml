@@ -1,0 +1,15 @@
+operation: LeaveTrip
+context: Trips
+mcp:
+  name: leave_trip
+  description: >-
+    The signed-in member leaves a trip; what they added stays, and their calendar link stops answering. The owner cannot leave
+    (OwnerCannotLeave): they delete the trip.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
