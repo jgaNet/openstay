@@ -42,9 +42,9 @@ import {
   ChannelRestrictionsReceivedEvent,
   EstablishmentDisconnectedEvent,
 } from '@Contexts/Distribution/Domain/Connection/ConnectionEvents';
-import { InMemoryTellingFailures } from '@Contexts/Distribution/Infrastructure/InMemoryTellingFailures';
 import { PostgresConnectionQueries } from '@Contexts/Distribution/Infrastructure/PostgresConnectionQueries';
 import { PostgresConnections } from '@Contexts/Distribution/Infrastructure/PostgresConnections';
+import { PostgresTellingFailures } from '@Contexts/Distribution/Infrastructure/PostgresTellingFailures';
 import { RandomHotelCodes } from '@Contexts/Distribution/Infrastructure/RandomHotelCodes';
 
 /**
@@ -65,7 +65,7 @@ export function distributionWiring(
 ) {
   const connections = new PostgresConnections(database);
   const queries = new PostgresConnectionQueries(database);
-  const failures = new InMemoryTellingFailures();
+  const failures = new PostgresTellingFailures(database);
   const hotelCodes = new RandomHotelCodes();
 
   const module = new Module({

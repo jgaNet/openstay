@@ -40,7 +40,7 @@ export async function tell(
   });
   const connectionId = connection._id.value;
   if (told.isFailure()) {
-    failures.failed(connectionId, {
+    await failures.failed(connectionId, {
       bookingId: message.bookingId,
       subject,
       reason: told.error.message,
@@ -51,6 +51,6 @@ export async function tell(
     });
     return Result.fail(told.error);
   }
-  failures.succeeded(connectionId, message.bookingId, subject);
+  await failures.succeeded(connectionId, message.bookingId, subject);
   return Result.ok(told.data === 'told' ? { told: true } : { told: false, reason: 'channelManagerNotConfigured' });
 }

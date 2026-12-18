@@ -30,6 +30,10 @@ twice, and the work is done twice for nothing. That is why the deployment kept o
 - A second process no longer runs a sweep twice; during a handover, a tick may run in the old and the new leader at once,
   and the commands re-decide under the write lock as they do today.
 - A process that leads holds one more connection to PostgreSQL.
-- The deployment keeps `replicas: 1` until more is asked: the record of the notices whose telling failed
-  (`InMemoryTellingFailures`) is still kept in each process, and the next steps — an outbox relay that several processes
-  share (`SKIP LOCKED`), a managed PostgreSQL — are decisions of their own.
+- **The tellings to a channel manager that failed are kept in PostgreSQL** (`PostgresTellingFailures`, in Distribution's
+  schema), no longer in the memory of the process that failed: the activity of a connection, asked of any process, shows
+  them, and a restart forgets none. Each is written on the database's connection of its own (`autonomous()`, as ADR 159's
+  counters are), so the reaction's rolled-back transaction does not undo it. No state that a second process needs is kept
+  in one process any more.
+- The deployment keeps `replicas: 1` until more is asked; the next steps — an outbox relay that several processes share
+  (`SKIP LOCKED`), a managed PostgreSQL — are decisions of their own.

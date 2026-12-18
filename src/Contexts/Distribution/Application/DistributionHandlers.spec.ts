@@ -417,12 +417,12 @@ describe('Telling the channel manager (the hotel-distribution storm)', () => {
 
     const failed = await handler.execute(confirmed(), contextOf().context);
     expect(typeOf(failed.error)).toBe('ChannelManagerDidNotAnswer');
-    expect(failures.of(connection._id.value)).toMatchObject([{ bookingId: 'b-1', subject: 'reservation' }]);
+    expect(await failures.of(connection._id.value)).toMatchObject([{ bookingId: 'b-1', subject: 'reservation' }]);
     expect((await connections.findById(connection._id.value))?.awaits('b-1')).toBe(true);
 
     expect((await handler.execute(confirmed(), contextOf().context)).isSuccess()).toBe(true);
     expect(channelManager.told).toHaveLength(1);
-    expect(failures.of(connection._id.value)).toEqual([]);
+    expect(await failures.of(connection._id.value)).toEqual([]);
   });
 
   it('ignores a booking of a unit no connected establishment has, and notes one it cannot tell', async () => {
