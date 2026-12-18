@@ -22,14 +22,37 @@
   padding: 18px;
 }
 .search-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: end;
 }
 .search-fields .field {
   margin: 0;
+  flex: 1 1 140px;
+  min-width: 0;
 }
+.search-fields .field.grow {
+  flex: 2 1 220px;
+}
+.search-fields .field.narrow {
+  flex: 0.7 1 100px;
+}
+.search-fields .field input,
+.search-fields .field select {
+  min-width: 0;
+}
+.search-fields .field.radius {
+  flex: 1 1 170px;
+}
+.search-fields [hidden] {
+  display: none;
+}
+.flexible-toggle {
+  display: inline-flex;
+  margin-top: 10px;
+}
+.search-form .field select,
 .search-form .field input[type='search'],
 .search-form .field input[type='date'],
 .search-form .field input[type='number'],
@@ -44,6 +67,7 @@
   padding: 10px 14px;
 }
 .search-form .field input:focus-visible,
+.search-form .field select:focus-visible,
 .results-tools select:focus-visible {
   outline: 3px solid var(--teal-soft);
   border-color: var(--teal);
@@ -200,18 +224,46 @@ ul.cards {
   font-weight: 400;
 }
 @media (max-width: 900px) {
-  .search-fields {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .search-fields .grow {
-    grid-column: 1 / -1;
+  .search-fields .field.grow {
+    flex-basis: 100%;
   }
 }
 @media (max-width: 520px) {
-  .search-fields {
-    grid-template-columns: minmax(0, 1fr);
+  .search-fields .field,
+  .search-fields .field.narrow,
+  .search-go {
+    flex-basis: 100%;
   }
   .search-go {
     justify-content: center;
   }
+}
+/* A card with free dates (flexible dates): its title links to the home, each free stay to the home on those dates. */
+.flexible-card .card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+.windows {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.windows a {
+  display: inline-block;
+  line-height: 22px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.windows a:hover,
+.windows a:focus-visible {
+  border-color: var(--teal);
 }

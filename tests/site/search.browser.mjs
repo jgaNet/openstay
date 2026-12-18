@@ -65,10 +65,29 @@ function answer(w, method, url) {
   w.asked.push(path + u.search);
   if (method !== 'GET') return { status: 404, data: { error: 'NotFound' } };
   if (path === '/listings') {
+    // Around a town: the 20 km area finds nothing, the area widened to 40 km finds the homes.
+    if (u.searchParams.get('south'))
+      return {
+        status: 200,
+        data: Number(u.searchParams.get('north')) - Number(u.searchParams.get('south')) < 0.5 ? [] : HOMES,
+      };
     if (u.searchParams.get('city') === 'Nowhere') return { status: 400, data: { message: 'A search names a city' } };
     return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : HOMES };
   }
+  if (path === '/room-types' && u.searchParams.get('south')) return { status: 200, data: [] };
   if (path === '/room-types') return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : ROOMS };
+  // The nights of a period: every night free, but the second home's second night taken.
+  const calendar = /^\/listings\/([^/]+)\/calendar$/.exec(path);
+  if (calendar) {
+    const nights = [];
+    for (let day = u.searchParams.get('from'); day < u.searchParams.get('to');) {
+      nights.push({ date: day, available: !(calendar[1] === 'l-2' && nights.length === 1) });
+      const next = new Date(`${day}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      day = next.toISOString().slice(0, 10);
+    }
+    return { status: 200, data: nights };
+  }
   const price = /^\/listings\/([^/]+)\/price$/.exec(path);
   if (price) {
     const home = HOMES.find(h => h.id === price[1]);
@@ -79,11 +98,22 @@ function answer(w, method, url) {
 }
 
 async function open(path, { device = DESKTOP, colorScheme = 'light' } = {}) {
-  const w = { asked: [] };
+  const w = { asked: [], geocoded: [] };
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const request = route.request();
     const url = request.url();
+    // OpenStreetMap's Nominatim, faked: Lyon is found, any other name is not.
+    if (url.startsWith('https://nominatim.openstreetmap.org/')) {
+      const q = new URL(url).searchParams.get('q');
+      w.geocoded.push(q);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(q === 'Lyon' ? [{ lat: '45.7640', lon: '4.8357' }] : []),
+      });
+    }
     if (url.startsWith(API)) {
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
       const { status, data } = answer(w, request.method(), url);
@@ -256,6 +286,91 @@ for (const t of PAGES) {
       await page.locator('.search-fields button[type="submit"]').click();
       await page.waitForFunction(() => document.getElementById('search-status').classList.contains('error'));
       assert.match(await page.locator('#search-status').textContent(), t.refused);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+// ---- A flexible place (a radius around a town) and flexible dates (a period and its nights). ----
+const FLEX = [
+  { path: '/search/', around: 'à 40 km autour de Lyon', widened: 'Rien à 20 km : recherche élargie à 40 km.', notFound: /Nous n'avons pas trouvé « Atlantis »/, toggle: 'Mes dates sont flexibles', nightsNeeded: 'Indiquez le nombre de nuits, de 1 à 30.', freeDates: 'Dates libres' }, // prettier-ignore
+  { path: '/en/search/', around: 'within 40 km of Lyon', widened: 'Nothing within 20 km: search widened to 40 km.', notFound: /We could not find “Atlantis”/, toggle: 'My dates are flexible', nightsNeeded: 'Say the number of nights, from 1 to 30.', freeDates: 'Free dates' }, // prettier-ignore
+];
+const PERIOD = 'city=Lisbon&from=2027-07-01&to=2027-07-08&nights=3&guests=2';
+
+for (const t of FLEX) {
+  test(`${t.path} searches around a town, widens the radius when nothing is found and says how far`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?city=Lyon&radius=20&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
+      assert.match((await page.locator('#results-title').textContent()).replace(/\s/g, ' '), new RegExp(t.around));
+      assert.match((await page.locator('#search-status').textContent()).replace(/\s/g, ' '), new RegExp(t.widened));
+      assert.deepEqual(w.geocoded, ['Lyon']);
+      const areas = w.asked
+        .filter(a => a.startsWith('/listings?'))
+        .map(a => new URLSearchParams(a.split('?')[1]))
+        .map(p => Math.round((Number(p.get('north')) - Number(p.get('south'))) * 111.195));
+      assert.deepEqual(areas, [40, 80], 'the 20 km area, then the 40 km one, each side of the point');
+      assert.equal(await page.inputValue('#radius'), '20');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} says so when the town is not on the map, and asks the API nothing`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Atlantis&radius=50`);
+    try {
+      await page.locator('#search-status.error').waitFor();
+      assert.match((await page.locator('#search-status').textContent()).replace(/\s/g, ' '), t.notFound);
+      assert.ok(!w.asked.some(a => a.startsWith('/listings')));
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} finds the free stays of a period, each priced, each a link to the home on those dates`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?${PERIOD}`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
+      assert.equal(await page.isChecked('#flexible'), true);
+      assert.equal(await page.isVisible('#nights'), true);
+      assert.equal(await page.isVisible('#checkIn'), false);
+      const [first, second] = await page.locator('#results > li').all();
+      const links = async card => card.locator('.windows a').evaluateAll(as => as.map(a => new URL(a.href).search));
+      assert.deepEqual(await links(first), ['?checkIn=2027-07-01&checkOut=2027-07-04&guests=2', '?checkIn=2027-07-04&checkOut=2027-07-07&guests=2']); // prettier-ignore
+      // The second home's second night is taken: its first run of three free nights starts on the third.
+      assert.deepEqual(await links(second), ['?checkIn=2027-07-03&checkOut=2027-07-06&guests=2']);
+      assert.match((await first.locator('.windows a').first().textContent()).replace(/\s/g, ' '), /390 €|€390/);
+      assert.equal(await first.locator('.windows').getAttribute('aria-label'), t.freeDates);
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'the hotels’ rooms are not searched on a period');
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(search.get('checkIn'), null, 'the homes are searched without dates');
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+      await shot(page, `search-flexible-${t.path.includes('/en/') ? 'en' : 'fr'}`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} turns the dates flexible from the form, and says what is missing before asking`, async () => {
+    const { page, context } = await open(`${t.path}?city=Lisbon`, { device: PHONE });
+    try {
+      await page.locator('label.flexible-toggle').click();
+      assert.equal(await page.isVisible('#from'), true);
+      await page.fill('#from', '2027-07-01');
+      await page.fill('#to', '2027-07-08');
+      await page.locator('.search-fields button[type="submit"]').click();
+      assert.equal((await page.locator('#search-status').textContent()).trim(), t.nightsNeeded);
+      await page.fill('#nights', '3');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /nights=3/.test(location.search));
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
     } finally {
       await context.close();
     }

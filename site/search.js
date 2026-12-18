@@ -3,6 +3,10 @@
 // for the rooms — with each home's total for the stay (GET /listings/{id}/price), on cards and on a map whose "search this
 // area" searches the rectangle it shows. What is asked is the page's address, so a search can be shared, kept and gone
 // back to. A refusal is the name of the rule, in the page's words. The cards are built from text, never from markup.
+// A flexible place is a radius around a town (its point from OpenStreetMap's Nominatim): the area around it is searched, and
+// doubled twice at most when it finds nothing, the page saying how far. Flexible dates are a period and a number of nights: each
+// home's free nights in the period (GET /listings/{id}/calendar) give up to three stays that fit, each priced as the home prices
+// it (GET /listings/{id}/price); a home with none is left out. The page decides nothing the API does not.
 (() => {
   'use strict';
   const S = window.Akoste;
@@ -17,6 +21,11 @@
   const KINDS = ['all', 'homes', 'hotels'];
   const SORTS = ['default', 'rating', 'price'];
   const LIST = ['amenities', 'settings'];
+  const RADII = ['20', '50', '100'];
+  const MAX_RADIUS = 300;
+  const MAX_PERIOD = 62;
+  const MAX_FLEXIBLE = 12;
+  const MAX_WINDOWS = 3;
   let run = 0;
   /** A read of the API in the page's language; a network that fails is an answer too (status 0). */
   const get = path => S.call(path, { language: T.lang }).catch(() => ({ status: 0, data: null }));
@@ -58,6 +67,11 @@
       settings: list('settings'),
       kind: KINDS.includes(p.get('kind')) ? p.get('kind') : 'all',
       sort: SORTS.includes(p.get('sort')) ? p.get('sort') : 'default',
+      radius: RADII.includes(p.get('radius')) ? p.get('radius') : '',
+      flexible: Boolean(p.get('from') || p.get('to') || p.get('nights')),
+      from: p.get('from') || '',
+      to: p.get('to') || '',
+      nights: Number.parseInt(p.get('nights') || '', 10) || 0,
     };
   }
 
@@ -67,8 +81,15 @@
     if (S.override) p.set('api', S.override);
     if (q.area) for (const k of AREA) p.set(k, q.area[k]);
     else if (q.city) p.set('city', q.city);
-    if (q.checkIn) p.set('checkIn', q.checkIn);
-    if (q.checkOut) p.set('checkOut', q.checkOut);
+    if (!q.area && q.city && q.radius) p.set('radius', q.radius);
+    if (q.flexible) {
+      if (q.from) p.set('from', q.from);
+      if (q.to) p.set('to', q.to);
+      if (q.nights) p.set('nights', String(q.nights));
+    } else {
+      if (q.checkIn) p.set('checkIn', q.checkIn);
+      if (q.checkOut) p.set('checkOut', q.checkOut);
+    }
     p.set('guests', String(q.guests));
     if (q.maxPrice) p.set('maxPrice', q.maxPrice);
     if (q.pets) p.set('pets', 'true');
@@ -92,6 +113,12 @@
       for (const box of form.querySelectorAll(`input[name="${k}"]`)) box.checked = q[k].includes(box.value);
     F.kind.value = q.kind;
     F.sort.value = q.sort;
+    F.radius.value = q.radius;
+    F.flexible.checked = q.flexible;
+    F.from.value = q.from;
+    F.to.value = q.to;
+    F.nights.value = q.nights ? String(q.nights) : '';
+    flexibleShown(q.flexible);
     document.getElementById('area-note').hidden = !q.area;
     const chosen = q.amenities.length + q.settings.length + (q.pets ? 1 : 0) + (q.free ? 1 : 0);
     document.getElementById('filters-count').textContent = chosen ? ` (${chosen})` : '';
@@ -114,7 +141,19 @@
       settings: checked('settings'),
       kind: F.kind.value,
       sort: F.sort.value,
+      radius: area ? '' : F.radius.value,
+      flexible: F.flexible.checked,
+      from: F.flexible.checked ? F.from.value : '',
+      to: F.flexible.checked ? F.to.value : '',
+      nights: F.flexible.checked ? Number.parseInt(F.nights.value, 10) || 0 : 0,
+      ...(F.flexible.checked ? { checkIn: '', checkOut: '' } : {}),
     };
+  }
+
+  /** The exact dates, or the period and its nights: one pair of fields is shown, the other hidden. */
+  function flexibleShown(on) {
+    for (const node of form.querySelectorAll('[data-exact]')) node.hidden = on;
+    for (const node of form.querySelectorAll('[data-flexible]')) node.hidden = !on;
   }
 
   function say(text, kind = '') {
@@ -137,6 +176,12 @@
     if (!!q.checkIn !== !!q.checkOut) return T.errors.DatesNotPaired;
     if (q.checkIn && q.checkOut && q.checkOut <= q.checkIn) return T.errors.NoNight;
     if (q.maxPrice && !(Number(q.maxPrice) > 0)) return T.errors.InvalidMaxPrice;
+    if (q.flexible) {
+      if (!q.from || !q.to) return T.periodNeeded;
+      if (!(q.nights >= 1 && q.nights <= 30)) return T.nightsNeeded;
+      const span = daysBetween(q.from, q.to);
+      if (span < q.nights || span > MAX_PERIOD) return fill(T.periodTooLong, { max: MAX_PERIOD });
+    }
     return null;
   }
 
@@ -157,8 +202,59 @@
     return q.area ? { ...q.area } : { city: apiCity(q.city) };
   }
 
+  /** A day `days` after `day`, both YYYY-MM-DD: the API's dates are days, never instants. */
+  function addDays(day, days) {
+    const date = new Date(`${day}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+  const daysBetween = (from, to) =>
+    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+
+  /** The area `km` around a point, as the API reads an area (its four edges, inside the map). */
+  function areaAround({ latitude, longitude }, km) {
+    const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+    const r = v => String(Math.round(v * 1e6) / 1e6);
+    const dLat = km / 111.195;
+    const dLon = km / (111.195 * Math.max(Math.cos((latitude * Math.PI) / 180), 0.01));
+    return {
+      south: r(clamp(latitude - dLat, -90, 90)),
+      west: r(clamp(longitude - dLon, -180, 180)),
+      north: r(clamp(latitude + dLat, -90, 90)),
+      east: r(clamp(longitude + dLon, -180, 180)),
+    };
+  }
+
+  /** The stays of `nights` nights inside the runs of free nights, the earliest first, each after the last one ends. */
+  function windowsOf(calendar, nights) {
+    const found = [];
+    let run = [];
+    const close = () => {
+      for (let start = 0; start + nights <= run.length; start += nights)
+        found.push({ checkIn: run[start], checkOut: addDays(run[start + nights - 1], 1) });
+      run = [];
+    };
+    for (const night of calendar) {
+      if (night.available && (!run.length || addDays(run[run.length - 1], 1) === night.date)) run.push(night.date);
+      else {
+        close();
+        if (night.available) run.push(night.date);
+      }
+    }
+    close();
+    return found;
+  }
+
+  // A town's point, asked once a page: the same town searched again is not asked again.
+  const points = new Map();
+  async function pointOf(city) {
+    if (!points.has(city))
+      points.set(city, window.AkosteMap && window.AkosteMap.geocode ? window.AkosteMap.geocode(city) : null);
+    return points.get(city);
+  }
+
   async function homes(q) {
-    const p = new URLSearchParams({ ...place(q), guests: String(q.guests) });
+    const p = new URLSearchParams({ ...(q.around || place(q)), guests: String(q.guests) });
     if (q.checkIn || q.checkOut) {
       p.set('checkIn', q.checkIn);
       p.set('checkOut', q.checkOut);
@@ -176,7 +272,7 @@
   }
 
   async function rooms(q) {
-    const p = new URLSearchParams({ ...place(q), guests: String(q.guests) });
+    const p = new URLSearchParams({ ...(q.around || place(q)), guests: String(q.guests) });
     if (q.checkIn || q.checkOut) {
       p.set('from', q.checkIn);
       p.set('to', q.checkOut);
@@ -189,6 +285,8 @@
       ? `checkIn=${encodeURIComponent(q.checkIn)}&checkOut=${encodeURIComponent(q.checkOut)}&guests=${q.guests}`
       : `guests=${q.guests}`;
   const lead = () => (S.keep ? `${S.keep}&` : '?');
+  const shortDay = day =>
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(T.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const nightsOf = q =>
     q.checkIn && q.checkOut ? Math.round((Date.parse(q.checkOut) - Date.parse(q.checkIn)) / 86400000) : 0;
 
@@ -202,7 +300,7 @@
     return svg;
   }
 
-  function homeCard(l, total, q) {
+  function homeCard(l, total, q, windows = null) {
     const href = `../listing/${lead()}${stayOf(q)}#${encodeURIComponent(l.id)}`;
     const scene = ['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4];
     const rating =
@@ -228,24 +326,48 @@
           }),
         ),
       );
+    const free =
+      windows &&
+      el(
+        'ul',
+        { class: 'windows', 'aria-label': T.freeDates },
+        windows.map(w =>
+          el(
+            'li',
+            {},
+            el(
+              'a',
+              { href: `../listing/${lead()}${stayOf({ ...q, ...w })}#${encodeURIComponent(l.id)}` },
+              fill(T.window, { from: shortDay(w.checkIn), to: shortDay(w.checkOut) }),
+              w.total !== undefined ? el('b', {}, ` · ${money(w.total, w.currency || l.currency)}`) : null,
+            ),
+          ),
+        ),
+      );
     const badges = [
       l.example ? el('span', { class: 'badge' }, T.exampleW) : null,
       l.verified ? el('span', { class: 'badge verified' }, T.verifiedW) : null,
     ];
+    const body = [
+      el('div', { class: 'cover' }, cover(l.photos && l.photos[0] && l.photos[0].url, scene), ...badges),
+      el('div', { class: 'row' }, el('h3', {}, l.title), rating),
+      el('div', { class: 'sub' }, [shownCity(l.city), plural(l.capacity, T.guests)].filter(Boolean).join(' · ')),
+      price,
+    ];
+    // A card with free dates holds a link for each: the card is no link itself, its title is.
+    const node = windows
+      ? el('li', {}, el('div', { class: 'card flexible-card' }, el('a', { class: 'card-link', href }, ...body), free))
+      : el('li', {}, el('a', { class: 'card', href }, ...body));
     return {
-      node: el(
-        'li',
-        {},
-        el(
-          'a',
-          { class: 'card', href },
-          el('div', { class: 'cover' }, cover(l.photos && l.photos[0] && l.photos[0].url, scene), ...badges),
-          el('div', { class: 'row' }, el('h3', {}, l.title), rating),
-          el('div', { class: 'sub' }, [shownCity(l.city), plural(l.capacity, T.guests)].filter(Boolean).join(' · ')),
-          price,
-        ),
-      ),
-      price: total ? total.total : l.free ? 0 : l.nightlyPrice * Math.max(1, nightsOf(q)),
+      node,
+      price:
+        windows && windows[0] && windows[0].total !== undefined
+          ? windows[0].total
+          : total
+            ? total.total
+            : l.free
+              ? 0
+              : l.nightlyPrice * Math.max(1, nightsOf(q)),
       pin: l.location && {
         id: l.id,
         ...l.location,
@@ -318,12 +440,36 @@
     title.textContent = T.searching;
     say('');
     cards.setAttribute('aria-busy', 'true');
-    const [h, r] = await Promise.all([
-      q.kind === 'hotels' ? { status: 200, data: [] } : homes(q),
-      q.kind === 'homes' || q.venues || q.free || q.pets || q.amenities.length || q.settings.length
-        ? { status: 200, data: [] }
-        : rooms(q),
-    ]);
+    // Around a town: its point, then the area around it, doubled twice at most while nothing is found.
+    let point = null;
+    let km = 0;
+    if (!q.area && q.city && q.radius) {
+      point = await pointOf(apiCity(q.city));
+      if (mine !== run) return;
+      if (!point) {
+        cards.removeAttribute('aria-busy');
+        title.textContent = T.refusedTitle;
+        return void say(fill(T.placeNotFound, { city: q.city }), 'error');
+      }
+      km = Number(q.radius);
+    }
+    // Flexible dates: the homes are searched without dates, and each one's free nights decide; the hotels' rooms are not.
+    const asked = point ? { ...q, around: areaAround(point, km) } : q;
+    const both = async a =>
+      Promise.all([
+        a.kind === 'hotels' ? { status: 200, data: [] } : homes(a),
+        a.kind === 'homes' || a.flexible || a.venues || a.free || a.pets || a.amenities.length || a.settings.length
+          ? { status: 200, data: [] }
+          : rooms(a),
+      ]);
+    let [h, r] = await both(asked);
+    const none = (x, y) =>
+      x.status === 200 && !(Array.isArray(x.data) && x.data.length) && !(Array.isArray(y.data) && y.data.length);
+    for (let step = 0; point && step < 2 && none(h, r) && km < MAX_RADIUS; step++) {
+      km = Math.min(km * 2, MAX_RADIUS);
+      [h, r] = await both({ ...q, around: areaAround(point, km) });
+      if (mine !== run) return;
+    }
     if (mine !== run) return;
     cards.removeAttribute('aria-busy');
     if (h.status !== 200) {
@@ -335,8 +481,34 @@
     const types = (r.status === 200 && Array.isArray(r.data) ? r.data : []).filter(
       t => Math.ceil(q.guests / t.capacity) <= Math.min(10, t.freeUnits) && t.nightlyPrice <= maxCents,
     );
+    let windows = list.map(() => null);
+    let flexibleList = list;
+    if (q.flexible) {
+      const candidates = list.filter(l => !l.example).slice(0, MAX_FLEXIBLE);
+      const found = await Promise.all(
+        candidates.map(async l => {
+          const c = await get(
+            `/listings/${encodeURIComponent(l.id)}/calendar?from=${encodeURIComponent(q.from)}&to=${encodeURIComponent(q.to)}`,
+          );
+          if (c.status !== 200 || !Array.isArray(c.data)) return null;
+          const priced = [];
+          // A stay fits when the home would price it: its stay limits, its arrival days and its booking window decide.
+          for (const w of windowsOf(c.data, q.nights)) {
+            if (priced.length >= MAX_WINDOWS) break;
+            const p = await get(
+              `/listings/${encodeURIComponent(l.id)}/price?checkIn=${w.checkIn}&checkOut=${w.checkOut}&guests=${q.guests}`,
+            );
+            if (p.status === 200 && p.data) priced.push({ ...w, total: p.data.total, currency: p.data.currency });
+          }
+          return priced.length ? priced : null;
+        }),
+      );
+      if (mine !== run) return;
+      flexibleList = candidates.filter((_, i) => found[i]);
+      windows = found.filter(Boolean);
+    }
     const totals =
-      q.checkIn && q.checkOut
+      !q.flexible && q.checkIn && q.checkOut
         ? await Promise.all(
             list.map(async l => {
               if (l.free) return null;
@@ -348,19 +520,30 @@
           )
         : list.map(() => null);
     if (mine !== run) return;
-    let shown = [...list.map((l, i) => homeCard(l, totals[i], q)), ...types.map(t => roomCard(t, q))];
+    let shown = q.flexible
+      ? flexibleList.map((l, i) => homeCard(l, null, q, windows[i]))
+      : [...list.map((l, i) => homeCard(l, totals[i], q)), ...types.map(t => roomCard(t, q))];
     if (q.sort === 'price')
       shown = shown
         .map((c, i) => ({ c, i }))
         .sort((a, b) => a.c.price - b.c.price || a.i - b.i)
         .map(x => x.c);
-    const where = q.area ? T.inArea : fill(T.inCity, { city: shownCity(q.city) });
+    const where = q.area
+      ? T.inArea
+      : point
+        ? fill(T.around, { km, city: shownCity(q.city) })
+        : fill(T.inCity, { city: shownCity(q.city) });
+    const widened = point && km > Number(q.radius) ? fill(T.widened, { from: q.radius, km }) : '';
+    const period = q.flexible
+      ? fill(T.period, { nights: plural(q.nights, T.nights), from: shortDay(q.from), to: shortDay(q.to) })
+      : '';
     if (!shown.length) {
       title.textContent = fill(T.noneTitle, { where });
-      say(T.noneBody, 'info');
+      say([widened, q.flexible ? T.noneFlexible : T.noneBody].filter(Boolean).join(' '), 'info');
     } else {
       title.textContent = fill(T.found, { found: plural(shown.length, T.places), where });
-      if (!(q.checkIn && q.checkOut)) say(T.addDates, 'info');
+      const notes = [widened, period, !q.flexible && !(q.checkIn && q.checkOut) ? T.addDates : ''].filter(Boolean);
+      if (notes.length) say(notes.join(' '), 'info');
     }
     cards.replaceChildren(...shown.map(c => c.node));
     const pins = shown.map(c => c.pin).filter(Boolean);
@@ -384,7 +567,18 @@
     const why = wrong(q);
     if (why) {
       say(why, 'error');
-      (q.city ? (q.checkIn ? F.checkOut : F.checkIn) : F.city).focus();
+      (!q.city
+        ? F.city
+        : q.flexible
+          ? q.from
+            ? q.to
+              ? F.nights
+              : F.to
+            : F.from
+          : q.checkIn
+            ? F.checkOut
+            : F.checkIn
+      ).focus();
       return;
     }
     go(q);
@@ -392,6 +586,10 @@
   F.sort.addEventListener('change', () => go({ ...read(asked().area) }, true));
   F.kind.addEventListener('change', () => go({ ...read(asked().area) }, true));
   document.getElementById('clear-area').addEventListener('click', () => go(read(null)));
+  F.flexible.addEventListener('change', () => flexibleShown(F.flexible.checked));
+  F.from.addEventListener('change', () => {
+    if (F.from.value) F.to.min = F.from.value;
+  });
   F.checkIn.addEventListener('change', () => {
     if (F.checkIn.value) F.checkOut.min = F.checkIn.value;
   });
@@ -404,6 +602,8 @@
   const today = new Date().toISOString().slice(0, 10);
   F.checkIn.min = today;
   F.checkOut.min = today;
+  F.from.min = today;
+  F.to.min = today;
   const first = asked();
   show(first);
   search(first);
