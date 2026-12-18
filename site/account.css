@@ -2330,3 +2330,171 @@ html :where(.fold, .subfold) p {
 .postal-field input {
   max-width: 12rem;
 }
+
+/* My trips (ADR 175): the list, one trip day by day with its stages and its visits, the group and the calendar link. */
+.trip-list,
+.trip-days,
+.trip-moves,
+.trip-visits,
+.trip-stages,
+.trip-members {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.trip-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.trip-card {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.trip-card:hover,
+.trip-card:focus-visible {
+  border-color: var(--teal);
+}
+.trip-name {
+  font-weight: 700;
+  font-size: 1.08rem;
+}
+.trip-counts {
+  font-size: 0.9rem;
+}
+.account .trip-section {
+  margin-block: 28px;
+  padding: 0;
+}
+.trip-section h2,
+.trip-form h2 {
+  font-size: 1.2rem;
+  margin-bottom: 12px;
+}
+.trip-day {
+  border-left: 3px solid var(--teal-soft);
+  padding: 4px 0 14px 14px;
+}
+.trip-day h3 {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+.trip-day h3::first-letter {
+  text-transform: uppercase;
+}
+.trip-move {
+  font-size: 0.93rem;
+  margin-bottom: 4px;
+}
+.trip-visits {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.trip-visit,
+.trip-stage,
+.trip-members li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.trip-visit {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.trip-stages,
+.trip-members {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.trip-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: flex-end;
+}
+.trip-form {
+  max-width: none;
+  margin-block: 24px;
+}
+.trip-add-stage {
+  display: block;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-bottom: 0;
+}
+@media (max-width: 560px) {
+  .trip-stage {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .trip-stage-actions {
+    justify-content: flex-start;
+  }
+}
+.trip-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 12px;
+}
+.trip-form input[type='date'],
+.trip-form input[type='time'],
+.trip-copy input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 11px 14px;
+}
+.trip-copy {
+  display: flex;
+  gap: 8px;
+}
+.trip-copy input {
+  min-width: 0;
+  flex: 1;
+}
+.trip-end {
+  margin-top: 32px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: var(--teal-ink);
+  font: 600 0.9rem var(--body);
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pill.warn {
+  background: var(--sun-soft);
+  color: var(--ink);
+}
+.pill-btn.danger {
+  border-color: #b42318;
+  color: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .pill-btn.danger {
+    border-color: #fca5a5;
+    color: #fca5a5;
+  }
+}
+:root[data-theme='dark'] .pill-btn.danger {
+  border-color: #fca5a5;
+  color: #fca5a5;
+}
