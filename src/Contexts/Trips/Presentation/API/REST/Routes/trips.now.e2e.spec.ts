@@ -32,6 +32,8 @@ beforeAll(async () => {
           temperature_2m_max: [9.8, 7.5],
           precipitation_probability_max: [80, 5],
           wind_speed_10m_max: [22, 10],
+          sunrise: [`${today}T08:05`, `${after(1)}T08:06`],
+          sunset: [`${today}T16:02`, `${after(1)}T16:03`],
         },
         hourly: {
           time: Array.from(
@@ -136,6 +138,7 @@ describe('Trips: a trip now', () => {
       timeZone: 'Europe/London',
       phase: 'during',
       nextStage: null,
+      leaving: null,
       weatherMissing: null,
     });
     expect(now.localTime).toMatch(/^\d{2}:\d{2}$/);
@@ -143,8 +146,17 @@ describe('Trips: a trip now', () => {
     expect(now.visits.map(v => v.title)).toEqual(['Pencil museum']);
     expect(now.weather.place).toBe('Keswick');
     expect(now.weather.days).toEqual([
-      { day: today, sky: 'rain', minC: 4.2, maxC: 9.8, rainChance: 80, windKmh: 22 },
-      { day: after(1), sky: 'clear', minC: 1, maxC: 7.5, rainChance: 5, windKmh: 10 },
+      { day: today, sky: 'rain', minC: 4.2, maxC: 9.8, rainChance: 80, windKmh: 22, sunrise: '08:05', sunset: '16:02' },
+      {
+        day: after(1),
+        sky: 'clear',
+        minC: 1,
+        maxC: 7.5,
+        rainChance: 5,
+        windKmh: 10,
+        sunrise: '08:06',
+        sunset: '16:03',
+      },
     ]);
     expect(now.weather.hours.length).toBeGreaterThan(0);
     expect(now.weather.hours.length).toBeLessThanOrEqual(12);
@@ -157,6 +169,7 @@ describe('Trips: a trip now', () => {
     expect(asked.at(-1)).toMatchObject(expect.any(URLSearchParams));
     expect(asked.at(-1)!.get('latitude')).toBe('54.6000');
     expect(asked.at(-1)!.get('timezone')).toBe('auto');
+    expect(asked.at(-1)!.get('daily')).toContain('sunrise,sunset');
 
     // Booked elsewhere, the stage is no longer a problem; a trip with no point is answered without the weather, naming why.
     const stageId = (

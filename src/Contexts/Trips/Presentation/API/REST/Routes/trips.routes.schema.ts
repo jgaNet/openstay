@@ -306,7 +306,7 @@ export const ExportTripCalendarResSchema = {
 
 const ForecastDayView = {
   type: 'object',
-  required: ['day', 'sky', 'minC', 'maxC', 'rainChance', 'windKmh'],
+  required: ['day', 'sky', 'minC', 'maxC', 'rainChance', 'windKmh', 'sunrise', 'sunset'],
   properties: {
     day: { type: 'string' },
     sky: { type: 'string' },
@@ -314,6 +314,8 @@ const ForecastDayView = {
     maxC: { type: 'number' },
     rainChance: { type: ['number', 'null'] },
     windKmh: { type: ['number', 'null'] },
+    sunrise: { type: ['string', 'null'] },
+    sunset: { type: ['string', 'null'] },
   },
 } as const;
 
@@ -356,6 +358,7 @@ export const GetTripNowResSchema = {
       'phase',
       'stage',
       'nextStage',
+      'leaving',
       'visits',
       'weather',
       'weatherMissing',
@@ -378,6 +381,7 @@ export const GetTripNowResSchema = {
       phase: { type: 'string', enum: ['before', 'during', 'after'] },
       stage: { anyOf: [StageView, { type: 'null' }] },
       nextStage: { anyOf: [StageView, { type: 'null' }] },
+      leaving: { anyOf: [StageView, { type: 'null' }] },
       visits: { type: 'array', items: VisitView },
       weather: {
         anyOf: [

@@ -79,7 +79,16 @@ export interface TripCalendarSource {
 export interface TripWeatherView {
   place: string;
   timeZone: string;
-  days: { day: string; sky: string; minC: number; maxC: number; rainChance: number | null; windKmh: number | null }[];
+  days: {
+    day: string;
+    sky: string;
+    minC: number;
+    maxC: number;
+    rainChance: number | null;
+    windKmh: number | null;
+    sunrise: string | null;
+    sunset: string | null;
+  }[];
   hours: { time: string; sky: string; temperatureC: number; rainChance: number | null }[];
 }
 
@@ -96,6 +105,8 @@ export interface TripNowView {
   phase: TripPhase;
   stage: TripStageView | null;
   nextStage: TripStageView | null;
+  /** The stage left that day (its last night was the night before), or null: its departure is part of the day. */
+  leaving: TripStageView | null;
   visits: TripVisit[];
   weather: TripWeatherView | null;
   weatherMissing: string | null;
