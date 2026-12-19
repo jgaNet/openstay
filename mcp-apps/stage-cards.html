@@ -1,0 +1,360 @@
+<!doctype html>
+<!--
+  Akoste's cards for a stage of a trip, an MCP Apps view (ADR 135, ADR 189): what show_stage_outings or show_stage_sights answers
+  for a stage, one card at a time, as on the trip's page. First the visits proposed to the group for that stage (with a day for the
+  outings, with none for the places to visit), read from the trip through the host (get_trip), each named for who proposed it and
+  why; then the outings or the places DATAtourisme knows around it. A card kept (swiped right, the → key or the button) becomes a
+  visit: a visit proposed is kept (keep_trip_suggestion), anything else is added (add_trip_visits), on the day the card shows or the
+  one chosen among the days it is open. Passed (left), a visit proposed is passed for the whole group (pass_trip_suggestion); any
+  other card is only skipped. Each action is a tool of the server run through the host on the person's gesture: the same caller,
+  scopes and rules as the model's call. The view builds its elements from text only, never sees a token and fetches nothing itself.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 520px; }
+      .deck { position: relative; margin: 12px 0; outline: none; touch-action: pan-y; }
+      .deck:focus-visible { outline: 2px solid var(--os-accent); outline-offset: 4px; border-radius: var(--os-radius); }
+      .under { position: absolute; inset: 10px 8px -8px; border: 1px solid var(--os-border); border-radius: var(--os-radius); background: var(--os-bg-2); }
+      .card { position: relative; border: 1px solid var(--os-border); border-radius: var(--os-radius); background: var(--os-bg); overflow: hidden; transition: transform 0.2s ease, opacity 0.2s ease; user-select: none; }
+      .card.dragging { transition: none; cursor: grabbing; }
+      .card.proposed { outline: 2px solid var(--keep); outline-offset: -2px; }
+      .card.gone-keep { transform: translateX(120%) rotate(12deg); opacity: 0; }
+      .card.gone-pass { transform: translateX(-120%) rotate(-12deg); opacity: 0; }
+      .card img, .card .blank { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--os-bg-2); }
+      .card .blank { display: grid; place-items: center; font-size: 2.4rem; }
+      .body { padding: 12px 14px 14px; }
+      .body h2 { margin: 6px 0 4px; font-size: 1.15rem; }
+      .body p { margin: 4px 0; }
+      .when { font-weight: 600; }
+      .reason { padding-left: 10px; border-left: 3px solid var(--keep); font-style: italic; }
+      .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+      .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--os-bg-2); font-size: 0.8rem; font-weight: 600; }
+      .pill.by { background: color-mix(in srgb, var(--keep) 18%, var(--os-bg)); }
+      label.day { display: grid; gap: 4px; margin: 6px 0; font-weight: 600; }
+      label.day select { font: inherit; font-weight: 400; max-width: 100%; }
+      .stamp { position: absolute; top: 14px; padding: 2px 10px; border: 3px solid currentColor; border-radius: 10px; background: var(--os-bg); font-weight: 800; text-transform: uppercase; opacity: 0; pointer-events: none; }
+      .stamp.keep { left: 14px; color: var(--keep); transform: rotate(-12deg); }
+      .stamp.pass { right: 14px; color: var(--pass); transform: rotate(12deg); }
+      .card[data-lean='keep'] .stamp.keep, .card[data-lean='pass'] .stamp.pass { opacity: 1; }
+      .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .actions button { min-width: 110px; font-weight: 700; }
+      .actions .keep { color: var(--keep); border-color: currentColor; }
+      .actions .pass { color: var(--pass); border-color: currentColor; }
+      :root { --keep: light-dark(#1f7a3a, #7fd39a); --pass: light-dark(#a3242c, #f3a1a6); }
+      @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 320px"></div>
+      <p class="muted">Chargement des propositions…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement des propositions…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Propositions actualisées.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé',
+            failed: 'L’opération n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            outings: place => `Les sorties autour de ${place}`,
+            sights: place => `À visiter autour de ${place}`,
+            count: (n, total) => `${n} sur ${total}`,
+            keep: 'Garder',
+            pass: 'Passer',
+            keepOf: title => `Garder « ${title} » dans le programme`,
+            passOf: title => `Passer « ${title} »`,
+            hint: 'Glissez la carte à droite pour la garder, à gauche pour la passer (ou les flèches ← →).',
+            day: 'Quel jour',
+            away: km => `à ${String(km).replace('.', ',')} km`,
+            hoursUnknown: 'Horaires inconnus : vérifiez avant d’y aller.',
+            byAssistant: name => `Proposé par l’assistant (${name})`,
+            byMember: name => `Proposé par ${name}`,
+            someone: 'un membre',
+            publisher: name => `Proposé par ${name}`,
+            openLink: 'Ouvrir le lien',
+            kept: (title, day) => `Gardé : ${title}, le ${day}.`,
+            passed: 'Passé.',
+            working: 'Enregistrement…',
+            empty: place => `Rien à proposer autour de ${place} ces jours-là.`,
+            end: place => `C’est tout pour ${place}.`,
+            keptCount: n => (n > 1 ? `${n} visites gardées au programme.` : n === 1 ? '1 visite gardée au programme.' : 'Rien de gardé.'),
+            tell: 'Le dire dans la conversation',
+            told: (titles, place) => `J’ai gardé pour ${place} : ${titles.join(', ')}.`,
+            toldNone: place => `Je n’ai rien gardé pour ${place}.`,
+            asked: 'Message envoyé dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis le message.',
+            noTrip: 'Le voyage n’est pas connu : demandez à l’assistant de rouvrir les propositions.',
+            credit: (name, licence) => `Source : ${name}, ${licence}`,
+            kinds: { meal: 'Repas', walk: 'Balade', culture: 'Culture', nature: 'Nature', activity: 'Activité', shopping: 'Marché et boutiques', transport: 'Trajet', other: 'Autre' },
+          },
+          en: {
+            loading: 'Loading the suggestions…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Suggestions refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused',
+            failed: 'The operation did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            outings: place => `Outings around ${place}`,
+            sights: place => `Places to visit around ${place}`,
+            count: (n, total) => `${n} of ${total}`,
+            keep: 'Keep',
+            pass: 'Pass',
+            keepOf: title => `Keep “${title}” in the plan`,
+            passOf: title => `Pass “${title}”`,
+            hint: 'Swipe the card right to keep it, left to pass it (or the ← → keys).',
+            day: 'Which day',
+            away: km => `${km} km away`,
+            hoursUnknown: 'Opening hours unknown: check before you go.',
+            byAssistant: name => `Proposed by the assistant (${name})`,
+            byMember: name => `Proposed by ${name}`,
+            someone: 'a member',
+            publisher: name => `Proposed by ${name}`,
+            openLink: 'Open the link',
+            kept: (title, day) => `Kept: ${title}, on ${day}.`,
+            passed: 'Passed.',
+            working: 'Saving…',
+            empty: place => `Nothing to propose around ${place} on those days.`,
+            end: place => `That’s all for ${place}.`,
+            keptCount: n => (n > 1 ? `${n} visits kept in the plan.` : n === 1 ? '1 visit kept in the plan.' : 'Nothing kept.'),
+            tell: 'Say it in the conversation',
+            told: (titles, place) => `I kept for ${place}: ${titles.join(', ')}.`,
+            toldNone: place => `I kept nothing for ${place}.`,
+            asked: 'Message sent in the conversation.',
+            notAsked: 'The conversation’s host did not pass the message on.',
+            noTrip: 'The trip is not known: ask the assistant to open the suggestions again.',
+            credit: (name, licence) => `Source: ${name}, ${licence}`,
+            kinds: { meal: 'Meal', walk: 'Walk', culture: 'Culture', nature: 'Nature', activity: 'Activity', shopping: 'Markets and shops', transport: 'Journey', other: 'Other' },
+          },
+        };
+        const ICONS = { meal: '🍽', walk: '🚶', culture: '🏛', nature: '🌳', activity: '🎟', shopping: '🛍', transport: '🚆', other: '📍' };
+        const KINDS = Object.keys(ICONS);
+        const link = url => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
+        const addDays = (iso, n) => {
+          const d = new Date(iso + 'T00:00:00Z');
+          d.setUTCDate(d.getUTCDate() + n);
+          return d.toISOString().slice(0, 10);
+        };
+        const daysOf = (from, to) => {
+          const days = [];
+          for (let d = from; d <= to && days.length < 90; d = addDays(d, 1)) days.push(d);
+          return days;
+        };
+
+        let state = null; // the deck as the last answer and the person's gestures left it
+
+        // A visit proposed, as a card: who proposed it and why, and the stage's days to choose among when it has none.
+        function proposal(suggestion, trip, stage, t) {
+          const member = (trip.members || []).find(m => m.accountId === suggestion.suggestedBy);
+          const planned = new Set((trip.visits || []).map(v => v.day));
+          const days = suggestion.day ? [] : daysOf(stage.checkIn, stage.checkOut);
+          return {
+            id: suggestion.id,
+            suggestion,
+            title: suggestion.title,
+            kind: suggestion.kind,
+            day: suggestion.day || days.find(d => !planned.has(d)) || stage.checkIn,
+            days: days.map(day => ({ day, opens: null, closes: null })),
+            time: suggestion.time,
+            place: suggestion.place,
+            summary: suggestion.note,
+            reason: suggestion.reason,
+            by: suggestion.assistant ? t.byAssistant(suggestion.assistant) : t.byMember((member && member.name) || t.someone),
+            url: suggestion.url,
+          };
+        }
+
+        async function render(answer, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, command, call, t, input } = kit;
+          const pack = Array.isArray(answer.events) ? 'events' : 'sights';
+          const stage = answer.stage;
+          const tripId = typeof input.tripId === 'string' ? input.tripId : null;
+          const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
+          const long = iso => new Date(iso + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+          const found = pack === 'events' ? answer.events : answer.sights.map(sight => ({ ...sight, days: sight.openDays }));
+          state = { cards: found, at: 0, kept: [], busy: false };
+          draw();
+          // The visits proposed for this stage come first: read from the trip, when the host passes the read on.
+          const trip = tripId ? await call('get_trip', { tripId }) : null;
+          if (trip && Array.isArray(trip.suggestions)) {
+            const waiting = trip.suggestions
+              .filter(s => s.stageId === stage.id && (pack === 'events' ? s.day !== null : s.day === null))
+              .map(s => proposal(s, trip, stage, t));
+            if (waiting.length && state.at === 0) {
+              state.cards = [...waiting, ...found];
+              draw();
+            }
+          }
+          if (refreshed) status(t.refreshed);
+
+          function card(item) {
+            const kind = KINDS.includes(item.kind) ? item.kind : 'activity';
+            const image = link(item.imageUrl);
+            const url = link(item.url);
+            let when = null;
+            if (item.days && item.days.length) {
+              when = el('label', { class: 'day' }, t.day,
+                el('select', { 'data-day': '' }, item.days.map(d =>
+                  el('option', { value: d.day, selected: d.day === item.day, text: `${long(d.day)}${d.opens ? ` · ${d.opens}${d.closes ? `–${d.closes}` : ''}` : ''}` }))));
+            } else if (item.day) {
+              const hours = [item.time, item.endTime].filter(Boolean).join(' – ');
+              when = el('p', { class: 'when', text: `${long(item.day)}${hours ? ` · ${hours}` : ''}` });
+            }
+            const where = [item.place && item.place.name, typeof item.distanceKm === 'number' ? t.away(item.distanceKm) : null].filter(Boolean).join(' · ');
+            const node = el('article', { class: `card${item.suggestion ? ' proposed' : ''}`, 'data-card': item.id, 'aria-labelledby': 'card-title' },
+              image ? el('img', { src: image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', draggable: 'false' })
+                : el('div', { class: 'blank', 'aria-hidden': 'true', text: ICONS[kind] }),
+              el('span', { class: 'stamp keep', 'aria-hidden': 'true', text: t.keep }),
+              el('span', { class: 'stamp pass', 'aria-hidden': 'true', text: t.pass }),
+              el('div', { class: 'body' },
+                el('div', { class: 'pills' }, el('span', { class: 'pill', text: t.kinds[kind] }), item.by ? el('span', { class: 'pill by', text: item.by }) : null),
+                el('h2', { id: 'card-title', text: item.title }),
+                when,
+                item.hoursKnown === false ? el('p', { class: 'muted', text: t.hoursUnknown }) : null,
+                where ? el('p', { class: 'muted', text: where }) : null,
+                item.reason ? el('p', { class: 'reason', text: item.reason }) : null,
+                item.summary ? el('p', { text: item.summary }) : null,
+                item.publisher ? el('p', { class: 'muted', text: t.publisher(item.publisher) }) : null,
+                url ? el('p', {}, el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: t.openLink })) : null));
+            swipeable(node);
+            return node;
+          }
+
+          // A card follows the finger or the mouse; let go far enough to one side, it is kept (right) or passed (left).
+          function swipeable(node) {
+            let start = null;
+            const reset = () => { node.classList.remove('dragging'); node.style.transform = ''; node.dataset.lean = ''; };
+            node.addEventListener('pointerdown', e => {
+              if (e.target.closest('a, select, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+              start = { x: e.clientX, id: e.pointerId };
+              node.setPointerCapture(e.pointerId);
+              node.classList.add('dragging');
+            });
+            node.addEventListener('pointermove', e => {
+              if (!start || e.pointerId !== start.id) return;
+              const dx = e.clientX - start.x;
+              node.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+              node.dataset.lean = dx > 40 ? 'keep' : dx < -40 ? 'pass' : '';
+            });
+            node.addEventListener('pointerup', e => {
+              if (!start || e.pointerId !== start.id) return;
+              const dx = e.clientX - start.x;
+              start = null;
+              if (Math.abs(dx) > Math.min(110, node.offsetWidth / 3)) {
+                node.classList.remove('dragging');
+                return void decide(dx > 0);
+              }
+              reset();
+            });
+            node.addEventListener('pointercancel', () => { start = null; reset(); });
+          }
+
+          async function decide(keep) {
+            if (state.busy || state.at >= state.cards.length) return;
+            const item = state.cards[state.at];
+            const node = document.querySelector('.card');
+            const chosen = node && node.querySelector('[data-day]');
+            const day = chosen ? chosen.value : item.day;
+            if (!tripId) return void status(t.noTrip);
+            state.busy = true;
+            let outcome = { data: {} };
+            if (item.suggestion || keep) status(t.working);
+            if (item.suggestion)
+              outcome = await command(keep ? 'keep_trip_suggestion' : 'pass_trip_suggestion', {
+                tripId,
+                suggestionId: item.suggestion.id,
+                ...(keep ? { day } : {}),
+              });
+            else if (keep)
+              outcome = await command('add_trip_visits', {
+                tripId,
+                visits: [{
+                  title: item.title.slice(0, 120),
+                  kind: KINDS.includes(item.kind) ? item.kind : 'activity',
+                  day,
+                  time: item.time || null,
+                  place: item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng) ? item.place : null,
+                  note: item.summary ? item.summary.slice(0, 2000) : null,
+                  url: link(item.url),
+                }],
+              });
+            if (outcome.refusal) {
+              state.busy = false;
+              if (node) { node.style.transform = ''; node.dataset.lean = ''; }
+              return void status(`${t.refused}${t.colon}${outcome.refusal.error}`);
+            }
+            if (keep) state.kept.push(item.title);
+            status(keep ? t.kept(item.title, long(day)) : t.passed);
+            if (node && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              node.style.transform = '';
+              node.classList.add(keep ? 'gone-keep' : 'gone-pass');
+              await new Promise(resolve => setTimeout(resolve, 220));
+            }
+            state.busy = false;
+            state.at += 1;
+            draw();
+            document.querySelector('.deck')?.focus({ preventScroll: true });
+          }
+
+          function draw() {
+            const { cards, at, kept } = state;
+            const place = stage.place;
+            const credit = answer.source ? el('p', { class: 'muted' }, el('a', { href: link(answer.source.url) || '#', target: '_blank', rel: 'noopener noreferrer', text: t.credit(answer.source.name, answer.source.licence) })) : null;
+            const title = el('h1', { text: (pack === 'events' ? t.outings : t.sights)(place) });
+            if (at >= cards.length) {
+              fill(document.getElementById('app'), title,
+                el('p', { 'data-end': '', text: cards.length ? `${t.end(place)} ${t.keptCount(kept.length)}` : t.empty(place) }),
+                cards.length ? el('div', { class: 'row' }, el('button', { type: 'button', 'data-action': 'tell',
+                  onclick: async () => status((await message(kept.length ? t.told(kept, place) : t.toldNone(place))) ? t.asked : t.notAsked), text: t.tell })) : null,
+                credit, toolbar());
+              return;
+            }
+            const item = cards[at];
+            const deck = el('div', { class: 'deck', tabindex: '0', role: 'group', 'aria-label': t.hint,
+              onkeydown: e => {
+                if (e.target.closest('select')) return;
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); decide(e.key === 'ArrowRight'); }
+              } },
+              cards[at + 1] ? el('div', { class: 'under', 'aria-hidden': 'true' }) : null,
+              card(item));
+            fill(document.getElementById('app'), title, deck,
+              el('div', { class: 'actions' },
+                el('button', { type: 'button', class: 'pass', 'data-action': 'pass', 'aria-label': t.passOf(item.title), onclick: () => decide(false) }, el('span', { 'aria-hidden': 'true', text: '✕ ' }), t.pass),
+                el('span', { class: 'muted', 'data-count': '', text: t.count(at + 1, cards.length) }),
+                el('button', { type: 'button', class: 'keep', 'data-action': 'keep', 'aria-label': t.keepOf(item.title), onclick: () => decide(true) }, el('span', { 'aria-hidden': 'true', text: '♥ ' }), t.keep)),
+              el('p', { class: 'muted', text: t.hint }),
+              credit, toolbar());
+          }
+        }
+
+        akosteView({
+          appName: 'akoste-stage-cards',
+          tool: answer => (answer && Array.isArray(answer.events) ? 'show_stage_outings' : 'show_stage_sights'),
+          texts: TEXTS,
+          argsOf: (answer, input) =>
+            input.tripId && input.stageId ? { tripId: input.tripId, stageId: input.stageId, ...(input.lang ? { lang: input.lang } : {}) } : null,
+          isAnswer: data => data && data.stage && (Array.isArray(data.events) || Array.isArray(data.sights)),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -266,6 +266,8 @@ describe('the exposure fragments', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_stage_outings',
+      'show_stage_sights',
       'show_traveller_dashboard',
       'show_traveller_passport',
       'start_acting_as',
@@ -597,6 +599,8 @@ describe('the exposure fragments', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_stage_outings',
+      'show_stage_sights',
       'show_traveller_dashboard',
       'show_traveller_passport',
     ]);

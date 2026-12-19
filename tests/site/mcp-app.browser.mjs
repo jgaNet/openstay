@@ -2636,3 +2636,170 @@ for (const theme of ['light', 'dark']) {
     await context.close();
   });
 }
+
+// ---- The cards of a stage (ADR 189): the visits proposed first, then what DATAtourisme knows, kept or passed one at a time. ----
+const STAGE = { id: 'S1', place: 'Lyon', checkIn: '2027-07-05', checkOut: '2027-07-07' };
+const SOURCE = { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' };
+const proposedTrip = {
+  id: 'T1',
+  members: [
+    { accountId: 'me', name: 'Jeanne D.', owner: true, joinedAt: '2027-01-01T00:00:00Z' },
+    { accountId: 'p2', name: 'Paul M.', owner: false, joinedAt: '2027-01-02T00:00:00Z' },
+  ],
+  visits: [{ id: 'V1', title: 'Fourvière', day: '2027-07-05' }],
+  suggestions: [
+    {
+      id: 'P1',
+      stageId: 'S1',
+      title: 'Bouchon <i>lyonnais</i>',
+      kind: 'meal',
+      day: null,
+      time: null,
+      duration: null,
+      place: null,
+      note: null,
+      url: null,
+      reason: 'Une spécialité à ne pas manquer',
+      suggestedBy: 'me',
+      assistant: 'ChatGPT',
+    },
+    {
+      id: 'P2',
+      stageId: 'S1',
+      title: 'Guignol',
+      kind: 'culture',
+      day: '2027-07-06',
+      time: '15:00',
+      duration: null,
+      place: null,
+      note: null,
+      url: null,
+      reason: 'Pour les enfants',
+      suggestedBy: 'p2',
+      assistant: null,
+    },
+  ],
+};
+const sightsAnswer = {
+  stage: STAGE,
+  from: '2027-07-05',
+  to: '2027-07-07',
+  days: ['2027-07-05', '2027-07-06', '2027-07-07'],
+  source: SOURCE,
+  sights: [
+    {
+      id: 'M1',
+      title: 'Musée des Confluences',
+      summary: 'Sciences et sociétés.',
+      kind: 'culture',
+      place: { name: 'Lyon', lat: 45.733, lng: 4.818 },
+      distanceKm: 3.2,
+      hoursKnown: true,
+      openDays: [
+        { day: '2027-07-06', opens: '10:30', closes: '18:30' },
+        { day: '2027-07-07', opens: '10:30', closes: '18:30' },
+      ],
+      day: '2027-07-06',
+      imageUrl: 'javascript:alert(1)',
+      url: 'https://museedesconfluences.example/',
+      publisher: null,
+    },
+  ],
+};
+
+test('the places to visit of a stage: the visit proposed first, named for the assistant, kept on a day chosen, then a place kept', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'stage-cards',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(sightsAnswer),
+    input: { tripId: 'T1', stageId: 'S1' },
+    tools: {
+      get_trip: answered(proposedTrip),
+      keep_trip_suggestion: answered(proposedTrip),
+      add_trip_visits: answered(proposedTrip),
+    },
+  });
+  await frame.locator('[data-card="P1"]').waitFor();
+  const card = frame.locator('.card');
+  assert.match(await frame.locator('h1').textContent(), /À visiter autour de Lyon/);
+  assert.equal(await card.locator('h2').textContent(), 'Bouchon <i>lyonnais</i>');
+  assert.equal(await card.locator('h2 i').count(), 0);
+  assert.match(await card.textContent(), /Proposé par l’assistant \(ChatGPT\)/);
+  assert.match(await card.textContent(), /Une spécialité à ne pas manquer/);
+  // The first day of the stage with nothing planned is chosen; the person chooses another.
+  assert.equal(await card.locator('select').inputValue(), '2027-07-06');
+  assert.equal(await frame.locator('[data-count]').textContent(), '1 sur 2');
+  assert.deepEqual(await axe(view), []);
+  await card.locator('select').selectOption('2027-07-07');
+  await frame.getByRole('button', { name: 'Garder « Bouchon <i>lyonnais</i> » dans le programme' }).click();
+  await frame.locator('[data-card="M1"]').waitFor();
+  const calls = () =>
+    page.evaluate(() => window.__log.filter(message => message.method === 'tools/call').map(m => m.params));
+  assert.deepEqual((await calls()).at(-1), {
+    name: 'keep_trip_suggestion',
+    arguments: { tripId: 'T1', suggestionId: 'P1', day: '2027-07-07' },
+  });
+
+  // The place: its days open with their hours; no picture that is not http(s). Kept with the → key, on the day it shows.
+  assert.equal(await frame.locator('.card img').count(), 0);
+  assert.match(await frame.locator('.card option').first().textContent(), /10:30–18:30/);
+  await frame.locator('.deck').focus();
+  await page.keyboard.press('ArrowRight');
+  await frame.locator('[data-end]').waitFor();
+  assert.deepEqual((await calls()).at(-1), {
+    name: 'add_trip_visits',
+    arguments: {
+      tripId: 'T1',
+      visits: [
+        {
+          title: 'Musée des Confluences',
+          kind: 'culture',
+          day: '2027-07-06',
+          time: null,
+          place: { name: 'Lyon', lat: 45.733, lng: 4.818 },
+          note: 'Sciences et sociétés.',
+          url: 'https://museedesconfluences.example/',
+        },
+      ],
+    },
+  });
+  assert.match(await frame.locator('[data-end]').textContent(), /2\svisites gardées au programme/);
+  await frame.getByRole('button', { name: 'Le dire dans la conversation' }).click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  const said = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.deepEqual(said.params.content, [
+    { type: 'text', text: 'J’ai gardé pour Lyon : Bouchon <i>lyonnais</i>, Musée des Confluences.' },
+  ]);
+  await shot(page, 'stage-cards-fr');
+  await context.close();
+});
+
+test('the outings of a stage, in English: the visit proposed by a member, passed for the group; a refusal by its rule', async () => {
+  const outings = { stage: STAGE, from: '2027-07-05', to: '2027-07-07', source: SOURCE, events: [] };
+  const { page, frame, context } = await open({
+    view: 'stage-cards',
+    context: { theme: 'dark', locale: 'en-GB' },
+    result: answered(outings),
+    input: { tripId: 'T1', stageId: 'S1' },
+    tools: {
+      get_trip: answered(proposedTrip),
+      pass_trip_suggestion: {
+        isError: true,
+        content: [{ type: 'text', text: JSON.stringify({ error: 'NotATripMember', message: 'no' }) }],
+      },
+    },
+  });
+  await frame.locator('[data-card="P2"]').waitFor();
+  const card = frame.locator('.card');
+  assert.match(await frame.locator('h1').textContent(), /Outings around Lyon/);
+  assert.match(await card.textContent(), /Proposed by Paul M\./);
+  assert.match(await card.textContent(), /15:00/);
+  assert.equal(await card.locator('select').count(), 0);
+  await frame.getByRole('button', { name: 'Pass “Guignol”' }).click();
+  await frame.locator('#status', { hasText: 'NotATripMember' }).waitFor();
+  const call = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call').at(-1);
+  assert.deepEqual(call.params, { name: 'pass_trip_suggestion', arguments: { tripId: 'T1', suggestionId: 'P2' } });
+  // Refused, the card stays.
+  assert.equal(await frame.locator('[data-card="P2"]').count(), 1);
+  await context.close();
+});

@@ -1,0 +1,19 @@
+operation: GetStageSights
+context: Trips
+mcp:
+  name: show_stage_sights
+  description: >-
+    Shows the person the places to visit around a stage of their trip as cards to swipe, where the client renders views: first the
+    visits proposed to the group with no day (suggest_trip_visits), named for who proposed them and why, then the sights and tables
+    get_stage_sights answers, each on a day of the stay it is open, which the person may change. The person keeps a card (it
+    becomes a visit on the day chosen) or passes it, in the view. Answers what get_stage_sights answers; a client that renders no
+    view reads it as text. Refused as get_stage_sights is.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: stage-cards
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true
