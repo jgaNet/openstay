@@ -38,6 +38,10 @@ type Answer = {
   hourly?: Record<string, unknown[]>;
 };
 
+/** The local time of a moment the forecast gives (YYYY-MM-DDTHH:MM), as HH:MM; null for anything else. */
+const clockOf = (value: unknown): string | null =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) ? value.slice(11, 16) : null;
+
 const number = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 /**
@@ -59,7 +63,8 @@ export class OpenMeteoTripWeather implements ITripWeather {
       longitude: point.lng.toFixed(4),
       timezone: 'auto',
       forecast_days: String(Math.min(Math.max(Math.round(days), 1), MAX_DAYS)),
-      daily: 'weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,wind_speed_10m_max',
+      daily:
+        'weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset',
       hourly: 'weather_code,temperature_2m,precipitation_probability',
       ...(this.apiKey ? { apikey: this.apiKey } : {}),
     });
@@ -95,6 +100,8 @@ export class OpenMeteoTripWeather implements ITripWeather {
         maxC,
         rainChance: number(daily.precipitation_probability_max?.[i]),
         windKmh: number(daily.wind_speed_10m_max?.[i]),
+        sunrise: clockOf(daily.sunrise?.[i]),
+        sunset: clockOf(daily.sunset?.[i]),
       });
     });
     const forecastHours: ForecastHour[] = [];

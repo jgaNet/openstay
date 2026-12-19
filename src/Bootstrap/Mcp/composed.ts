@@ -1524,7 +1524,14 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, to
  * its route from tonight's stage and whether its time has passed, the day's round through them, and the route to the next stage.
  */
 const NOW: ComposedTool = {
-  asks: ['get_my_trips', 'get_trip_now'],
+  asks: [
+    'get_my_trips',
+    'get_trip_now',
+    'get_arrival_instructions',
+    'get_accommodation_details',
+    'get_booking_payment',
+    'get_my_conversations',
+  ],
   tool: {
     name: 'what_to_do_now',
     title: 'what to do now',
@@ -1533,11 +1540,18 @@ const NOW: ComposedTool = {
       'during a trip or just before it. Without `tripId`, the trip under way (else the next one) of the signed-in person. ' +
       'Answers the day and the local time where the trip is, tonight’s stage and the next, the day’s visits (each with its ' +
       'route from the stage and `past` once its time has gone by), the day’s round, the weather there (its days and next hours; ' +
-      '`weatherMissing` names what kept it from being read: then say you do not know it) and `problems`, what is left to settle, ' +
-      'by day. Answer as a travel companion: first what is urgent (tonight with nowhere to sleep, a booking cancelled), then ' +
-      'what to do from the local time on, fitted to the weather (indoors when it rains, the views when it is clear) and to ' +
-      'the visits planned, with their routes; your own ideas are said as yours, never an opening hour or a price you do not ' +
-      'know. Then propose the next steps with their tools: plan_trip with tripId for a stage with nowhere to sleep, ' +
+      '`weatherMissing` names what kept it from being read: then say you do not know it), with the sunrise and the sunset of ' +
+      'each day, and `problems`, what is left to settle, by day. For the person who booked them on Akoste: `stay`, tonight’s ' +
+      'lodging (when one may arrive, the host’s instructions and local tips, private to that person: say them to no one else), ' +
+      '`nextStay` the same for a lodging reached tomorrow, `departure` the lodging left today and the time to leave it by, ' +
+      '`payments` a payment still due for tonight’s or the next lodging, `messages` the unread conversations about them ' +
+      '(get_conversation reads one); each is null or empty for a member who did not book. Answer as a travel companion: ' +
+      'first what is urgent (tonight with nowhere to sleep, a booking cancelled, a payment due, a message from a host), then ' +
+      'what to do from the local time on, fitted to the weather (indoors when it rains, the views when it is clear, back ' +
+      'before the sunset from a walk) and to the visits planned, with their routes, the time to leave a lodging by and to ' +
+      'arrive at the next; the host’s local tips first among your ideas; your own ideas are said as yours, never an opening ' +
+      'hour or a price you do not know. Then propose the next steps with their tools: plan_trip with tripId for a stage with nowhere to sleep, ' +
+      'pay_booking for a payment due, confirm_arrival once arrived, ' +
       'change_trip_visit when a visit is booked, change_trip_stage when a stage was booked elsewhere, add_trip_visits for ' +
       'what they choose. It changes nothing.',
     inputSchema: {
@@ -1558,6 +1572,12 @@ const NOW: ComposedTool = {
         phase: { type: 'string', enum: ['before', 'during', 'after'] },
         stage: { type: ['object', 'null'] },
         nextStage: { type: ['object', 'null'] },
+        leaving: { type: ['object', 'null'] },
+        stay: { type: ['object', 'null'] },
+        nextStay: { type: ['object', 'null'] },
+        departure: { type: ['object', 'null'] },
+        payments: { type: 'array', items: { type: 'object' } },
+        messages: { type: 'array', items: { type: 'object' } },
         visits: { type: 'array', items: { type: 'object' } },
         dayRoute: { type: ['string', 'null'] },
         weather: { type: ['object', 'null'] },
@@ -1589,6 +1609,7 @@ const NOW: ComposedTool = {
       localTime: string | null;
       stage: Row | null;
       nextStage: Row | null;
+      leaving: Row | null;
       visits: Row[];
     };
     const from = (now.stage?.place ?? null) as Where | null;
@@ -1598,9 +1619,33 @@ const NOW: ComposedTool = {
       past: typeof visit.time === 'string' && typeof now.localTime === 'string' && visit.time < now.localTime,
     }));
     const located = visits.filter(visit => visit.place && !visit.past).map(visit => visit.place as Where);
+    // The place's own day, as get_trip_now answers it.
+    const day = typeof now.today === 'string' ? now.today : today;
+    const tonight = bookedOn(now.stage);
+    const next = bookedOn(now.nextStage);
+    const left = bookedOn(now.leaving);
+    const reached = next && String(now.nextStage?.checkIn) === nextDay(day) ? next : null;
+    const [stay, nextStay, departure, payments, messages] = await Promise.all([
+      tonight ? stayAt(tonight, day, ask) : null,
+      reached ? stayAt(reached, day, ask) : null,
+      left ? departureFrom(left, ask) : null,
+      paymentsDue(
+        [tonight, next].filter((booked): booked is Booked => booked !== null),
+        ask,
+      ),
+      unreadAbout(
+        [tonight, next, left].filter((booked): booked is Booked => booked !== null),
+        ask,
+      ),
+    ]);
     return {
       data: {
         ...now,
+        stay,
+        nextStay,
+        departure,
+        payments,
+        messages,
         visits,
         dayRoute: located.length ? directionsThrough(from ? [from, ...located, from] : located) : null,
         nextStage: now.nextStage ? { ...now.nextStage, route: directionsTo(now.nextStage.place as Where, from) } : null,
@@ -1608,6 +1653,101 @@ const NOW: ComposedTool = {
     };
   },
 };
+
+/** A stage's booking on Akoste, as what to do now reads it: kept only while it is not cancelled. */
+interface Booked {
+  bookingId: string;
+  listingId: string | null;
+  listingTitle: string | null;
+  checkIn: string;
+}
+
+function bookedOn(stage: Row | null): Booked | null {
+  const booking = stage?.booking as Row | null | undefined;
+  if (!stage || !booking || booking.cancelled || typeof booking.id !== 'string') return null;
+  return {
+    bookingId: booking.id,
+    listingId: typeof booking.listingId === 'string' ? booking.listingId : null,
+    listingTitle: typeof booking.listingTitle === 'string' ? booking.listingTitle : null,
+    checkIn: String(stage.checkIn),
+  };
+}
+
+function nextDay(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/**
+ * A lodging booked on Akoste, for the person who booked it: when they may arrive, the host's instructions and local tips, and whether
+ * the arrival can be confirmed now. Another member, or a stay not yet readable, has it with `missing`, the rule that refused it.
+ */
+async function stayAt(booked: Booked, today: string, ask: Ask): Promise<Row> {
+  const base = {
+    bookingId: booked.bookingId,
+    listingTitle: booked.listingTitle,
+    arrivingToday: booked.checkIn === today,
+  };
+  const read = await ask('get_arrival_instructions', { bookingId: booked.bookingId });
+  if (!('data' in read)) return { ...base, missing: read.refusal.error };
+  const arrival = read.data as Row;
+  return {
+    ...base,
+    arrivesAt: arrival.arrivesAt ?? null,
+    timeZone: arrival.timeZone ?? null,
+    instructions: arrival.instructions ?? null,
+    localTips: arrival.localTips ?? null,
+    confirmable: arrival.confirmable === true,
+    missing: null,
+  };
+}
+
+/** The lodging left today and the time to leave it by, as its house rules say (HH:MM, the listing's time). */
+async function departureFrom(booked: Booked, ask: Ask): Promise<Row> {
+  const base = { bookingId: booked.bookingId, listingTitle: booked.listingTitle, leaveBefore: null };
+  if (!booked.listingId) return base;
+  const read = await ask('get_accommodation_details', { listingId: booked.listingId });
+  if (!('data' in read)) return base;
+  const rules = (read.data as Row).houseRules as Row | undefined;
+  return { ...base, leaveBefore: typeof rules?.checkOutBefore === 'string' ? rules.checkOutBefore : null };
+}
+
+/** The payments still due, or waiting on an action, of the bookings given; a booking the caller cannot read, or that owes nothing yet, has none. */
+async function paymentsDue(bookings: Booked[], ask: Ask): Promise<Row[]> {
+  const read = await Promise.all(bookings.map(booked => ask('get_booking_payment', { bookingId: booked.bookingId })));
+  return read.flatMap((answer, i) => {
+    if (!('data' in answer)) return [];
+    const payment = answer.data as Row;
+    if (payment.status !== 'due' && payment.status !== 'requires_action') return [];
+    return [
+      {
+        bookingId: bookings[i].bookingId,
+        listingTitle: bookings[i].listingTitle,
+        status: payment.status,
+        amount: payment.amount,
+        currency: payment.currency,
+        dueBy: payment.dueBy ?? null,
+      },
+    ];
+  });
+}
+
+/** The caller's conversations about the listings given that hold messages they have not read. */
+async function unreadAbout(bookings: Booked[], ask: Ask): Promise<Row[]> {
+  const titles = new Map(bookings.filter(b => b.listingId).map(b => [b.listingId as string, b.listingTitle]));
+  if (!titles.size) return [];
+  const read = await ask('get_my_conversations', {});
+  if (!('data' in read)) return [];
+  return rowsOf(read)
+    .filter(conversation => titles.has(String(conversation.listingId)) && Number(conversation.unread) > 0)
+    .map(conversation => ({
+      conversationId: conversation.id,
+      listingId: conversation.listingId,
+      listingTitle: titles.get(String(conversation.listingId)) ?? null,
+      unread: conversation.unread,
+    }));
+}
 
 /** The trip under way on a day, else the next one to start: its id, or none. */
 export function tripNow(trips: Row[], today: string): string | undefined {

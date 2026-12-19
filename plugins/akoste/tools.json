@@ -27174,6 +27174,7 @@
           "phase",
           "stage",
           "nextStage",
+          "leaving",
           "visits",
           "weather",
           "weatherMissing",
@@ -27506,6 +27507,146 @@
               }
             ]
           },
+          "leaving": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "place",
+                  "checkIn",
+                  "checkOut",
+                  "nights",
+                  "addedBy",
+                  "bookedElsewhere",
+                  "booking"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "place": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "lat",
+                      "lng"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "lat": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "lng": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "checkIn": {
+                    "type": "string"
+                  },
+                  "checkOut": {
+                    "type": "string"
+                  },
+                  "nights": {
+                    "type": "integer"
+                  },
+                  "addedBy": {
+                    "type": "string"
+                  },
+                  "bookedElsewhere": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "address",
+                          "reference"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "booking": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "status",
+                          "cancelled",
+                          "listingId",
+                          "listingTitle"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cancelled": {
+                            "type": "boolean"
+                          },
+                          "listingId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "listingTitle": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "visits": {
             "type": "array",
             "items": {
@@ -27635,7 +27776,9 @@
                         "minC",
                         "maxC",
                         "rainChance",
-                        "windKmh"
+                        "windKmh",
+                        "sunrise",
+                        "sunset"
                       ],
                       "properties": {
                         "day": {
@@ -27659,6 +27802,18 @@
                         "windKmh": {
                           "type": [
                             "number",
+                            "null"
+                          ]
+                        },
+                        "sunrise": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sunset": {
+                          "type": [
+                            "string",
                             "null"
                           ]
                         }
@@ -60947,7 +61102,7 @@
     {
       "name": "what_to_do_now",
       "title": "what to do now",
-      "description": "What to do now on a trip the person keeps: call it whenever they ask what to do now, today, this afternoon or next, during a trip or just before it. Without `tripId`, the trip under way (else the next one) of the signed-in person. Answers the day and the local time where the trip is, tonight’s stage and the next, the day’s visits (each with its route from the stage and `past` once its time has gone by), the day’s round, the weather there (its days and next hours; `weatherMissing` names what kept it from being read: then say you do not know it) and `problems`, what is left to settle, by day. Answer as a travel companion: first what is urgent (tonight with nowhere to sleep, a booking cancelled), then what to do from the local time on, fitted to the weather (indoors when it rains, the views when it is clear) and to the visits planned, with their routes; your own ideas are said as yours, never an opening hour or a price you do not know. Then propose the next steps with their tools: plan_trip with tripId for a stage with nowhere to sleep, change_trip_visit when a visit is booked, change_trip_stage when a stage was booked elsewhere, add_trip_visits for what they choose. It changes nothing.",
+      "description": "What to do now on a trip the person keeps: call it whenever they ask what to do now, today, this afternoon or next, during a trip or just before it. Without `tripId`, the trip under way (else the next one) of the signed-in person. Answers the day and the local time where the trip is, tonight’s stage and the next, the day’s visits (each with its route from the stage and `past` once its time has gone by), the day’s round, the weather there (its days and next hours; `weatherMissing` names what kept it from being read: then say you do not know it), with the sunrise and the sunset of each day, and `problems`, what is left to settle, by day. For the person who booked them on Akoste: `stay`, tonight’s lodging (when one may arrive, the host’s instructions and local tips, private to that person: say them to no one else), `nextStay` the same for a lodging reached tomorrow, `departure` the lodging left today and the time to leave it by, `payments` a payment still due for tonight’s or the next lodging, `messages` the unread conversations about them (get_conversation reads one); each is null or empty for a member who did not book. Answer as a travel companion: first what is urgent (tonight with nowhere to sleep, a booking cancelled, a payment due, a message from a host), then what to do from the local time on, fitted to the weather (indoors when it rains, the views when it is clear, back before the sunset from a walk) and to the visits planned, with their routes, the time to leave a lodging by and to arrive at the next; the host’s local tips first among your ideas; your own ideas are said as yours, never an opening hour or a price you do not know. Then propose the next steps with their tools: plan_trip with tripId for a stage with nowhere to sleep, pay_booking for a payment due, confirm_arrival once arrived, change_trip_visit when a visit is booked, change_trip_stage when a stage was booked elsewhere, add_trip_visits for what they choose. It changes nothing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -61005,6 +61160,42 @@
               "object",
               "null"
             ]
+          },
+          "leaving": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "stay": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "nextStay": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "departure": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           },
           "visits": {
             "type": "array",

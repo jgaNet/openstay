@@ -31,6 +31,11 @@ export function stageOfNight(stages: TripStage[], day: string): TripStage | null
   return stages.find(stage => stage.checkIn <= day && day < stage.checkOut) ?? null;
 }
 
+/** The stage left on a day: the one whose last night was the night before. */
+export function stageLeftOn(stages: TripStage[], day: string): TripStage | null {
+  return stages.find(stage => stage.checkOut === day) ?? null;
+}
+
 /** The first stage that starts after a day. */
 export function stageAfter(stages: TripStage[], day: string): TripStage | null {
   return [...stages].sort((a, b) => a.checkIn.localeCompare(b.checkIn)).find(stage => stage.checkIn > day) ?? null;

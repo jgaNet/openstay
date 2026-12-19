@@ -1,5 +1,5 @@
 import { TripStage, TripVisit } from './DTOs';
-import { phaseOf, problemsFrom, stageAfter, stageOfNight, visitsOn } from './TripNow';
+import { phaseOf, problemsFrom, stageAfter, stageLeftOn, stageOfNight, visitsOn } from './TripNow';
 
 /** A trip now (storm trips, ADR 188): where a day falls, tonight's stage, the day's visits, and what is left to settle from it. */
 const stage = (id: string, checkIn: string, checkOut: string, more: Partial<TripStage> = {}): TripStage => ({
@@ -46,6 +46,9 @@ describe('A trip now', () => {
     expect(stageOfNight(stages, '2027-07-03')?.id).toBe('Annecy');
     expect(stageOfNight(stages, '2027-07-05')).toBeNull();
     expect(stageAfter(stages, '2027-07-03')?.id).toBe('Chamonix');
+    // The day Lyon is left is the day Annecy is reached; a day no stage ends on leaves none.
+    expect(stageLeftOn(stages, '2027-07-03')?.id).toBe('Lyon');
+    expect(stageLeftOn(stages, '2027-07-04')).toBeNull();
     const visits = [
       visit('late', '2027-07-02', { time: '18:00' }),
       visit('any', '2027-07-02'),

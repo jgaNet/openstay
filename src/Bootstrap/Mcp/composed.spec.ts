@@ -530,4 +530,163 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     );
     expect(none).toMatchObject({ refusal: { error: 'NoTripUnderway', status: 404 } });
   });
+
+  it('what to do now, for the person who booked: tonight’s lodging, the one reached tomorrow, the one left today, what is due, what is unread', async () => {
+    const booking = (id: string, listingId: string, listingTitle: string, cancelled = false) => ({
+      id,
+      status: 'confirmed',
+      cancelled,
+      listingId,
+      listingTitle,
+    });
+    const now = {
+      trip: { id: 't1', name: 'Alpes', from: '2027-06-30', to: '2027-07-05' },
+      today: '2027-07-02',
+      localTime: '09:10',
+      phase: 'during',
+      leaving: { id: 's0', checkIn: '2027-06-30', place: { name: 'Lyon' }, booking: booking('b0', 'l0', 'Canut') },
+      stage: {
+        id: 's1',
+        checkIn: '2027-07-02',
+        place: { name: 'Annecy' },
+        booking: booking('b1', 'l1', 'Chalet du lac'),
+      },
+      nextStage: {
+        id: 's2',
+        checkIn: '2027-07-03',
+        place: { name: 'Chamonix' },
+        booking: booking('b2', 'l2', 'Refuge'),
+      },
+      visits: [],
+      weather: null,
+      weatherMissing: 'WeatherNotConfigured',
+      problems: [],
+    };
+    const asked: string[] = [];
+    const ask: Ask = async (tool, args) => {
+      asked.push(`${tool} ${JSON.stringify(args)}`);
+      switch (tool) {
+        case 'get_trip_now':
+          return { data: now };
+        case 'get_arrival_instructions':
+          return args.bookingId === 'b1'
+            ? {
+                data: {
+                  bookingId: 'b1',
+                  arrivesAt: '2027-07-02T14:00:00.000Z',
+                  timeZone: 'Europe/Paris',
+                  instructions: 'Key box 1234',
+                  localTips: 'Boulangerie Moret, rue Royale',
+                  confirmable: false,
+                  digest: 'd',
+                },
+              }
+            : { refusal: { error: 'ArrivalInstructionsNotYet', message: 'not yet', status: 409 } };
+        case 'get_accommodation_details':
+          return { data: { id: 'l0', houseRules: { checkInFrom: '15:00', checkOutBefore: '10:30' } } };
+        case 'get_booking_payment':
+          return args.bookingId === 'b2'
+            ? {
+                data: {
+                  bookingId: 'b2',
+                  status: 'due',
+                  amount: 42000,
+                  currency: 'EUR',
+                  dueBy: '2027-07-02T22:00:00.000Z',
+                },
+              }
+            : { data: { bookingId: 'b1', status: 'paid', amount: 30000, currency: 'EUR' } };
+        case 'get_my_conversations':
+          return {
+            data: {
+              items: [
+                { id: 'c1', listingId: 'l1', unread: 2 },
+                { id: 'c2', listingId: 'l2', unread: 0 },
+                { id: 'c9', listingId: 'elsewhere', unread: 5 },
+              ],
+            },
+          };
+        default:
+          throw new Error(tool);
+      }
+    };
+    const answer = await COMPOSED_BY_NAME.get('what_to_do_now')!.compose({ tripId: 't1' }, ask, '2027-07-02');
+    if (!('data' in answer)) throw new Error('refused');
+    expect(answer.data.stay).toEqual({
+      bookingId: 'b1',
+      listingTitle: 'Chalet du lac',
+      arrivingToday: true,
+      arrivesAt: '2027-07-02T14:00:00.000Z',
+      timeZone: 'Europe/Paris',
+      instructions: 'Key box 1234',
+      localTips: 'Boulangerie Moret, rue Royale',
+      confirmable: false,
+      missing: null,
+    });
+    // Tomorrow's lodging is not readable yet: the rule that says so, and nothing else.
+    expect(answer.data.nextStay).toEqual({
+      bookingId: 'b2',
+      listingTitle: 'Refuge',
+      arrivingToday: false,
+      missing: 'ArrivalInstructionsNotYet',
+    });
+    expect(answer.data.departure).toEqual({ bookingId: 'b0', listingTitle: 'Canut', leaveBefore: '10:30' });
+    expect(answer.data.payments).toEqual([
+      {
+        bookingId: 'b2',
+        listingTitle: 'Refuge',
+        status: 'due',
+        amount: 42000,
+        currency: 'EUR',
+        dueBy: '2027-07-02T22:00:00.000Z',
+      },
+    ]);
+    expect(answer.data.messages).toEqual([
+      { conversationId: 'c1', listingId: 'l1', listingTitle: 'Chalet du lac', unread: 2 },
+    ]);
+    expect(asked).toContain('get_accommodation_details {"listingId":"l0"}');
+    // The lodging left today owes nothing more: its payment is not asked.
+    expect(asked).not.toContain('get_booking_payment {"bookingId":"b0"}');
+
+    // A member who booked nothing reads none of it; a cancelled booking is not a lodging.
+    const member: Ask = async tool => {
+      if (tool === 'get_trip_now')
+        return {
+          data: {
+            ...now,
+            leaving: null,
+            nextStage: null,
+            stage: { ...now.stage, booking: booking('b1', 'l1', 'Chalet du lac') },
+          },
+        };
+      if (tool === 'get_my_conversations') return { data: { items: [] } };
+      return { refusal: { error: 'NotYourBooking', message: 'no', status: 403 } };
+    };
+    const theirs = await COMPOSED_BY_NAME.get('what_to_do_now')!.compose({ tripId: 't1' }, member, '2027-07-02');
+    if (!('data' in theirs)) throw new Error('refused');
+    expect(theirs.data).toMatchObject({
+      stay: { bookingId: 'b1', missing: 'NotYourBooking' },
+      nextStay: null,
+      departure: null,
+      payments: [],
+      messages: [],
+    });
+    const cancelled = await COMPOSED_BY_NAME.get('what_to_do_now')!.compose(
+      { tripId: 't1' },
+      async tool =>
+        tool === 'get_trip_now'
+          ? {
+              data: {
+                ...now,
+                leaving: null,
+                nextStage: null,
+                stage: { ...now.stage, booking: booking('b1', 'l1', 'X', true) },
+              },
+            }
+          : { refusal: { error: 'Unexpected', message: tool, status: 500 } },
+      '2027-07-02',
+    );
+    if (!('data' in cancelled)) throw new Error('refused');
+    expect(cancelled.data).toMatchObject({ stay: null, payments: [], messages: [] });
+  });
 });
