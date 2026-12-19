@@ -432,6 +432,33 @@ for (const { root, lang, h1, program } of [
   }
 }
 
+test('a map scrolled under the bottom navigation stays under it, whatever the z-index of its layers (Leaflet’s go up to 1000)', async () => {
+  const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-day', device: PHONE });
+  try {
+    const hidden = await page.evaluate(() => {
+      // A map as Leaflet draws one: its container, and inside it a pane and a control with Leaflet's own z-indexes.
+      const map = document.createElement('div');
+      map.className = 'trip-day-map leaflet-container';
+      map.style.position = 'relative';
+      map.style.height = '1600px'; // tall enough to lie under the bar whatever the page's length
+      for (const z of [400, 1000]) {
+        const layer = document.createElement('div');
+        layer.style.cssText = `position:absolute;inset:0;z-index:${z};background:#0a0`;
+        map.append(layer);
+      }
+      document.querySelector('.trip-day').append(map);
+      const bar = document.querySelector('.tabbar').getBoundingClientRect();
+      window.scrollBy(0, map.getBoundingClientRect().top - bar.top + 400);
+      const at = document.elementFromPoint(bar.left + bar.width / 2, bar.top + bar.height / 2);
+      return at && at.closest('.tabbar') ? true : `${at && at.tagName}.${at && at.className}`;
+    });
+    assert.equal(hidden, true, 'the map is drawn above the bottom navigation');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('one trip: each visit on its day, a link only when it is http(s), the booking of a stage, the invitation link of the page’s language', async () => {
   const { page, context, errors } = await open('/en/trips/#T1', { wait: '.trip-day' });
   try {

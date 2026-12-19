@@ -1994,3 +1994,10 @@ details p {
 a.is-busy {
   pointer-events: none;
 }
+
+/* A map is drawn by Leaflet, whose layers and buttons carry z-indexes up to 1000: kept within the map, so that the page's own
+   bars (the header, the bottom navigation) stay above it when it scrolls under them. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}
