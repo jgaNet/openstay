@@ -205,6 +205,7 @@
   const routeLink = (href, text, attrs = '') =>
     `<a class="link-btn trip-route" href="${esc(href)}" rel="noopener noreferrer" target="_blank"${attrs}>${esc(text)}</a>`;
   const RESERVATIONS = ['none', 'needed', 'booked'];
+  const located = place => !!place && Number.isFinite(place.lat) && Number.isFinite(place.lng);
   const kindOf = visit => (KINDS.includes(visit.kind) ? visit.kind : 'other');
 
   // Whether a visit needs booking: still to book, with the button that says it is booked, or booked, with its reference.
@@ -295,8 +296,14 @@
                   ? `<button type="button" class="link-btn" data-action="not-elsewhere" data-id="${esc(s.id)}">${esc(T.notElsewhere)}</button>`
                   : `<a class="link-btn" href="../search/?city=${encodeURIComponent(s.place.name)}&checkIn=${s.checkIn}&checkOut=${s.checkOut}" data-nav-keep>${esc(T.findStay)}</a>`
             }
+            ${
+              located(s.place)
+                ? `<button type="button" class="link-btn" data-action="events" data-id="${esc(s.id)}">${esc(T.whatsOnAt.replace('{place}', s.place.name))}</button>`
+                : ''
+            }
             <button type="button" class="link-btn" data-action="remove-stage" data-id="${esc(s.id)}" aria-label="${esc(T.removeStage.replace('{place}', s.place.name))}">${esc(T.remove)}</button>
           </span>
+          <div class="trip-deck" data-deck="${esc(s.id)}" hidden></div>
           ${
             s.booking && !s.booking.cancelled
               ? ''
@@ -436,6 +443,195 @@
     });
   }
 
+  // ---- The outings around a stage, one card at a time (ADR 189) -----------------------------------------------------
+  // The events DATAtourisme knows around the stage's place on its days (GET /trips/{id}/stages/{stageId}/events), as a deck of
+  // cards: kept (swiped right, the → key or the button), one becomes a visit on its day (POST /trips/{id}/visits); passed (left),
+  // it is only skipped. Nothing else is kept: the deck is asked again when it is opened again.
+  let deck = null;
+
+  async function openDeck(stageId) {
+    const stage = trip.stages.find(s => s.id === stageId);
+    const box = oneBody.querySelector(`[data-deck="${CSS.escape(stageId)}"]`);
+    if (!stage || !box) return;
+    if (deck && deck.box !== box) closeDeck(false);
+    box.hidden = false;
+    box.innerHTML = `<p class="muted">${esc(T.deckLoading)}</p>`;
+    const { status, data } = await S.call(
+      `/trips/${encodeURIComponent(trip.id)}/stages/${encodeURIComponent(stageId)}/events?lang=${T.locale.startsWith('fr') ? 'fr' : 'en'}`,
+      { auth },
+    ).catch(() => ({ status: 0 }));
+    if (status === 401) return void (location.href = '../login/' + S.keep);
+    if (status !== 200 || !data) {
+      const name = data && data.error;
+      box.innerHTML = `<p class="alert error">${esc((name && (T.eventErrors[name] || T.errors[name])) || T.network)}</p>`;
+      return;
+    }
+    deck = { box, stage, events: data.events, at: 0, kept: 0, source: data.source };
+    renderDeck();
+  }
+
+  function closeDeck(reload) {
+    if (!deck) return;
+    const { box, kept } = deck;
+    deck = null;
+    box.hidden = true;
+    box.innerHTML = '';
+    if (reload && kept) one(trip.id).then(() => show('ok', esc(plural(kept, T.keptCount))));
+  }
+
+  function eventCard(event) {
+    const kind = KINDS.includes(event.kind) ? event.kind : 'activity';
+    const image = link(event.imageUrl);
+    const url = link(event.url);
+    const when =
+      event.firstDay === event.lastDay
+        ? short(event.firstDay)
+        : T.dates.replace('{from}', day(event.firstDay)).replace('{to}', day(event.lastDay));
+    const hours = [event.time, event.endTime].filter(Boolean).join(' – ');
+    const where = [
+      event.place && event.place.name,
+      T.away.replace('{km}', String(event.distanceKm).replace('.', T.locale.startsWith('fr') ? ',' : '.')),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return `<article class="deck-card k-${kind}" data-event="${esc(event.id)}" aria-labelledby="deck-card-title">
+      ${
+        image
+          ? `<img class="deck-card-image" src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" />`
+          : `<div class="deck-card-image deck-card-blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_ICONS[kind]}" /></svg></div>`
+      }
+      <span class="deck-stamp deck-stamp-keep" aria-hidden="true">${esc(T.keep)}</span>
+      <span class="deck-stamp deck-stamp-pass" aria-hidden="true">${esc(T.pass)}</span>
+      <div class="deck-card-body">
+        <span class="pill">${esc(T.kinds[kind])}</span>
+        <h3 id="deck-card-title">${esc(event.title)}</h3>
+        <p class="deck-card-when">${esc(when)}${hours ? ` · ${esc(hours)}` : ''}</p>
+        <p class="muted">${esc(where)}</p>
+        ${event.summary ? `<p class="deck-card-summary">${esc(event.summary)}</p>` : ''}
+        ${event.publisher ? `<p class="hint">${esc(T.by.replace('{name}', event.publisher))}</p>` : ''}
+        ${url ? `<p><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></p>` : ''}
+      </div>
+    </article>`;
+  }
+
+  function renderDeck() {
+    const { box, stage, events, at, kept, source } = deck;
+    const place = stage.place.name;
+    const credit = `<p class="hint deck-credit"><a href="${esc(link(source.url) || '#')}" rel="noopener noreferrer" target="_blank">${esc(
+      T.credit.replace('{name}', source.name).replace('{licence}', source.licence),
+    )}</a></p>`;
+    const head = `<div class="deck-head"><h3>${esc(T.deckTitle.replace('{place}', place))}</h3><button type="button" class="link-btn" data-action="deck-close">${esc(T.close)}</button></div>`;
+    if (at >= events.length) {
+      // Every card seen: what was kept goes to the plan, shown on its day.
+      if (kept) return void closeDeck(true);
+      box.innerHTML = `${head}<p class="muted" data-deck-end>${esc(
+        (events.length ? T.deckEnd : T.deckEmpty).replace('{place}', place),
+      )} ${esc(kept ? plural(kept, T.keptCount) : events.length ? T.noneKept : '')}</p>${credit}`;
+      return;
+    }
+    const event = events[at];
+    box.innerHTML = `${head}
+      <div class="deck" tabindex="0" role="group" aria-label="${esc(T.deckHint)}">
+        ${events[at + 1] ? '<div class="deck-under" aria-hidden="true"></div>' : ''}
+        ${eventCard(event)}
+      </div>
+      <div class="deck-actions">
+        <button type="button" class="deck-btn deck-pass" data-action="deck-pass" aria-label="${esc(T.passOf.replace('{title}', event.title))}"><span aria-hidden="true">✕</span> ${esc(T.pass)}</button>
+        <span class="muted" data-deck-count>${esc(T.deckCount.replace('{n}', at + 1).replace('{total}', events.length))}</span>
+        <button type="button" class="deck-btn deck-keep" data-action="deck-keep" aria-label="${esc(T.keepOf.replace('{title}', event.title))}"><span aria-hidden="true">♥</span> ${esc(T.keep)}</button>
+      </div>
+      <p class="hint">${esc(T.deckHint)}</p>${credit}`;
+    swipeable(box.querySelector('.deck-card'));
+  }
+
+  // A card follows the finger or the mouse; let go far enough to one side, it is kept (right) or passed (left).
+  function swipeable(card) {
+    let start = null;
+    const lean = dx => {
+      card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+      card.dataset.lean = dx > 40 ? 'keep' : dx < -40 ? 'pass' : '';
+    };
+    card.addEventListener('pointerdown', e => {
+      if (e.target.closest('a') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      start = { x: e.clientX, id: e.pointerId };
+      card.setPointerCapture(e.pointerId);
+      card.classList.add('dragging');
+    });
+    card.addEventListener('pointermove', e => {
+      if (start && e.pointerId === start.id) lean(e.clientX - start.x);
+    });
+    const release = e => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x;
+      start = null;
+      card.classList.remove('dragging');
+      if (Math.abs(dx) > Math.min(110, card.offsetWidth / 3)) return void decide(dx > 0);
+      card.style.transform = '';
+      card.dataset.lean = '';
+    };
+    card.addEventListener('pointerup', release);
+    card.addEventListener('pointercancel', e => {
+      if (start && e.pointerId === start.id) {
+        start = null;
+        card.classList.remove('dragging');
+        card.style.transform = '';
+        card.dataset.lean = '';
+      }
+    });
+  }
+
+  async function decide(keep) {
+    if (!deck || deck.busy) return;
+    const current = deck;
+    const event = current.events[current.at];
+    const card = current.box.querySelector('.deck-card');
+    current.busy = true;
+    if (keep) {
+      const visit = {
+        title: event.title.slice(0, 200),
+        kind: KINDS.includes(event.kind) ? event.kind : 'activity',
+        day: event.day,
+        time: event.time,
+        place: event.place && located(event.place) ? event.place : null,
+        note: event.summary ? event.summary.slice(0, 2000) : null,
+        url: link(event.url),
+      };
+      const done = await command(`/trips/${encodeURIComponent(trip.id)}/visits`, { body: { visits: [visit] }, auth });
+      if (!done) {
+        current.busy = false;
+        if (card) {
+          card.style.transform = '';
+          card.dataset.lean = '';
+        }
+        return;
+      }
+      current.kept += 1;
+      show('ok', esc(T.eventKept.replace('{title}', event.title).replace('{day}', short(event.day))));
+    } else hide();
+    if (card) {
+      card.style.transform = '';
+      card.classList.add(keep ? 'gone-keep' : 'gone-pass');
+      await new Promise(resolve =>
+        setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220),
+      );
+    }
+    if (deck !== current) return;
+    current.busy = false;
+    current.at += 1;
+    renderDeck();
+    const next = current.box.querySelector('.deck');
+    if (next) next.focus({ preventScroll: true });
+  }
+
+  oneBody.addEventListener('keydown', e => {
+    if (!deck || !(e.target instanceof Element) || !e.target.closest('.trip-deck')) return;
+    if (e.target.closest('input, textarea, select')) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      decide(e.key === 'ArrowRight');
+    }
+  });
+
   async function showCalendar(renew) {
     const box = document.getElementById('calendar-link');
     const path = `/trips/${encodeURIComponent(trip.id)}/calendar-link`;
@@ -486,6 +682,14 @@
           () => show('notice', esc(T.copyByHand)),
         );
       }
+      case 'events':
+        return void busy(button, () => openDeck(id));
+      case 'deck-keep':
+        return void decide(true);
+      case 'deck-pass':
+        return void decide(false);
+      case 'deck-close':
+        return void closeDeck(true);
       case 'calendar':
         return void busy(button, () => showCalendar(false));
       case 'renew-calendar':

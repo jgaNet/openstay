@@ -159,3 +159,28 @@ export class WeatherUnavailable extends Exception {
     super(refusal('WeatherUnavailable', `The weather forecast is unavailable: ${reason}`, { reason }));
   }
 }
+
+/** A stage whose place has no coordinates: the events around it cannot be looked for (ADR 189). */
+export class StageNotLocated extends Exception {
+  constructor(stageId: string) {
+    super(
+      refusal('StageNotLocated', 'The stage has no coordinates: locate its place to look for events around it', {
+        stageId,
+      }),
+    );
+  }
+}
+
+/** No source of events is configured on this server (`DATATOURISME_API_KEY` unset, ADR 189). */
+export class EventsNotConfigured extends Exception {
+  constructor() {
+    super(refusal('EventsNotConfigured', 'No source of events is configured on this server'));
+  }
+}
+
+/** The source of events did not answer, or answered what it is not read as; the proposals may be asked again (ADR 189). */
+export class EventsUnavailable extends Exception {
+  constructor(reason: string) {
+    super(refusal('EventsUnavailable', `The source of events is unavailable: ${reason}`, { reason }));
+  }
+}

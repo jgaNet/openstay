@@ -203,6 +203,50 @@ function answer(w, method, url, body) {
     w.trip.visits = w.trip.visits.map(v => (v.id === m[1] ? { ...v, ...body } : v));
     return accept({ id: m[1] });
   }
+  if (method === 'GET' && path === '/trips/T1/stages/S1/events') {
+    w.sent.push({ path, query: url.split('?')[1] || '' });
+    if (w.eventsRefused) return json(400, { error: w.eventsRefused, message: 'no' });
+    return json(200, {
+      stage: { id: 'S1', place: 'Lyon', checkIn: '2027-07-05', checkOut: '2027-07-07' },
+      from: '2027-07-05',
+      to: '2027-07-07',
+      source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' },
+      events: [
+        {
+          id: 'E1',
+          title: 'Marché <b>de nuit</b>',
+          summary: 'Producteurs et musique.',
+          kind: 'shopping',
+          firstDay: '2027-07-01',
+          lastDay: '2027-07-20',
+          day: '2027-07-05',
+          time: null,
+          endTime: null,
+          place: { name: 'Lyon', lat: 45.76, lng: 4.83 },
+          distanceKm: 0.8,
+          imageUrl: 'javascript:alert(1)',
+          url: 'javascript:alert(2)',
+          publisher: null,
+        },
+        {
+          id: 'E2',
+          title: 'Concert aux Nuits de Fourvière',
+          summary: 'Un quatuor sous les étoiles.',
+          kind: 'culture',
+          firstDay: '2027-07-06',
+          lastDay: '2027-07-06',
+          day: '2027-07-06',
+          time: '21:00',
+          endTime: '23:00',
+          place: { name: 'Lyon', lat: 45.762, lng: 4.822 },
+          distanceKm: 1.4,
+          imageUrl: 'https://photos.example/concert.png',
+          url: 'https://nuits.example/concert',
+          publisher: 'Office de tourisme',
+        },
+      ],
+    });
+  }
   if (method === 'GET' && path === '/trips/T1/calendar-link')
     return json(200, { url: '/v1/trip-calendars/cal-secret.ics' });
   if (method === 'GET' && path === '/trip-invitations/inv-secret')
@@ -594,6 +638,108 @@ test('the join page signed out sends to sign in and back; a link that no longer 
     await page.reload();
     await page.waitForSelector('#join-body .alert');
     assert.match(await page.textContent('#join-body'), /no longer works/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the outings around a stage, one card at a time: passed with ←, kept with a swipe, added to the plan on their day', async () => {
+  const w = world();
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day', device: PHONE });
+  try {
+    // Only a stage whose place is on the map has its outings.
+    assert.equal(await page.locator('[data-stage="S2"] [data-action="events"]').count(), 0);
+    await page.click('[data-stage="S1"] [data-action="events"]');
+    await page.waitForSelector('.deck-card');
+    assert.match(w.sent.at(-1).query, /lang=fr/);
+    const deck = page.locator('[data-deck="S1"]');
+    assert.match(await deck.locator('.deck-card h3').textContent(), /Marché <b>de nuit<\/b>/);
+    assert.equal(await deck.locator('.deck-card h3 b').count(), 0);
+    // Neither the picture nor the link of an event is used unless it is http(s).
+    assert.equal(await deck.locator('img').count(), 0);
+    assert.equal(await deck.locator('.deck-card a').count(), 0);
+    assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 2');
+    assert.match(await deck.textContent(), /Événements\s:\sDATAtourisme, Licence Ouverte 2\.0/);
+    assert.match(await deck.textContent(), /à\s0,8\skm/);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the page is ${overflow}px wider than the screen`);
+    assert.deepEqual(await axe(page), []);
+    if (SHOTS) await deck.screenshot({ path: join(SHOTS, 'trip-deck-fr-phone.png') });
+
+    // ← passes: nothing is sent.
+    const before = w.sent.length;
+    await deck.locator('.deck').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction(() => /2 sur 2/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
+    assert.equal(w.sent.length, before);
+    const card = deck.locator('.deck-card');
+    assert.match(await card.textContent(), /Concert aux Nuits de Fourvière/);
+    assert.match(await card.textContent(), /21:00 – 23:00/);
+    assert.match(await card.textContent(), /Proposé par Office de tourisme/);
+    assert.equal(await card.locator('img').getAttribute('src'), 'https://photos.example/concert.png');
+    assert.equal(await card.locator('a').getAttribute('href'), 'https://nuits.example/concert');
+
+    // Swiped right, it is kept: one visit on its day, then the plan shows it and the deck closes.
+    const box = await card.boundingBox();
+    const y = box.y + box.height / 3;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 80, y, { steps: 4 });
+    assert.equal(await card.getAttribute('data-lean'), 'keep');
+    await page.mouse.move(box.x + box.width / 2 + 200, y, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForSelector('[data-visit="VN0"]');
+    const sent = w.sent.find(x => x.path === '/trips/T1/visits');
+    assert.deepEqual(sent.body, {
+      visits: [
+        {
+          title: 'Concert aux Nuits de Fourvière',
+          kind: 'culture',
+          day: '2027-07-06',
+          time: '21:00',
+          place: { name: 'Lyon', lat: 45.762, lng: 4.822 },
+          note: 'Un quatuor sous les étoiles.',
+          url: 'https://nuits.example/concert',
+        },
+      ],
+    });
+    assert.match(
+      await page.locator('.trip-day[data-day="2027-07-06"]').textContent(),
+      /Concert aux Nuits de Fourvière/,
+    );
+    assert.equal(await page.locator('[data-deck="S1"]').isHidden(), true);
+    assert.match(await page.textContent('#alert'), /1\ssortie gardée au programme/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the outings, in English: kept with the button; a server with no source of events says so in the page’s words', async () => {
+  const w = world();
+  const { page, context, errors } = await open('/en/trips/#T1', { w, wait: '.trip-day' });
+  try {
+    await page.click('[data-stage="S1"] [data-action="events"]');
+    await page.waitForSelector('.deck-card');
+    assert.match(w.sent.at(-1).query, /lang=en/);
+    assert.equal(
+      await page.getAttribute('[data-action="deck-keep"]', 'aria-label'),
+      'Keep “Marché <b>de nuit</b>” in the plan',
+    );
+    await page.click('[data-action="deck-keep"]');
+    await page.waitForFunction(() => /2 of 2/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
+    assert.equal(w.sent.find(x => x.path === '/trips/T1/visits').body.visits[0].url, null);
+    await page.click('[data-action="deck-pass"]');
+    await page.waitForSelector('[data-visit="VN0"]');
+    assert.match(await page.textContent('#alert'), /1 outing kept in the plan/);
+
+    w.eventsRefused = 'EventsNotConfigured';
+    await page.click('[data-stage="S1"] [data-action="events"]');
+    await page.waitForSelector('[data-deck="S1"] .alert');
+    assert.equal(await page.textContent('[data-deck="S1"] .alert'), 'Outing suggestions are not open on Akoste yet.');
+    assert.deepEqual(errors, []);
   } finally {
     await context.close();
   }

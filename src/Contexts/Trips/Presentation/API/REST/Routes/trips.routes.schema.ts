@@ -402,3 +402,66 @@ export const GetTripNowResSchema = {
   403: Refused,
   404: Refused,
 } as const;
+
+/** The language the events are told in, `fr` or `en` (French otherwise). */
+export const StageEventsQuerySchema = {
+  type: 'object',
+  properties: { lang: { type: 'string' } },
+} as const;
+
+const StageEventSchema = {
+  type: 'object',
+  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'url', 'publisher'],
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    summary: { type: ['string', 'null'] },
+    kind: { type: 'string', description: 'The kind of visit it would be kept as' },
+    firstDay: { type: 'string' },
+    lastDay: { type: 'string' },
+    day: { type: 'string', description: 'The day it would be kept on: its first day within the stay, from today on' },
+    time: { type: ['string', 'null'], description: 'HH:MM, local to the place' },
+    endTime: { type: ['string', 'null'] },
+    place: {
+      type: 'object',
+      required: ['name', 'lat', 'lng'],
+      properties: { name: { type: 'string' }, lat: { type: 'number' }, lng: { type: 'number' } },
+    },
+    distanceKm: { type: 'number' },
+    imageUrl: { type: ['string', 'null'] },
+    url: { type: ['string', 'null'] },
+    publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+  },
+} as const; // prettier-ignore
+
+/** The events proposed for a stage (ADR 189), soonest first, and their source, to be credited where they are shown. */
+export const StageEventsResSchema = {
+  200: {
+    type: 'object',
+    required: ['stage', 'from', 'to', 'events', 'source'],
+    properties: {
+      stage: {
+        type: 'object',
+        required: ['id', 'place', 'checkIn', 'checkOut'],
+        properties: {
+          id: { type: 'string' },
+          place: { type: 'string' },
+          checkIn: { type: 'string' },
+          checkOut: { type: 'string' },
+        },
+      },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      events: { type: 'array', items: StageEventSchema },
+      source: {
+        type: 'object',
+        required: ['name', 'licence', 'url'],
+        properties: { name: { type: 'string' }, licence: { type: 'string' }, url: { type: 'string' } },
+      },
+    },
+  },
+  400: Refused,
+  401: Refused,
+  403: Refused,
+  404: Refused,
+} as const;

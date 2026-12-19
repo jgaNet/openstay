@@ -1,0 +1,178 @@
+import { createServer, Server } from 'node:http';
+import { AddressInfo } from 'node:net';
+
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+/**
+ * Events proposed for a stage over HTTP (ADR 189): those DATAtourisme knows around its place on the days of the stay, here from a fake
+ * DATAtourisme; an event kept as a visit is not proposed again, and a stage with no point is StageNotLocated.
+ */
+let app: FastifyApplication;
+let api: string;
+let datatourisme: Server;
+const asked: { query: URLSearchParams; key: string | undefined }[] = [];
+
+const DAY = 86_400_000;
+const today = new Date().toISOString().slice(0, 10);
+const after = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+const poi = (uuid: string, label: string, type: string, start: string, end: string, more: object = {}) => ({
+  uuid,
+  label: { fr: [label] },
+  type: ['schema:Event', `https://www.datatourisme.fr/ontology/core#${type}`],
+  takesPlaceAt: [{ startDate: start, endDate: end }],
+  isLocatedAt: [{ geo: { latitude: 47.22, longitude: -1.55 }, address: [{ addressLocality: 'Nantes' }] }],
+  ...more,
+});
+
+beforeAll(async () => {
+  datatourisme = createServer((req, res) => {
+    asked.push({
+      query: new URL(req.url ?? '/', 'http://datatourisme').searchParams,
+      key: req.headers['x-api-key'] as string | undefined,
+    });
+    res.setHeader('content-type', 'application/json');
+    res.end(
+      JSON.stringify({
+        objects: [
+          poi('concert', 'Concert au château', 'Concert', after(1), after(1), {
+            takesPlaceAt: [{ startDate: after(1), endDate: after(1), startTime: '20:30:00' }],
+            hasContact: [{ homepage: ['https://chateau.example/concert'] }],
+            hasDescription: [{ shortDescription: { fr: ['Un quatuor.'] } }],
+          }),
+          poi('market', 'Marché de nuit', 'Market', after(-3), after(10)),
+          poi('later', 'Fête de l’automne', 'Festival', after(30), after(31)),
+        ],
+        meta: { total: 3 },
+      }),
+    );
+  });
+  await new Promise<void>(resolve => datatourisme.listen(0, '127.0.0.1', resolve));
+  app = await createApplication({
+    dataTourismeApiKey: 'dt-key',
+    dataTourismeUrl: `http://127.0.0.1:${(datatourisme.address() as AddressInfo).port}/v1`,
+  });
+  await app.start(0);
+  api = `${app.address}/${app.apiPrefix}`;
+});
+afterAll(async () => {
+  await app.stop();
+  await new Promise(resolve => datatourisme.close(resolve));
+});
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+async function settled(operationId: string, token?: string): Promise<{ status: string; result?: { id: string } }> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+    ).json()) as { status: string; result?: { id: string } };
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+async function command(method: string, path: string, body: unknown, token: string) {
+  const accepted = await request(method, path, body, token);
+  expect(accepted.status).toBe(202);
+  return settled(((await accepted.json()) as { operationId: string }).operationId, token);
+}
+
+async function account(email: string): Promise<string> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  return ((await login.json()) as { token: string }).token;
+}
+
+type Proposals = {
+  stage: { place: string };
+  from: string;
+  to: string;
+  events: {
+    id: string;
+    title: string;
+    kind: string;
+    day: string;
+    time: string | null;
+    url: string | null;
+    distanceKm: number;
+  }[];
+  source: { name: string; licence: string };
+};
+
+describe('Trips: events proposed for a stage', () => {
+  it('proposes the events around the stage on its days, and not again once one is kept as a visit', async () => {
+    const token = await account(`events-${Date.now()}@example.com`);
+    const stranger = await account(`events-stranger-${Date.now()}@example.com`);
+    const created = await command(
+      'POST',
+      '/trips',
+      {
+        name: 'Loire',
+        from: today,
+        to: after(6),
+        stages: [
+          { place: { name: 'Nantes', lat: 47.218, lng: -1.554 }, checkIn: today, checkOut: after(3) },
+          { place: { name: 'Somewhere' }, checkIn: after(3), checkOut: after(6) },
+        ],
+      },
+      token,
+    );
+    expect(created.status).toBe('SUCCESS');
+    const tripId = created.result!.id;
+    const stages = (
+      (await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as { stages: { id: string }[] }
+    ).stages;
+    const path = `/trips/${tripId}/stages/${stages[0].id}/events`;
+
+    expect((await request('GET', path)).status).toBe(401);
+    expect((await request('GET', path, undefined, stranger)).status).toBe(403);
+    expect((await request('GET', `/trips/${tripId}/stages/nowhere/events`, undefined, token)).status).toBe(404);
+    const unlocated = await request('GET', `/trips/${tripId}/stages/${stages[1].id}/events`, undefined, token);
+    expect(unlocated.status).toBe(400);
+    expect(await unlocated.json()).toMatchObject({ error: 'StageNotLocated' });
+
+    const answered = await request('GET', `${path}?lang=en`, undefined, token);
+    expect(answered.status).toBe(200);
+    const proposals = (await answered.json()) as Proposals;
+    expect(proposals).toMatchObject({
+      stage: { place: 'Nantes' },
+      from: today,
+      to: after(3),
+      source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0' },
+    });
+    expect(proposals.events.map(e => [e.id, e.kind, e.day, e.time])).toEqual([
+      ['market', 'shopping', today, null],
+      ['concert', 'culture', after(1), '20:30'],
+    ]);
+    expect(proposals.events[1].distanceKm).toBeLessThan(15);
+    expect(asked.at(-1)!.key).toBe('dt-key');
+    expect(asked.at(-1)!.query.get('lang')).toBe('en');
+    expect(asked.at(-1)!.query.get('geo_distance')).toBe('47.21800,-1.55400,15km');
+
+    // Kept: the concert becomes a visit, and is no longer proposed.
+    const concert = proposals.events[1];
+    const kept = await command(
+      'POST',
+      `/trips/${tripId}/visits`,
+      {
+        visits: [{ title: concert.title, kind: concert.kind, day: concert.day, time: concert.time, url: concert.url }],
+      },
+      token,
+    );
+    expect(kept.status).toBe('SUCCESS');
+    const again = (await (await request('GET', path, undefined, token)).json()) as Proposals;
+    expect(again.events.map(e => e.id)).toEqual(['market']);
+  });
+});
