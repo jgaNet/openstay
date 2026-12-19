@@ -193,6 +193,16 @@ function answer(w, method, url, body) {
     w.operations[id] = { status: 'ERROR', error: 'StagesOverlap' };
     return json(202, { operationId: id });
   }
+  if (method === 'PATCH' && (m = path.match(/^\/trips\/T1\/stages\/(.+)$/))) {
+    w.sent.push({ path, method, body });
+    w.trip.stages = w.trip.stages.map(st => (st.id === m[1] ? { ...st, ...body } : st));
+    return accept({ id: m[1] });
+  }
+  if (method === 'PATCH' && (m = path.match(/^\/trips\/T1\/visits\/(.+)$/))) {
+    w.sent.push({ path, method, body });
+    w.trip.visits = w.trip.visits.map(v => (v.id === m[1] ? { ...v, ...body } : v));
+    return accept({ id: m[1] });
+  }
   if (method === 'GET' && path === '/trips/T1/calendar-link')
     return json(200, { url: '/v1/trip-calendars/cal-secret.ics' });
   if (method === 'GET' && path === '/trip-invitations/inv-secret')
@@ -413,6 +423,8 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
             place: { name: 'Halles de Lyon', lat: 45.7631, lng: 4.8506 },
             note: null,
             url: 'https://marche.example/',
+            reservation: 'none',
+            reservationRef: null,
           },
         ],
       },
@@ -451,6 +463,61 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     await page.waitForSelector('#alert:not([hidden])');
     assert.match(await page.textContent('#alert'), /Cette étape chevauche une autre étape/);
     assert.deepEqual(w.sent.at(-1).body.place, { name: 'Chamonix', lat: 45.9237, lng: 6.8694 });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a stage is said booked elsewhere, and no longer; a visit to book is said booked, with its reference', async () => {
+  const w = world();
+  w.trip.visits[0] = { ...w.trip.visits[0], reservation: 'needed', reservationRef: null };
+  w.trip.visits[1] = { ...w.trip.visits[1], reservation: 'booked', reservationRef: 'F-<1>' };
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
+  try {
+    // A stage with an Akoste booking is not offered it; the one without is.
+    assert.equal(await page.locator('[data-stage="S1"] .trip-elsewhere').count(), 0);
+    const annecy = page.locator('[data-stage="S2"]');
+    await annecy.locator('.trip-elsewhere summary').click();
+    await annecy.locator('input[name=name]').fill('Camping des Dunes');
+    await annecy.locator('input[name=reference]').fill('CD-3');
+    await annecy.locator('form[data-elsewhere-form] button[type=submit]').click();
+    await page.waitForSelector('[data-stage="S2"] [data-elsewhere]');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1/stages/S2',
+      method: 'PATCH',
+      body: { bookedElsewhere: { name: 'Camping des Dunes', address: null, reference: 'CD-3' } },
+    });
+    await page.waitForSelector('#alert:not([hidden])');
+    assert.match(await page.textContent('#alert'), /Étape marquée réservée/);
+    assert.equal(
+      await annecy.locator('[data-elsewhere]').first().textContent(),
+      'Réservé ailleurs\u00a0: Camping des Dunes',
+    );
+    assert.match(await annecy.textContent(), /CD-3/);
+    // Its arrival in the programme says so too, and it no longer offers to find a place to stay.
+    assert.match(
+      await page.locator('.trip-day[data-day="2027-07-07"] .trip-move').first().textContent(),
+      /Réservé ailleurs/,
+    );
+    assert.equal(await annecy.getByText('Trouver un hébergement').count(), 0);
+    await annecy.locator('[data-action="not-elsewhere"]').click();
+    await page.waitForSelector('[data-stage="S2"] [data-elsewhere]', { state: 'detached' });
+    assert.deepEqual(w.sent.at(-1).body, { bookedElsewhere: null });
+
+    // A visit to book says so, and is said booked with the reference asked; one booked shows its reference, escaped.
+    const lake = page.locator('[data-visit="V2"]');
+    assert.equal(await lake.locator('[data-resa="needed"]').textContent(), 'À réserver');
+    assert.equal(await page.locator('[data-visit="V1"] [data-resa="booked"]').textContent(), 'Réservé');
+    assert.match(await page.locator('[data-visit="V1"] .trip-resa').textContent(), /F-<1>/);
+    page.once('dialog', dialog => dialog.accept(' LAC-9 '));
+    await lake.locator('[data-action="visit-booked"]').click();
+    await page.waitForSelector('[data-visit="V2"] [data-resa="booked"]');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1/visits/V2',
+      method: 'PATCH',
+      body: { reservation: 'booked', reservationRef: 'LAC-9' },
+    });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

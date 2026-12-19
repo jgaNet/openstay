@@ -130,3 +130,18 @@ export class BookingAlreadyAttached extends Exception {
     super(refusal('BookingAlreadyAttached', 'This booking is already attached to a stage of the trip', { bookingId }));
   }
 }
+
+/** A stage booked on Akoste is not also booked elsewhere: its booking is detached first. */
+export class StageBookedOnAkoste extends Exception {
+  constructor(bookingId: string) {
+    super(
+      refusal(
+        'StageBookedOnAkoste',
+        'A stage with an Akoste booking is not booked elsewhere: detach the booking first',
+        {
+          bookingId,
+        },
+      ),
+    );
+  }
+}

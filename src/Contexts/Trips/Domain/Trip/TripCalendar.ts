@@ -37,6 +37,13 @@ function localTime(day: string, time: string, plusMinutes = 0): string {
   return `${date(dayOf)}T${hh}${mm}00`;
 }
 
+/** A stay booked elsewhere, as a calendar says it: « Booked elsewhere », then what the members gave of it. */
+function elsewhere(stay: { name: string | null; address: string | null; reference: string | null }): string {
+  return ['Booked elsewhere', stay.name, stay.address, stay.reference]
+    .filter((part): part is string => part !== null)
+    .join('\n');
+}
+
 /**
  * A trip as an iCalendar file (RFC 5545, ADR 179): each stage an event over its nights, each visit an event at its time (for its
  * duration, an hour if none is given) or over its day. UIDs are the stages' and visits' own ids, so that a calendar following the
@@ -59,8 +66,9 @@ export function renderTripCalendar(source: TripCalendarSource, at: Date): string
       `DTSTART;VALUE=DATE:${date(stage.checkIn)}`,
       `DTEND;VALUE=DATE:${date(stage.checkOut)}`,
       `SUMMARY:${text(`${stage.place.name}${stage.bookingCancelled ? ' (booking cancelled)' : ''}`)}`,
-      `LOCATION:${text(stage.place.name)}`,
+      `LOCATION:${text(stage.bookedElsewhere?.address ?? stage.place.name)}`,
       ...(stage.place.lat !== null && stage.place.lng !== null ? [`GEO:${stage.place.lat};${stage.place.lng}`] : []),
+      ...(stage.bookedElsewhere ? [`DESCRIPTION:${text(elsewhere(stage.bookedElsewhere))}`] : []),
       'TRANSP:TRANSPARENT',
       'END:VEVENT',
     );
@@ -72,7 +80,13 @@ export function renderTripCalendar(source: TripCalendarSource, at: Date): string
           `DTEND:${localTime(visit.day, visit.time, visit.duration ?? 60)}`,
         ]
       : [`DTSTART;VALUE=DATE:${date(visit.day)}`, `DTEND;VALUE=DATE:${date(addDays(visit.day, 1))}`];
-    const description = [visit.note, visit.url].filter((part): part is string => part !== null).join('\n');
+    const booked =
+      visit.reservation === 'booked'
+        ? `Booked${visit.reservationRef ? `: ${visit.reservationRef}` : ''}`
+        : visit.reservation === 'needed'
+          ? 'To book'
+          : null;
+    const description = [booked, visit.note, visit.url].filter((part): part is string => part !== null).join('\n');
     lines.push(
       'BEGIN:VEVENT',
       `UID:visit-${visit.id}@akoste`,

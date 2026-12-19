@@ -867,6 +867,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -909,6 +910,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -970,6 +1006,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -1036,6 +1074,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -1220,6 +1267,18 @@
                     "string",
                     "null"
                   ]
+                },
+                "reservation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -1306,6 +1365,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -1348,6 +1408,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -1409,6 +1504,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -1475,6 +1572,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -2564,6 +2670,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -2606,6 +2713,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -2667,6 +2809,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -2733,6 +2877,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -4267,6 +4420,36 @@
           },
           "checkOut": {
             "type": "string"
+          },
+          "bookedElsewhere": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "reference": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4350,6 +4533,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -4392,6 +4576,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -4453,6 +4672,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -4519,6 +4740,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -4659,6 +4889,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -4701,6 +4932,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -4762,6 +5028,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -4828,6 +5096,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -4946,6 +5223,18 @@
               "string",
               "null"
             ]
+          },
+          "reservation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservationRef": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -5029,6 +5318,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -5071,6 +5361,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -5132,6 +5457,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -5198,6 +5525,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -8399,6 +8735,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -8441,6 +8778,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -8502,6 +8874,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -8568,6 +8942,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -13107,6 +13490,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -13149,6 +13533,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -13210,6 +13629,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -13276,6 +13697,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -25480,6 +25910,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -25522,6 +25953,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -25583,6 +26049,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -25649,6 +26117,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -25931,6 +26408,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -25973,6 +26451,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -26034,6 +26547,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -26100,6 +26615,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -32070,6 +32594,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -32112,6 +32637,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -32173,6 +32733,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -32239,6 +32801,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -32374,6 +32945,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -32416,6 +32988,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -32477,6 +33084,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -32543,6 +33152,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -32678,6 +33296,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -32720,6 +33339,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -32781,6 +33435,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -32847,6 +33503,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"
@@ -33076,6 +33741,7 @@
                 "checkOut",
                 "nights",
                 "addedBy",
+                "bookedElsewhere",
                 "booking"
               ],
               "properties": {
@@ -33118,6 +33784,41 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "booking": {
                   "anyOf": [
@@ -33179,6 +33880,8 @@
                 "place",
                 "note",
                 "url",
+                "reservation",
+                "reservationRef",
                 "addedBy"
               ],
               "properties": {
@@ -33245,6 +33948,15 @@
                   ]
                 },
                 "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
                   "type": [
                     "string",
                     "null"

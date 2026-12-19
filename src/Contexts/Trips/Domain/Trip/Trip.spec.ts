@@ -243,6 +243,42 @@ describe('Trip: bookings', () => {
     expect(names(trip)).toEqual(['BookingAttachedEvent']);
   });
 
+  it('says a stage is booked elsewhere, never beside a live Akoste booking, which replaces it; such a stage takes no booking', () => {
+    const trip = planned();
+    const [first, second] = trip.toSnapshot().stages;
+    const away = { name: ' Hôtel du Port ', address: null, reference: 'R-7' };
+    expect(trip.changeStage({ by: OWNER, stageId: second.id, bookedElsewhere: away, at: AT }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().stages[1].bookedElsewhere).toEqual({
+      name: 'Hôtel du Port',
+      address: null,
+      reference: 'R-7',
+    });
+    expect(names(trip)).toEqual(['StageChangedEvent']);
+    // Its place or dates change, and it stays booked elsewhere.
+    trip.changeStage({ by: OWNER, stageId: second.id, place: { name: 'Saint-Martin-de-Ré' }, at: AT });
+    expect(trip.toSnapshot().stages[1].bookedElsewhere?.name).toBe('Hôtel du Port');
+    // A booking for its dates does not attach itself to it.
+    const there = { bookingId: 'b-2', travellerId: OWNER, checkIn: '2027-07-13', checkOut: '2027-07-15' };
+    expect(trip.takeBooking({ booking: there, at: AT })).toBe(false);
+    // Said to be booked with nothing more is enough; too long a part is refused.
+    expect(trip.changeStage({ by: OWNER, stageId: first.id, bookedElsewhere: {}, at: AT }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().stages[0].bookedElsewhere).toEqual({ name: null, address: null, reference: null });
+    expect(
+      refusal(
+        trip.changeStage({ by: OWNER, stageId: first.id, bookedElsewhere: { address: 'x'.repeat(201) }, at: AT }),
+      ),
+    ).toBe('InvalidStage');
+    // Attaching an Akoste booking replaces it; then the stage is not booked elsewhere as well.
+    expect(trip.attachBooking({ by: OWNER, stageId: first.id, booking, at: AT }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().stages[0]).toMatchObject({ bookingId: 'b-1', bookedElsewhere: null });
+    expect(refusal(trip.changeStage({ by: OWNER, stageId: first.id, bookedElsewhere: away, at: AT }))).toBe(
+      'StageBookedOnAkoste',
+    );
+    // Null says it no longer is.
+    expect(trip.changeStage({ by: OWNER, stageId: second.id, bookedElsewhere: null, at: AT }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().stages[1].bookedElsewhere).toBeNull();
+  });
+
   it('marks the stage of a cancelled booking and keeps it and its visits; moves it with its booking, widening the trip', () => {
     const trip = planned();
     trip.takeBooking({ booking, at: AT });
@@ -308,6 +344,8 @@ describe('Trip: visits', () => {
     [{ note: 'x'.repeat(2001) }, 'note'],
     [{ url: 'javascript:alert(1)' }, 'link'],
     [{ kind: 'party' }, 'kind'],
+    [{ reservation: 'maybe' }, 'reservation'],
+    [{ reservation: 'booked', reservationRef: 'x'.repeat(121) }, 'reservation reference'],
   ])('refuses a visit with %j (its %s), InvalidVisit', (change: object, _field: string) => {
     const trip = planned();
     const result = trip.addVisits({ by: OWNER, visits: [{ title: 'Visit', day: '2027-07-11', ...change }], at: AT });
@@ -331,6 +369,41 @@ describe('Trip: visits', () => {
     expect(refusal(trip.changeVisit({ by: OWNER, visitId: walk, changes: { kind: 'rave' }, at: AT }))).toBe(
       'InvalidVisit',
     );
+  });
+
+  it('says whether a visit needs booking, nothing when it is not said, and keeps a reference only once it is booked', () => {
+    const trip = planned();
+    const [dinner, walk] = trip.addVisits({
+      by: OWNER,
+      visits: [
+        { title: 'Dinner', day: '2027-07-11', kind: 'meal', reservation: 'needed', reservationRef: 'ignored' },
+        { title: 'Walk', day: '2027-07-12' },
+      ],
+      at: AT,
+    }).data!;
+    const of = (id: string) => {
+      const visit = trip.toSnapshot().visits.find(v => v.id === id)!;
+      return [visit.reservation, visit.reservationRef];
+    };
+    expect([of(dinner), of(walk)]).toEqual([
+      ['needed', null],
+      ['none', null],
+    ]);
+    trip.pullDomainEvents();
+    const booked = trip.changeVisit({
+      by: OWNER,
+      visitId: dinner,
+      changes: { reservation: 'booked', reservationRef: ' TABLE-42 ' },
+      at: AT,
+    });
+    expect(booked.isSuccess()).toBe(true);
+    expect(of(dinner)).toEqual(['booked', 'TABLE-42']);
+    expect(names(trip)).toEqual(['VisitChangedEvent']);
+    // Changing something else keeps it booked; no longer booked, it keeps no reference.
+    trip.changeVisit({ by: OWNER, visitId: dinner, changes: { time: '20:00' }, at: AT });
+    expect(of(dinner)).toEqual(['booked', 'TABLE-42']);
+    trip.changeVisit({ by: OWNER, visitId: dinner, changes: { reservation: 'needed' }, at: AT });
+    expect(of(dinner)).toEqual(['needed', null]);
   });
 
   it('holds 300 visits at most, TooManyVisits', () => {
@@ -368,9 +441,12 @@ describe('Trip: its calendar', () => {
           place: { name: 'Phare', lat: 46.24, lng: -1.56 },
         },
         { title: 'Market', day: '2027-07-11', note: 'Bring a bag\nand cash', url: 'https://example.org/market' },
+        { title: 'Boat', day: '2027-07-12', reservation: 'booked', reservationRef: 'B-9' },
       ],
       at: AT,
     });
+    const stageId = trip.toSnapshot().stages[1].id;
+    trip.changeStage({ by: OWNER, stageId, bookedElsewhere: { name: 'Camping', address: '1 rue du Phare' }, at: AT });
     const s = trip.toSnapshot();
     const ics = renderTripCalendar({ id: s.id, name: s.name, stages: s.stages, visits: s.visits }, AT);
     expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
@@ -379,6 +455,8 @@ describe('Trip: its calendar', () => {
     expect(ics).toContain('DTSTART:20270714T233000\r\nDTEND:20270715T003000\r\nSUMMARY:Lighthouse\\, at last\\; climb');
     expect(ics).toContain('DTSTART;VALUE=DATE:20270711\r\nDTEND;VALUE=DATE:20270712');
     expect(ics).toContain('DESCRIPTION:Bring a bag\\nand cash\\nhttps://example.org/market');
+    expect(ics).toContain('DESCRIPTION:Booked: B-9');
+    expect(ics).toContain('LOCATION:1 rue du Phare\r\nDESCRIPTION:Booked elsewhere\\nCamping\\n1 rue du Phare');
     expect(ics.split('\r\n').every(line => Buffer.byteLength(line) <= 75)).toBe(true);
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
   });

@@ -69,6 +69,16 @@ hotSpots:
     nature, an activity, shopping, a journey or other, each shown with its icon and its colour. The assistant chooses it when it
     adds a visit and any member changes it; a kind that is none of these is refused InvalidVisit; a visit given none, or kept
     before visits had one, is other.
+- question: Can a member say that something is booked, without Akoste?
+  decision: >-
+    Yes, asked by the maintainer on 19 December 2026 ("pour les étapes qui ont besoin d'une réservation, ajouter la possibilité de
+    dire que c'est réservé"), for visits and for a stage's nights; the decision that a trip needs no Akoste booking stands. A visit
+    says whether it needs booking: nothing to book (the default, and a visit kept before), to book (a table, a ticket, a tour), or
+    booked, with its reference when there is one; a reference belongs to a booked visit only. A stage's nights may be booked outside
+    Akoste, said by any member with ChangeStage, with a name, an address and a reference, each optional; null when they no longer are.
+    A stage has an Akoste booking or a stay booked elsewhere, never both: a stage with a live Akoste booking is refused
+    StageBookedOnAkoste, and a booking attached to a stage booked elsewhere replaces it. A stage booked elsewhere takes no booking
+    of itself, and plan_trip does not search it: it is booked. Nothing here moves money or tells anyone; the calendar says it.
 contexts:
 - id: Trips
   commands:

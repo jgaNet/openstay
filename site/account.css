@@ -2645,3 +2645,27 @@ html :where(.fold, .subfold) p {
 .day-pin.k-transport span {
   --kind: #5b7bd5;
 }
+/* A stay booked outside Akoste, and a visit booked: green as a paid booking; still to book: sun, as the other pills to act on. */
+.pill.ok {
+  background: #dcf5e3;
+  color: #14532d;
+}
+.trip-resa {
+  margin-top: 4px;
+}
+.trip-stage {
+  flex-wrap: wrap;
+}
+.trip-elsewhere {
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+}
+.trip-elsewhere summary {
+  cursor: pointer;
+  color: var(--teal-ink);
+  font-weight: 600;
+}
+.trip-elsewhere .trip-form {
+  margin-top: 8px;
+}

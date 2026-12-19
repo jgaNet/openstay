@@ -65,6 +65,7 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
           checkOut: s.checkOut,
           nights: daysBetween(s.checkIn, s.checkOut),
           addedBy: s.addedBy,
+          bookedElsewhere: s.bookedElsewhere,
           booking: s.bookingId
             ? {
                 id: s.bookingId,

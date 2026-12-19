@@ -25,6 +25,22 @@ const VisitBodyProperties = {
   place: { anyOf: [PlaceSchema, { type: 'null' }] },
   note: { type: ['string', 'null'] },
   url: { type: ['string', 'null'] },
+  reservation: { type: ['string', 'null'] },
+  reservationRef: { type: ['string', 'null'] },
+} as const;
+
+const BookedElsewhereSchema = {
+  anyOf: [
+    {
+      type: 'object',
+      properties: {
+        name: { type: ['string', 'null'] },
+        address: { type: ['string', 'null'] },
+        reference: { type: ['string', 'null'] },
+      },
+    },
+    { type: 'null' },
+  ],
 } as const;
 
 export const TripParamsSchema = { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } as const;
@@ -78,7 +94,10 @@ export const AddStageBodySchema = {
   required: ['place', 'checkIn', 'checkOut'],
   properties: StageBodyProperties,
 } as const;
-export const ChangeStageBodySchema = { type: 'object', properties: StageBodyProperties } as const;
+export const ChangeStageBodySchema = {
+  type: 'object',
+  properties: { ...StageBodyProperties, bookedElsewhere: BookedElsewhereSchema },
+} as const;
 export const AttachBookingBodySchema = {
   type: 'object',
   required: ['bookingId'],
@@ -102,7 +121,20 @@ const PlaceView = {
 
 const VisitView = {
   type: 'object',
-  required: ['id', 'title', 'kind', 'day', 'time', 'duration', 'place', 'note', 'url', 'addedBy'],
+  required: [
+    'id',
+    'title',
+    'kind',
+    'day',
+    'time',
+    'duration',
+    'place',
+    'note',
+    'url',
+    'reservation',
+    'reservationRef',
+    'addedBy',
+  ],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -113,6 +145,8 @@ const VisitView = {
     place: { anyOf: [PlaceView, { type: 'null' }] },
     note: { type: ['string', 'null'] },
     url: { type: ['string', 'null'] },
+    reservation: { type: 'string' },
+    reservationRef: { type: ['string', 'null'] },
     addedBy: { type: 'string' },
   },
 } as const;
@@ -180,7 +214,7 @@ export const GetTripResSchema = {
         type: 'array',
         items: {
           type: 'object',
-          required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'booking'],
+          required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'bookedElsewhere', 'booking'],
           properties: {
             id: { type: 'string' },
             place: PlaceView,
@@ -188,6 +222,20 @@ export const GetTripResSchema = {
             checkOut: { type: 'string' },
             nights: { type: 'integer' },
             addedBy: { type: 'string' },
+            bookedElsewhere: {
+              anyOf: [
+                {
+                  type: 'object',
+                  required: ['name', 'address', 'reference'],
+                  properties: {
+                    name: { type: ['string', 'null'] },
+                    address: { type: ['string', 'null'] },
+                    reference: { type: ['string', 'null'] },
+                  },
+                },
+                { type: 'null' },
+              ],
+            },
             booking: {
               anyOf: [
                 {

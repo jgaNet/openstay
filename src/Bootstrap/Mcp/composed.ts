@@ -1331,6 +1331,7 @@ interface KeptStage {
   checkOut: string;
   nights: number;
   booking: { cancelled: boolean } | null;
+  bookedElsewhere?: { name: string | null; address: string | null; reference: string | null } | null;
 }
 
 /**
@@ -1466,7 +1467,10 @@ type Plan = (
   nights: number,
 ) => Promise<{ stage: Row; refusal?: unknown }>;
 
-/** A kept trip (ADR 179): a stage with its booking is answered with it, the others are searched, the visits come beside them. */
+/**
+ * A kept trip (ADR 179): a stage with its booking, or booked elsewhere, is answered with it, the others are searched, the visits come
+ * beside them.
+ */
 async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, today: string): Promise<Answer> {
   const read = await ask('get_trip', { tripId });
   if (!('data' in read)) return read;
@@ -1474,8 +1478,8 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, to
   if (!trip.stages.length) return invalidTrip('the trip has no stage yet: add its stages first (add_trip_stage)');
   const stages = await Promise.all(
     trip.stages.map(async stage => {
-      const kept = { stageId: stage.id, booking: stage.booking };
-      if (stage.booking && !stage.booking.cancelled)
+      const kept = { stageId: stage.id, booking: stage.booking, bookedElsewhere: stage.bookedElsewhere ?? null };
+      if ((stage.booking && !stage.booking.cancelled) || kept.bookedElsewhere)
         return {
           ...kept,
           label: stage.place.name,
@@ -1493,7 +1497,9 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, to
       return { ...planned, ...kept };
     }),
   );
-  const searched = stages.filter(stage => !stage.booking || (stage.booking as { cancelled: boolean }).cancelled);
+  const searched = stages.filter(
+    stage => !stage.bookedElsewhere && (!stage.booking || (stage.booking as { cancelled: boolean }).cancelled),
+  );
   return {
     data: {
       trip: { id: trip.id, name: trip.name },

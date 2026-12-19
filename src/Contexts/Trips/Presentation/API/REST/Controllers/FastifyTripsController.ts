@@ -23,7 +23,7 @@ import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetM
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
-import { PlaceInput, StageInput, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
+import { BookedElsewhereInput, PlaceInput, StageInput, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
 
 /** The address a member's trip calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
 export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}.ics`;
@@ -63,7 +63,16 @@ export class FastifyTripsController {
   }
 
   async changeStage(
-    req: FastifyRequest<StageId & { Body: { place?: PlaceInput; checkIn?: string; checkOut?: string } }>,
+    req: FastifyRequest<
+      StageId & {
+        Body: {
+          place?: PlaceInput;
+          checkIn?: string;
+          checkOut?: string;
+          bookedElsewhere?: BookedElsewhereInput | null;
+        };
+      }
+    >,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(

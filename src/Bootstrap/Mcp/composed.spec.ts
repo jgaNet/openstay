@@ -379,6 +379,7 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(stages[0]).toEqual({
       stageId: 's1',
       booking: { id: 'b1', cancelled: false },
+      bookedElsewhere: null,
       label: 'Lyon',
       place: { name: 'Lyon', lat: null, lng: null },
       route: 'https://www.google.com/maps/dir/?api=1&destination=Lyon',
@@ -423,5 +424,39 @@ describe('the assistant’s composed tools (ADR 171)', () => {
         checkOut: '2027-05-06',
       },
     ]);
+  });
+  it('plan a kept trip: a stage booked elsewhere is answered with it, and not searched', async () => {
+    const away = { name: 'Camping', address: null, reference: null };
+    const tools: string[] = [];
+    const ask: Ask = async tool => {
+      tools.push(tool);
+      if (tool === 'get_trip')
+        return {
+          data: {
+            id: 't1',
+            name: 'Alpes',
+            from: '2027-05-01',
+            to: '2027-05-03',
+            stages: [
+              {
+                id: 's1',
+                place: { name: 'Annecy', lat: null, lng: null },
+                checkIn: '2027-05-01',
+                checkOut: '2027-05-03',
+                nights: 2,
+                booking: null,
+                bookedElsewhere: away,
+              },
+            ],
+            visits: [],
+          },
+        };
+      return { data: {} };
+    };
+    const answer = await COMPOSED_BY_NAME.get('plan_trip')!.compose({ tripId: 't1' }, ask, '2027-04-01');
+    if (!('data' in answer)) throw new Error('refused');
+    expect(answer.data.stages).toMatchObject([{ stageId: 's1', bookedElsewhere: away, options: [] }]);
+    expect(answer.data.cheapest).toBeNull();
+    expect(tools).toEqual(['get_trip']);
   });
 });

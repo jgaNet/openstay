@@ -4,7 +4,7 @@ import { TripSnapshot } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { TripCalendarSource, TripSummaryView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 
-import { TripRow, tripSnapshotOf, visitsOf } from './PostgresTrips';
+import { stagesOf, TripRow, tripSnapshotOf, visitsOf } from './PostgresTrips';
 import { TRIPS_SCHEMA } from './TripsSchema';
 
 /** The trips, as their readers read them. */
@@ -31,7 +31,7 @@ export class PostgresTripQueries implements ITripQueries {
       'SELECT * FROM trips WHERE NOT deleted AND members @> ?::jsonb',
       JSON.stringify([{ calendarSecret: secret }]),
     );
-    return row ? { id: row.id, name: row.name, stages: row.stages, visits: visitsOf(row) } : null;
+    return row ? { id: row.id, name: row.name, stages: stagesOf(row), visits: visitsOf(row) } : null;
   }
 
   async listByMember(accountId: string): Promise<TripSummaryView[]> {

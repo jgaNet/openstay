@@ -34,6 +34,9 @@
       .option button { margin-top: auto; }
       .summary { font-size: 1.05rem; }
       .booked { font-weight: 600; }
+      .booked small { display: block; font-weight: 400; color: var(--os-muted); }
+      .visits .what .resa { align-self: flex-start; font-size: 0.78rem; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; color: var(--os-accent); }
+      .visits .what .resa.needed { background: var(--os-warn-bg); color: var(--os-warn-text); border-color: transparent; }
       .leg h3 { font-size: 0.95rem; margin: 12px 0 0; }
       .keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 0; }
       .visit-day h4 { font-size: 0.85rem; color: var(--os-muted); margin: 12px 0 6px; }
@@ -147,6 +150,9 @@
             asked: 'Demande envoyée.',
             notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
             booked: title => `Réservé${title ? ` : ${title}` : ''}`,
+            bookedElsewhere: name => `Réservé ailleurs${name ? ` : ${name}` : ''}`,
+            resaNeeded: 'À réserver',
+            resaBooked: ref => `Réservé${ref ? ` · ${ref}` : ''}`,
             bookingCancelled: 'La réservation de cette étape a été annulée : choisissez un autre hébergement.',
             visits: 'À visiter',
             otherVisits: 'Autres visites du voyage',
@@ -207,6 +213,9 @@
             asked: 'Request sent.',
             notAsked: 'The request could not be sent in the conversation.',
             booked: title => `Booked${title ? `: ${title}` : ''}`,
+            bookedElsewhere: name => `Booked elsewhere${name ? `: ${name}` : ''}`,
+            resaNeeded: 'To book',
+            resaBooked: ref => `Booked${ref ? ` · ${ref}` : ''}`,
             bookingCancelled: 'This stage’s booking was cancelled: choose another place to stay.',
             visits: 'To visit',
             otherVisits: 'The trip’s other visits',
@@ -367,7 +376,8 @@
             .sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')));
           const within = stage => visit => visit.day >= stage.checkIn && visit.day < stage.checkOut;
           const onDay = day => visits.filter(visit => visit.day === day).length;
-          const booked = stage => stage.booking && !stage.booking.cancelled;
+          const elsewhereOf = stage => (stage.bookedElsewhere && typeof stage.bookedElsewhere === 'object' ? stage.bookedElsewhere : null);
+          const booked = stage => Boolean((stage.booking && !stage.booking.cancelled) || elsewhereOf(stage));
           // The tiles' address as the answer gives it; the frame's policy decides whether its images load.
           const tiles = trip.map && typeof trip.map.url === 'string' && trip.map.url.includes('{z}') ? trip.map : null;
           const dayOf = day => (Array.isArray(trip.days) ? trip.days.find(each => each && each.day === day) : null);
@@ -434,6 +444,11 @@
                             el('span', { class: 'title', text: visit.title }),
                             visit.place && visit.place.name ? el('span', { class: 'place', text: visit.place.name }) : null,
                             visit.note ? el('span', { class: 'note', text: visit.note }) : null,
+                            visit.reservation === 'needed'
+                              ? el('span', { class: 'resa needed', 'data-resa': 'needed', text: t.resaNeeded })
+                              : visit.reservation === 'booked'
+                              ? el('span', { class: 'resa', 'data-resa': 'booked', text: t.resaBooked(visit.reservationRef) })
+                              : null,
                           ),
                           el('span', { class: 'more', 'aria-hidden': 'true', text: '›' }),
                         ),
@@ -532,7 +547,16 @@
               ),
               stage.widenedToKm ? el('p', { class: 'notice', text: t.widenedKm(stage.widenedToKm) }) : stage.widenedTo ? el('p', { class: 'notice', text: t.widenedArea }) : null,
               stage.booking && stage.booking.cancelled ? el('p', { class: 'notice warn', text: t.bookingCancelled }) : null,
-              booked(stage)
+              elsewhereOf(stage)
+                ? el(
+                    'p',
+                    { class: 'booked', 'data-elsewhere': '' },
+                    t.bookedElsewhere(elsewhereOf(stage).name),
+                    [elsewhereOf(stage).address, elsewhereOf(stage).reference].filter(Boolean).length
+                      ? el('small', { text: [elsewhereOf(stage).address, elsewhereOf(stage).reference].filter(Boolean).join(' · ') })
+                      : null,
+                  )
+                : booked(stage)
                 ? el('p', { class: 'booked', text: t.booked(stage.booking.listingTitle) })
                 : Array.isArray(stage.options) && stage.options.length
                 ? el(

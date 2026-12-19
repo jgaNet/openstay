@@ -2552,6 +2552,74 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
   await context.close();
 });
 
+test('a kept trip: a stage booked elsewhere is booked, and each visit says whether it is to book or booked', async () => {
+  const full = plannedTrip();
+  const kept = {
+    ...full,
+    trip: { id: 't-1', name: 'Les Alpes' },
+    stages: [
+      { ...full.stages[0], stageId: 's-1', options: [], booking: null, bookedElsewhere: null },
+      {
+        ...full.stages[1],
+        stageId: 's-2',
+        options: [],
+        booking: null,
+        bookedElsewhere: { name: 'Camping <b>du lac</b>', address: '1 route du Lac', reference: 'CL-7' },
+      },
+    ],
+    visits: [
+      {
+        id: 'v-1',
+        title: 'Dîner',
+        kind: 'meal',
+        day: full.stages[0].checkIn,
+        time: '20:00',
+        reservation: 'needed',
+        reservationRef: null,
+      },
+      {
+        id: 'v-2',
+        title: 'Bateau',
+        kind: 'activity',
+        day: full.stages[1].checkIn,
+        time: null,
+        reservation: 'booked',
+        reservationRef: 'B-12',
+      },
+      {
+        id: 'v-3',
+        title: 'Balade',
+        kind: 'walk',
+        day: full.stages[1].checkIn,
+        time: null,
+        reservation: 'none',
+        reservationRef: null,
+      },
+    ],
+  };
+  const { frame, view, context } = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+  });
+  await frame.locator('section.leg').nth(1).waitFor();
+  const [first, second] = [frame.locator('section.leg').nth(0), frame.locator('section.leg').nth(1)];
+  // The stage with nothing free still says so; the one booked elsewhere says it is booked, with what the members gave.
+  assert.match(await first.textContent(), /Aucun hébergement libre/);
+  assert.equal(await second.locator('[data-elsewhere]').count(), 1);
+  assert.match(
+    await second.locator('[data-elsewhere]').textContent(),
+    /^Réservé ailleurs : Camping <b>du lac<\/b>1 route du Lac · CL-7$/,
+  );
+  assert.doesNotMatch(await second.textContent(), /Aucun hébergement libre/);
+  assert.equal(await frame.locator('[data-visit="v-1"] [data-resa="needed"]').textContent(), 'À réserver');
+  assert.equal(await frame.locator('[data-visit="v-2"] [data-resa="booked"]').textContent(), 'Réservé · B-12');
+  assert.equal(await frame.locator('[data-visit="v-3"] [data-resa]').count(), 0);
+  assert.deepEqual(await axe(view), []);
+  await context.close();
+});
+
 for (const theme of ['light', 'dark']) {
   test(`the trip on a phone, ${theme}: fits the width, and passes axe`, async () => {
     const { page, frame, view, context } = await open(

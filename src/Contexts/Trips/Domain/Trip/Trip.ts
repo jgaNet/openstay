@@ -1,6 +1,15 @@
 import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 
-import { StageInput, TRIP_LIMITS, TripMember, TripSnapshot, TripStage, TripVisit, VisitInput } from './DTOs';
+import {
+  BookedElsewhereInput,
+  StageInput,
+  TRIP_LIMITS,
+  TripMember,
+  TripSnapshot,
+  TripStage,
+  TripVisit,
+  VisitInput,
+} from './DTOs';
 import {
   BookingAttachedEvent,
   BookingDetachedEvent,
@@ -29,6 +38,7 @@ import {
   NotTheTripOwner,
   NotYourBooking,
   OwnerCannotLeave,
+  StageBookedOnAkoste,
   StageOutsideTrip,
   StagesOverlap,
   TooManyStages,
@@ -36,7 +46,7 @@ import {
   TripFull,
   VisitOutsideTrip,
 } from './TripExceptions';
-import { addDays, checkName, checkSpan, checkStage, checkVisit, daysBetween } from './TripRules';
+import { addDays, checkBookedElsewhere, checkName, checkSpan, checkStage, checkVisit, daysBetween } from './TripRules';
 
 /** A booking as the trip is told it, to attach it to a stage. */
 export interface BookingToAttach {
@@ -108,6 +118,7 @@ export class Trip extends AggregateRoot {
         checkOut: stage.data.checkOut,
         bookingId: null,
         bookingCancelled: false,
+        bookedElsewhere: null,
         addedBy: input.ownerId,
       });
     }
@@ -228,7 +239,7 @@ export class Trip extends AggregateRoot {
     const id = Id.generate().value;
     this.#stages = sortStages([
       ...this.#stages,
-      { id, ...stage.data, bookingId: null, bookingCancelled: false, addedBy: input.by },
+      { id, ...stage.data, bookingId: null, bookingCancelled: false, bookedElsewhere: null, addedBy: input.by },
     ]);
     this.record(
       StageAddedEvent.set({
@@ -243,13 +254,17 @@ export class Trip extends AggregateRoot {
     return Result.ok(id);
   }
 
-  /** Changes a stage's place or dates. A stage with a booking keeps the booking's dates. */
+  /**
+   * Changes a stage's place or dates, or says its nights were booked outside Akoste (`bookedElsewhere`, null when they no longer
+   * are). A stage with a booking keeps the booking's dates, and is not booked elsewhere as well.
+   */
   changeStage(input: {
     by: string;
     stageId: string;
     place?: StageInput['place'];
     checkIn?: string;
     checkOut?: string;
+    bookedElsewhere?: BookedElsewhereInput | null;
     at: Date;
   }): IResult<string> {
     const member = this.#member(input.by);
@@ -268,8 +283,22 @@ export class Trip extends AggregateRoot {
     }
     const fits = this.#fits(stage.data.checkIn, stage.data.checkOut, input.stageId);
     if (fits.isFailure()) return fits;
+    let bookedElsewhere = current.data.bookedElsewhere ?? null;
+    if (input.bookedElsewhere !== undefined) {
+      if (input.bookedElsewhere === null) bookedElsewhere = null;
+      else {
+        if (current.data.bookingId && !current.data.bookingCancelled) {
+          return Result.fail(new StageBookedOnAkoste(current.data.bookingId));
+        }
+        const checked = checkBookedElsewhere(input.bookedElsewhere);
+        if (checked.isFailure()) return checked;
+        bookedElsewhere = checked.data;
+      }
+    }
 
-    this.#stages = sortStages(this.#stages.map(s => (s.id === input.stageId ? { ...s, ...stage.data } : s)));
+    this.#stages = sortStages(
+      this.#stages.map(s => (s.id === input.stageId ? { ...s, ...stage.data, bookedElsewhere } : s)),
+    );
     this.record(
       StageChangedEvent.set({
         tripId: this.id,
@@ -296,7 +325,10 @@ export class Trip extends AggregateRoot {
     return Result.ok(input.stageId);
   }
 
-  /** Attaches a booking to a stage: by the booking's own traveller, to a stage of its dates, once in the trip. */
+  /**
+   * Attaches a booking to a stage: by the booking's own traveller, to a stage of its dates, once in the trip. A stage booked elsewhere
+   * is now booked on Akoste instead.
+   */
   attachBooking(input: { by: string; stageId: string; booking: BookingToAttach; at: Date }): IResult<string> {
     const member = this.#member(input.by);
     if (member.isFailure()) return member;
@@ -325,7 +357,8 @@ export class Trip extends AggregateRoot {
   }
 
   /**
-   * A booking was made for the dates of a stage of the traveller's (ADR 179): the first such stage with no booking takes it. A booking
+   * A booking was made for the dates of a stage of the traveller's (ADR 179): the first such stage with no booking, and not booked
+   * elsewhere, takes it. A booking
    * already in the trip, or no such stage, changes nothing. Answers whether it was attached.
    */
   takeBooking(input: { booking: BookingToAttach; at: Date }): boolean {
@@ -333,7 +366,8 @@ export class Trip extends AggregateRoot {
     if (!this.isMember(booking.travellerId)) return false;
     if (this.#stages.some(s => s.bookingId === booking.bookingId)) return false;
     const stage = this.#stages.find(
-      s => s.bookingId === null && s.checkIn === booking.checkIn && s.checkOut === booking.checkOut,
+      s =>
+        s.bookingId === null && !s.bookedElsewhere && s.checkIn === booking.checkIn && s.checkOut === booking.checkOut,
     );
     if (!stage) return false;
     this.#stages = this.#attached(stage.id, booking.bookingId);
@@ -566,7 +600,9 @@ export class Trip extends AggregateRoot {
   }
 
   #attached(stageId: string, bookingId: string): TripStage[] {
-    return this.#stages.map(s => (s.id === stageId ? { ...s, bookingId, bookingCancelled: false } : s));
+    return this.#stages.map(s =>
+      s.id === stageId ? { ...s, bookingId, bookingCancelled: false, bookedElsewhere: null } : s,
+    );
   }
 }
 
