@@ -69,6 +69,15 @@
         border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
       }
       .day-map .pin.stage { --kind: #1b4a61; font-size: 0.9rem; }
+      /* The trip's map: each stage numbered in its colour, the same as the calendar's. */
+      .day-map .pin.stop { width: 28px; height: 28px; font-size: 0.85rem; line-height: 1; }
+      .day-map .pin.stop.s0 { --kind: #2f6f73; } .day-map .pin.stop.s1 { --kind: #a3452f; } .day-map .pin.stop.s2 { --kind: #6a5a9e; }
+      .day-map .pin.stop.s3 { --kind: #3d7a3a; } .day-map .pin.stop.s4 { --kind: #8a5a1e; } .day-map .pin.stop.s5 { --kind: #2f5d8f; }
+      .day-map .pin.stop.s6 { --kind: #9b3f6b; } .day-map .pin.stop.s7 { --kind: #59666e; }
+      .journey { margin: 16px 0 0; }
+      .journey h2 { font-size: 1.05rem; margin: 0 0 8px; }
+      .journey-route { display: inline-flex; align-items: center; gap: 8px; }
+      .journey-route svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       .day-map .pin.k-meal { --kind: #e07a3f; }
       .day-map .pin.k-walk { --kind: #3f9e5a; }
       .day-map .pin.k-culture { --kind: #9466d6; }
@@ -177,6 +186,9 @@
             coverOf: 'Photo de couverture',
             title: 'Votre voyage',
             calendar: 'Les nuits du voyage',
+            journey: 'L’itinéraire du voyage',
+            journeyRoute: n => `Itinéraire complet · ${n} étapes`,
+            journeyMap: names => `Carte du voyage : ${names.join(', ')}`,
             trip: (from, to, nights, stages) => `Du ${from} au ${to} · ${nights} nuit${nights > 1 ? 's' : ''} · ${stages} étape${stages > 1 ? 's' : ''}`,
             cheapest: total => `À partir de ${total} pour tout le séjour`,
             incomplete: 'Une étape n’a pas encore d’hébergement libre : changez ses dates, son lieu ou élargissez la recherche.',
@@ -278,6 +290,9 @@
             coverOf: 'Cover photo',
             title: 'Your trip',
             calendar: 'The trip’s nights',
+            journey: 'The trip’s route',
+            journeyRoute: n => `Whole route · ${n} stages`,
+            journeyMap: names => `The trip’s map: ${names.join(', ')}`,
             trip: (from, to, nights, stages) => `${from} to ${to} · ${nights} night${nights > 1 ? 's' : ''} · ${stages} stage${stages > 1 ? 's' : ''}`,
             cheapest: total => `From ${total} for the whole trip`,
             incomplete: 'A stage has no free accommodation yet: change its dates or its place, or widen the search.',
@@ -484,7 +499,12 @@
           }
           const pins = placed.map(point => {
             const pin = el('span', {
-              class: point.kind === 'stage' ? 'pin stage' : `pin k-${Object.hasOwn(KIND_ICONS, point.kind) ? point.kind : 'other'}`,
+              class:
+                point.kind === 'stage'
+                  ? 'pin stage'
+                  : point.kind === 'leg'
+                  ? `pin stop s${(Number(point.n) - 1) % STAGE_COLOURS}`
+                  : `pin k-${Object.hasOwn(KIND_ICONS, point.kind) ? point.kind : 'other'}`,
               'aria-hidden': 'true',
               text: point.kind === 'stage' ? '⌂' : String(point.n),
             });
@@ -908,6 +928,29 @@
             );
           const elsewhere = visits.filter(visit => !stages.some(stage => within(stage)(visit)));
 
+          // The whole trip (ADR 191): its stages on one map, numbered in their colours, and its route through them all, in order.
+          const journey = trip.journey && typeof trip.journey === 'object' ? trip.journey : null;
+          const legs = journey && Array.isArray(journey.points)
+            ? journey.points.filter(point => point && Number.isFinite(point.lat) && Number.isFinite(point.lng))
+            : [];
+          const journeySection =
+            journey && (typeof journey.route === 'string' || legs.length > 1)
+              ? el(
+                  'section',
+                  { class: 'journey', 'data-journey': '' },
+                  el('h2', { text: t.journey }),
+                  tiles && legs.length > 1 ? dayMap(el, legs, tiles, t.journeyMap(legs.map(point => `${point.n}. ${point.label}`))) : null,
+                  typeof journey.route === 'string'
+                    ? el(
+                        'button',
+                        { type: 'button', class: 'journey-route', 'data-journey-route': '', onclick: () => open(journey.route) },
+                        routeIcon(),
+                        t.journeyRoute(stages.length),
+                      )
+                    : null,
+                )
+              : null;
+
           const complete = stages.every(stage => booked(stage) || (Array.isArray(stage.options) && stage.options.length));
           fill(
             document.getElementById('app'),
@@ -921,6 +964,7 @@
             trip.now ? nowCard(trip.now) : null,
             nowButton,
             calendar,
+            journeySection,
             stages.map(section),
             elsewhere.length ? el('section', { class: 'leg' }, el('h2', { text: t.otherVisits }), visitList(elsewhere)) : null,
             // A trip planned and not kept yet: keeping it is asked in the conversation, where the person agrees (ADR 179).

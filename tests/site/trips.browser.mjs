@@ -435,6 +435,13 @@ for (const { root, lang, h1, program } of [
 test('one trip: each visit on its day, a link only when it is http(s), the booking of a stage, the invitation link of the page’s language', async () => {
   const { page, context, errors } = await open('/en/trips/#T1', { wait: '.trip-day' });
   try {
+    // The whole trip's route (ADR 191): through every stage in order, by its point where it is known, else by its name.
+    const journey = page.locator('[data-journey-route]');
+    assert.equal(await journey.textContent(), 'The whole trip’s route · 2 stages');
+    assert.equal(
+      await journey.getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy',
+    );
     const first = page.locator('.trip-day[data-day="2027-07-05"]');
     assert.match(await first.textContent(), /Arrive in Lyon/);
     assert.match(await first.textContent(), /Booked: Loft des Pentes/);

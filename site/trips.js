@@ -360,6 +360,16 @@
 
       <section class="trip-section" aria-labelledby="stages-title">
         <h2 id="stages-title">${esc(T.stages)}</h2>
+        ${
+          // The whole trip, stage after stage (ADR 191): one route through them all, in order.
+          trip.stages.length > 1 && through(trip.stages.map(stage => stage.place))
+            ? `<p class="trip-journey">${routeLink(
+                through(trip.stages.map(stage => stage.place)),
+                T.journeyRoute.replace('{n}', trip.stages.length),
+                ' data-journey-route',
+              )}</p>`
+            : ''
+        }
         ${stages ? `<ul class="trip-stages">${stages}</ul>` : `<p class="muted">${esc(T.noStages)}</p>`}
         <form class="trip-form trip-add-stage" id="add-stage" aria-label="${esc(T.addStage)}">
           <div class="field"><label for="stage-place">${esc(T.stagePlace)}</label><input type="text" id="stage-place" name="place" required maxlength="200" /></div>

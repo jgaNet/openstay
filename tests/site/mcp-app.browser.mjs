@@ -2700,6 +2700,45 @@ test('a kept trip on a phone, dark: a visit is a card whose title, place and not
   await context.close();
 });
 
+test('the whole trip (ADR 191): its stages numbered on one map in their colours, and its route through them all, on a phone', async () => {
+  const full = plannedTrip();
+  const route =
+    'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=45.92%2C6.87&waypoints=' +
+    encodeURIComponent('45.899,6.129');
+  const trip = {
+    ...full,
+    map: { url: `${photoOrigin}/tiles/{z}/{x}/{y}.png`, attribution: '© OpenStreetMap' },
+    journey: {
+      route,
+      points: [
+        { n: 1, label: 'Lyon', kind: 'leg', lat: 45.76, lng: 4.84 },
+        { n: 2, label: 'Annecy <b>lac</b>', kind: 'leg', lat: 45.899, lng: 6.129 },
+        { n: 3, label: 'Chamonix', kind: 'leg', lat: 45.92, lng: 6.87 },
+      ],
+    },
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'trip', context: { theme: 'light', locale: 'fr-FR' }, result: answered(trip), input: TRIP_INPUT },
+    { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+  );
+  const journey = frame.locator('[data-journey]');
+  await journey.waitFor();
+  assert.equal(await journey.locator('h2').textContent(), 'L’itinéraire du voyage');
+  assert.deepEqual(await journey.locator('.pin').allTextContents(), ['1', '2', '3']);
+  assert.equal(await journey.locator('.pin.stop.s1').count(), 1);
+  assert.equal(
+    await journey.locator('.day-map').getAttribute('aria-label'),
+    'Carte du voyage : 1. Lyon, 2. Annecy <b>lac</b>, 3. Chamonix',
+  );
+  assert.equal(await journey.locator('.day-map b').count(), 0);
+  await journey.getByRole('button', { name: /Itinéraire complet · 2 étapes/ }).click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/open-link'));
+  assert.equal((await page.evaluate(() => window.__log)).find(m => m.method === 'ui/open-link').params.url, route);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trip-journey-phone');
+  await context.close();
+});
+
 for (const theme of ['light', 'dark']) {
   test(`the trip on a phone, ${theme}: fits the width, and passes axe`, async () => {
     const { page, frame, view, context } = await open(

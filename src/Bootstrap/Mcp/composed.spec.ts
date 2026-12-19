@@ -1,3 +1,4 @@
+import { MAP_TILES } from './apps';
 import { loadExposures } from './exposure';
 import {
   addDays,
@@ -13,6 +14,7 @@ import {
   directionsTo,
   directionsThrough,
   tripDays,
+  tripJourney,
   tripNow,
   stagesFrom,
   widenArea,
@@ -227,6 +229,24 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     ]);
   });
 
+  it('give the whole trip its journey: a route through every stage in order, and its map, each stage numbered; none for one stage', () => {
+    const stages = [
+      { label: 'Lyon', place: { name: 'Lyon', lat: 45.76, lng: 4.84 } },
+      { label: 'Annecy', place: { name: 'Annecy', lat: null, lng: null } },
+      { label: 'Chamonix', place: { name: 'Chamonix', lat: 45.92, lng: 6.87 } },
+    ];
+    expect(tripJourney(stages)).toEqual({
+      route:
+        'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=45.92%2C6.87&waypoints=' +
+        encodeURIComponent('Annecy'),
+      points: [
+        { n: 1, label: 'Lyon', kind: 'leg', lat: 45.76, lng: 4.84 },
+        { n: 3, label: 'Chamonix', kind: 'leg', lat: 45.92, lng: 6.87 },
+      ],
+    });
+    expect(tripJourney([stages[0]])).toBeNull();
+  });
+
   it('total a trip from the cheapest option of each stage, only when every stage has one in one currency', () => {
     const option = (total: number, currency = 'EUR') => ({ total, currency });
     expect(cheapestOf([{ options: [option(300), option(200)] }, { options: [option(150)] }])).toEqual({
@@ -275,6 +295,9 @@ describe('the assistant’s composed tools (ADR 171)', () => {
         end: '2027-05-06',
         nights: 5,
         guests: '2',
+        // The whole trip: from Lyon to Annecy; neither has its point here, so the map has none.
+        journey: { route: 'https://www.google.com/maps/dir/?api=1&origin=Lyon&destination=Annecy', points: [] },
+        map: MAP_TILES,
         stages: [
           {
             label: 'Lyon',
