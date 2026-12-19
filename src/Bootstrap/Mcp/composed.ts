@@ -187,13 +187,13 @@ function travellerItems(bookings: Row[], titles: Map<string, string>, today: str
         dueBy: checkIn,
         tool: 'get_arrival_instructions',
       });
-    } else if (booking.stay === 'past' && checkOut && checkOut < today && daysBetween(checkOut, today) <= 14) {
+    } else if (booking.stay === 'past' && checkOut && checkOut <= today && daysBetween(checkOut, today) <= 14) {
       items.push({
         role: 'traveller',
         kind: 'review-stay',
         ...at,
         detail:
-          'The stay is over: review it, if not done yet, while the review window is open (from the day after check-out, up to 14 days after it).',
+          'The stay is over: review it, if not done yet, while the review window is open (from the check-out day, up to 14 days after it).',
         dueBy: addDays(checkOut, 14),
         tool: 'review_stay',
       });
@@ -249,7 +249,7 @@ async function hostItems(ask: Ask, today: string): Promise<TodoItem[]> {
     }
     if (booking.status !== 'confirmed') continue;
     if (checkIn >= today && daysBetween(today, checkIn) <= 14) soon.push(booking);
-    else if (checkOut && checkOut < today && daysBetween(checkOut, today) <= 14)
+    else if (checkOut && checkOut <= today && daysBetween(checkOut, today) <= 14)
       items.push({
         role: 'host',
         kind: 'review-guest',

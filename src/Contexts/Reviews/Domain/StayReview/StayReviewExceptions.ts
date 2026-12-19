@@ -14,13 +14,13 @@ export class StayDidNotTakePlace extends Exception {
   }
 }
 
-/** A stay is reviewed from the day after its check-out, up to 14 days after it. */
+/** A stay is reviewed from its check-out day, up to 14 days after it (ADR 179). */
 export class OutsideReviewWindow extends Exception {
   constructor(bookingId: string) {
     super({
       service: 'Reviews',
       type: 'OutsideReviewWindow',
-      message: 'A stay is reviewed from the day after its check-out, up to 14 days after it',
+      message: 'A stay is reviewed from its check-out day, up to 14 days after it',
       context: { bookingId },
     });
   }

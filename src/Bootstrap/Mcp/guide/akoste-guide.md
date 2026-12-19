@@ -53,7 +53,7 @@ When the person wants to see something, call the view tool; a client without vie
 7. **Talk to the host**: `start_conversation`, `send_message`, `get_my_conversations`, `get_conversation`, `get_unread_messages`, `mark_conversation_read`, `report_message`. Emails, phones and IBANs in the other party's messages stay hidden until a booking is paid. **Drafting**: offer to write the message for the person (a question, the arrival time, a thank-you), in the recipient's language — the listing's `defaultLanguage` for a host, the languages of the traveller's passport (`get_traveller_passport`) for a traveller — with a translation for the person when it is not theirs; show the draft and send it with `send_message` only once they agree.
 8. **Arrival**: `get_arrival_instructions` from the day before (paid stays; private). None written → suggest `send_message`. It also gives the host's local tips (`localTips`): share them with the traveller before the trip.
 9. **Confirm or claim**: traveller says they are in → `confirm_arrival` on approval (pays the host). Problem → `open_claim`, which holds the payout until an administrator decides. Otherwise arrival is presumed 24 hours after the arrival time. Never confirm for them. `get_booking_claims`, `get_claim`.
-10. **Review** from the day after check-out (never on the check-out day itself, even though the stay already reads `past`) up to 14 days after it: `review_stay` (three 1–5 ratings and a comment; `get_review_rules`: no contact details, no links). Both reviews publish together. `get_booking_reviews`.
+10. **Review** from the check-out day up to 14 days after it: `review_stay` (three 1–5 ratings and a comment; `get_review_rules`: no contact details, no links). Both reviews publish together. `get_booking_reviews`.
 11. **Passport**: `describe_passport`, `set_passport_visibility` (hidden until shown; name, visas, host reviews always shown), `set_passport_photo`, `open_passport_photo_upload_link`, `remove_passport_photo`, `set_travel_preferences`.
 12. **Invoice** (paid stays, not free ones): ask whom to bill first, then `request_invoice`; `get_invoice`; `correct_invoice`.
 13. **Change dates**: `preview_date_change` → `request_approval` (`ChangeBookingDates`) → `change_booking_dates`; only before payment starts.
@@ -107,7 +107,7 @@ When the person wants to see something, call the view tool; a client without vie
 | Request awaiting the host | `show_traveller_passport`, then `accept_booking_request` or `decline_booking_request` before expiry |
 | Traveller's request pending | Host decides; offer `send_message`; nothing to pay yet |
 | Arrival day / ongoing stay | `get_arrival_instructions`; "are you in?" → `confirm_arrival`, or `open_claim` |
-| Stay ended, from the day after check-out up to 14 days after it | `review_stay` / `review_guest` |
+| Stay ended, from the check-out day up to 14 days after it | `review_stay` / `review_guest` |
 | Listing incomplete | `get_listing_checklist`: its `next` question; `publishBlockers` and who lifts them |
 | Few photos | `upload_listing_photos` / `open_photo_upload_link`, then `show_listing_photos` |
 | No outside calendar, host lets elsewhere | `link_outside_calendars`; `get_calendar_link` for other sites |

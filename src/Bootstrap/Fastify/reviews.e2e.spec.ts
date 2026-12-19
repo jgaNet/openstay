@@ -3,7 +3,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Booking tells Reviews whether a stay took place: a stay is reviewed by its traveller from the day after its check-out, up to
+ * Booking tells Reviews whether a stay took place: a stay is reviewed by its traveller from its check-out day (ADR 179), up to
  * 14 days after it, and published when that window closes (ADR 59). The servers are restarted on the same database with a later
  * `CLOCK_OFFSET_DAYS`, which is how a stay becomes one that took place, and then one whose window has closed.
  */
@@ -107,8 +107,8 @@ describe('Booking → Reviews', () => {
     const bookingId = await book(traveller.token, await listing(host.token), day(1), day(3));
     await app.stop();
 
-    // On day +4 the stay took place and its window is open.
-    await start(4);
+    // On day +3, its check-out day, the stay took place and its window is open (ADR 179).
+    await start(3);
     const ratings = { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT };
     const reviewed = await command('POST', `/bookings/${bookingId}/review`, ratings, traveller.token);
     expect(reviewed.status).toBe('SUCCESS');
