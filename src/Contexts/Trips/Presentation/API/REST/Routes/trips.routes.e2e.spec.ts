@@ -10,7 +10,7 @@ let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
   // No source of events here, whatever the environment says: the stage's events are TourismNotConfigured (ADR 189).
-  app = await createApplication({ dataTourismeApiKey: '' });
+  app = await createApplication({ dataTourismeApiKey: '', dataTourismeFilesUrl: '' });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });

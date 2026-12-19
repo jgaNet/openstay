@@ -174,6 +174,7 @@ import { DataTourismeTripEvents } from '@Contexts/Trips/Infrastructure/DataTouri
 import { NoTripEvents } from '@Contexts/Trips/Infrastructure/NoTripEvents';
 import { DataTourismeTripSights } from '@Contexts/Trips/Infrastructure/DataTourismeTripSights';
 import { NoTripSights } from '@Contexts/Trips/Infrastructure/NoTripSights';
+import { DataTourismeFiles } from '@Contexts/Trips/Infrastructure/DataTourismeFiles';
 import { BookingTripBookings } from '@Contexts/Trips/Infrastructure/BookingTripBookings';
 import { AccountsTripMembers } from '@Contexts/Trips/Infrastructure/AccountsTripMembers';
 import { tripRoutes } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes';
@@ -439,6 +440,7 @@ export async function createApplication({
   weatherForecastApiKey = process.env.WEATHER_FORECAST_API_KEY || undefined,
   dataTourismeApiKey = process.env.DATATOURISME_API_KEY || undefined,
   dataTourismeUrl = process.env.DATATOURISME_URL || undefined,
+  dataTourismeFilesUrl = process.env.DATATOURISME_FILES_URL || undefined,
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -550,12 +552,17 @@ export async function createApplication({
   /** The key of Open-Meteo's customer API (`WEATHER_FORECAST_API_KEY`), sent with each forecast asked; none for its public API. */
   weatherForecastApiKey?: string;
   /**
-   * The key of DATAtourisme's API (`DATATOURISME_API_KEY`, a secret, ADR 189): the events proposed around a trip's stage. None, and they
-   * are refused TourismNotConfigured.
+   * The key of DATAtourisme's API (`DATATOURISME_API_KEY`, a secret, ADR 189): the events and the places to visit proposed around a
+   * trip's stage. None, and they are read from DATAtourisme's files (`dataTourismeFilesUrl`), or refused TourismNotConfigured.
    */
   dataTourismeApiKey?: string;
   /** Where DATAtourisme's API answers (`DATATOURISME_URL`), `https://api.datatourisme.fr/v1` by default. */
   dataTourismeUrl?: string;
+  /**
+   * The description of DATAtourisme's dataset on data.gouv.fr (`DATATOURISME_FILES_URL`, ADR 189), whose regional CSV files are read
+   * when no API key is configured: no pictures and no opening hours, but no key.
+   */
+  dataTourismeFilesUrl?: string;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -838,6 +845,9 @@ export async function createApplication({
   // Trips reads Booking's and Listings' read models for a stage's booking, and Accounts' passports for its members' names (ADR 179);
   // the weather where a trip is, from the forecast at WEATHER_FORECAST_URL, or none without it (ADR 188); the events around a stage
   // from DATAtourisme with DATATOURISME_API_KEY, or refused without it (ADR 189).
+  // DATAtourisme's files, read when no key is configured: one store for the events and the places alike (ADR 189).
+  const tourismFiles =
+    !dataTourismeApiKey && dataTourismeFilesUrl ? new DataTourismeFiles(dataTourismeFilesUrl, clock) : null;
   const trips = tripsWiring(
     database,
     new BookingTripBookings(new PostgresBookingQueries(database, clock), listings.listingQueries),
@@ -845,8 +855,12 @@ export async function createApplication({
     clock,
     frontEnd,
     weatherForecastUrl ? new OpenMeteoTripWeather(weatherForecastUrl, weatherForecastApiKey) : new NoTripWeather(),
-    dataTourismeApiKey ? new DataTourismeTripEvents(dataTourismeApiKey, dataTourismeUrl) : new NoTripEvents(),
-    dataTourismeApiKey ? new DataTourismeTripSights(dataTourismeApiKey, dataTourismeUrl) : new NoTripSights(),
+    dataTourismeApiKey
+      ? new DataTourismeTripEvents(dataTourismeApiKey, dataTourismeUrl)
+      : (tourismFiles ?? new NoTripEvents()),
+    dataTourismeApiKey
+      ? new DataTourismeTripSights(dataTourismeApiKey, dataTourismeUrl)
+      : (tourismFiles ?? new NoTripSights()),
   );
   const distribution = distributionWiring(
     database,
