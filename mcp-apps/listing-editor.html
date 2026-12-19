@@ -29,6 +29,12 @@
         border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box;
       }
       textarea { min-height: 120px; resize: vertical; }
+      select:not([multiple]):not([size]) {
+        -webkit-appearance: none; appearance: none; padding-right: 30px; background-repeat: no-repeat; background-size: 7px 7px;
+        background-image: linear-gradient(45deg, transparent 43%, currentColor 43%, currentColor 57%, transparent 57%),
+          linear-gradient(-45deg, transparent 43%, currentColor 43%, currentColor 57%, transparent 57%);
+        background-position: right 17px center, right 11px center;
+      }
       .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
       .checks label { color: var(--os-text); font-size: 0.95rem; display: inline-flex; gap: 6px; align-items: center; }
       .checks input { width: auto; }
