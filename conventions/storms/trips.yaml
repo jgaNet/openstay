@@ -89,6 +89,14 @@ hotSpots:
     gives the place's time zone: the day is then the place's own, and its local time is answered. A forecast not configured, failed
     or without a located place is not a refusal: the trip is answered without it, with the name of what kept it. The assistant's
     what_to_do_now finds the trip under way and adds the routes; it decides nothing and keeps nothing.
+- question: What else does a trip's now know, from Akoste and from the forecast?
+  decision: >-
+    Asked by the maintainer on 19 December 2026 (« fais les infos d'Akoste et le soleil »). The forecast also gives each day's sunrise
+    and sunset, local to the place. A trip now also names the stage left that day. The assistant's what_to_do_now adds, by asking
+    the person's own reads, as that person: tonight's lodging booked on Akoste (when one may arrive, the host's instructions and
+    local tips), the lodging reached tomorrow, the time to leave the lodging left today by (its house rules), a payment still due for
+    tonight's or the next lodging, and the unread conversations about them. They stay each context's: Trips asks no other context
+    for them, and a member who did not book reads none of them, as the reads refuse. It decides nothing and keeps nothing.
 contexts:
 - id: Trips
   commands:

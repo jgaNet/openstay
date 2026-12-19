@@ -16,7 +16,10 @@ export const WEATHER_WORDS = [
 ] as const;
 export type WeatherWord = (typeof WEATHER_WORDS)[number];
 
-/** A day's forecast at a place: its sky, its lowest and highest temperatures (°C), its chance of rain (%), its strongest wind (km/h). */
+/**
+ * A day's forecast at a place: its sky, its lowest and highest temperatures (°C), its chance of rain (%), its strongest wind (km/h),
+ * and when the sun rises and sets there (HH:MM, local to the place; null where it does not, or when the forecast does not say).
+ */
 export interface ForecastDay {
   day: string;
   sky: WeatherWord;
@@ -24,6 +27,8 @@ export interface ForecastDay {
   maxC: number;
   rainChance: number | null;
   windKmh: number | null;
+  sunrise: string | null;
+  sunset: string | null;
 }
 
 /** An hour's forecast at a place, at its local time (YYYY-MM-DDTHH:MM). */

@@ -10,7 +10,14 @@ import { TripSnapshot, TripStage } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { TripNowView, TripStageView, TripWeatherView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
-import { phaseOf, problemsFrom, stageAfter, stageOfNight, visitsOn } from '@Contexts/Trips/Domain/Trip/TripNow';
+import {
+  phaseOf,
+  problemsFrom,
+  stageAfter,
+  stageLeftOn,
+  stageOfNight,
+  visitsOn,
+} from '@Contexts/Trips/Domain/Trip/TripNow';
 import { addDays, daysBetween } from '@Contexts/Trips/Domain/Trip/TripRules';
 
 export type GetTripNowQuery = { id: string };
@@ -106,6 +113,7 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
       phase: phaseOf(trip, today),
       stage: view(tonight),
       nextStage: view(stageAfter(trip.stages, today)),
+      leaving: view(stageLeftOn(trip.stages, today)),
       visits: visitsOn(trip.visits, today),
       weather,
       weatherMissing: 'missing' in sky ? sky.missing : null,

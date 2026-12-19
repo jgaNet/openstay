@@ -18,6 +18,8 @@ const FORECAST = {
     temperature_2m_max: [27, null],
     precipitation_probability_max: [70, null],
     wind_speed_10m_max: [30, 12],
+    sunrise: ['2027-07-01T05:58', '2027-07-02T05:59'],
+    sunset: ['2027-07-01T21:31', null],
   },
   hourly: {
     time: ['2027-07-01T10:00', '2027-07-01T11:00'],
@@ -39,7 +41,18 @@ describe('OpenMeteoTripWeather', () => {
     expect(read.data).toEqual({
       timeZone: 'Europe/Paris',
       utcOffsetSeconds: 3600,
-      days: [{ day: '2027-07-01', sky: 'thunderstorm', minC: 14, maxC: 27, rainChance: 70, windKmh: 30 }],
+      days: [
+        {
+          day: '2027-07-01',
+          sky: 'thunderstorm',
+          minC: 14,
+          maxC: 27,
+          rainChance: 70,
+          windKmh: 30,
+          sunrise: '05:58',
+          sunset: '21:31',
+        },
+      ],
       hours: [
         { time: '2027-07-01T10:00', sky: 'showers', temperatureC: 21.5, rainChance: 60 },
         { time: '2027-07-01T11:00', sky: 'fog', temperatureC: 22, rainChance: null },
