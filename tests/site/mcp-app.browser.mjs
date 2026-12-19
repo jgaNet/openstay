@@ -2916,3 +2916,216 @@ test('the outings of a stage, in English: the visit proposed by a member, passed
   assert.equal(await frame.locator('[data-card="P2"]').count(), 1);
   await context.close();
 });
+
+test('a trip under way shows its « Maintenant » card: the weather and the sun, what is left to settle, tonight’s lodging, the day’s plan; each action is asked in the conversation', async () => {
+  const NOW = {
+    trip: { id: 't-1', name: 'Lisbonne en famille', from: '2027-07-13', to: '2027-07-17' },
+    today: '2027-07-13',
+    localTime: '19:31',
+    timeZone: 'Europe/Lisbon',
+    phase: 'during',
+    stage: {
+      id: 's-1',
+      place: { name: 'Lisbonne', lat: 38.7223, lng: -9.1393 },
+      checkIn: '2027-07-13',
+      checkOut: '2027-07-15',
+      booking: { id: 'b-1', listingTitle: 'Appartement Alfama', cancelled: false },
+    },
+    nextStage: {
+      id: 's-2',
+      place: { name: 'Sintra', lat: 38.8, lng: -9.38 },
+      checkIn: '2027-07-15',
+      checkOut: '2027-07-17',
+      route: 'https://www.google.com/maps/dir/?api=1&origin=38.7223%2C-9.1393&destination=38.8029%2C-9.3817',
+    },
+    leaving: null,
+    visits: [
+      {
+        id: 'v1',
+        kind: 'transport',
+        title: 'Tram 28 jusqu’à l’Alfama',
+        day: '2027-07-13',
+        time: '17:00',
+        place: { name: 'Praça Martim Moniz' },
+        past: true,
+        route: 'https://www.google.com/maps/dir/?api=1&destination=a',
+      },
+      {
+        id: 'v2',
+        kind: 'culture',
+        title: 'Château São Jorge',
+        day: '2027-07-13',
+        time: '20:00',
+        place: { name: 'Castelo de São Jorge' },
+        reservation: 'booked',
+        reservationRef: 'CSJ-4471',
+        past: false,
+        route: 'https://www.google.com/maps/dir/?api=1&destination=b',
+      },
+      {
+        id: 'v3',
+        kind: 'meal',
+        title: 'Dîner de fado – Clube de Fado',
+        day: '2027-07-13',
+        time: '21:30',
+        place: { name: 'Clube de Fado' },
+        reservation: 'needed',
+        past: false,
+        route: 'https://www.google.com/maps/dir/?api=1&destination=c',
+      },
+    ],
+    dayRoute: 'https://www.google.com/maps/dir/?api=1&origin=x&destination=x&waypoints=b%7Cc',
+    weather: {
+      place: 'Lisbonne',
+      timeZone: 'Europe/Lisbon',
+      days: [
+        {
+          day: '2027-07-13',
+          sky: 'partlyCloudy',
+          minC: 19,
+          maxC: 29,
+          rainChance: 10,
+          windKmh: 18,
+          sunrise: '06:14',
+          sunset: '21:03',
+        },
+      ],
+      hours: [19, 20, 21, 22, 23, 0, 1, 2].map((h, i) => ({
+        time: `2027-07-${h < 19 ? 14 : 13}T${String(h).padStart(2, '0')}:00`,
+        sky: i === 0 ? 'partlyCloudy' : i < 2 ? 'clear' : i === 3 ? 'showers' : 'clear',
+        temperatureC: 27 - i,
+        rainChance: i === 3 ? 40 : 5,
+      })),
+    },
+    weatherMissing: null,
+    stay: {
+      bookingId: 'b-1',
+      listingTitle: 'Appartement Alfama',
+      arrivingToday: true,
+      arrivesAt: '2027-07-13T14:00:00.000Z',
+      timeZone: 'Europe/Lisbon',
+      instructions: 'La boîte à clé est à gauche de la porte, code 2468.',
+      localTips: 'Boulangerie sur la place dès 7 h ; le bus 2 pour la plage s’arrête à 200 m ; marché le samedi.',
+      confirmable: true,
+      missing: null,
+    },
+    nextStay: null,
+    departure: null,
+    payments: [
+      {
+        bookingId: 'b-2',
+        listingTitle: 'Quinta de Sintra',
+        status: 'due',
+        amount: 22000,
+        currency: 'EUR',
+        dueBy: '2027-07-13T20:30:00.000Z',
+      },
+    ],
+    messages: [{ conversationId: 'c-1', listingId: 'l-1', listingTitle: 'Appartement Alfama', unread: 1 }],
+    problems: [
+      { kind: 'visitToBook', day: '2027-07-13', visitId: 'v3', title: 'Dîner de fado – Clube de Fado', time: '21:30' },
+    ],
+  };
+  const full = plannedTrip();
+  const kept = {
+    ...full,
+    trip: { id: 't-1', name: 'Lisbonne en famille' },
+    today: '2027-07-13',
+    start: '2027-07-13',
+    end: '2027-07-17',
+    nights: 4,
+    stages: [
+      {
+        ...full.stages[0],
+        label: 'Lisbonne',
+        stageId: 's-1',
+        checkIn: '2027-07-13',
+        checkOut: '2027-07-15',
+        nights: 2,
+        options: [],
+        booking: { id: 'b-1', status: 'confirmed', cancelled: false, listingTitle: 'Appartement Alfama' },
+      },
+      {
+        ...full.stages[0],
+        label: 'Sintra',
+        stageId: 's-2',
+        checkIn: '2027-07-15',
+        checkOut: '2027-07-17',
+        nights: 2,
+        options: [],
+        booking: { id: 'b-2', status: 'confirmed', cancelled: false, listingTitle: 'Quinta de Sintra' },
+      },
+    ],
+    visits: NOW.visits.map(({ past: _past, route: _route, ...visit }) => ({
+      duration: 60,
+      note: null,
+      reservation: 'none',
+      reservationRef: null,
+      ...visit,
+    })),
+    now: NOW,
+  };
+  const { page, frame, context, view } = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+  });
+  const card = frame.locator('[data-now-card]');
+  await card.waitFor();
+  assert.match(await card.locator('h2').textContent(), /Maintenant.*19:31/);
+  const sky = await card.locator('[data-weather]').textContent();
+  assert.match(sky, /27 °C/);
+  assert.match(sky, /Partiellement nuageux/);
+  assert.equal((await card.locator('[data-sunrise]').textContent()).trim(), '06:14');
+  assert.equal((await card.locator('[data-sunset]').textContent()).trim(), '21:03');
+  assert.equal(await card.locator('.hours li').count(), 8);
+  // What is left to settle comes first: the payment due (its time in the place's zone), the host's message, the visit to book.
+  const settle = card.locator('[data-settle]');
+  assert.match(await settle.locator('[data-pay="b-2"]').textContent(), /Quinta de Sintra.*220,00\s€, avant 21:30/);
+  assert.match(await settle.locator('[data-unread="c-1"]').textContent(), /1 message non lu/);
+  assert.match(await settle.locator('[data-problem="visitToBook"]').textContent(), /Dîner de fado/);
+  // Tonight: the arrival time in the lodging's zone, the instructions and the host's tips folded.
+  const stay = card.locator('[data-stay="b-1"]');
+  assert.match(await stay.textContent(), /Appartement Alfama.*Arrivée à partir de 15:00/);
+  assert.equal(await stay.locator('details').count(), 2);
+  assert.match(await stay.locator('[data-tips] p').textContent(), /Boulangerie/);
+  // The day's plan: the visit gone by is struck through and has no route; the others open theirs.
+  assert.equal(await card.locator('[data-now-visit="v1"].past').count(), 1);
+  assert.equal(await card.locator('[data-now-visit="v1"] .route-link').count(), 0);
+  assert.equal(await card.locator('[data-now-visit="v2"] .route-link').count(), 1);
+
+  await settle.locator('[data-pay="b-2"] button').click();
+  await stay.locator('[data-confirm="b-1"]').click();
+  await card.locator('[data-now-route]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
+    [
+      'Je veux payer la réservation de «\u00a0Quinta de Sintra\u00a0» (b-2).',
+      'Je suis arrivé : confirme mon arrivée pour la réservation de «\u00a0Appartement Alfama\u00a0» (b-1).',
+    ],
+  );
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/open-link'));
+  assert.equal(
+    (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/open-link').at(-1).params.url,
+    NOW.dayRoute,
+  );
+  // The question is still asked below the card.
+  assert.equal(await frame.locator('[data-now]').count(), 1);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trip-now-card');
+  await context.close();
+
+  // Without a « now » (a trip not under way, or one the server could not read), no card.
+  const plain = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ ...kept, now: null }),
+    input: { tripId: 't-1' },
+  });
+  await plain.frame.locator('[data-now]').waitFor();
+  assert.equal(await plain.frame.locator('[data-now-card]').count(), 0);
+  await plain.context.close();
+});
