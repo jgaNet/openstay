@@ -772,10 +772,42 @@
   min-width: 0;
   max-width: 100%;
 }
+/* A file to send is a zone with its own button, in the site's colours: the browser's grey button and its text alone said
+   nothing of what to send. The name of the file chosen shows beside the button. */
+.field input[type='file'],
 .doc-form input[type='file'] {
-  font-size: 0.9rem;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  min-height: 54px;
+  padding: 7px;
+  border: 1.5px dashed color-mix(in srgb, var(--teal) 40%, var(--line));
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--muted);
+  font: 500 0.92rem var(--body);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.field input[type='file']:hover,
+.doc-form input[type='file']:hover {
+  border-color: var(--teal);
+}
+.field input[type='file']::file-selector-button,
+.doc-form input[type='file']::file-selector-button {
+  margin-right: 12px;
+  border: 1px solid var(--teal);
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+  font: 600 0.92rem var(--body);
+  padding: 9px 16px;
+  cursor: pointer;
+}
+.field input[type='file']:hover::file-selector-button,
+.doc-form input[type='file']:hover::file-selector-button {
+  background: var(--teal);
+  color: var(--on-teal);
 }
 .doc-ok {
   color: var(--teal-ink);
