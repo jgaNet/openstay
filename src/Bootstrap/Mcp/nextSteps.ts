@@ -37,6 +37,14 @@ const unpaid = (booking: Row): boolean => {
 };
 
 /** The steps one booking calls for, as the reader's side sees it (`traveller`, `host`, or unknown). */
+/** When a stay's reviews are written: from its check-out day, up to 14 days after it (ADR 186). */
+function reviewWindow(booking: Row): string {
+  const checkOut = typeof booking.checkOut === 'string' ? booking.checkOut : null;
+  return checkOut
+    ? `from its check-out day (${checkOut}) up to 14 days after it`
+    : 'from its check-out day up to 14 days after it';
+}
+
 function bookingSteps(booking: Row, reader: 'traveller' | 'host' | undefined): string[] {
   const name = named(booking);
   const id = text(booking.id) ?? text(booking.bookingId);
@@ -59,8 +67,8 @@ function bookingSteps(booking: Row, reader: 'traveller' | 'host' | undefined): s
             ];
       if (booking.stay === 'past')
         return reader === 'host'
-          ? [`${name} is over: review_guest to review the traveller while the review window is open.`]
-          : [`${name} is over: review_stay to review it while the review window is open (14 days after check-out).`];
+          ? [`${name} is over: review_guest to review the traveller ${reviewWindow(booking)}.`]
+          : [`${name} is over: review_stay to review it ${reviewWindow(booking)}.`];
       return reader === 'host'
         ? [
             `${name} is to come and paid: set_arrival_instructions if the arrival instructions are not written yet, and set_local_tips to share the host's local tips.`,

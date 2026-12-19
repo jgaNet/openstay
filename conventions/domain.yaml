@@ -346,7 +346,7 @@ contexts:
       - term: Appreciation
         meaning: "one word a host may add to a guest review, from a closed list, on how the stay went, never on who the guest is; shown on the stamp of that stay once the review is published (ADR 146)."
       - term: Review window
-        meaning: the days from the day after a stay's check-out up to 14 days after it; both reviews are written in it, and the window's close publishes what is written.
+        meaning: the days from a stay's check-out day up to 14 days after it; both reviews are written in it, and the window's close publishes what is written.
       - term: Published
         meaning: a stay's two reviews, published together; until then each is read by its author only, on the booking. A traveller's published guest reviews are read by any signed-in account.
       - term: Rating

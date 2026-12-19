@@ -76,8 +76,13 @@ describe('StayReviews: the traveller reviews the stay', () => {
     expect(opened().reviewByTraveller(travellerReview({ tookPlace: false })).error!.type).toBe('StayDidNotTakePlace');
   });
 
-  it('is refused the day of the check-out, and once the 14 days after it are over', () => {
-    expect(opened().reviewByTraveller(travellerReview({ today: '2026-11-10' })).error!.type).toBe(
+  it('is taken from the day of the check-out (ADR 186), and refused before it and once the 14 days after it are over', () => {
+    expect(
+      opened()
+        .reviewByTraveller(travellerReview({ today: '2026-11-10' }))
+        .isSuccess(),
+    ).toBe(true);
+    expect(opened().reviewByTraveller(travellerReview({ today: '2026-11-09' })).error!.type).toBe(
       'OutsideReviewWindow',
     );
     expect(
@@ -150,7 +155,12 @@ describe('StayReviews: the host reviews the guest', () => {
 
   it('is refused for a stay that did not take place, outside the window, and for a rating or comment out of range', () => {
     expect(opened().reviewByGuest(guestReview({ tookPlace: false })).error!.type).toBe('StayDidNotTakePlace');
-    expect(opened().reviewByGuest(guestReview({ today: '2026-11-10' })).error!.type).toBe('OutsideReviewWindow');
+    expect(
+      opened()
+        .reviewByGuest(guestReview({ today: '2026-11-10' }))
+        .isSuccess(),
+    ).toBe(true);
+    expect(opened().reviewByGuest(guestReview({ today: '2026-11-09' })).error!.type).toBe('OutsideReviewWindow');
     expect(opened().reviewByGuest(guestReview({ today: '2026-11-25' })).error!.type).toBe('OutsideReviewWindow');
     expect(opened().reviewByGuest(guestReview({ rating: 0 })).error!.type).toBe('InvalidRating');
     expect(opened().reviewByGuest(guestReview({ rating: 5.5 })).error!.type).toBe('InvalidRating');
@@ -201,8 +211,10 @@ describe('StayReviews: rebuilt from storage', () => {
 });
 
 describe('the review window and the publication of a stay’s reviews', () => {
-  it('is the 14 days after the check-out, and the window closing publishes what is written the day after them', () => {
+  it('is the check-out day and the 14 days after it, and the window closing publishes what is written the day after them', () => {
     expect(addDays('2026-11-10', 14)).toBe('2026-11-24');
+    expect(isInReviewWindow('2026-11-10', '2026-11-09')).toBe(false);
+    expect(isInReviewWindow('2026-11-10', '2026-11-10')).toBe(true);
     expect(isInReviewWindow('2026-11-10', '2026-11-24')).toBe(true);
     expect(isInReviewWindow('2026-11-10', '2026-11-25')).toBe(false);
     expect(isPublished('2026-11-10', '2026-11-24', false)).toBe(false);

@@ -1,5 +1,7 @@
 # 59. A stay is reviewed once by its traveller in a new context, Reviews, that asks Booking through a port; OpenStay's date is a clock every context is given
 
+_Amended by [ADR 186](0186-a-stay-is-reviewed-from-its-check-out-day.md): the review window now opens on the check-out day._
+
 ## Context
 
 Request 57 (`conventions/storms/reviews.yaml`): a traveller reviews a stay that took place, from the day after its check-out up to

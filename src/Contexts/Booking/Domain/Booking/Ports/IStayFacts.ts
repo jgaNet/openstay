@@ -12,7 +12,7 @@ export interface StayFacts {
   checkOut: string;
   /** Confirmed, its check-in on or before the day asked, and not unpaid past its deadline: the stay has begun (feature arrival-held-payout). */
   begun: boolean;
-  /** Confirmed, its check-out before the day asked, and not unpaid past its deadline (which counts as lapsed, ADR 34). */
+  /** Confirmed, its check-out on or before the day asked (the traveller leaves that day, ADR 186), and not unpaid past its deadline (which counts as lapsed, ADR 34). */
   tookPlace: boolean;
   mayRead: boolean;
   /** Whether the account is on the host side: the listing's host, or the owner or a manager of the organisation it is in (ADR 74). */
