@@ -60878,7 +60878,7 @@
     {
       "name": "plan_trip",
       "title": "plan trip",
-      "description": "Plan a trip: a stay in one place or several places in turn. Its stages one after the other from `start` (YYYY-MM-DD, today or later), each a place as search_places takes it (a city, a region, a point with radiusKm, an area) and the nights spent there (1 to 14; 1 to 8 stages, 45 nights at most), the check-out of a stage being the check-in of the next. Answers each stage with its dates and up to `options` accommodations (3 by default, at most 5) free on those dates, each with the full price of the stay there, the trip’s cheapest total, and `keep`: the trip ready to keep, the arguments create_trip takes but its name. A point or an area that finds nothing is widened, twice at most (widen, true by default): say how far. Use it whenever the person plans a trip; ask the order and the nights of each place when they are not given. Shown as a calendar where the client renders views. It keeps nothing: offer to keep the trip in their trips, shared with their group, with create_trip({ name, ...keep }) once they agree; then quote the stays they choose, one per stage, and book each on its own approval. With `tripId`, a trip the person keeps (get_my_trips), the stages are the trip’s own and `start` and `stages` are left out: a stage that already has its booking is answered with it, only the others are searched, and the trip’s visits are answered beside them; a booking made for a stage attaches itself to it.",
+      "description": "Plan a trip: a stay in one place or several places in turn. Its stages one after the other from `start` (YYYY-MM-DD, today or later), each a place as search_places takes it (a city, a region, a point with radiusKm, an area) and the nights spent there (1 to 14; 1 to 8 stages, 45 nights at most), the check-out of a stage being the check-in of the next. Answers each stage with its dates and up to `options` accommodations (3 by default, at most 5) free on those dates, each with the full price of the stay there, the trip’s cheapest total, and `keep`: the trip ready to keep, the arguments create_trip takes but its name. A point or an area that finds nothing is widened, twice at most (widen, true by default): say how far. Use it whenever the person plans a trip; ask the order and the nights of each place when they are not given. Shown as a calendar where the client renders views. It keeps nothing: offer to keep the trip in their trips, shared with their group, with create_trip({ name, ...keep }) once they agree; then quote the stays they choose, one per stage, and book each on its own approval. With `tripId`, a trip the person keeps (get_my_trips), the stages are the trip’s own and `start` and `stages` are left out: a stage that already has its booking is answered with it, only the others are searched, and the trip’s visits are answered beside them; a booking made for a stage attaches itself to it. From the day before such a trip starts to its last day, `now` is what what_to_do_now answers for it, shown at the top of the view; null otherwise.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -61068,6 +61068,12 @@
             "items": {
               "type": "object"
             }
+          },
+          "now": {
+            "type": [
+              "object",
+              "null"
+            ]
           }
         }
       },

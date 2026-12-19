@@ -1179,7 +1179,16 @@ export function keptPlaceOf(place: Place, index: number): { name: string; lat: n
 
 const TRIP: ComposedTool = {
   view: TRIP_VIEW,
-  asks: ['search_accommodations', 'calculate_total_price', 'get_trip'],
+  asks: [
+    'search_accommodations',
+    'calculate_total_price',
+    'get_trip',
+    'get_trip_now',
+    'get_arrival_instructions',
+    'get_accommodation_details',
+    'get_booking_payment',
+    'get_my_conversations',
+  ],
   tool: {
     name: 'plan_trip',
     title: 'plan trip',
@@ -1195,7 +1204,9 @@ const TRIP: ComposedTool = {
       'shared with their group, with create_trip({ name, ...keep }) once they agree; then quote the stays they choose, one per ' +
       'stage, and book each on its own approval. With `tripId`, a trip the person keeps (get_my_trips), the stages are the ' +
       'trip’s own and `start` and `stages` are left out: a stage that already has its booking is answered with it, only the ' +
-      'others are searched, and the trip’s visits are answered beside them; a booking made for a stage attaches itself to it.',
+      'others are searched, and the trip’s visits are answered beside them; a booking made for a stage attaches itself to it. ' +
+      'From the day before such a trip starts to its last day, `now` is what what_to_do_now answers for it, shown at the ' +
+      'top of the view; null otherwise.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1249,6 +1260,7 @@ const TRIP: ComposedTool = {
         trip: { type: 'object' },
         keep: { type: 'object' },
         visits: { type: 'array', items: { type: 'object' } },
+        now: { type: ['object', 'null'] },
       },
     },
     annotations: READ_ONLY,
@@ -1512,6 +1524,8 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, to
       ...withRoutes(stages as Row[], trip.visits),
       // Each day with visits in places: its route and its map (ADR 187).
       days: tripDays(stages as Row[], trip.visits),
+      // The trip's « now », from the day before it starts to its last day: the view's « Maintenant » card; null otherwise.
+      now: await nowWithin(trip, ask, today),
       map: MAP_TILES,
       cheapest: cheapestOf(searched as unknown as { options: { total: number; currency: string }[] }[]),
     },
@@ -1603,56 +1617,72 @@ const NOW: ComposedTool = {
           },
         };
     }
-    const read = await ask('get_trip_now', { tripId });
-    if (!('data' in read)) return read;
-    const now = read.data as Row & {
-      localTime: string | null;
-      stage: Row | null;
-      nextStage: Row | null;
-      leaving: Row | null;
-      visits: Row[];
-    };
-    const from = (now.stage?.place ?? null) as Where | null;
-    const visits: Row[] = (Array.isArray(now.visits) ? now.visits : []).map(visit => ({
-      ...visit,
-      route: visit.place ? directionsTo(visit.place as Where, from) : null,
-      past: typeof visit.time === 'string' && typeof now.localTime === 'string' && visit.time < now.localTime,
-    }));
-    const located = visits.filter(visit => visit.place && !visit.past).map(visit => visit.place as Where);
-    // The place's own day, as get_trip_now answers it.
-    const day = typeof now.today === 'string' ? now.today : today;
-    const tonight = bookedOn(now.stage);
-    const next = bookedOn(now.nextStage);
-    const left = bookedOn(now.leaving);
-    const reached = next && String(now.nextStage?.checkIn) === nextDay(day) ? next : null;
-    const [stay, nextStay, departure, payments, messages] = await Promise.all([
-      tonight ? stayAt(tonight, day, ask) : null,
-      reached ? stayAt(reached, day, ask) : null,
-      left ? departureFrom(left, ask) : null,
-      paymentsDue(
-        [tonight, next].filter((booked): booked is Booked => booked !== null),
-        ask,
-      ),
-      unreadAbout(
-        [tonight, next, left].filter((booked): booked is Booked => booked !== null),
-        ask,
-      ),
-    ]);
-    return {
-      data: {
-        ...now,
-        stay,
-        nextStay,
-        departure,
-        payments,
-        messages,
-        visits,
-        dayRoute: located.length ? directionsThrough(from ? [from, ...located, from] : located) : null,
-        nextStage: now.nextStage ? { ...now.nextStage, route: directionsTo(now.nextStage.place as Where, from) } : null,
-      },
-    };
+    return nowOf(tripId, ask, today);
   },
 };
+
+/**
+ * A kept trip's « now » as what to do now answers it: get_trip_now's read, each of the day's visits with its route from tonight's stage
+ * and whether its time has passed, the day's round, the route to the next stage, and what Akoste knows of the lodgings for the person
+ * who booked them. plan_trip shows it in the trip's view.
+ */
+async function nowOf(tripId: string, ask: Ask, today: string): Promise<Answer> {
+  const read = await ask('get_trip_now', { tripId });
+  if (!('data' in read)) return read;
+  const now = read.data as Row & {
+    localTime: string | null;
+    stage: Row | null;
+    nextStage: Row | null;
+    leaving: Row | null;
+    visits: Row[];
+  };
+  const from = (now.stage?.place ?? null) as Where | null;
+  const visits: Row[] = (Array.isArray(now.visits) ? now.visits : []).map(visit => ({
+    ...visit,
+    route: visit.place ? directionsTo(visit.place as Where, from) : null,
+    past: typeof visit.time === 'string' && typeof now.localTime === 'string' && visit.time < now.localTime,
+  }));
+  const located = visits.filter(visit => visit.place && !visit.past).map(visit => visit.place as Where);
+  // The place's own day, as get_trip_now answers it.
+  const day = typeof now.today === 'string' ? now.today : today;
+  const tonight = bookedOn(now.stage);
+  const next = bookedOn(now.nextStage);
+  const left = bookedOn(now.leaving);
+  const reached = next && String(now.nextStage?.checkIn) === nextDay(day) ? next : null;
+  const [stay, nextStay, departure, payments, messages] = await Promise.all([
+    tonight ? stayAt(tonight, day, ask) : null,
+    reached ? stayAt(reached, day, ask) : null,
+    left ? departureFrom(left, ask) : null,
+    paymentsDue(
+      [tonight, next].filter((booked): booked is Booked => booked !== null),
+      ask,
+    ),
+    unreadAbout(
+      [tonight, next, left].filter((booked): booked is Booked => booked !== null),
+      ask,
+    ),
+  ]);
+  return {
+    data: {
+      ...now,
+      stay,
+      nextStay,
+      departure,
+      payments,
+      messages,
+      visits,
+      dayRoute: located.length ? directionsThrough(from ? [from, ...located, from] : located) : null,
+      nextStage: now.nextStage ? { ...now.nextStage, route: directionsTo(now.nextStage.place as Where, from) } : null,
+    },
+  };
+}
+
+/** A kept trip's « now » from the day before it starts to its last day, or null: a « now » that is refused is not the plan's refusal. */
+async function nowWithin(trip: { id: string; from: string; to: string }, ask: Ask, today: string): Promise<Row | null> {
+  if (today < addDays(trip.from, -1) || today > trip.to) return null;
+  const now = await nowOf(trip.id, ask, today);
+  return 'data' in now ? now.data : null;
+}
 
 /** A stage's booking on Akoste, as what to do now reads it: kept only while it is not cancelled. */
 interface Booked {

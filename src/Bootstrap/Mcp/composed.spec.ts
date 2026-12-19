@@ -459,6 +459,79 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(answer.data.stages).toMatchObject([{ stageId: 's1', bookedElsewhere: away, options: [] }]);
     expect(answer.data.cheapest).toBeNull();
     expect(tools).toEqual(['get_trip']);
+    expect(answer.data.now).toBeNull();
+  });
+  it('plan a kept trip from the day before it starts to its last day: its « now » for the view’s card, none when it is refused', async () => {
+    const tools: string[] = [];
+    let nowRefused = false;
+    const ask: Ask = async (tool, args) => {
+      tools.push(tool);
+      if (tool === 'get_trip')
+        return {
+          data: {
+            id: 't1',
+            name: 'Alpes',
+            from: '2027-05-01',
+            to: '2027-05-03',
+            stages: [
+              {
+                id: 's1',
+                place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
+                checkIn: '2027-05-01',
+                checkOut: '2027-05-03',
+                nights: 2,
+                booking: null,
+                bookedElsewhere: { name: 'Camping', address: null, reference: null },
+              },
+            ],
+            visits: [],
+          },
+        };
+      if (tool === 'get_trip_now') {
+        expect(args).toEqual({ tripId: 't1' });
+        if (nowRefused) return { refusal: { error: 'NotATripMember', message: 'no', status: 403 } };
+        return {
+          data: {
+            trip: { id: 't1', name: 'Alpes', from: '2027-05-01', to: '2027-05-03' },
+            today: '2027-05-02',
+            localTime: '10:00',
+            phase: 'during',
+            stage: { id: 's1', place: { name: 'Annecy', lat: 45.9, lng: 6.13 }, booking: null },
+            nextStage: null,
+            leaving: null,
+            visits: [],
+            weather: null,
+            weatherMissing: 'WeatherNotConfigured',
+            problems: [],
+          },
+        };
+      }
+      return { data: {} };
+    };
+    const plan = COMPOSED_BY_NAME.get('plan_trip')!;
+    for (const day of ['2027-04-30', '2027-05-02', '2027-05-03']) {
+      const answer = await plan.compose({ tripId: 't1' }, ask, day);
+      if (!('data' in answer)) throw new Error('refused');
+      expect(answer.data.now).toMatchObject({
+        today: '2027-05-02',
+        stay: null,
+        payments: [],
+        messages: [],
+        dayRoute: null,
+      });
+    }
+    for (const day of ['2027-04-29', '2027-05-04']) {
+      tools.length = 0;
+      const answer = await plan.compose({ tripId: 't1' }, ask, day);
+      if (!('data' in answer)) throw new Error('refused');
+      expect(answer.data.now).toBeNull();
+      expect(tools).toEqual(['get_trip']);
+    }
+    nowRefused = true;
+    const refused = await plan.compose({ tripId: 't1' }, ask, '2027-05-02');
+    if (!('data' in refused)) throw new Error('refused');
+    expect(refused.data.now).toBeNull();
+    expect(refused.data.stages).toHaveLength(1);
   });
   it('what to do now: the trip under way, else the next; its « now » with each visit’s route and whether its time has passed', async () => {
     expect(
