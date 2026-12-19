@@ -61221,13 +61221,13 @@
         "akoste/risk": "L0",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/trip-v2.html",
+          "resourceUri": "ui://akoste/trip-v3.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/trip-v2.html",
+        "openai/outputTemplate": "ui://akoste/trip-v3.html",
         "openai/widgetAccessible": true
       }
     },

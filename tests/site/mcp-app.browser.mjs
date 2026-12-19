@@ -2620,6 +2620,86 @@ test('a kept trip: a stage booked elsewhere is booked, and each visit says wheth
   await context.close();
 });
 
+test('a kept trip on a phone, dark: a visit is a card whose title, place and note run across its width, its route below', async () => {
+  const full = plannedTrip();
+  const kept = {
+    ...full,
+    trip: { id: 't-1', name: 'Paris en famille' },
+    today: '2027-07-12',
+    map: { url: `${photoOrigin}/tiles/{z}/{x}/{y}.png`, attribution: '© OpenStreetMap' },
+    days: [
+      {
+        day: '2027-07-12',
+        route: 'https://www.google.com/maps/dir/?api=1&origin=Paris&destination=Paris&waypoints=48.843%2C2.36',
+        points: [
+          { n: null, label: 'Paris', kind: 'stage', lat: 48.853, lng: 2.349 },
+          { n: 1, label: 'Jardin des Plantes en famille', kind: 'nature', lat: 48.843, lng: 2.36 },
+          { n: 2, label: 'Dîner au Marais', kind: 'meal', lat: 48.857, lng: 2.358 },
+        ],
+      },
+    ],
+    start: '2027-07-12',
+    end: '2027-07-14',
+    nights: 2,
+    stages: [
+      {
+        ...full.stages[0],
+        label: 'Paris',
+        stageId: 's-1',
+        place: { name: 'Paris', lat: 48.853, lng: 2.349 },
+        options: [],
+        booking: { id: 'b-1', cancelled: false, listingTitle: 'Appartement Saint-Louis' },
+        checkIn: '2027-07-12',
+        checkOut: '2027-07-14',
+      },
+    ],
+    visits: [
+      {
+        id: 'v-1',
+        title: 'Jardin des Plantes en famille',
+        kind: 'nature',
+        day: '2027-07-12',
+        time: '10:00',
+        duration: 90,
+        place: { name: 'Jardin des Plantes, Paris', lat: 48.843, lng: 2.36 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=48.843%2C2.36',
+        note: "Promenade extérieure; Grande Galerie de l'Évolution facultative sous réserve d'ouverture et de billet. Prévoir pauses bébé.",
+      },
+      {
+        id: 'v-2',
+        title: 'Dîner au Marais',
+        kind: 'meal',
+        day: '2027-07-12',
+        time: '19:30',
+        duration: null,
+        place: { name: 'Le Marais', lat: 48.857, lng: 2.358 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=48.857%2C2.358',
+        note: null,
+        reservation: 'needed',
+      },
+    ],
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'trip', context: { theme: 'dark', locale: 'fr-FR' }, result: answered(kept), input: { tripId: 't-1' } },
+    { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }, colorScheme: 'dark' },
+  );
+  const visit = frame.locator('[data-visit="v-1"]');
+  await visit.waitFor();
+  const [card, what] = await Promise.all([visit.boundingBox(), visit.locator('.what').boundingBox()]);
+  assert.ok(what.width >= card.width * 0.6, `the visit's text is ${what.width}px wide on a card of ${card.width}px`);
+  assert.match(
+    await visit.getByRole('button', { name: 'Itinéraire jusqu’à Jardin des Plantes, Paris' }).textContent(),
+    /Itinéraire/,
+  );
+  const overflow = await view.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trip-visits-phone-dark');
+  await context.close();
+});
+
 for (const theme of ['light', 'dark']) {
   test(`the trip on a phone, ${theme}: fits the width, and passes axe`, async () => {
     const { page, frame, view, context } = await open(

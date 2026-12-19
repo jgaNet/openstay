@@ -214,7 +214,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'trip',
-    uri: 'ui://akoste/trip-v2.html',
+    uri: 'ui://akoste/trip-v3.html',
     title: 'Trip',
     description:
       'A trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
