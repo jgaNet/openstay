@@ -77,6 +77,36 @@
       }
       .day-route { margin: 0 0 8px; }
       .now { margin: 12px 0; }
+      .now-card { border: 1px solid var(--os-border); border-radius: var(--os-radius); background: var(--os-bg-2); padding: 14px 16px; margin: 14px 0; display: grid; gap: 12px; }
+      .now-card h2 { font-size: 1.05rem; margin: 0; display: flex; align-items: baseline; gap: 8px; }
+      .now-card h2 small { font-size: 0.85rem; font-weight: 400; color: var(--os-muted); }
+      .now-card h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--os-muted); margin: 0 0 6px; }
+      .now-card svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      .now-card .sky { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+      .now-card .sky .temp { font-size: 1.6rem; font-weight: 700; line-height: 1; display: flex; align-items: center; gap: 6px; }
+      .now-card .sky .temp svg { width: 30px; height: 30px; color: var(--os-accent); }
+      .now-card .sky span { display: inline-flex; align-items: center; gap: 4px; }
+      .now-card .sky .muted svg { width: 16px; height: 16px; }
+      .now-card .hours { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin: 0; list-style: none; padding-left: 0; }
+      .now-card .hours li { flex: none; min-width: 52px; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; background: var(--os-bg); border: 1px solid var(--os-border); font-size: 0.82rem; }
+      .now-card .hours li b { font-size: 0.95rem; }
+      .now-card .hours .rain { color: light-dark(#1c5f8c, #9fd0f0); font-size: 0.75rem; font-weight: 600; }
+      .now-card .todo { background: var(--os-warn-bg); color: var(--os-warn-text); border-radius: 10px; padding: 10px 12px; }
+      .now-card .todo h3 { color: inherit; }
+      .now-card ul.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .now-card ul.items li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+      .now-card ul.items li > span { flex: 1 1 200px; min-width: 0; }
+      .now-card .lodging { display: grid; gap: 6px; }
+      .now-card .lodging p { margin: 0; }
+      .now-card details { border-top: 1px solid var(--os-border); padding-top: 6px; }
+      .now-card details summary { cursor: pointer; font-weight: 600; }
+      .now-card details p { white-space: pre-line; margin: 6px 0 0; }
+      .now-card .program li.past { color: var(--os-muted); }
+      .now-card .program li.past b { text-decoration: line-through; }
+      .now-card .program b { display: inline-block; min-width: 3.2em; }
+      .now-card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+      .now-card .route-link { border: 0; background: none; color: var(--os-accent); padding: 4px; cursor: pointer; border-radius: 8px; }
+      .now-card .route-link:hover { background: color-mix(in srgb, var(--os-accent) 10%, transparent); }
       .stage-more { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
       .visits li { display: flex; align-items: stretch; }
       .visits .visit-open { flex: 1; min-width: 0; }
@@ -158,6 +188,44 @@
             otherVisits: 'Autres visites du voyage',
             keep: 'Garder ce voyage',
             keepAsk: 'Garde ce voyage dans mes voyages, pour le partager avec mon groupe.',
+            nowTitle: 'Maintenant',
+            nowAt: (day, time) => (time ? `${day} · ${time}` : day),
+            skies: { clear: 'Ciel dégagé', partlyCloudy: 'Partiellement nuageux', cloudy: 'Nuageux', fog: 'Brouillard', drizzle: 'Bruine', rain: 'Pluie', freezingRain: 'Pluie verglaçante', snow: 'Neige', showers: 'Averses', snowShowers: 'Averses de neige', thunderstorm: 'Orage' },
+            range: (min, max) => `${min}–${max} °C`,
+            sunrise: 'Lever du soleil',
+            sunset: 'Coucher du soleil',
+            rainChance: p => `pluie ${p} %`,
+            weatherAt: place => `Météo à ${place}`,
+            weatherMissing: 'Météo indisponible pour le moment.',
+            toSettle: 'À régler',
+            payDue: (title, amount, by) => `Payer «\u00a0${title}\u00a0»\u00a0: ${amount}${by ? `, avant ${by}` : ''}`,
+            pay: 'Payer',
+            payAsk: (title, id) => `Je veux payer la réservation de «\u00a0${title}\u00a0» (${id}).`,
+            unread: (n, title) => `${n} message${n > 1 ? 's' : ''} non lu${n > 1 ? 's' : ''} de l’hôte de «\u00a0${title}\u00a0»`,
+            read: 'Lire',
+            readAsk: (title, id) => `Montre-moi les messages de l’hôte de «\u00a0${title}\u00a0» (conversation ${id}).`,
+            toBook: (title, time) => `Réserver «\u00a0${title}\u00a0»${time ? ` (${time})` : ''}`,
+            book: 'Réserver',
+            bookAsk: (title, day) => `La visite «\u00a0${title}\u00a0» du ${day} est à réserver : aide-moi à la réserver, puis note-la comme réservée.`,
+            problem: {
+              nightsWithoutStage: day => `Pas d’hébergement à partir du ${day}`,
+              stageNotBooked: (day, place) => `Hébergement à réserver à ${place} (${day})`,
+              bookingCancelled: (day, place) => `Réservation annulée à ${place} (${day})`,
+              bookingAwaitingHost: (day, place) => `Réservation à ${place} en attente de l’hôte (${day})`,
+            },
+            tonight: 'Ce soir',
+            tomorrow: 'Demain',
+            arrivesFrom: time => `Arrivée à partir de ${time}`,
+            instructions: 'Instructions d’arrivée',
+            tips: 'Les bons plans de l’hôte',
+            confirm: 'Confirmer mon arrivée',
+            confirmAsk: (title, id) => `Je suis arrivé : confirme mon arrivée pour la réservation de «\u00a0${title}\u00a0» (${id}).`,
+            leaving: (title, time) => `Départ de «\u00a0${title}\u00a0»${time ? ` avant ${time}` : ' aujourd’hui'}`,
+            leavingTitle: 'Départ',
+            program: 'Programme du jour',
+            nothingLeft: 'Plus rien de prévu aujourd’hui.',
+            dayRound: 'Itinéraire de la journée',
+            toNext: place => `Route vers ${place}`,
             now: 'Que faire maintenant ?',
             nowAsk: (name, today, where, titles) =>
               `Que faire maintenant ? Nous sommes le ${today}, ${where ? `à l’étape ${where.n} de mon voyage « ${name} » (${where.label})` : `pendant mon voyage « ${name} »`}. ${titles.length ? `Au programme aujourd’hui : ${titles.join(', ')}.` : 'Rien n’est prévu aujourd’hui.'} Propose-moi quoi faire à partir de maintenant, selon l’heure et le temps qu’il fait, avec l’itinéraire pour y aller.`,
@@ -221,6 +289,44 @@
             otherVisits: 'The trip’s other visits',
             keep: 'Keep this trip',
             keepAsk: 'Keep this trip in my trips, to share it with my group.',
+            nowTitle: 'Now',
+            nowAt: (day, time) => (time ? `${day} · ${time}` : day),
+            skies: { clear: 'Clear sky', partlyCloudy: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', freezingRain: 'Freezing rain', snow: 'Snow', showers: 'Showers', snowShowers: 'Snow showers', thunderstorm: 'Thunderstorm' },
+            range: (min, max) => `${min}–${max} °C`,
+            sunrise: 'Sunrise',
+            sunset: 'Sunset',
+            rainChance: p => `rain ${p}%`,
+            weatherAt: place => `Weather in ${place}`,
+            weatherMissing: 'No weather for now.',
+            toSettle: 'To settle',
+            payDue: (title, amount, by) => `Pay “${title}”: ${amount}${by ? `, by ${by}` : ''}`,
+            pay: 'Pay',
+            payAsk: (title, id) => `I want to pay the booking of “${title}” (${id}).`,
+            unread: (n, title) => `${n} unread message${n > 1 ? 's' : ''} from the host of “${title}”`,
+            read: 'Read',
+            readAsk: (title, id) => `Show me the messages from the host of “${title}” (conversation ${id}).`,
+            toBook: (title, time) => `Book “${title}”${time ? ` (${time})` : ''}`,
+            book: 'Book',
+            bookAsk: (title, day) => `The visit “${title}” on ${day} is still to book: help me book it, then mark it as booked.`,
+            problem: {
+              nightsWithoutStage: day => `Nowhere to sleep from ${day}`,
+              stageNotBooked: (day, place) => `A place to stay to book in ${place} (${day})`,
+              bookingCancelled: (day, place) => `Booking cancelled in ${place} (${day})`,
+              bookingAwaitingHost: (day, place) => `Booking in ${place} awaiting the host (${day})`,
+            },
+            tonight: 'Tonight',
+            tomorrow: 'Tomorrow',
+            arrivesFrom: time => `Arrival from ${time}`,
+            instructions: 'Arrival instructions',
+            tips: 'The host’s local tips',
+            confirm: 'Confirm my arrival',
+            confirmAsk: (title, id) => `I have arrived: confirm my arrival for the booking of “${title}” (${id}).`,
+            leaving: (title, time) => `Leave “${title}”${time ? ` by ${time}` : ' today'}`,
+            leavingTitle: 'Departure',
+            program: 'Today’s plan',
+            nothingLeft: 'Nothing else planned today.',
+            dayRound: 'The day’s route',
+            toNext: place => `Route to ${place}`,
             now: 'What to do now?',
             nowAsk: (name, today, where, titles) =>
               `What should I do now? Today is ${today}, ${where ? `at stage ${where.n} of my trip “${name}” (${where.label})` : `during my trip “${name}”`}. ${titles.length ? `Planned today: ${titles.join(', ')}.` : 'Nothing is planned today.'} Suggest what to do from now on, given the time and the weather, with the route to get there.`,
@@ -273,6 +379,28 @@
           const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
           path.setAttribute('d', KIND_ICONS[kind]);
           svg.append(path);
+          return svg;
+        };
+
+        // The sky and the sun, drawn here as the kinds are: a word of the forecast its icon.
+        const SKY_ICONS = {
+          sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+          partly: 'M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.6a4 4 0 0 0-6.8-4.1M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z',
+          cloud: 'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z',
+          fog: 'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 17H7M17 21H9',
+          rain: 'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 14v6M8 14v6M12 16v6',
+          snow: 'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01',
+          storm: 'M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.2M13 11l-4 6h6l-4 6',
+          sunrise: 'M12 2v8M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0',
+          sunset: 'M12 10V2M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M16 6l-4 4-4-4M16 18a4 4 0 0 0-8 0',
+        };
+        const SKY_OF = {
+          clear: 'sun', partlyCloudy: 'partly', cloudy: 'cloud', fog: 'fog', drizzle: 'rain', rain: 'rain', freezingRain: 'rain',
+          showers: 'rain', snow: 'snow', snowShowers: 'snow', thunderstorm: 'storm',
+        };
+        const skyIcon = name => {
+          const svg = kindIcon('other');
+          svg.firstChild.setAttribute('d', SKY_ICONS[name] || SKY_ICONS.cloud);
           return svg;
         };
 
@@ -495,6 +623,188 @@
             ),
           );
 
+          const nowButton =
+            trip.trip && typeof trip.today === 'string' && trip.end && trip.today <= trip.end
+              ? el(
+                  'p',
+                  { class: 'now' },
+                  el('button', {
+                    type: 'button',
+                    'data-now': '',
+                    onclick: async () => {
+                      const today = trip.today;
+                      const index = stages.findIndex(stage => stage.checkIn <= today && today < stage.checkOut);
+                      const text =
+                        today < trip.start
+                          ? t.prepareAsk(trip.trip.name, long(trip.start), long(trip.end))
+                          : t.nowAsk(
+                              trip.trip.name,
+                              long(today),
+                              index >= 0 ? { n: index + 1, label: stages[index].label } : null,
+                              visits.filter(visit => visit.day === today).map(visit => (visit.time ? `${visit.time} ${visit.title}` : visit.title)),
+                            );
+                      status((await message(text)) ? t.asked : t.notAsked);
+                    },
+                    text: t.now,
+                  }),
+                )
+              : null;
+
+          // The « Maintenant » card: where the trip is at this hour, what is left to settle first, tonight's and tomorrow's lodgings,
+          // the day's programme. Each action is asked in the conversation; the view writes nothing (ADR 171).
+          function nowCard(now) {
+            const asks = async text => status((await message(text)) ? t.asked : t.notAsked);
+            const zone = now.timeZone || 'UTC';
+            const clock = (instant, timeZone) => {
+              const at = new Date(instant);
+              if (Number.isNaN(at.getTime())) return null;
+              const day = at.toLocaleDateString('en-CA', { timeZone });
+              const time = at.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit', timeZone });
+              return day === now.today ? time : `${long(day)} ${time}`;
+            };
+            const weather = now.weather && Array.isArray(now.weather.days) ? now.weather : null;
+            const day = weather ? weather.days.find(each => each.day === now.today) || weather.days[0] : null;
+            const hours = weather && Array.isArray(weather.hours) ? weather.hours.slice(0, 8) : [];
+            const current = hours[0];
+            const sky = day
+              ? el(
+                  'div',
+                  { class: 'sky', 'data-weather': '' },
+                  el(
+                    'span',
+                    { class: 'temp' },
+                    skyIcon(SKY_OF[(current || day).sky]),
+                    `${Math.round(current ? current.temperatureC : day.maxC)} °C`,
+                  ),
+                  el('span', { text: t.skies[(current || day).sky] || '' }),
+                  el('span', { class: 'muted', text: t.range(Math.round(day.minC), Math.round(day.maxC)) }),
+                  day.sunrise ? el('span', { class: 'muted', title: t.sunrise, 'data-sunrise': '' }, skyIcon('sunrise'), day.sunrise) : null,
+                  day.sunset ? el('span', { class: 'muted', title: t.sunset, 'data-sunset': '' }, skyIcon('sunset'), day.sunset) : null,
+                )
+              : el('p', { class: 'muted', text: t.weatherMissing });
+            const strip = hours.length
+              ? el(
+                  'ul',
+                  { class: 'hours', 'aria-label': weather.place ? t.weatherAt(weather.place) : t.nowTitle },
+                  hours.map(hour =>
+                    el(
+                      'li',
+                      { title: t.skies[hour.sky] || '' },
+                      el('span', { class: 'muted', text: String(hour.time).slice(11, 16) }),
+                      skyIcon(SKY_OF[hour.sky]),
+                      el('b', { text: `${Math.round(hour.temperatureC)}°` }),
+                      typeof hour.rainChance === 'number' && hour.rainChance >= 30
+                        ? el('span', { class: 'rain', text: `${hour.rainChance} %` })
+                        : null,
+                    ),
+                  ),
+                )
+              : null;
+
+            const payments = Array.isArray(now.payments) ? now.payments : [];
+            const messages = Array.isArray(now.messages) ? now.messages : [];
+            const problems = Array.isArray(now.problems) ? now.problems : [];
+            const item = (text, action, attrs = {}) =>
+              el('li', attrs, el('span', { text }), action ? el('button', { type: 'button', onclick: action.run, text: action.label }) : null);
+            const settle = [
+              ...payments.map(payment =>
+                item(
+                  t.payDue(payment.listingTitle || '', money(Number(payment.amount), payment.currency), payment.dueBy ? clock(payment.dueBy, zone) : null),
+                  { label: t.pay, run: () => asks(t.payAsk(payment.listingTitle || '', payment.bookingId)) },
+                  { 'data-pay': payment.bookingId },
+                ),
+              ),
+              ...messages.map(conversation =>
+                item(
+                  t.unread(Number(conversation.unread), conversation.listingTitle || ''),
+                  { label: t.read, run: () => asks(t.readAsk(conversation.listingTitle || '', conversation.conversationId)) },
+                  { 'data-unread': conversation.conversationId },
+                ),
+              ),
+              ...problems.map(problem =>
+                problem.kind === 'visitToBook'
+                  ? item(
+                      t.toBook(problem.title, problem.time),
+                      { label: t.book, run: () => asks(t.bookAsk(problem.title, long(problem.day))) },
+                      { 'data-problem': problem.kind },
+                    )
+                  : t.problem[problem.kind]
+                  ? item(t.problem[problem.kind](long(problem.day), problem.place || ''), null, { 'data-problem': problem.kind })
+                  : null,
+              ),
+            ].filter(Boolean);
+
+            const lodging = (stay, title) => {
+              if (!stay) return null;
+              const arrives = stay.arrivesAt ? clock(stay.arrivesAt, stay.timeZone || zone) : null;
+              return el(
+                'section',
+                { class: 'lodging', 'data-stay': stay.bookingId },
+                el('h3', { text: title }),
+                el('p', {}, el('b', { text: stay.listingTitle || '' }), arrives && stay.arrivingToday !== false ? el('span', { class: 'muted', text: ` · ${t.arrivesFrom(arrives)}` }) : null),
+                stay.instructions ? el('details', {}, el('summary', { text: t.instructions }), el('p', { text: stay.instructions })) : null,
+                stay.localTips ? el('details', { 'data-tips': '' }, el('summary', { text: t.tips }), el('p', { text: stay.localTips })) : null,
+                stay.confirmable
+                  ? el('p', { class: 'actions' }, el('button', { type: 'button', 'data-confirm': stay.bookingId, onclick: () => asks(t.confirmAsk(stay.listingTitle || '', stay.bookingId)), text: t.confirm }))
+                  : null,
+              );
+            };
+            const departure = now.departure
+              ? el(
+                  'section',
+                  { class: 'lodging', 'data-departure': now.departure.bookingId },
+                  el('h3', { text: t.leavingTitle }),
+                  el('p', { text: t.leaving(now.departure.listingTitle || '', now.departure.leaveBefore) }),
+                )
+              : null;
+
+            const today = (Array.isArray(now.visits) ? now.visits : []).filter(visit => visit && visit.title);
+            const program = el(
+              'section',
+              { class: 'program' },
+              el('h3', { text: t.program }),
+              today.some(visit => !visit.past)
+                ? el(
+                    'ul',
+                    { class: 'items' },
+                    today.map(visit =>
+                      el(
+                        'li',
+                        { class: visit.past ? 'past' : '', 'data-now-visit': visit.id },
+                        el('span', {}, el('b', { text: visit.time || t.allDay }), ` ${visit.title}`),
+                        !visit.past && typeof visit.route === 'string'
+                          ? el('button', { type: 'button', class: 'route-link', title: t.routeTo((visit.place && visit.place.name) || visit.title), 'aria-label': t.routeTo((visit.place && visit.place.name) || visit.title), onclick: () => open(visit.route) }, routeIcon())
+                          : null,
+                      ),
+                    ),
+                  )
+                : el('p', { class: 'muted', text: t.nothingLeft }),
+              el(
+                'p',
+                { class: 'actions' },
+                typeof now.dayRoute === 'string'
+                  ? el('button', { type: 'button', 'data-now-route': '', onclick: () => open(now.dayRoute), text: t.dayRound })
+                  : null,
+                now.nextStage && typeof now.nextStage.route === 'string' && (now.departure || now.nextStage.checkIn === nextDay(now.today))
+                  ? el('button', { type: 'button', onclick: () => open(now.nextStage.route), text: t.toNext(now.nextStage.place.name) })
+                  : null,
+              ),
+            );
+
+            return el(
+              'section',
+              { class: 'now-card', 'data-now-card': '', 'aria-label': t.nowTitle },
+              el('h2', {}, t.nowTitle, el('small', { text: t.nowAt(long(now.today), now.localTime) })),
+              sky,
+              strip,
+              settle.length ? el('section', { class: 'todo', 'data-settle': '' }, el('h3', { text: t.toSettle }), el('ul', { class: 'items' }, settle)) : null,
+              departure,
+              lodging(now.stay, t.tonight),
+              lodging(now.nextStay, t.tomorrow),
+              program,
+            );
+          }
+
           const ask = async (option, stage) =>
             status((await message(t.ask(option.title, option.id, stage.checkIn, stage.checkOut))) ? t.asked : t.notAsked);
           const cover = option => {
@@ -591,33 +901,11 @@
             trip.start ? el('p', { class: 'summary', text: t.trip(long(trip.start), long(trip.end), Number(trip.nights), stages.length) }) : null,
             trip.cheapest ? el('p', { class: 'total', text: t.cheapest(money(Number(trip.cheapest.total), trip.cheapest.currency)) }) : null,
             complete ? null : el('p', { class: 'notice warn', role: 'status', text: t.incomplete }),
-            // What to do now, asked in the conversation with the trip's context: during the trip, the day's stage and programme;
-            // before it, what is left to prepare. The day is the server's (the answer's `today`), never the device's.
-            trip.trip && typeof trip.today === 'string' && trip.end && trip.today <= trip.end
-              ? el(
-                  'p',
-                  { class: 'now' },
-                  el('button', {
-                    type: 'button',
-                    'data-now': '',
-                    onclick: async () => {
-                      const today = trip.today;
-                      const index = stages.findIndex(stage => stage.checkIn <= today && today < stage.checkOut);
-                      const text =
-                        today < trip.start
-                          ? t.prepareAsk(trip.trip.name, long(trip.start), long(trip.end))
-                          : t.nowAsk(
-                              trip.trip.name,
-                              long(today),
-                              index >= 0 ? { n: index + 1, label: stages[index].label } : null,
-                              visits.filter(visit => visit.day === today).map(visit => (visit.time ? `${visit.time} ${visit.title}` : visit.title)),
-                            );
-                      status((await message(text)) ? t.asked : t.notAsked);
-                    },
-                    text: t.now,
-                  }),
-                )
-              : null,
+            // What to do now (ADR 188): the trip's « now » as a card when plan_trip answers one, then the question asked in the
+            // conversation with the trip's context — during the trip, the day's stage and programme; before it, what is left to prepare.
+            // The day is the server's (the answer's `today`), never the device's.
+            trip.now ? nowCard(trip.now) : null,
+            nowButton,
             calendar,
             stages.map(section),
             elsewhere.length ? el('section', { class: 'leg' }, el('h2', { text: t.otherVisits }), visitList(elsewhere)) : null,
