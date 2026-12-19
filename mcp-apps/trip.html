@@ -39,18 +39,23 @@
       .visits .what .resa.needed { background: var(--os-warn-bg); color: var(--os-warn-text); border-color: transparent; }
       .leg h3 { font-size: 0.95rem; margin: 12px 0 0; }
       .keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 0; }
-      .visit-day h4 { font-size: 0.85rem; color: var(--os-muted); margin: 12px 0 6px; }
+      .visit-day h4 { font-size: 1rem; margin: 18px 0 8px; }
       .visit-day h4::first-letter { text-transform: uppercase; }
-      .visits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-      .visits li { --kind: var(--os-muted); border: 1px solid var(--os-border); border-left: 4px solid var(--kind); border-radius: 10px; }
-      /* A visit is a button: it asks the conversation about it in detail. */
+      .visits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+      /* A visit is a card: its time and kind on top, then its title, place and note on the card's whole width, the route below. */
+      .visits li {
+        --kind: var(--os-muted); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--os-border);
+        border-radius: 14px; background: color-mix(in srgb, var(--kind) 6%, var(--os-bg));
+        box-shadow: inset 4px 0 0 var(--kind);
+      }
+      /* The card's body is a button: it asks the conversation about the visit in detail. */
       .visits .visit-open {
-        display: grid; grid-template-columns: 34px 4.6rem 1fr auto; gap: 10px; align-items: start; width: 100%; box-sizing: border-box;
-        padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; text-align: left;
-        cursor: pointer; overflow-wrap: anywhere;
+        display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: start;
+        width: 100%; box-sizing: border-box; padding: 12px 12px 10px 16px; border: 0; background: none; color: inherit;
+        font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere;
       }
       .visits .visit-open:hover { background: color-mix(in srgb, var(--kind) 8%, transparent); }
-      .visits .more { align-self: center; color: var(--os-muted); font-size: 1.3rem; line-height: 1; }
+      .visits .more { grid-column: 3; grid-row: 1 / span 2; align-self: center; color: var(--os-muted); font-size: 1.4rem; line-height: 1; }
       .day-map {
         position: relative; overflow: hidden; aspect-ratio: 640 / 300; border-radius: 10px; border: 1px solid var(--os-border);
         background: var(--os-bg-2); margin: 0 0 8px;
@@ -64,6 +69,15 @@
         border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
       }
       .day-map .pin.stage { --kind: #1b4a61; font-size: 0.9rem; }
+      /* The trip's map: each stage numbered in its colour, the same as the calendar's. */
+      .day-map .pin.stop { width: 28px; height: 28px; font-size: 0.85rem; line-height: 1; }
+      .day-map .pin.stop.s0 { --kind: #2f6f73; } .day-map .pin.stop.s1 { --kind: #a3452f; } .day-map .pin.stop.s2 { --kind: #6a5a9e; }
+      .day-map .pin.stop.s3 { --kind: #3d7a3a; } .day-map .pin.stop.s4 { --kind: #8a5a1e; } .day-map .pin.stop.s5 { --kind: #2f5d8f; }
+      .day-map .pin.stop.s6 { --kind: #9b3f6b; } .day-map .pin.stop.s7 { --kind: #59666e; }
+      .journey { margin: 16px 0 0; }
+      .journey h2 { font-size: 1.05rem; margin: 0 0 8px; }
+      .journey-route { display: inline-flex; align-items: center; gap: 8px; }
+      .journey-route svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       .day-map .pin.k-meal { --kind: #e07a3f; }
       .day-map .pin.k-walk { --kind: #3f9e5a; }
       .day-map .pin.k-culture { --kind: #9466d6; }
@@ -108,15 +122,14 @@
       .now-card .route-link { border: 0; background: none; color: var(--os-accent); padding: 4px; cursor: pointer; border-radius: 8px; }
       .now-card .route-link:hover { background: color-mix(in srgb, var(--os-accent) 10%, transparent); }
       .stage-more { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
-      .visits li { display: flex; align-items: stretch; }
-      .visits .visit-open { flex: 1; min-width: 0; }
-      /* The route to a visit's place: a button of its own beside the visit, which asks the conversation. */
+      /* The route to a visit's place: a button of its own under the visit, which the host opens on a map. */
       .visits .route {
-        flex: none; width: 44px; display: grid; place-items: center; border: 0; border-left: 1px solid var(--os-border);
-        border-radius: 0 9px 9px 0; background: none; color: var(--kind); cursor: pointer; padding: 0;
+        align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 12px 68px; padding: 5px 12px;
+        border: 1px solid color-mix(in srgb, var(--kind) 55%, var(--os-border)); border-radius: 999px; background: var(--os-bg);
+        color: inherit; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
       }
-      .visits .route:hover { background: color-mix(in srgb, var(--kind) 10%, transparent); }
-      .visits .route svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .visits .route:hover { background: color-mix(in srgb, var(--kind) 12%, var(--os-bg)); }
+      .visits .route svg { width: 16px; height: 16px; fill: none; stroke: var(--kind); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       /* Each kind of visit its colour (the trips storm), legible on the light and the dark theme alike. */
       .visits li.k-meal { --kind: #e07a3f; }
       .visits li.k-walk { --kind: #3f9e5a; }
@@ -126,16 +139,24 @@
       .visits li.k-shopping { --kind: #c99a1e; }
       .visits li.k-transport { --kind: #5b7bd5; }
       .visits .kind {
-        width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+        grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
         color: var(--kind); background: color-mix(in srgb, var(--kind) 18%, transparent);
       }
-      .visits .kind svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-      .visits .when { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; line-height: 1.3; }
+      .visits .kind svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .visits .when {
+        grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+        font-variant-numeric: tabular-nums; line-height: 1.3;
+      }
       .visits .when b { font-size: 1rem; white-space: nowrap; }
-      .visits .when small, .visits .place, .visits .note { color: var(--os-muted); font-size: 0.88rem; }
-      .visits .when, .visits .what span { display: flex; }
-      .visits .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.35; }
-      .visits .what .title { font-weight: 600; }
+      .visits .when small { color: var(--os-muted); font-size: 0.85rem; white-space: nowrap; }
+      .visits .when small::before { content: '· '; }
+      .visits .when .kind-name { color: var(--os-muted); font-size: 0.85rem; }
+      .visits .what { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.35; }
+      .visits .what .title { font-weight: 700; font-size: 1.05rem; }
+      .visits .place { display: flex; align-items: center; gap: 4px; color: var(--os-muted); font-size: 0.9rem; }
+      .visits .note {
+        color: var(--os-muted); font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+      }
     </style>
   </head>
   <body>
@@ -165,6 +186,9 @@
             coverOf: 'Photo de couverture',
             title: 'Votre voyage',
             calendar: 'Les nuits du voyage',
+            journey: 'L’itinéraire du voyage',
+            journeyRoute: n => `Itinéraire complet · ${n} étapes`,
+            journeyMap: names => `Carte du voyage : ${names.join(', ')}`,
             trip: (from, to, nights, stages) => `Du ${from} au ${to} · ${nights} nuit${nights > 1 ? 's' : ''} · ${stages} étape${stages > 1 ? 's' : ''}`,
             cheapest: total => `À partir de ${total} pour tout le séjour`,
             incomplete: 'Une étape n’a pas encore d’hébergement libre : changez ses dates, son lieu ou élargissez la recherche.',
@@ -266,6 +290,9 @@
             coverOf: 'Cover photo',
             title: 'Your trip',
             calendar: 'The trip’s nights',
+            journey: 'The trip’s route',
+            journeyRoute: n => `Whole route · ${n} stages`,
+            journeyMap: names => `The trip’s map: ${names.join(', ')}`,
             trip: (from, to, nights, stages) => `${from} to ${to} · ${nights} night${nights > 1 ? 's' : ''} · ${stages} stage${stages > 1 ? 's' : ''}`,
             cheapest: total => `From ${total} for the whole trip`,
             incomplete: 'A stage has no free accommodation yet: change its dates or its place, or widen the search.',
@@ -472,7 +499,12 @@
           }
           const pins = placed.map(point => {
             const pin = el('span', {
-              class: point.kind === 'stage' ? 'pin stage' : `pin k-${Object.hasOwn(KIND_ICONS, point.kind) ? point.kind : 'other'}`,
+              class:
+                point.kind === 'stage'
+                  ? 'pin stage'
+                  : point.kind === 'leg'
+                  ? `pin stop s${(Number(point.n) - 1) % STAGE_COLOURS}`
+                  : `pin k-${Object.hasOwn(KIND_ICONS, point.kind) ? point.kind : 'other'}`,
               'aria-hidden': 'true',
               text: point.kind === 'stage' ? '⌂' : String(point.n),
             });
@@ -565,6 +597,7 @@
                             { class: 'when' },
                             el('b', { text: visit.time || t.allDay }),
                             visit.duration ? el('small', { text: t.minutes(Number(visit.duration)) }) : null,
+                            el('span', { class: 'kind-name', 'aria-hidden': 'true', text: t.kinds[kindOf(visit)] }),
                           ),
                           el(
                             'span',
@@ -593,6 +626,7 @@
                                 onclick: () => open(visit.route),
                               },
                               routeIcon(),
+                              el('span', { 'aria-hidden': 'true', text: t.route }),
                             )
                           : null,
                       ),
@@ -894,6 +928,29 @@
             );
           const elsewhere = visits.filter(visit => !stages.some(stage => within(stage)(visit)));
 
+          // The whole trip (ADR 191): its stages on one map, numbered in their colours, and its route through them all, in order.
+          const journey = trip.journey && typeof trip.journey === 'object' ? trip.journey : null;
+          const legs = journey && Array.isArray(journey.points)
+            ? journey.points.filter(point => point && Number.isFinite(point.lat) && Number.isFinite(point.lng))
+            : [];
+          const journeySection =
+            journey && (typeof journey.route === 'string' || legs.length > 1)
+              ? el(
+                  'section',
+                  { class: 'journey', 'data-journey': '' },
+                  el('h2', { text: t.journey }),
+                  tiles && legs.length > 1 ? dayMap(el, legs, tiles, t.journeyMap(legs.map(point => `${point.n}. ${point.label}`))) : null,
+                  typeof journey.route === 'string'
+                    ? el(
+                        'button',
+                        { type: 'button', class: 'journey-route', 'data-journey-route': '', onclick: () => open(journey.route) },
+                        routeIcon(),
+                        t.journeyRoute(stages.length),
+                      )
+                    : null,
+                )
+              : null;
+
           const complete = stages.every(stage => booked(stage) || (Array.isArray(stage.options) && stage.options.length));
           fill(
             document.getElementById('app'),
@@ -907,6 +964,7 @@
             trip.now ? nowCard(trip.now) : null,
             nowButton,
             calendar,
+            journeySection,
             stages.map(section),
             elsewhere.length ? el('section', { class: 'leg' }, el('h2', { text: t.otherVisits }), visitList(elsewhere)) : null,
             // A trip planned and not kept yet: keeping it is asked in the conversation, where the person agrees (ADR 179).

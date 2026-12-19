@@ -38,7 +38,12 @@ export interface View {
   calls?: string[];
   /** Whether the view draws maps from OpenStreetMap's tiles (ADR 187): their origin is then one its frame may load images from. */
   maps?: boolean;
+  /** Whether the view shows pictures found on Wikimedia's media server (ADR 190): its origin is then one its frame may load from. */
+  pictures?: boolean;
 }
+
+/** Where the pictures found for the places proposed are served from (ADR 190): Commons' files and their thumbnails. */
+export const PICTURES_ORIGINS = ['https://upload.wikimedia.org', 'https://thumb.wikimedia.org'];
 
 /** The tiles a view draws a map from, and what it credits for them (ADR 187): the answer carries them, the view holds no address. */
 export const MAP_TILES = {
@@ -209,7 +214,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'trip',
-    uri: 'ui://akoste/trip-v2.html',
+    uri: 'ui://akoste/trip-v3.html',
     title: 'Trip',
     description:
       'A trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
@@ -219,13 +224,14 @@ export const VIEWS: View[] = [
   },
   {
     name: 'stage-cards',
-    uri: 'ui://akoste/stage-cards-v1.html',
+    uri: 'ui://akoste/stage-cards-v2.html',
     title: 'Stage cards',
     description:
       "A stage's outings or places to visit, one card at a time, the visits proposed to the group first: each kept as a visit or passed",
     file: join('mcp-apps', 'stage-cards.html'),
     omit: [],
     calls: ['get_trip', 'add_trip_visits', 'keep_trip_suggestion', 'pass_trip_suggestion'],
+    pictures: true,
   },
 ];
 
@@ -361,7 +367,11 @@ export function viewContent(
   html: string,
   photoOrigins: string[],
 ): { uri: string; mimeType: string; text: string; _meta: Record<string, unknown> } {
-  const origins = [...photoOrigins, ...(view.maps ? [new URL(MAP_TILES.url).origin] : [])];
+  const origins = [
+    ...photoOrigins,
+    ...(view.maps ? [new URL(MAP_TILES.url).origin] : []),
+    ...(view.pictures ? PICTURES_ORIGINS : []),
+  ];
   return {
     uri: view.uri,
     mimeType: UI_MIME_TYPE,

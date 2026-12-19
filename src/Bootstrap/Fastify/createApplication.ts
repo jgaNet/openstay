@@ -168,6 +168,8 @@ import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingEx
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { distributionWiring } from '@Contexts/Distribution/module.local';
 import { tripsWiring } from '@Contexts/Trips/module.local';
+import { NoTripPictures } from '@Contexts/Trips/Infrastructure/NoTripPictures';
+import { WikipediaTripPictures } from '@Contexts/Trips/Infrastructure/WikipediaTripPictures';
 import { NoTripWeather } from '@Contexts/Trips/Infrastructure/NoTripWeather';
 import { OpenMeteoTripWeather } from '@Contexts/Trips/Infrastructure/OpenMeteoTripWeather';
 import { DataTourismeTripEvents } from '@Contexts/Trips/Infrastructure/DataTourismeTripEvents';
@@ -441,6 +443,7 @@ export async function createApplication({
   dataTourismeApiKey = process.env.DATATOURISME_API_KEY || undefined,
   dataTourismeUrl = process.env.DATATOURISME_URL || undefined,
   dataTourismeFilesUrl = process.env.DATATOURISME_FILES_URL || undefined,
+  wikipediaApiUrl = process.env.WIKIPEDIA_API_URL || undefined,
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -563,6 +566,11 @@ export async function createApplication({
    * when no API key is configured: no pictures and no opening hours, but no key.
    */
   dataTourismeFilesUrl?: string;
+  /**
+   * Where the pictures of the places proposed around a stage are looked for when their source gave none (ADR 190): a MediaWiki API,
+   * `{lang}` for the language (`WIKIPEDIA_API_URL`, `https://{lang}.wikipedia.org/w/api.php`). None, and they are proposed without.
+   */
+  wikipediaApiUrl?: string;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -844,7 +852,8 @@ export async function createApplication({
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
   // Trips reads Booking's and Listings' read models for a stage's booking, and Accounts' passports for its members' names (ADR 179);
   // the weather where a trip is, from the forecast at WEATHER_FORECAST_URL, or none without it (ADR 188); the events around a stage
-  // from DATAtourisme with DATATOURISME_API_KEY, or refused without it (ADR 189).
+  // from DATAtourisme with DATATOURISME_API_KEY, or refused without it (ADR 189); their pictures, where DATAtourisme has none, from
+  // the encyclopedia at WIKIPEDIA_API_URL, or none without it (ADR 190).
   // DATAtourisme's files, read when no key is configured: one store for the events and the places alike (ADR 189).
   const tourismFiles =
     !dataTourismeApiKey && dataTourismeFilesUrl ? new DataTourismeFiles(dataTourismeFilesUrl, clock) : null;
@@ -861,6 +870,7 @@ export async function createApplication({
     dataTourismeApiKey
       ? new DataTourismeTripSights(dataTourismeApiKey, dataTourismeUrl)
       : (tourismFiles ?? new NoTripSights()),
+    wikipediaApiUrl ? new WikipediaTripPictures(wikipediaApiUrl) : new NoTripPictures(),
   );
   const distribution = distributionWiring(
     database,

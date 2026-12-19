@@ -119,6 +119,13 @@ export interface TripNowView {
  * An event proposed for a stage (ADR 189), for its members to keep or pass: what it is, the kind of visit it would be, its days, the
  * day and hour it would be kept on, where it takes place and how far from the stage, an image and a page, and who published it.
  */
+/** A picture's credit (ADR 190): its author, its licence and its own page. */
+export interface ImageCredit {
+  author: string | null;
+  licence: string | null;
+  page: string;
+}
+
 export interface StageEventView {
   id: string;
   title: string;
@@ -132,6 +139,8 @@ export interface StageEventView {
   place: { name: string; lat: number; lng: number };
   distanceKm: number;
   imageUrl: string | null;
+  /** Who the picture shows and under which licence, when it was found for the place rather than given by its source (ADR 190). */
+  imageCredit: ImageCredit | null;
   url: string | null;
   publisher: string | null;
 }
@@ -161,6 +170,8 @@ export interface StageSightView {
   openDays: { day: string; opens: string | null; closes: string | null }[];
   day: string;
   imageUrl: string | null;
+  /** Who the picture shows and under which licence, when it was found for the place rather than given by its source (ADR 190). */
+  imageCredit: ImageCredit | null;
   url: string | null;
   publisher: string | null;
 }

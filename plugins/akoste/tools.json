@@ -26253,6 +26253,7 @@
                 "place",
                 "distanceKm",
                 "imageUrl",
+                "imageCredit",
                 "url",
                 "publisher"
               ],
@@ -26322,6 +26323,38 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "url": {
@@ -26472,6 +26505,7 @@
                 "openDays",
                 "day",
                 "imageUrl",
+                "imageCredit",
                 "url",
                 "publisher"
               ],
@@ -26555,6 +26589,38 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "url": {
@@ -56049,6 +56115,7 @@
                 "place",
                 "distanceKm",
                 "imageUrl",
+                "imageCredit",
                 "url",
                 "publisher"
               ],
@@ -56120,6 +56187,38 @@
                     "null"
                   ]
                 },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "url": {
                   "type": [
                     "string",
@@ -56179,13 +56278,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/stage-cards-v1.html",
+          "resourceUri": "ui://akoste/stage-cards-v2.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/stage-cards-v1.html",
+        "openai/outputTemplate": "ui://akoste/stage-cards-v2.html",
         "openai/widgetAccessible": true
       }
     },
@@ -56277,6 +56376,7 @@
                 "openDays",
                 "day",
                 "imageUrl",
+                "imageCredit",
                 "url",
                 "publisher"
               ],
@@ -56362,6 +56462,38 @@
                     "null"
                   ]
                 },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "url": {
                   "type": [
                     "string",
@@ -56421,13 +56553,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/stage-cards-v1.html",
+          "resourceUri": "ui://akoste/stage-cards-v2.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/stage-cards-v1.html",
+        "openai/outputTemplate": "ui://akoste/stage-cards-v2.html",
         "openai/widgetAccessible": true
       }
     },
@@ -61095,13 +61227,13 @@
         "akoste/risk": "L0",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/trip-v2.html",
+          "resourceUri": "ui://akoste/trip-v3.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/trip-v2.html",
+        "openai/outputTemplate": "ui://akoste/trip-v3.html",
         "openai/widgetAccessible": true
       }
     },

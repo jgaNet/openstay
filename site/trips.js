@@ -360,6 +360,16 @@
 
       <section class="trip-section" aria-labelledby="stages-title">
         <h2 id="stages-title">${esc(T.stages)}</h2>
+        ${
+          // The whole trip, stage after stage (ADR 191): one route through them all, in order.
+          trip.stages.length > 1 && through(trip.stages.map(stage => stage.place))
+            ? `<p class="trip-journey">${routeLink(
+                through(trip.stages.map(stage => stage.place)),
+                T.journeyRoute.replace('{n}', trip.stages.length),
+                ' data-journey-route',
+              )}</p>`
+            : ''
+        }
         ${stages ? `<ul class="trip-stages">${stages}</ul>` : `<p class="muted">${esc(T.noStages)}</p>`}
         <form class="trip-form trip-add-stage" id="add-stage" aria-label="${esc(T.addStage)}">
           <div class="field"><label for="stage-place">${esc(T.stagePlace)}</label><input type="text" id="stage-place" name="place" required maxlength="200" /></div>
@@ -538,19 +548,30 @@
 
   const hoursOf = d => (d && d.opens ? `${d.opens}${d.closes ? `–${d.closes}` : ''}` : '');
 
+  const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" /></svg>`;
+  const PIN_ICON = 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z';
+
+  // A card: the picture (or the kind's colours) with the title on it, then the day to choose, why, and who says so.
   function deckCard(card) {
     const kind = KINDS.includes(card.kind) ? card.kind : 'activity';
     const image = link(card.imageUrl);
     const url = link(card.url);
+    const credit = card.imageCredit && link(card.imageCredit.page) ? card.imageCredit : null;
     let when = '';
     if (card.days && card.days.length) {
-      when = `<label class="deck-card-day">${esc(T.visitDay)}
-          <select data-deck-day>${card.days
-            .map(d => {
-              const hours = hoursOf(d);
-              return `<option value="${esc(d.day)}"${d.day === card.day ? ' selected' : ''}>${esc(short(d.day))}${hours ? ` · ${esc(hours)}` : ''}</option>`;
-            })
-            .join('')}</select></label>`;
+      const date = iso => new Date(iso + 'T00:00:00');
+      when = `<fieldset class="deck-days"><legend>${esc(T.deckDay)}</legend><div class="deck-chips">${card.days
+        .map(d => {
+          const hours = hoursOf(d);
+          return `<label title="${esc(short(d.day))}"><input type="radio" name="deck-day" value="${esc(d.day)}"${
+            d.day === card.day ? ' checked' : ''
+          } aria-label="${esc(short(d.day))}${hours ? `, ${esc(hours)}` : ''}" /><small>${esc(
+            date(d.day).toLocaleDateString(T.locale, { weekday: 'short' }),
+          )}</small><strong>${esc(date(d.day).toLocaleDateString(T.locale, { day: 'numeric', month: 'short' }))}</strong>${
+            hours ? `<small>${esc(hours)}</small>` : ''
+          }</label>`;
+        })
+        .join('')}</div></fieldset>`;
     } else if (card.firstDay) {
       const hours = [card.time, card.endTime].filter(Boolean).join(' – ');
       const dates =
@@ -560,32 +581,48 @@
       when = `<p class="deck-card-when">${esc(dates)}${hours ? ` · ${esc(hours)}` : ''}</p>`;
     } else if (card.day)
       when = `<p class="deck-card-when">${esc(short(card.day))}${card.time ? ` · ${esc(card.time)}` : ''}</p>`;
-    const where = [
-      card.place && card.place.name,
+    const away =
       card.distanceKm === null || card.distanceKm === undefined
-        ? null
-        : T.away.replace('{km}', String(card.distanceKm).replace('.', T.locale.startsWith('fr') ? ',' : '.')),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+        ? ''
+        : T.away.replace('{km}', String(card.distanceKm).replace('.', T.locale.startsWith('fr') ? ',' : '.'));
+    const foot = [
+      card.publisher ? `<span>${esc(T.by.replace('{name}', card.publisher))}</span>` : '',
+      credit
+        ? `<a href="${esc(link(credit.page))}" rel="noopener noreferrer" target="_blank">${esc(
+            T.photo.replace(
+              '{credit}',
+              [credit.author, credit.licence].filter(Boolean).join(', ') || 'Wikimedia Commons',
+            ),
+          )}</a>`
+        : '',
+    ].join('');
     return `<article class="deck-card k-${kind}${card.suggestion ? ' deck-card-proposed' : ''}" data-card="${esc(card.id)}" aria-labelledby="deck-card-title">
-      ${
-        image
-          ? `<img class="deck-card-image" src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" />`
-          : `<div class="deck-card-image deck-card-blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_ICONS[kind]}" /></svg></div>`
-      }
-      <span class="deck-stamp deck-stamp-keep" aria-hidden="true">${esc(T.keep)}</span>
-      <span class="deck-stamp deck-stamp-pass" aria-hidden="true">${esc(T.pass)}</span>
+      <div class="deck-hero">
+        ${
+          image
+            ? `<img class="deck-card-image" src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" />`
+            : `<div class="deck-card-image deck-card-blank" aria-hidden="true">${icon(KIND_ICONS[kind])}</div>`
+        }
+        <div class="deck-shade" aria-hidden="true"></div>
+        <div class="deck-top">
+          <span class="deck-chip deck-chip-kind">${icon(KIND_ICONS[kind])}${esc(T.kinds[kind])}</span>
+          ${away ? `<span class="deck-chip">${icon(PIN_ICON)}${esc(away)}</span>` : ''}
+        </div>
+        <div class="deck-bottom">
+          ${card.proposedBy ? `<p class="deck-proposed">${esc(card.proposedBy)}</p>` : ''}
+          <h3 id="deck-card-title">${esc(card.title)}</h3>
+          ${card.place && card.place.name ? `<p>${esc(card.place.name)}</p>` : ''}
+        </div>
+        <span class="deck-stamp deck-stamp-keep" aria-hidden="true">${esc(T.keep)}</span>
+        <span class="deck-stamp deck-stamp-pass" aria-hidden="true">${esc(T.pass)}</span>
+      </div>
       <div class="deck-card-body">
-        <span class="pill">${esc(T.kinds[kind])}</span>${card.proposedBy ? ` <span class="pill deck-proposed">${esc(card.proposedBy)}</span>` : ''}
-        <h3 id="deck-card-title">${esc(card.title)}</h3>
-        ${when}
-        ${card.hoursKnown === false ? `<p class="hint">${esc(T.hoursUnknown)}</p>` : ''}
-        ${where ? `<p class="muted">${esc(where)}</p>` : ''}
         ${card.reason ? `<p class="deck-card-reason">${esc(card.reason)}</p>` : ''}
+        ${when}
+        ${card.hoursKnown === false ? `<p class="deck-note">${esc(T.hoursUnknown)}</p>` : ''}
         ${card.summary ? `<p class="deck-card-summary">${esc(card.summary)}</p>` : ''}
-        ${card.publisher ? `<p class="hint">${esc(T.by.replace('{name}', card.publisher))}</p>` : ''}
-        ${url ? `<p><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></p>` : ''}
+        ${url ? `<p><a class="deck-open" href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></p>` : ''}
+        ${foot ? `<p class="deck-foot">${foot}</p>` : ''}
       </div>
     </article>`;
   }
@@ -618,9 +655,9 @@
         ${deckCard(card)}
       </div>
       <div class="deck-actions">
-        <button type="button" class="deck-btn deck-pass" data-action="deck-pass" aria-label="${esc(T.passOf.replace('{title}', card.title))}"><span aria-hidden="true">✕</span> ${esc(T.pass)}</button>
+        <button type="button" class="deck-btn deck-pass" data-action="deck-pass" aria-label="${esc(T.passOf.replace('{title}', card.title))}"><span class="deck-disc">${icon('M6 6l12 12M18 6 6 18')}</span>${esc(T.pass)}</button>
         <span class="muted" data-deck-count>${esc(T.deckCount.replace('{n}', at + 1).replace('{total}', cards.length))}</span>
-        <button type="button" class="deck-btn deck-keep" data-action="deck-keep" aria-label="${esc(T.keepOf.replace('{title}', card.title))}"><span aria-hidden="true">♥</span> ${esc(T.keep)}</button>
+        <button type="button" class="deck-btn deck-keep" data-action="deck-keep" aria-label="${esc(T.keepOf.replace('{title}', card.title))}"><span class="deck-disc">${icon('M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.2 1.7-2 3.2-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z')}</span>${esc(T.keep)}</button>
       </div>
       <p class="hint">${esc(T.deckHint)}</p>${credit}`;
     swipeable(box.querySelector('.deck-card'));
@@ -634,7 +671,7 @@
       card.dataset.lean = dx > 40 ? 'keep' : dx < -40 ? 'pass' : '';
     };
     card.addEventListener('pointerdown', e => {
-      if (e.target.closest('a, select, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.target.closest('a, input, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
       start = { x: e.clientX, id: e.pointerId };
       card.setPointerCapture(e.pointerId);
       card.classList.add('dragging');
@@ -667,7 +704,7 @@
     const current = deck;
     const card = current.cards[current.at];
     const element = current.box.querySelector('.deck-card');
-    const chosen = element && element.querySelector('[data-deck-day]');
+    const chosen = element && element.querySelector('.deck-days input:checked');
     const onDay = chosen ? chosen.value : card.day;
     const base = `/trips/${encodeURIComponent(trip.id)}`;
     current.busy = true;

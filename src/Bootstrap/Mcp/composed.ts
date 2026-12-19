@@ -1327,6 +1327,9 @@ const TRIP: ComposedTool = {
         nights,
         guests,
         stages: withRoutes(shown).stages,
+        // The whole trip, stage after stage: its route and its map (ADR 191).
+        journey: tripJourney(shown as Row[]),
+        map: MAP_TILES,
         cheapest: cheapestOf(shown),
         keep: {
           stages: places.map((place, index) => ({ place: keptPlaceOf(place, index), ...days[index] })),
@@ -1396,6 +1399,24 @@ export function directionsThrough(places: Where[]): string | null {
     `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}` +
     (between.length ? `&waypoints=${encodeURIComponent(between.join('|'))}` : '')
   );
+}
+
+/**
+ * The whole trip's journey: its route through every stage in order, and the points of its map, each stage numbered in turn (those
+ * whose coordinates are known). A trip of one stage has no journey: null.
+ */
+export function tripJourney(
+  stages: { label?: unknown; place?: unknown }[],
+): { route: string | null; points: DayPoint[] } | null {
+  if (stages.length < 2) return null;
+  const places = stages.map(stage => stage.place as Where);
+  const points = stages.flatMap((stage, index) => {
+    const place = stage.place as Where;
+    if (!place || typeof place.lat !== 'number' || typeof place.lng !== 'number') return [];
+    const label = typeof stage.label === 'string' && stage.label ? stage.label : place.name || '';
+    return [{ n: index + 1, label, kind: 'leg', lat: place.lat, lng: place.lng }];
+  });
+  return { route: directionsThrough(places), points };
 }
 
 /** A point of a day's map: a stage (where the day starts or ends) or a visit, numbered in the day's order. */
@@ -1524,6 +1545,8 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, to
       ...withRoutes(stages as Row[], trip.visits),
       // Each day with visits in places: its route and its map (ADR 187).
       days: tripDays(stages as Row[], trip.visits),
+      // The whole trip, stage after stage: its route and its map (ADR 191).
+      journey: tripJourney(stages as Row[]),
       // The trip's « now », from the day before it starts to its last day: the view's « Maintenant » card; null otherwise.
       now: await nowWithin(trip, ask, today),
       map: MAP_TILES,

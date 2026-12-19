@@ -11,7 +11,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 
 const require = createRequire(import.meta.url);
@@ -2620,6 +2620,125 @@ test('a kept trip: a stage booked elsewhere is booked, and each visit says wheth
   await context.close();
 });
 
+test('a kept trip on a phone, dark: a visit is a card whose title, place and note run across its width, its route below', async () => {
+  const full = plannedTrip();
+  const kept = {
+    ...full,
+    trip: { id: 't-1', name: 'Paris en famille' },
+    today: '2027-07-12',
+    map: { url: `${photoOrigin}/tiles/{z}/{x}/{y}.png`, attribution: '© OpenStreetMap' },
+    days: [
+      {
+        day: '2027-07-12',
+        route: 'https://www.google.com/maps/dir/?api=1&origin=Paris&destination=Paris&waypoints=48.843%2C2.36',
+        points: [
+          { n: null, label: 'Paris', kind: 'stage', lat: 48.853, lng: 2.349 },
+          { n: 1, label: 'Jardin des Plantes en famille', kind: 'nature', lat: 48.843, lng: 2.36 },
+          { n: 2, label: 'Dîner au Marais', kind: 'meal', lat: 48.857, lng: 2.358 },
+        ],
+      },
+    ],
+    start: '2027-07-12',
+    end: '2027-07-14',
+    nights: 2,
+    stages: [
+      {
+        ...full.stages[0],
+        label: 'Paris',
+        stageId: 's-1',
+        place: { name: 'Paris', lat: 48.853, lng: 2.349 },
+        options: [],
+        booking: { id: 'b-1', cancelled: false, listingTitle: 'Appartement Saint-Louis' },
+        checkIn: '2027-07-12',
+        checkOut: '2027-07-14',
+      },
+    ],
+    visits: [
+      {
+        id: 'v-1',
+        title: 'Jardin des Plantes en famille',
+        kind: 'nature',
+        day: '2027-07-12',
+        time: '10:00',
+        duration: 90,
+        place: { name: 'Jardin des Plantes, Paris', lat: 48.843, lng: 2.36 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=48.843%2C2.36',
+        note: "Promenade extérieure; Grande Galerie de l'Évolution facultative sous réserve d'ouverture et de billet. Prévoir pauses bébé.",
+      },
+      {
+        id: 'v-2',
+        title: 'Dîner au Marais',
+        kind: 'meal',
+        day: '2027-07-12',
+        time: '19:30',
+        duration: null,
+        place: { name: 'Le Marais', lat: 48.857, lng: 2.358 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=48.857%2C2.358',
+        note: null,
+        reservation: 'needed',
+      },
+    ],
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'trip', context: { theme: 'dark', locale: 'fr-FR' }, result: answered(kept), input: { tripId: 't-1' } },
+    { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }, colorScheme: 'dark' },
+  );
+  const visit = frame.locator('[data-visit="v-1"]');
+  await visit.waitFor();
+  const [card, what] = await Promise.all([visit.boundingBox(), visit.locator('.what').boundingBox()]);
+  assert.ok(what.width >= card.width * 0.6, `the visit's text is ${what.width}px wide on a card of ${card.width}px`);
+  assert.match(
+    await visit.getByRole('button', { name: 'Itinéraire jusqu’à Jardin des Plantes, Paris' }).textContent(),
+    /Itinéraire/,
+  );
+  const overflow = await view.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trip-visits-phone-dark');
+  await context.close();
+});
+
+test('the whole trip (ADR 191): its stages numbered on one map in their colours, and its route through them all, on a phone', async () => {
+  const full = plannedTrip();
+  const route =
+    'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=45.92%2C6.87&waypoints=' +
+    encodeURIComponent('45.899,6.129');
+  const trip = {
+    ...full,
+    map: { url: `${photoOrigin}/tiles/{z}/{x}/{y}.png`, attribution: '© OpenStreetMap' },
+    journey: {
+      route,
+      points: [
+        { n: 1, label: 'Lyon', kind: 'leg', lat: 45.76, lng: 4.84 },
+        { n: 2, label: 'Annecy <b>lac</b>', kind: 'leg', lat: 45.899, lng: 6.129 },
+        { n: 3, label: 'Chamonix', kind: 'leg', lat: 45.92, lng: 6.87 },
+      ],
+    },
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'trip', context: { theme: 'light', locale: 'fr-FR' }, result: answered(trip), input: TRIP_INPUT },
+    { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+  );
+  const journey = frame.locator('[data-journey]');
+  await journey.waitFor();
+  assert.equal(await journey.locator('h2').textContent(), 'L’itinéraire du voyage');
+  assert.deepEqual(await journey.locator('.pin').allTextContents(), ['1', '2', '3']);
+  assert.equal(await journey.locator('.pin.stop.s1').count(), 1);
+  assert.equal(
+    await journey.locator('.day-map').getAttribute('aria-label'),
+    'Carte du voyage : 1. Lyon, 2. Annecy <b>lac</b>, 3. Chamonix',
+  );
+  assert.equal(await journey.locator('.day-map b').count(), 0);
+  await journey.getByRole('button', { name: /Itinéraire complet · 2 étapes/ }).click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/open-link'));
+  assert.equal((await page.evaluate(() => window.__log)).find(m => m.method === 'ui/open-link').params.url, route);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trip-journey-phone');
+  await context.close();
+});
+
 for (const theme of ['light', 'dark']) {
   test(`the trip on a phone, ${theme}: fits the width, and passes axe`, async () => {
     const { page, frame, view, context } = await open(
@@ -2727,10 +2846,10 @@ test('the places to visit of a stage: the visit proposed first, named for the as
   assert.match(await card.textContent(), /Proposé par l’assistant \(ChatGPT\)/);
   assert.match(await card.textContent(), /Une spécialité à ne pas manquer/);
   // The first day of the stage with nothing planned is chosen; the person chooses another.
-  assert.equal(await card.locator('select').inputValue(), '2027-07-06');
+  assert.equal(await card.locator('.days input:checked').inputValue(), '2027-07-06');
   assert.equal(await frame.locator('[data-count]').textContent(), '1 sur 2');
   assert.deepEqual(await axe(view), []);
-  await card.locator('select').selectOption('2027-07-07');
+  await card.getByRole('radio', { name: /^mercredi 7 juillet/ }).check();
   await frame.getByRole('button', { name: 'Garder « Bouchon <i>lyonnais</i> » dans le programme' }).click();
   await frame.locator('[data-card="M1"]').waitFor();
   const calls = () =>
@@ -2742,7 +2861,8 @@ test('the places to visit of a stage: the visit proposed first, named for the as
 
   // The place: its days open with their hours; no picture that is not http(s). Kept with the → key, on the day it shows.
   assert.equal(await frame.locator('.card img').count(), 0);
-  assert.match(await frame.locator('.card option').first().textContent(), /10:30–18:30/);
+  assert.match(await frame.locator('.card .days label').first().textContent(), /10:30–18:30/);
+  await shot(page, 'stage-cards-sight-fr');
   await frame.locator('.deck').focus();
   await page.keyboard.press('ArrowRight');
   await frame.locator('[data-end]').waitFor();
@@ -2774,6 +2894,38 @@ test('the places to visit of a stage: the visit proposed first, named for the as
   await context.close();
 });
 
+test('a place to visit with a picture found for it: the picture under the title, its author and licence credited, on a phone', async () => {
+  const pictured = {
+    ...sightsAnswer,
+    sights: [
+      {
+        ...sightsAnswer.sights[0],
+        imageUrl: `${photoOrigin}/p1.png`,
+        imageCredit: {
+          author: 'Jules <b>V.</b>',
+          licence: 'CC BY-SA 4.0',
+          page: 'https://commons.wikimedia.org/wiki/File:Confluences.jpg',
+        },
+        publisher: 'Office de tourisme',
+      },
+    ],
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'stage-cards', context: { theme: 'light', locale: 'fr-FR' }, result: answered(pictured), input: {} },
+    { device: devices['iPhone 13'] },
+  );
+  await frame.locator('[data-card="M1"]').waitFor();
+  const card = frame.locator('.card');
+  assert.equal(await card.locator('.hero img').getAttribute('src'), `${photoOrigin}/p1.png`);
+  const credit = card.getByRole('link', { name: 'Photo : Jules <b>V.</b>, CC BY-SA 4.0' });
+  assert.equal(await credit.getAttribute('href'), 'https://commons.wikimedia.org/wiki/File:Confluences.jpg');
+  assert.match(await card.textContent(), /Proposé par Office de tourisme/);
+  assert.match(await card.textContent(), /à 3,2 km/);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'stage-cards-picture-phone');
+  await context.close();
+});
+
 test('the outings of a stage, in English: the visit proposed by a member, passed for the group; a refusal by its rule', async () => {
   const outings = { stage: STAGE, from: '2027-07-05', to: '2027-07-07', source: SOURCE, events: [] };
   const { page, frame, context } = await open({
@@ -2794,7 +2946,7 @@ test('the outings of a stage, in English: the visit proposed by a member, passed
   assert.match(await frame.locator('h1').textContent(), /Outings around Lyon/);
   assert.match(await card.textContent(), /Proposed by Paul M\./);
   assert.match(await card.textContent(), /15:00/);
-  assert.equal(await card.locator('select').count(), 0);
+  assert.equal(await card.locator('.days').count(), 0);
   await frame.getByRole('button', { name: 'Pass “Guignol”' }).click();
   await frame.locator('#status', { hasText: 'NotATripMember' }).waitFor();
   const call = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call').at(-1);
