@@ -16,15 +16,26 @@ import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/Leav
 import { RemoveTripMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandEvent';
 import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
+import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
+import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
 import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
+import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
+import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
-import { BookedElsewhereInput, PlaceInput, StageInput, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
+import {
+  BookedElsewhereInput,
+  PlaceInput,
+  StageInput,
+  SuggestionInput,
+  VisitInput,
+} from '@Contexts/Trips/Domain/Trip/DTOs';
 
 /** The address a member's trip calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
 export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}.ics`;
@@ -32,6 +43,7 @@ export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}
 type Id = { Params: { id: string } };
 type StageId = { Params: { id: string; stageId: string } };
 type VisitId = { Params: { id: string; visitId: string } };
+type SuggestionId = { Params: { id: string; suggestionId: string } };
 
 /** Trips over HTTP (ADR 179). A command is answered 202 with its operation, as request 1 says; a refusal is named by its rule. */
 export class FastifyTripsController {
@@ -113,6 +125,31 @@ export class FastifyTripsController {
     return reply.acceptCommand(RemoveVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }));
   }
 
+  async suggestVisits(req: FastifyRequest<Id & { Body: { suggestions: SuggestionInput[] } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      SuggestVisitsCommandEvent.set({ tripId: req.params.id, suggestions: req.body.suggestions }),
+    );
+  }
+
+  async keepSuggestion(
+    req: FastifyRequest<SuggestionId & { Body: { day?: string | null } | null }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      KeepSuggestionCommandEvent.set({
+        tripId: req.params.id,
+        suggestionId: req.params.suggestionId,
+        day: req.body?.day ?? null,
+      }),
+    );
+  }
+
+  async passSuggestion(req: FastifyRequest<SuggestionId>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      PassSuggestionCommandEvent.set({ tripId: req.params.id, suggestionId: req.params.suggestionId }),
+    );
+  }
+
   /** Joining answers at once with the trip's id, so that the page opens the trip. */
   async joinTrip(req: FastifyRequest<{ Params: { invitation: string } }>, reply: FastifyReply) {
     return reply.awaitCommand(JoinTripCommandEvent.set({ invitation: req.params.invitation }), {
@@ -164,6 +201,31 @@ export class FastifyTripsController {
     const result = await this.#module
       .getQuery(GetTripNowQueryHandler)
       .handle({ id: req.params.id }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  /** The events proposed around a stage, for its members to keep as visits or pass (ADR 189). */
+  async getStageEvents(
+    req: FastifyRequest<{ Params: { id: string; stageId: string }; Querystring: { lang?: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetStageEventsQueryHandler)
+      .handle({ id: req.params.id, stageId: req.params.stageId, lang: req.query.lang }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async getStageSights(
+    req: FastifyRequest<{ Params: { id: string; stageId: string }; Querystring: { lang?: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetStageSightsQueryHandler)
+      .handle({ id: req.params.id, stageId: req.params.stageId, lang: req.query.lang }, req.executionContext);
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
     return result.data;
   }

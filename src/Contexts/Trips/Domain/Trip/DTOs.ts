@@ -68,6 +68,27 @@ export interface TripVisit {
   addedBy: string;
 }
 
+/**
+ * A visit proposed to the members of a trip (ADR 189), not yet kept: proposed for a stage, with a day or to be chosen on one when it
+ * is kept, the reason it is proposed, who proposed it and, when an assistant did so for them, its name. A member keeps it, and it
+ * becomes a visit, or passes it, and it is gone.
+ */
+export interface TripSuggestion {
+  id: string;
+  stageId: string;
+  title: string;
+  kind: VisitKind;
+  day: string | null;
+  time: string | null;
+  duration: number | null;
+  place: TripPlace | null;
+  note: string | null;
+  url: string | null;
+  reason: string;
+  suggestedBy: string;
+  assistant: string | null;
+}
+
 /** A trip as it is kept, with the version it was read at; `from` is its first day, `to` its last (the last departure). */
 export interface TripSnapshot {
   id: string;
@@ -80,6 +101,7 @@ export interface TripSnapshot {
   members: TripMember[];
   stages: TripStage[];
   visits: TripVisit[];
+  suggestions: TripSuggestion[];
   deleted: boolean;
   createdAt: string;
 }
@@ -119,5 +141,19 @@ export interface VisitInput {
   reservationRef?: string | null;
 }
 
-/** The most a trip holds (the trips storm). */
-export const TRIP_LIMITS = { days: 60, stages: 20, visits: 300, members: 20 } as const;
+/** A visit proposed, as a caller gives it: for a stage, a day or none, and the reason it is proposed. */
+export interface SuggestionInput {
+  stageId: string;
+  title: string;
+  kind?: string | null;
+  day?: string | null;
+  time?: string | null;
+  duration?: number | null;
+  place?: PlaceInput | null;
+  note?: string | null;
+  url?: string | null;
+  reason: string;
+}
+
+/** The most a trip holds (the trips storm), and the most visits proposed it keeps waiting (ADR 189). */
+export const TRIP_LIMITS = { days: 60, stages: 20, visits: 300, members: 20, suggestions: 60 } as const;

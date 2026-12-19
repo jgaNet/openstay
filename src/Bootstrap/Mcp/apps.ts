@@ -217,6 +217,16 @@ export const VIEWS: View[] = [
     omit: [],
     maps: true,
   },
+  {
+    name: 'stage-cards',
+    uri: 'ui://akoste/stage-cards-v1.html',
+    title: 'Stage cards',
+    description:
+      "A stage's outings or places to visit, one card at a time, the visits proposed to the group first: each kept as a visit or passed",
+    file: join('mcp-apps', 'stage-cards.html'),
+    omit: [],
+    calls: ['get_trip', 'add_trip_visits', 'keep_trip_suggestion', 'pass_trip_suggestion'],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

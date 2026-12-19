@@ -282,6 +282,8 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'show_my_todo',
       'show_quote',
       'show_search_results',
+      'show_stage_outings',
+      'show_stage_sights',
       'show_traveller_dashboard',
       'show_traveller_passport',
     ]);

@@ -1,0 +1,19 @@
+operation: GetStageEvents
+context: Trips
+mcp:
+  name: show_stage_outings
+  description: >-
+    Shows the person the outings around a stage of their trip as cards to swipe, where the client renders views: first the visits
+    proposed to the group with a day (suggest_trip_visits), named for who proposed them and why, then the events get_stage_events
+    answers. The person keeps a card (it becomes a visit on its day) or passes it, in the view; a visit proposed and passed is no
+    longer proposed. Answers what get_stage_events answers; a client that renders no view reads it as text. Refused as
+    get_stage_events is.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: stage-cards
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

@@ -159,3 +159,52 @@ export class WeatherUnavailable extends Exception {
     super(refusal('WeatherUnavailable', `The weather forecast is unavailable: ${reason}`, { reason }));
   }
 }
+
+/** A stage whose place has no coordinates: the events around it cannot be looked for (ADR 189). */
+export class StageNotLocated extends Exception {
+  constructor(stageId: string) {
+    super(
+      refusal('StageNotLocated', 'The stage has no coordinates: locate its place to look for events around it', {
+        stageId,
+      }),
+    );
+  }
+}
+
+/** No source of events and places to visit is configured on this server (neither a DATAtourisme key nor its files, ADR 189). */
+export class TourismNotConfigured extends Exception {
+  constructor() {
+    super(refusal('TourismNotConfigured', 'No source of events and places to visit is configured on this server'));
+  }
+}
+
+/**
+ * The source of events and places did not answer, answered what it is not read as, or is still loading its files; the proposals may
+ * be asked again (ADR 189).
+ */
+export class TourismUnavailable extends Exception {
+  constructor(reason: string) {
+    super(refusal('TourismUnavailable', `The source of events and places is unavailable: ${reason}`, { reason }));
+  }
+}
+
+/** A visit proposed is for a day outside its stage's days, from its arrival to its departure (ADR 189). */
+export class SuggestionOutsideStage extends Exception {
+  constructor(day: string) {
+    super(refusal('SuggestionOutsideStage', `A visit proposed falls within its stage's days, not on ${day}`, { day }));
+  }
+}
+
+/** A trip keeps at most 60 visits proposed and not yet kept or passed (ADR 189). */
+export class TooManySuggestions extends Exception {
+  constructor() {
+    super(refusal('TooManySuggestions', 'A trip keeps at most 60 visits proposed: keep or pass some first'));
+  }
+}
+
+/** A visit proposed says why, in 1 to 500 characters (ADR 189). */
+export class InvalidSuggestion extends Exception {
+  constructor(reason: string) {
+    super(refusal('InvalidSuggestion', `The visit proposed is not valid: ${reason}`, { reason }));
+  }
+}

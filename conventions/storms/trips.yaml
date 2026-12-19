@@ -97,6 +97,16 @@ hotSpots:
     local tips), the lodging reached tomorrow, the time to leave the lodging left today by (its house rules), a payment still due for
     tonight's or the next lodging, and the unread conversations about them. They stay each context's: Trips asks no other context
     for them, and a member who did not book reads none of them, as the reads refuse. It decides nothing and keeps nothing.
+- question: Can the trip propose outings and places to visit around a stage, and can the assistant propose its own?
+  decision: >-
+    Yes, asked by the maintainer on 19 December 2026 (« faire des propositions et que le voyageur choisisse », « comme un composant
+    tinder », « les endroits à visiter également », « le llm peut proposer d'autres cartes s'il pense que c'est important »). The
+    outings and the places to visit come from DATAtourisme (ADR 189), read by its API when a key is configured, else from its daily
+    files on data.gouv.fr, behind ports Trips owns; a source not configured or failing is a refusal named TourismNotConfigured or
+    TourismUnavailable. They are reads, GetStageEvents and GetStageSights, kept nowhere: a member keeps one as a visit with AddVisits.
+    A place to visit is proposed on the days of the stay it is open, with the first free one chosen. A member, or the assistant for
+    a member, may propose visits of its own with a reason, SuggestVisits: they wait in the trip, named for who proposed them, first
+    in the stage's cards for every member, until one keeps (KeepSuggestion, it becomes a visit) or passes them (PassSuggestion).
 contexts:
 - id: Trips
   commands:
@@ -166,6 +176,25 @@ contexts:
     aggregate: Trip
     events:
     - VisitRemoved
+  - name: SuggestVisits
+    actor: a signed-in account
+    route: POST /trips/{param}/suggestions
+    aggregate: Trip
+    events:
+    - VisitsSuggested
+  - name: KeepSuggestion
+    actor: a signed-in account
+    route: POST /trips/{param}/suggestions/{param}/keep
+    aggregate: Trip
+    events:
+    - SuggestionKept
+    - VisitsAdded
+  - name: PassSuggestion
+    actor: a signed-in account
+    route: POST /trips/{param}/suggestions/{param}/pass
+    aggregate: Trip
+    events:
+    - SuggestionPassed
   - name: JoinTrip
     actor: a signed-in account
     route: POST /trip-invitations/{param}/join
@@ -206,6 +235,12 @@ contexts:
   - name: GetTripNow
     actor: a signed-in account
     route: GET /trips/{param}/now
+  - name: GetStageEvents
+    actor: a signed-in account
+    route: GET /trips/{param}/stages/{param}/events
+  - name: GetStageSights
+    actor: a signed-in account
+    route: GET /trips/{param}/stages/{param}/sights
   - name: GetTripInvitation
     actor: anyone
     route: GET /trip-invitations/{param}
@@ -229,6 +264,9 @@ contexts:
   - VisitsAdded
   - VisitChanged
   - VisitRemoved
+  - VisitsSuggested
+  - SuggestionKept
+  - SuggestionPassed
   - MemberJoined
   - MemberLeft
   - TripMemberRemoved

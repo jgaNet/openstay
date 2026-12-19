@@ -9,7 +9,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication();
+  // No source of events here, whatever the environment says: the stage's events are TourismNotConfigured (ADR 189).
+  app = await createApplication({ dataTourismeApiKey: '', dataTourismeFilesUrl: '' });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -363,5 +364,31 @@ describe('Trips', () => {
       to: '2027-06-14',
       stages: [{ id: stageId, checkIn: '2027-06-11', checkOut: '2027-06-14' }],
     });
+  });
+
+  it('refuses the events of a stage when no source of events is configured', async () => {
+    const owner = await account(`trips-events-${Date.now()}@example.com`, ['traveller']);
+    const created = await command(
+      'POST',
+      '/trips',
+      {
+        name: 'Nantes',
+        from: '2027-05-01',
+        to: '2027-05-03',
+        stages: [
+          { place: { name: 'Nantes', lat: 47.218, lng: -1.554 }, checkIn: '2027-05-01', checkOut: '2027-05-03' },
+        ],
+      },
+      owner.token,
+    );
+    const stageId = (await tripOf(created.result!.id, owner.token)).body.stages[0].id;
+    const refused = await request(
+      'GET',
+      `/trips/${created.result!.id}/stages/${stageId}/events`,
+      undefined,
+      owner.token,
+    );
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: 'TourismNotConfigured' });
   });
 });

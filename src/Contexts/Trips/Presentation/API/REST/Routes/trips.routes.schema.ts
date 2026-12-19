@@ -54,6 +54,11 @@ export const VisitParamsSchema = {
   required: ['id', 'visitId'],
   properties: { id: { type: 'string' }, visitId: { type: 'string' } },
 } as const;
+export const SuggestionParamsSchema = {
+  type: 'object',
+  required: ['id', 'suggestionId'],
+  properties: { id: { type: 'string' }, suggestionId: { type: 'string' } },
+} as const;
 export const MemberParamsSchema = {
   type: 'object',
   required: ['id', 'accountId'],
@@ -110,6 +115,34 @@ export const AddVisitsBodySchema = {
   properties: {
     visits: { type: 'array', items: { type: 'object', required: ['title', 'day'], properties: VisitBodyProperties } },
   },
+} as const;
+export const SuggestVisitsBodySchema = {
+  type: 'object',
+  required: ['suggestions'],
+  properties: {
+    suggestions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['stageId', 'title', 'reason'],
+        properties: {
+          stageId: { type: 'string' },
+          title: { type: 'string' },
+          kind: { type: ['string', 'null'] },
+          day: { type: ['string', 'null'] },
+          time: { type: ['string', 'null'] },
+          duration: { type: ['integer', 'null'] },
+          place: { anyOf: [PlaceSchema, { type: 'null' }] },
+          note: { type: ['string', 'null'] },
+          url: { type: ['string', 'null'] },
+          reason: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+export const KeepSuggestionBodySchema = {
+  anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
 export const ChangeVisitBodySchema = { type: 'object', properties: VisitBodyProperties } as const;
 
@@ -219,6 +252,40 @@ export const ListTripsResSchema = {
   401: Refused,
 } as const;
 
+const SuggestionView = {
+  type: 'object',
+  required: [
+    'id',
+    'stageId',
+    'title',
+    'kind',
+    'day',
+    'time',
+    'duration',
+    'place',
+    'note',
+    'url',
+    'reason',
+    'suggestedBy',
+    'assistant',
+  ],
+  properties: {
+    id: { type: 'string' },
+    stageId: { type: 'string' },
+    title: { type: 'string' },
+    kind: { type: 'string' },
+    day: { type: ['string', 'null'] },
+    time: { type: ['string', 'null'] },
+    duration: { type: ['integer', 'null'] },
+    place: { anyOf: [PlaceView, { type: 'null' }] },
+    note: { type: ['string', 'null'] },
+    url: { type: ['string', 'null'] },
+    reason: { type: 'string' },
+    suggestedBy: { type: 'string' },
+    assistant: { type: ['string', 'null'] },
+  },
+} as const;
+
 export const GetTripResSchema = {
   200: {
     type: 'object',
@@ -234,6 +301,7 @@ export const GetTripResSchema = {
       'members',
       'stages',
       'visits',
+      'suggestions',
     ],
     properties: {
       ...SummaryProperties,
@@ -258,6 +326,7 @@ export const GetTripResSchema = {
         items: StageView,
       },
       visits: { type: 'array', items: VisitView },
+      suggestions: { type: 'array', items: SuggestionView },
     },
   },
   401: Refused,
@@ -402,6 +471,120 @@ export const GetTripNowResSchema = {
       problems: { type: 'array', items: ProblemView },
     },
   },
+  401: Refused,
+  403: Refused,
+  404: Refused,
+} as const;
+
+/** The language the events are told in, `fr` or `en` (French otherwise). */
+export const StageEventsQuerySchema = {
+  type: 'object',
+  properties: { lang: { type: 'string' } },
+} as const;
+
+const StageEventSchema = {
+  type: 'object',
+  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'url', 'publisher'],
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    summary: { type: ['string', 'null'] },
+    kind: { type: 'string', description: 'The kind of visit it would be kept as' },
+    firstDay: { type: 'string' },
+    lastDay: { type: 'string' },
+    day: { type: 'string', description: 'The day it would be kept on: its first day within the stay, from today on' },
+    time: { type: ['string', 'null'], description: 'HH:MM, local to the place' },
+    endTime: { type: ['string', 'null'] },
+    place: {
+      type: 'object',
+      required: ['name', 'lat', 'lng'],
+      properties: { name: { type: 'string' }, lat: { type: 'number' }, lng: { type: 'number' } },
+    },
+    distanceKm: { type: 'number' },
+    imageUrl: { type: ['string', 'null'] },
+    url: { type: ['string', 'null'] },
+    publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+  },
+} as const; // prettier-ignore
+
+/** The events proposed for a stage (ADR 189), soonest first, and their source, to be credited where they are shown. */
+export const StageEventsResSchema = {
+  200: {
+    type: 'object',
+    required: ['stage', 'from', 'to', 'events', 'source'],
+    properties: {
+      stage: {
+        type: 'object',
+        required: ['id', 'place', 'checkIn', 'checkOut'],
+        properties: {
+          id: { type: 'string' },
+          place: { type: 'string' },
+          checkIn: { type: 'string' },
+          checkOut: { type: 'string' },
+        },
+      },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      events: { type: 'array', items: StageEventSchema },
+      source: {
+        type: 'object',
+        required: ['name', 'licence', 'url'],
+        properties: { name: { type: 'string' }, licence: { type: 'string' }, url: { type: 'string' } },
+      },
+    },
+  },
+  400: Refused,
+  401: Refused,
+  403: Refused,
+  404: Refused,
+} as const;
+
+const StageSightSchema = {
+  type: 'object',
+  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'url', 'publisher'],
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    summary: { type: ['string', 'null'] },
+    kind: { type: 'string', description: 'The kind of visit it would be kept as' },
+    place: {
+      type: 'object',
+      required: ['name', 'lat', 'lng'],
+      properties: { name: { type: 'string' }, lat: { type: 'number' }, lng: { type: 'number' } },
+    },
+    distanceKm: { type: 'number' },
+    hoursKnown: { type: 'boolean', description: 'Whether its opening hours are known; when not, it is proposed every day' },
+    openDays: {
+      type: 'array',
+      description: 'The days of the stay it is open, with its hours those days (HH:MM, null when not known)',
+      items: {
+        type: 'object',
+        required: ['day', 'opens', 'closes'],
+        properties: { day: { type: 'string' }, opens: { type: ['string', 'null'] }, closes: { type: ['string', 'null'] } },
+      },
+    },
+    day: { type: 'string', description: 'The day it is proposed on: the first open day with nothing planned yet, else the first' },
+    imageUrl: { type: ['string', 'null'] },
+    url: { type: ['string', 'null'] },
+    publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+  },
+} as const; // prettier-ignore
+
+/** The places to visit proposed for a stage (ADR 189), nearest first, and their source, to be credited where they are shown. */
+export const StageSightsResSchema = {
+  200: {
+    type: 'object',
+    required: ['stage', 'from', 'to', 'days', 'sights', 'source'],
+    properties: {
+      stage: StageEventsResSchema[200].properties.stage,
+      from: { type: 'string' },
+      to: { type: 'string' },
+      days: { type: 'array', items: { type: 'string' } },
+      sights: { type: 'array', items: StageSightSchema },
+      source: StageEventsResSchema[200].properties.source,
+    },
+  },
+  400: Refused,
   401: Refused,
   403: Refused,
   404: Refused,

@@ -1,0 +1,20 @@
+operation: GetStageEvents
+context: Trips
+mcp:
+  name: get_stage_events
+  description: >-
+    The outings to propose around a stage of a trip: the festivals, concerts, markets, shows and other events DATAtourisme
+    knows within 15 km of the stage's place, on its days from today on, soonest first (at most 30), each with its `kind` of visit,
+    the `day` it would be kept on, its time, its distance, a short summary, a picture and a page when it has them. Changes nothing:
+    propose a few that fit the group, let the person choose, and keep only those they choose with add_trip_visits (title, kind, day,
+    time, place, the summary as note, url). An event the trip already keeps as a visit is not proposed again. Credit the source
+    (`source`: DATAtourisme, Licence Ouverte 2.0). A stage with no point is StageNotLocated (give it one with change_trip_stage);
+    TourismNotConfigured and TourismUnavailable say the source cannot be read.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

@@ -1,0 +1,21 @@
+operation: GetStageSights
+context: Trips
+mcp:
+  name: get_stage_sights
+  description: >-
+    The places to visit to propose around a stage of a trip: the sites to see (museums, monuments, castles, churches, natural sites,
+    parks, beaches, viewpoints) within 10 km of the stage's place and the places to eat within 3 km, nearest first, each with its
+    `kind` of visit, its distance, a short summary, a picture and a page when it has them, the days of the stay it is open with its
+    hours (`openDays`; every day without hours when `hoursKnown` is false) and the `day` proposed (the first open day with nothing
+    planned yet). Changes nothing: propose a few that fit the group, on a day they are open, let the person choose, and keep only
+    those they choose with add_trip_visits (title, kind, the chosen day, place, the summary as note, url). A place the trip already
+    keeps is not proposed again. Credit the source (`source`). A stage with no point is StageNotLocated (give it one with
+    change_trip_stage); TourismNotConfigured and TourismUnavailable say the source cannot be read.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

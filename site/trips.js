@@ -205,6 +205,7 @@
   const routeLink = (href, text, attrs = '') =>
     `<a class="link-btn trip-route" href="${esc(href)}" rel="noopener noreferrer" target="_blank"${attrs}>${esc(text)}</a>`;
   const RESERVATIONS = ['none', 'needed', 'booked'];
+  const located = place => !!place && Number.isFinite(place.lat) && Number.isFinite(place.lng);
   const kindOf = visit => (KINDS.includes(visit.kind) ? visit.kind : 'other');
 
   // Whether a visit needs booking: still to book, with the button that says it is booked, or booked, with its reference.
@@ -295,8 +296,17 @@
                   ? `<button type="button" class="link-btn" data-action="not-elsewhere" data-id="${esc(s.id)}">${esc(T.notElsewhere)}</button>`
                   : `<a class="link-btn" href="../search/?city=${encodeURIComponent(s.place.name)}&checkIn=${s.checkIn}&checkOut=${s.checkOut}" data-nav-keep>${esc(T.findStay)}</a>`
             }
+            ${PACKS.map(pack => {
+              const waiting = waitingFor(s.id, pack).length;
+              return located(s.place) || waiting
+                ? `<button type="button" class="link-btn" data-action="deck" data-pack="${pack}" data-id="${esc(s.id)}">${esc(
+                    T[pack === 'events' ? 'outingsAt' : 'sightsAt'].replace('{place}', s.place.name),
+                  )}${waiting ? ` · ${esc(plural(waiting, T.waitingCount))}` : ''}</button>`
+                : '';
+            }).join('')}
             <button type="button" class="link-btn" data-action="remove-stage" data-id="${esc(s.id)}" aria-label="${esc(T.removeStage.replace('{place}', s.place.name))}">${esc(T.remove)}</button>
           </span>
+          <div class="trip-deck" data-deck="${esc(s.id)}" hidden></div>
           ${
             s.booking && !s.booking.cancelled
               ? ''
@@ -436,6 +446,286 @@
     });
   }
 
+  // ---- What to do around a stage, one card at a time (ADR 189) -----------------------------------------------------------
+  // Two packs per stage. The outings: the visits proposed to the group with a day, then the events DATAtourisme knows around the
+  // stage's place on its days (GET /trips/{id}/stages/{stageId}/events). The places to visit: the visits proposed with no day, then
+  // the sights and tables around it (GET …/sights), each on a day of the stay it is open, the first free one chosen. A card kept
+  // (swiped right, the → key or the button) becomes a visit: a visit proposed is kept (POST /trips/{id}/suggestions/{sid}/keep),
+  // anything else is added (POST /trips/{id}/visits). Passed (left), a visit proposed is passed for the whole group (…/pass); any
+  // other card is only skipped, and asked again when the pack is opened again.
+  const PACKS = ['events', 'sights'];
+  const waitingFor = (stageId, pack) =>
+    ((trip && trip.suggestions) || []).filter(
+      s => s.stageId === stageId && (pack === 'events' ? s.day !== null : s.day === null),
+    );
+  let deck = null;
+
+  // A visit proposed, as a card: who proposed it and why, and a day to choose when it has none.
+  function proposalCard(suggestion, stage) {
+    const member = trip.members.find(m => m.accountId === suggestion.suggestedBy);
+    const days = suggestion.day ? [] : daysOf(stage.checkIn, stage.checkOut);
+    const planned = new Set(trip.visits.map(v => v.day));
+    return {
+      id: suggestion.id,
+      suggestion,
+      title: suggestion.title,
+      kind: suggestion.kind,
+      day: suggestion.day || days.find(d => !planned.has(d)) || stage.checkIn,
+      days: days.map(d => ({ day: d, opens: null, closes: null })),
+      time: suggestion.time,
+      place: suggestion.place,
+      summary: suggestion.note,
+      reason: suggestion.reason,
+      proposedBy: suggestion.assistant
+        ? T.suggestedByAssistant.replace('{name}', suggestion.assistant)
+        : T.suggestedByMember.replace('{name}', (member && member.name) || T.someone),
+      url: suggestion.url,
+      distanceKm: null,
+    };
+  }
+
+  async function openDeck(stageId, pack) {
+    const stage = trip.stages.find(s => s.id === stageId);
+    const box = oneBody.querySelector(`[data-deck="${CSS.escape(stageId)}"]`);
+    if (!stage || !box) return;
+    if (deck) closeDeck(deck.box !== box);
+    box.hidden = false;
+    box.innerHTML = `<p class="muted">${esc(pack === 'events' ? T.deckLoading : T.sightsLoading)}</p>`;
+    const proposals = waitingFor(stageId, pack).map(s => proposalCard(s, stage));
+    const lang = T.locale.startsWith('fr') ? 'fr' : 'en';
+    const { status, data } = located(stage.place)
+      ? await S.call(
+          `/trips/${encodeURIComponent(trip.id)}/stages/${encodeURIComponent(stageId)}/${pack}?lang=${lang}`,
+          { auth },
+        ).catch(() => ({ status: 0 }))
+      : { status: 400, data: { error: 'StageNotLocated' } };
+    if (status === 401) return void (location.href = '../login/' + S.keep);
+    const failure =
+      status === 200 && data
+        ? null
+        : (data && data.error && (T.eventErrors[data.error] || T.errors[data.error])) || T.network;
+    if (failure && !proposals.length) {
+      box.innerHTML = `<p class="alert error">${esc(failure)}</p>`;
+      return;
+    }
+    const found = failure
+      ? []
+      : pack === 'events'
+        ? data.events
+        : data.sights.map(sight => ({ ...sight, days: sight.openDays }));
+    deck = {
+      box,
+      stage,
+      pack,
+      cards: [...proposals, ...found],
+      at: 0,
+      kept: 0,
+      source: failure ? null : data.source,
+      failure,
+    };
+    renderDeck();
+  }
+
+  function closeDeck(reload) {
+    if (!deck) return;
+    const { box, kept, passed } = deck;
+    deck = null;
+    box.hidden = true;
+    box.innerHTML = '';
+    // What was kept goes to the plan; a visit proposed and passed leaves the trip: the page is read again for both.
+    if (reload && (kept || passed)) one(trip.id).then(() => kept && show('ok', esc(plural(kept, T.keptCount))));
+  }
+
+  const hoursOf = d => (d && d.opens ? `${d.opens}${d.closes ? `–${d.closes}` : ''}` : '');
+
+  function deckCard(card) {
+    const kind = KINDS.includes(card.kind) ? card.kind : 'activity';
+    const image = link(card.imageUrl);
+    const url = link(card.url);
+    let when = '';
+    if (card.days && card.days.length) {
+      when = `<label class="deck-card-day">${esc(T.visitDay)}
+          <select data-deck-day>${card.days
+            .map(d => {
+              const hours = hoursOf(d);
+              return `<option value="${esc(d.day)}"${d.day === card.day ? ' selected' : ''}>${esc(short(d.day))}${hours ? ` · ${esc(hours)}` : ''}</option>`;
+            })
+            .join('')}</select></label>`;
+    } else if (card.firstDay) {
+      const hours = [card.time, card.endTime].filter(Boolean).join(' – ');
+      const dates =
+        card.firstDay === card.lastDay
+          ? short(card.firstDay)
+          : T.dates.replace('{from}', day(card.firstDay)).replace('{to}', day(card.lastDay));
+      when = `<p class="deck-card-when">${esc(dates)}${hours ? ` · ${esc(hours)}` : ''}</p>`;
+    } else if (card.day)
+      when = `<p class="deck-card-when">${esc(short(card.day))}${card.time ? ` · ${esc(card.time)}` : ''}</p>`;
+    const where = [
+      card.place && card.place.name,
+      card.distanceKm === null || card.distanceKm === undefined
+        ? null
+        : T.away.replace('{km}', String(card.distanceKm).replace('.', T.locale.startsWith('fr') ? ',' : '.')),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return `<article class="deck-card k-${kind}${card.suggestion ? ' deck-card-proposed' : ''}" data-card="${esc(card.id)}" aria-labelledby="deck-card-title">
+      ${
+        image
+          ? `<img class="deck-card-image" src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" />`
+          : `<div class="deck-card-image deck-card-blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_ICONS[kind]}" /></svg></div>`
+      }
+      <span class="deck-stamp deck-stamp-keep" aria-hidden="true">${esc(T.keep)}</span>
+      <span class="deck-stamp deck-stamp-pass" aria-hidden="true">${esc(T.pass)}</span>
+      <div class="deck-card-body">
+        <span class="pill">${esc(T.kinds[kind])}</span>${card.proposedBy ? ` <span class="pill deck-proposed">${esc(card.proposedBy)}</span>` : ''}
+        <h3 id="deck-card-title">${esc(card.title)}</h3>
+        ${when}
+        ${card.hoursKnown === false ? `<p class="hint">${esc(T.hoursUnknown)}</p>` : ''}
+        ${where ? `<p class="muted">${esc(where)}</p>` : ''}
+        ${card.reason ? `<p class="deck-card-reason">${esc(card.reason)}</p>` : ''}
+        ${card.summary ? `<p class="deck-card-summary">${esc(card.summary)}</p>` : ''}
+        ${card.publisher ? `<p class="hint">${esc(T.by.replace('{name}', card.publisher))}</p>` : ''}
+        ${url ? `<p><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></p>` : ''}
+      </div>
+    </article>`;
+  }
+
+  function renderDeck() {
+    const { box, stage, pack, cards, at, kept, source, failure } = deck;
+    const place = stage.place.name;
+    const credit = source
+      ? `<p class="hint deck-credit"><a href="${esc(link(source.url) || '#')}" rel="noopener noreferrer" target="_blank">${esc(
+          (pack === 'events' ? T.credit : T.creditSights)
+            .replace('{name}', source.name)
+            .replace('{licence}', source.licence),
+        )}</a></p>`
+      : `<p class="hint">${esc(failure || '')}</p>`;
+    const head = `<div class="deck-head"><h3>${esc(
+      (pack === 'events' ? T.deckTitle : T.sightsTitle).replace('{place}', place),
+    )}</h3><button type="button" class="link-btn" data-action="deck-close">${esc(T.close)}</button></div>`;
+    if (at >= cards.length) {
+      // Every card seen: what was kept goes to the plan, shown on its day.
+      if (kept) return void closeDeck(true);
+      box.innerHTML = `${head}<p class="muted" data-deck-end>${esc(
+        (cards.length ? T.deckEnd : pack === 'events' ? T.deckEmpty : T.sightsEmpty).replace('{place}', place),
+      )} ${esc(cards.length ? T.noneKept : '')}</p>${credit}`;
+      return;
+    }
+    const card = cards[at];
+    box.innerHTML = `${head}
+      <div class="deck" tabindex="0" role="group" aria-label="${esc(T.deckHint)}">
+        ${cards[at + 1] ? '<div class="deck-under" aria-hidden="true"></div>' : ''}
+        ${deckCard(card)}
+      </div>
+      <div class="deck-actions">
+        <button type="button" class="deck-btn deck-pass" data-action="deck-pass" aria-label="${esc(T.passOf.replace('{title}', card.title))}"><span aria-hidden="true">✕</span> ${esc(T.pass)}</button>
+        <span class="muted" data-deck-count>${esc(T.deckCount.replace('{n}', at + 1).replace('{total}', cards.length))}</span>
+        <button type="button" class="deck-btn deck-keep" data-action="deck-keep" aria-label="${esc(T.keepOf.replace('{title}', card.title))}"><span aria-hidden="true">♥</span> ${esc(T.keep)}</button>
+      </div>
+      <p class="hint">${esc(T.deckHint)}</p>${credit}`;
+    swipeable(box.querySelector('.deck-card'));
+  }
+
+  // A card follows the finger or the mouse; let go far enough to one side, it is kept (right) or passed (left).
+  function swipeable(card) {
+    let start = null;
+    const lean = dx => {
+      card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+      card.dataset.lean = dx > 40 ? 'keep' : dx < -40 ? 'pass' : '';
+    };
+    card.addEventListener('pointerdown', e => {
+      if (e.target.closest('a, select, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      start = { x: e.clientX, id: e.pointerId };
+      card.setPointerCapture(e.pointerId);
+      card.classList.add('dragging');
+    });
+    card.addEventListener('pointermove', e => {
+      if (start && e.pointerId === start.id) lean(e.clientX - start.x);
+    });
+    const release = e => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x;
+      start = null;
+      card.classList.remove('dragging');
+      if (Math.abs(dx) > Math.min(110, card.offsetWidth / 3)) return void decide(dx > 0);
+      card.style.transform = '';
+      card.dataset.lean = '';
+    };
+    card.addEventListener('pointerup', release);
+    card.addEventListener('pointercancel', e => {
+      if (start && e.pointerId === start.id) {
+        start = null;
+        card.classList.remove('dragging');
+        card.style.transform = '';
+        card.dataset.lean = '';
+      }
+    });
+  }
+
+  async function decide(keep) {
+    if (!deck || deck.busy) return;
+    const current = deck;
+    const card = current.cards[current.at];
+    const element = current.box.querySelector('.deck-card');
+    const chosen = element && element.querySelector('[data-deck-day]');
+    const onDay = chosen ? chosen.value : card.day;
+    const base = `/trips/${encodeURIComponent(trip.id)}`;
+    current.busy = true;
+    let done = true;
+    if (card.suggestion) {
+      const path = `${base}/suggestions/${encodeURIComponent(card.suggestion.id)}/${keep ? 'keep' : 'pass'}`;
+      done = await command(path, keep ? { body: { day: onDay }, auth } : { auth });
+    } else if (keep) {
+      const visit = {
+        title: card.title.slice(0, 120),
+        kind: KINDS.includes(card.kind) ? card.kind : 'activity',
+        day: onDay,
+        time: card.time || null,
+        place: card.place && located(card.place) ? card.place : null,
+        note: card.summary ? card.summary.slice(0, 2000) : null,
+        url: link(card.url),
+      };
+      done = await command(`${base}/visits`, { body: { visits: [visit] }, auth });
+    }
+    if (!done) {
+      current.busy = false;
+      if (element) {
+        element.style.transform = '';
+        element.dataset.lean = '';
+      }
+      return;
+    }
+    if (keep) {
+      current.kept += 1;
+      show('ok', esc(T.eventKept.replace('{title}', card.title).replace('{day}', short(onDay))));
+    } else {
+      if (card.suggestion) current.passed = true;
+      hide();
+    }
+    if (element) {
+      element.style.transform = '';
+      element.classList.add(keep ? 'gone-keep' : 'gone-pass');
+      await new Promise(resolve =>
+        setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220),
+      );
+    }
+    if (deck !== current) return;
+    current.busy = false;
+    current.at += 1;
+    renderDeck();
+    const next = current.box.querySelector('.deck');
+    if (next) next.focus({ preventScroll: true });
+  }
+
+  oneBody.addEventListener('keydown', e => {
+    if (!deck || !(e.target instanceof Element) || !e.target.closest('.trip-deck')) return;
+    if (e.target.closest('input, textarea, select')) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      decide(e.key === 'ArrowRight');
+    }
+  });
+
   async function showCalendar(renew) {
     const box = document.getElementById('calendar-link');
     const path = `/trips/${encodeURIComponent(trip.id)}/calendar-link`;
@@ -486,6 +776,14 @@
           () => show('notice', esc(T.copyByHand)),
         );
       }
+      case 'deck':
+        return void busy(button, () => openDeck(id, button.dataset.pack));
+      case 'deck-keep':
+        return void decide(true);
+      case 'deck-pass':
+        return void decide(false);
+      case 'deck-close':
+        return void closeDeck(true);
       case 'calendar':
         return void busy(button, () => showCalendar(false));
       case 'renew-calendar':

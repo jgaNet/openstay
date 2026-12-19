@@ -1,4 +1,4 @@
-import { StageBookedElsewhere, TripPlace, TripStage, TripVisit } from './DTOs';
+import { StageBookedElsewhere, TripPlace, TripStage, TripSuggestion, TripVisit, VisitKind } from './DTOs';
 import { TripPhase, TripProblem } from './TripNow';
 
 /** A trip in a member's list. */
@@ -56,6 +56,8 @@ export interface TripView {
   members: TripMemberView[];
   stages: TripStageView[];
   visits: TripVisit[];
+  /** The visits proposed and waiting for a member to keep or pass them (ADR 189), in the order they were proposed. */
+  suggestions: TripSuggestion[];
 }
 
 /** A trip as an invitation shows it before one joins. */
@@ -111,4 +113,64 @@ export interface TripNowView {
   weather: TripWeatherView | null;
   weatherMissing: string | null;
   problems: TripProblem[];
+}
+
+/**
+ * An event proposed for a stage (ADR 189), for its members to keep or pass: what it is, the kind of visit it would be, its days, the
+ * day and hour it would be kept on, where it takes place and how far from the stage, an image and a page, and who published it.
+ */
+export interface StageEventView {
+  id: string;
+  title: string;
+  summary: string | null;
+  kind: VisitKind;
+  firstDay: string;
+  lastDay: string;
+  day: string;
+  time: string | null;
+  endTime: string | null;
+  place: { name: string; lat: number; lng: number };
+  distanceKm: number;
+  imageUrl: string | null;
+  url: string | null;
+  publisher: string | null;
+}
+
+/** The events proposed for a stage, soonest first, and the source they are read from, to be credited where they are shown. */
+export interface StageEventsView {
+  stage: { id: string; place: string; checkIn: string; checkOut: string };
+  from: string;
+  to: string;
+  events: StageEventView[];
+  source: { name: string; licence: string; url: string };
+}
+
+/**
+ * A place to visit proposed for a stage (ADR 189): a site to see or a place to eat, the kind of visit it would be kept as, where it is
+ * and how far, the days of the stay it is open with its hours (every day, without hours, when its hours are not known), and the day
+ * it is proposed on — the first of them with nothing planned yet, else the first.
+ */
+export interface StageSightView {
+  id: string;
+  title: string;
+  summary: string | null;
+  kind: VisitKind;
+  place: { name: string; lat: number; lng: number };
+  distanceKm: number;
+  hoursKnown: boolean;
+  openDays: { day: string; opens: string | null; closes: string | null }[];
+  day: string;
+  imageUrl: string | null;
+  url: string | null;
+  publisher: string | null;
+}
+
+/** The places to visit proposed for a stage, nearest first, the days of the stay, and their source, to be credited. */
+export interface StageSightsView {
+  stage: { id: string; place: string; checkIn: string; checkOut: string };
+  from: string;
+  to: string;
+  days: string[];
+  sights: StageSightView[];
+  source: { name: string; licence: string; url: string };
 }

@@ -1,5 +1,5 @@
 /**
- * The Trips table (ADR 179). A trip is one row: its members, stages and visits kept as JSON arrays, saved together at one version. The
+ * The Trips table (ADR 179). A trip is one row: its members, stages, visits and the visits proposed (ADR 189) kept as JSON arrays, saved together at one version. The
  * JSON is read as jsonb to find a trip by a member, a booking or a calendar secret; the invitation is a column of its own, unique.
  */
 export const TRIPS_SCHEMA = `
@@ -18,6 +18,7 @@ export const TRIPS_SCHEMA = `
     created_at TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS suggestions JSONB NOT NULL DEFAULT '[]'::jsonb;
   CREATE INDEX IF NOT EXISTS trips_members ON trips USING GIN (members jsonb_path_ops);
   CREATE INDEX IF NOT EXISTS trips_stages ON trips USING GIN (stages jsonb_path_ops);
 `;

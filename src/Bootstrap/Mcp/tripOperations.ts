@@ -15,9 +15,14 @@ import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/Leav
 import { RemoveTripMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandEvent';
 import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
+import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
+import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
+import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
+import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
 import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
@@ -34,6 +39,9 @@ import {
   GetTripNowResSchema,
   GetTripResSchema,
   ListTripsResSchema,
+  StageEventsResSchema,
+  StageSightsResSchema,
+  SuggestVisitsBodySchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
 import { answer, listed, outcomeOf, underPath, type Answers, type JsonSchema, type Operation } from './table';
@@ -173,6 +181,27 @@ export const tripOperations: Operation[] = [
   onTrip('RemoveVisit', underPath(['tripId', 'visitId'], { type: 'object', properties: {} }), input =>
     RemoveVisitCommandEvent.set({ tripId: tripId(input), visitId: String(input.visitId) }),
   ),
+  onTrip('SuggestVisits', underPath(['tripId'], schema(SuggestVisitsBodySchema)), input =>
+    SuggestVisitsCommandEvent.set({ tripId: tripId(input), suggestions: input.suggestions as never }),
+  ),
+  onTrip(
+    'KeepSuggestion',
+    underPath(['tripId', 'suggestionId'], {
+      type: 'object',
+      properties: {
+        day: { type: ['string', 'null'], description: 'The day it is kept for (YYYY-MM-DD), else its own' },
+      },
+    }),
+    input =>
+      KeepSuggestionCommandEvent.set({
+        tripId: tripId(input),
+        suggestionId: String(input.suggestionId),
+        day: typeof input.day === 'string' ? input.day : null,
+      }),
+  ),
+  onTrip('PassSuggestion', underPath(['tripId', 'suggestionId'], { type: 'object', properties: {} }), input =>
+    PassSuggestionCommandEvent.set({ tripId: tripId(input), suggestionId: String(input.suggestionId) }),
+  ),
   {
     name: 'JoinTrip',
     kind: 'command',
@@ -210,6 +239,60 @@ export const tripOperations: Operation[] = [
         .getModule('Trips')
         .getQuery(GetTripNowQueryHandler)
         .handle({ id: tripId(input) }, context);
+    },
+  },
+  {
+    name: 'GetStageEvents',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: underPath(['tripId', 'stageId'], {
+      type: 'object',
+      properties: {
+        lang: { type: 'string', enum: ['fr', 'en'], description: 'The language of the events: fr (default) or en' },
+      },
+    }),
+    output: answer(StageEventsResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Trips')
+        .getQuery(GetStageEventsQueryHandler)
+        .handle(
+          {
+            id: tripId(input),
+            stageId: String(input.stageId),
+            lang: typeof input.lang === 'string' ? input.lang : undefined,
+          },
+          context,
+        );
+    },
+  },
+  {
+    name: 'GetStageSights',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: underPath(['tripId', 'stageId'], {
+      type: 'object',
+      properties: {
+        lang: { type: 'string', enum: ['fr', 'en'], description: 'The language of the places: fr (default) or en' },
+      },
+    }),
+    output: answer(StageSightsResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Trips')
+        .getQuery(GetStageSightsQueryHandler)
+        .handle(
+          {
+            id: tripId(input),
+            stageId: String(input.stageId),
+            lang: typeof input.lang === 'string' ? input.lang : undefined,
+          },
+          context,
+        );
     },
   },
   {

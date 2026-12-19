@@ -30,6 +30,12 @@ import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/Ch
 import { ChangeVisitCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandHandler';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { RemoveVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandHandler';
+import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
+import { SuggestVisitsCommandHandler } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandHandler';
+import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { KeepSuggestionCommandHandler } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandHandler';
+import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
+import { PassSuggestionCommandHandler } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandHandler';
 import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandEvent';
 import { JoinTripCommandHandler } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandHandler';
 import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandEvent';
@@ -53,13 +59,17 @@ import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Quer
 import { ITripBookings } from '@Contexts/Trips/Application/Ports/ITripBookings';
 import { ITripMembers } from '@Contexts/Trips/Application/Ports/ITripMembers';
 import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
+import { ITripEvents } from '@Contexts/Trips/Application/Ports/ITripEvents';
+import { ITripSights } from '@Contexts/Trips/Application/Ports/ITripSights';
+import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
+import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
 import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
 import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecrets';
 
 /**
  * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
- * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), and
+ * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), the events and the places to visit around a stage through `events` and `sights` (ADR 189), and
  * follows Booking's published facts.
  */
 export function tripsWiring(
@@ -69,6 +79,8 @@ export function tripsWiring(
   clock: Clock,
   site: string,
   weather: ITripWeather,
+  events: ITripEvents,
+  sights: ITripSights,
 ) {
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
@@ -88,6 +100,9 @@ export function tripsWiring(
       { event: AddVisitsCommandEvent, handlers: [new AddVisitsCommandHandler(trips, clock)] },
       { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock)] },
       { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
+      { event: SuggestVisitsCommandEvent, handlers: [new SuggestVisitsCommandHandler(trips, clock)] },
+      { event: KeepSuggestionCommandEvent, handlers: [new KeepSuggestionCommandHandler(trips, clock)] },
+      { event: PassSuggestionCommandEvent, handlers: [new PassSuggestionCommandHandler(trips, clock)] },
       { event: JoinTripCommandEvent, handlers: [new JoinTripCommandHandler(trips, secrets, clock)] },
       { event: LeaveTripCommandEvent, handlers: [new LeaveTripCommandHandler(trips, clock)] },
       { event: RemoveTripMemberCommandEvent, handlers: [new RemoveTripMemberCommandHandler(trips, clock)] },
@@ -104,6 +119,8 @@ export function tripsWiring(
       new GetTripCalendarLinkQueryHandler(queries),
       new ExportTripCalendarQueryHandler(queries, clock),
       new GetTripNowQueryHandler(queries, bookings, weather, clock),
+      new GetStageEventsQueryHandler(queries, events, clock),
+      new GetStageSightsQueryHandler(queries, sights, clock),
     ],
     integrationEvents: [
       {

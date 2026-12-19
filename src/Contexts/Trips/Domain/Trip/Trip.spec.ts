@@ -427,6 +427,116 @@ describe('Trip: visits', () => {
   });
 });
 
+describe('Trip: visits proposed (ADR 189)', () => {
+  const stageOf = (trip: Trip, n = 0) => trip.toSnapshot().stages[n].id;
+
+  it('keeps proposals named for the assistant, and a kept one becomes a visit on the day chosen', () => {
+    const trip = planned();
+    const stageId = stageOf(trip);
+    const ids = trip.suggestVisits({
+      by: OWNER,
+      assistant: 'ChatGPT',
+      suggestions: [
+        {
+          stageId,
+          title: 'Francofolies',
+          kind: 'activity',
+          day: '2027-07-11',
+          reason: 'The festival is on that night',
+        },
+        { stageId, title: 'Aquarium', reason: 'A must on a rainy day' },
+      ],
+      at: AT,
+    }).data!;
+    expect(names(trip)).toEqual(['VisitsSuggestedEvent']);
+    const waiting = trip.toSnapshot().suggestions;
+    expect(waiting.map(s => [s.title, s.day, s.assistant, s.suggestedBy])).toEqual([
+      ['Francofolies', '2027-07-11', 'ChatGPT', OWNER],
+      ['Aquarium', null, 'ChatGPT', OWNER],
+    ]);
+
+    // A friend keeps the festival on its own day, and the aquarium needs a day chosen.
+    expect(trip.keepSuggestion({ by: FRIEND, suggestionId: ids[0], at: AT }).isFailure()).toBe(true);
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    trip.pullDomainEvents();
+    expect(trip.keepSuggestion({ by: FRIEND, suggestionId: ids[0], at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual(['SuggestionKeptEvent', 'VisitsAddedEvent']);
+    expect(refusal(trip.keepSuggestion({ by: FRIEND, suggestionId: ids[1], at: AT }))).toBe('InvalidVisit');
+    expect(trip.keepSuggestion({ by: FRIEND, suggestionId: ids[1], day: '2027-07-12', at: AT }).isSuccess()).toBe(true);
+    const snapshot = trip.toSnapshot();
+    expect(snapshot.suggestions).toEqual([]);
+    expect(snapshot.visits.map(v => [v.title, v.day, v.addedBy])).toEqual([
+      ['Francofolies', '2027-07-11', FRIEND],
+      ['Aquarium', '2027-07-12', FRIEND],
+    ]);
+  });
+
+  it("passes a proposal, and drops a stage's proposals with it", () => {
+    const trip = planned();
+    const [first, second] = [stageOf(trip), stageOf(trip, 1)];
+    const [id] = trip.suggestVisits({
+      by: OWNER,
+      assistant: null,
+      suggestions: [
+        { stageId: first, title: 'Old port', reason: 'At sunset' },
+        { stageId: second, title: 'Lighthouse', reason: 'The view' },
+      ],
+      at: AT,
+    }).data!;
+    trip.pullDomainEvents();
+    expect(trip.passSuggestion({ by: OWNER, suggestionId: id, at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual(['SuggestionPassedEvent']);
+    expect(trip.toSnapshot().suggestions.map(s => [s.title, s.assistant])).toEqual([['Lighthouse', null]]);
+    expect(trip.removeStage({ by: OWNER, stageId: second, at: AT }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().suggestions).toEqual([]);
+  });
+
+  it('refuses a proposal with no reason, InvalidSuggestion; a day outside its stage, SuggestionOutsideStage; past 60, TooManySuggestions', () => {
+    const trip = planned();
+    const stageId = stageOf(trip);
+    expect(refusal(trip.suggestVisits({ by: OWNER, assistant: null, suggestions: [], at: AT }))).toBe(
+      'InvalidSuggestion',
+    );
+    expect(
+      refusal(
+        trip.suggestVisits({ by: OWNER, assistant: null, suggestions: [{ stageId, title: 'X', reason: ' ' }], at: AT }),
+      ),
+    ).toBe('InvalidSuggestion');
+    expect(
+      refusal(
+        trip.suggestVisits({
+          by: OWNER,
+          assistant: null,
+          suggestions: [{ stageId, title: 'X', day: '2027-07-14', reason: 'Why not' }],
+          at: AT,
+        }),
+      ),
+    ).toBe('SuggestionOutsideStage');
+    expect(
+      refusal(
+        trip.suggestVisits({
+          by: FRIEND,
+          assistant: null,
+          suggestions: [{ stageId, title: 'X', reason: 'R' }],
+          at: AT,
+        }),
+      ),
+    ).toBe('NotATripMember');
+    const many = Array.from({ length: 60 }, (_, i) => ({ stageId, title: `Place ${i}`, reason: 'R' }));
+    expect(trip.suggestVisits({ by: OWNER, assistant: null, suggestions: many, at: AT }).isSuccess()).toBe(true);
+    expect(
+      refusal(
+        trip.suggestVisits({
+          by: OWNER,
+          assistant: null,
+          suggestions: [{ stageId, title: 'One', reason: 'R' }],
+          at: AT,
+        }),
+      ),
+    ).toBe('TooManySuggestions');
+  });
+});
+
 describe('Trip: its calendar', () => {
   it('renders stages over their nights and visits at their time or over their day, escaped and folded', () => {
     const trip = planned();

@@ -1,0 +1,21 @@
+operation: SuggestVisits
+context: Trips
+mcp:
+  name: suggest_trip_visits
+  description: >-
+    Proposes visits to the members of a trip when you think something matters for a stage and the outings or places to visit
+    proposed do not show it (a festival, a local speciality, a place to book ahead): each for a stage (stageId), with a title, its kind,
+    a reason (1 to 500 characters, said to the members: why you propose it), and when known a day of that stage (YYYY-MM-DD,
+    from its arrival to its departure; leave it out for a place to visit on any day), a time, a duration, a place, a note and a
+    link (http or https). They wait in the trip, first in the stage's cards on the site, named as yours, until a member keeps or
+    passes them. Propose rather than add when the person has not chosen yet; invent no opening hours or prices. All are proposed
+    or none. Refused InvalidSuggestion, InvalidVisit, SuggestionOutsideStage, TooManySuggestions (60 waiting at most),
+    NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
