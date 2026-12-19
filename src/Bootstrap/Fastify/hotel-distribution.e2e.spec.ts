@@ -25,10 +25,12 @@ let databaseUrl: string;
 let app: FastifyApplication | null = null;
 let api: string;
 
-async function start() {
+/** Starts a server on the database, its clock `days` ahead of the machine's (CLOCK_OFFSET_DAYS). */
+async function start(days = 0) {
   if (app) await app.stop();
   app = await createApplication({
     databaseUrl,
+    clockOffsetDays: days,
     channexWebhookKey: WEBHOOK_KEY,
     channexApiKey: API_KEY,
     channexBaseUrl: channexUrl,
@@ -249,8 +251,9 @@ describe('Distribution → Hotels → Booking, and Booking → Distribution, wit
     expect(failed.notTold).toEqual([expect.objectContaining({ bookingId, subject: 'reservation' })]);
     expect(received).toEqual([]);
 
-    // A second server on the same database relays what the first could not tell: Channex answers now, and the booking is told once.
-    await start();
+    // A second server on the same database, a day later, relays what the first could not tell, its minute to wait past (ADR 183):
+    // Channex answers now, and the booking is told once.
+    await start(1);
     const token = await signIn('hotel-distribution-owner@example.com');
     const told = await activityUntil(connectionId, token, activity =>
       activity.entries.some(each => each.kind === 'told' && each.bookingId === bookingId),

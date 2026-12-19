@@ -314,6 +314,20 @@ export interface InvoiceIssuedNoticeBody {
 }
 
 /**
+ * The notice that a booking's telling to the channel manager was given up (ADR 183): told again later and later, it still failed three
+ * days after its first failure, and the owner and each manager of the establishment's organisation (`accountId`) is told, once, to tell
+ * the channel manager by hand. `subject` is what was not told: the reservation, a change of dates, a cancellation.
+ */
+export interface TellingGivenUpNoticeBody {
+  kind: 'telling-given-up';
+  accountId: string;
+  establishmentId: string;
+  bookingId: string;
+  subject: 'reservation' | 'change' | 'cancellation';
+  lang: string;
+}
+
+/**
  * The notice that the provider could not hold an event venue's deposit (the event-venues storm): told to the traveller (`side`
  * `traveller`), who may have another card verified and ask again, and to the host (`host`), who may cancel or keep the event without it;
  * once each per failed hold. `amount` is in the minor unit of `currency`.
@@ -456,6 +470,7 @@ export type NoticeBody =
   | InvoiceAwaitingHostNoticeBody
   | InvoiceIssuedNoticeBody
   | DepositHoldFailedNoticeBody
+  | TellingGivenUpNoticeBody
   | WelcomeNoticeBody
   | TermsAnnouncedNoticeBody
   | ModerationDecidedNoticeBody

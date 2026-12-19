@@ -29,6 +29,7 @@ import { BookingLapsedIntegrationEventHandler } from '@Contexts/Distribution/App
 import { ChannelAvailabilityReceivedHandler } from '@Contexts/Distribution/Application/Events/ChannelAvailabilityReceivedHandler';
 import { ChannelRatesReceivedHandler } from '@Contexts/Distribution/Application/Events/ChannelRatesReceivedHandler';
 import { ChannelRestrictionsReceivedHandler } from '@Contexts/Distribution/Application/Events/ChannelRestrictionsReceivedHandler';
+import { TellingGivenUpHandler } from '@Contexts/Distribution/Application/Events/TellingGivenUpHandler';
 import { EstablishmentDisconnectedHandler } from '@Contexts/Distribution/Application/Events/EstablishmentDisconnectedHandler';
 import { IChannelManager } from '@Contexts/Distribution/Application/Ports/IChannelManager';
 import { IChannelUpdates } from '@Contexts/Distribution/Application/Ports/IChannelUpdates';
@@ -41,6 +42,7 @@ import {
   ChannelRatesReceivedEvent,
   ChannelRestrictionsReceivedEvent,
   EstablishmentDisconnectedEvent,
+  TellingGivenUpEvent,
 } from '@Contexts/Distribution/Domain/Connection/ConnectionEvents';
 import { PostgresConnectionQueries } from '@Contexts/Distribution/Infrastructure/PostgresConnectionQueries';
 import { PostgresConnections } from '@Contexts/Distribution/Infrastructure/PostgresConnections';
@@ -104,6 +106,7 @@ export function distributionWiring(
       { event: ChannelRatesReceivedEvent, handlers: [new ChannelRatesReceivedHandler()] },
       { event: ChannelRestrictionsReceivedEvent, handlers: [new ChannelRestrictionsReceivedHandler()] },
       { event: EstablishmentDisconnectedEvent, handlers: [new EstablishmentDisconnectedHandler()] },
+      { event: TellingGivenUpEvent, handlers: [new TellingGivenUpHandler()] },
     ],
     integrationEvents: [
       {

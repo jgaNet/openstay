@@ -42,6 +42,7 @@ export const LISTED_KINDS = [
   'invoice-awaiting-host',
   'invoice-issued',
   'deposit-hold-failed',
+  'telling-given-up',
   'host-debt-incurred',
   'welcome',
   'terms-announced',
@@ -172,6 +173,15 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
         ['La caution d’un séjour n’a pas pu être bloquée.', 'The deposit of a stay could not be held.'],
         page(notice.side === 'host' ? hostBookingsPath(notice) : `bookings/#${encodeURIComponent(notice.bookingId)}`),
       );
+    case 'telling-given-up':
+      return say(
+        ['Réservation non transmise', 'Booking not passed on'],
+        [
+          `${tellingNotPassedOn(notice.subject, true)} à votre gestionnaire de canaux : faites-le à la main.`,
+          `${tellingNotPassedOn(notice.subject, false)} to your channel manager: do it there by hand.`,
+        ],
+        page('hotels/'),
+      );
     case 'host-debt-incurred':
       return say(
         ['Remboursement à retenir', 'Refund to deduct'],
@@ -218,4 +228,13 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
     default:
       return null;
   }
+}
+
+/** What a telling given up was about, as a sentence starts it, up to the channel manager it was not passed on to (ADR 183). */
+export function tellingNotPassedOn(subject: 'reservation' | 'change' | 'cancellation', fr: boolean): string {
+  if (subject === 'change')
+    return fr ? 'Un changement de dates n’a pas pu être transmis' : 'A change of dates could not be passed on';
+  if (subject === 'cancellation')
+    return fr ? 'Une annulation n’a pas pu être transmise' : 'A cancellation could not be passed on';
+  return fr ? 'Une réservation n’a pas pu être transmise' : 'A booking could not be passed on';
 }

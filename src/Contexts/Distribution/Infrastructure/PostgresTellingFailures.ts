@@ -2,8 +2,12 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { ITellingFailures } from '@Contexts/Distribution/Application/Ports/ITellingFailures';
 import { NotToldView } from '@Contexts/Distribution/Domain/Connection/ReadModels';
+import { TellingAttempts } from '@Contexts/Distribution/Domain/Connection/TellingRetries';
 
-/** One row per booking and subject whose last telling failed; `noted` orders them, the newest failure first. */
+/**
+ * One row per booking and subject whose last telling failed: how many times (`attempts`), the first time (`first_at`), and the last
+ * one's reason and time; `noted` orders them, the newest failure first.
+ */
 const DDL = `
   CREATE TABLE IF NOT EXISTS channel_telling_failures (
     connection_id TEXT NOT NULL,
@@ -11,6 +15,8 @@ const DDL = `
     subject TEXT NOT NULL,
     reason TEXT NOT NULL,
     at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 1,
+    first_at TEXT NOT NULL,
     noted BIGSERIAL,
     PRIMARY KEY (connection_id, booking_id, subject)
   );
@@ -28,15 +34,31 @@ export class PostgresTellingFailures implements ITellingFailures {
 
   async failed(connectionId: string, failure: NotToldView): Promise<void> {
     await this.database.autonomous(
-      `INSERT INTO channel_telling_failures (connection_id, booking_id, subject, reason, at) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO channel_telling_failures AS kept (connection_id, booking_id, subject, reason, at, first_at)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (connection_id, booking_id, subject) DO UPDATE SET
-         reason = EXCLUDED.reason, at = EXCLUDED.at, noted = DEFAULT`,
+         reason = EXCLUDED.reason, at = EXCLUDED.at, attempts = kept.attempts + 1, noted = DEFAULT`,
       connectionId,
       failure.bookingId,
       failure.subject,
       failure.reason,
       failure.at,
+      failure.at,
     );
+  }
+
+  async attemptsOf(
+    connectionId: string,
+    bookingId: string,
+    subject: NotToldView['subject'],
+  ): Promise<TellingAttempts | null> {
+    const [row] = await this.database.autonomous<{ attempts: number; first_at: string; at: string }>(
+      'SELECT attempts, first_at, at FROM channel_telling_failures WHERE connection_id = ? AND booking_id = ? AND subject = ?',
+      connectionId,
+      bookingId,
+      subject,
+    );
+    return row ? { attempts: Number(row.attempts), firstFailedAt: row.first_at, lastFailedAt: row.at } : null;
   }
 
   async succeeded(connectionId: string, bookingId: string, subject: NotToldView['subject']): Promise<void> {

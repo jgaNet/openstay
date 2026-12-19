@@ -119,6 +119,10 @@ import { HostDebtIncurredIntegrationEventHandler } from '@Contexts/Notifications
 import { HostDebtNoticeOwing } from '@Contexts/Notifications/Domain/HostDebtNotice/HostDebtNoticeOwing';
 import { MonthlyDonationNoticeOwing } from '@Contexts/Notifications/Domain/MonthlyDonationNotice/MonthlyDonationNoticeOwing';
 import { DepositNoticeOwing } from '@Contexts/Notifications/Domain/DepositNotice/DepositNoticeOwing';
+import { TellingGivenUpNoticeOwing } from '@Contexts/Notifications/Domain/ChannelNotice/TellingGivenUpNoticeOwing';
+import { TellingGivenUpIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/TellingGivenUpIntegrationEventHandler';
+import { TellingGivenUpIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ConnectionIntegrationEvents';
+import { IOrganisationManagers } from '@Contexts/Notifications/Domain/Notice/Ports/IOrganisationManagers';
 import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
 import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DepositIntegrationEvents';
 
@@ -176,6 +180,7 @@ export function notificationsWiring(
   push?: INoticePush & IPushKeyQueries,
   administrators: IAdministrators = { ids: async () => [] },
   subjects: INotificationSubjects = NO_SUBJECTS,
+  organisationManagers: IOrganisationManagers = { idsOf: async () => [] },
 ) {
   const preferences = new PostgresNoticePreferences(database);
   const preferenceQueries = new PostgresNoticePreferenceQueries(database);
@@ -195,6 +200,7 @@ export function notificationsWiring(
   const moderationOwing = new ModerationNoticeOwing(notices, languages);
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const depositOwing = new DepositNoticeOwing(notices, languages);
+  const tellingGivenUpOwing = new TellingGivenUpNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
   const bankDetailsOwing = new BankDetailsNoticeOwing(notices, languages);
   const hostDebtOwing = new HostDebtNoticeOwing(notices, languages);
@@ -353,6 +359,10 @@ export function notificationsWiring(
       {
         event: DepositHoldFailedIntegrationEvent,
         handlers: [new DepositHoldFailedIntegrationEventHandler(depositOwing)],
+      },
+      {
+        event: TellingGivenUpIntegrationEvent,
+        handlers: [new TellingGivenUpIntegrationEventHandler(tellingGivenUpOwing, organisationManagers)],
       },
       {
         event: InvoiceAwaitingHostIntegrationEvent,

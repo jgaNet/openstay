@@ -740,6 +740,37 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'telling-given-up': {
+      const what = {
+        reservation: ['la réservation', 'the booking'],
+        change: ['le changement de dates de la réservation', 'the change of dates of the booking'],
+        cancellation: ['l’annulation de la réservation', 'the cancellation of the booking'],
+      }[notice.subject];
+      const booking = notice.bookingId.slice(0, 8);
+      return lang === 'fr'
+        ? {
+            subject: 'Une réservation n’a pas pu être transmise à votre gestionnaire de canaux',
+            blocks: [
+              paragraph(
+                `Akoste n’a pas pu transmettre ${what[0]} ${booking} à votre gestionnaire de canaux : il a réessayé pendant ` +
+                  `trois jours, puis a abandonné. Faites-le à la main dans votre gestionnaire de canaux, pour que la chambre ` +
+                  `ne soit pas vendue deux fois.`,
+              ),
+              action('Voir la connexion', page('hotels/')),
+            ],
+          }
+        : {
+            subject: 'A booking could not be passed on to your channel manager',
+            blocks: [
+              paragraph(
+                `Akoste could not pass ${what[1]} ${booking} on to your channel manager: it tried again for three days, then ` +
+                  `gave up. Do it by hand in your channel manager, so that the room is not sold twice.`,
+              ),
+              action('See the connection', page('hotels/')),
+            ],
+          };
+    }
+
     case 'invoice-awaiting-host': {
       const details = page('host/#invoicing');
       return lang === 'fr'
@@ -1477,6 +1508,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'account-reinstated':
     case 'invoice-issued':
     case 'deposit-hold-failed':
+    case 'telling-given-up':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':

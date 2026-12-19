@@ -257,6 +257,16 @@ function columnsOf(body: NoticeBody) {
     // Its booking stays in the JSON alone: a booking owes one per side and per failed hold, not one per kind.
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'telling-given-up') {
+    const rest = {
+      accountId: body.accountId,
+      establishmentId: body.establishmentId,
+      bookingId: body.bookingId,
+      subject: body.subject,
+    };
+    // Its booking stays in the JSON alone: a booking owes one per subject and per account, not one per kind.
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'welcome') {
     const rest = { accountId: body.accountId, on: body.on };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -460,6 +470,7 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     (row.kind === 'booking-cancelled' && row.body_json !== null) ||
     row.kind === 'host-booking-cancelled' ||
     row.kind === 'deposit-hold-failed' ||
+    row.kind === 'telling-given-up' ||
     row.kind === 'welcome' ||
     row.kind === 'terms-announced' ||
     row.kind === 'moderation-decided' ||

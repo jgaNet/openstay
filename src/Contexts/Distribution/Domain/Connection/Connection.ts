@@ -16,6 +16,7 @@ import {
   EstablishmentConnectedEvent,
   EstablishmentDisconnectedEvent,
   ReservationCancellationToldEvent,
+  TellingGivenUpEvent,
   ReservationChangeToldEvent,
   ReservationToldEvent,
   RoomTypesMappedEvent,
@@ -63,6 +64,9 @@ function channelId(raw: unknown): string | null {
 
 /** What the channel manager says of a booking: told as a reservation, or not told, with why (no channel manager, a type not mapped). */
 export type TellingOutcome = { told: true } | { told: false; reason: string };
+
+/** Why a booking is not told when its telling was given up, three days after it first failed (ADR 183): the connection records it. */
+export const GAVE_UP = 'gaveUp';
 
 /** A booking to tell, in Distribution's words: the unit's type, the stay, and what it costs, prepaid through Akoste. */
 export interface BookingToTell {
@@ -694,6 +698,17 @@ export class Connection extends AggregateRoot {
       reason: outcome.told ? null : outcome.reason,
       nights: 0,
     });
+    if (outcome.told || outcome.reason !== GAVE_UP) return;
+    this.record(
+      TellingGivenUpEvent.set({
+        connectionId: this._id.value,
+        establishmentId: this.#establishmentId,
+        organisationId: this.#organisationId,
+        bookingId,
+        subject,
+        at: at.toISOString(),
+      }),
+    );
   }
 }
 

@@ -103,6 +103,7 @@ import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/fl
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { AccountsAdministrators as NotificationsAccountsAdministrators } from '@Contexts/Notifications/Infrastructure/AccountsAdministrators';
+import { AccountsOrganisationManagers as NotificationsAccountsOrganisationManagers } from '@Contexts/Notifications/Infrastructure/AccountsOrganisationManagers';
 import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
 import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
 import { PostgresTeamConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresTeamConversationQueries';
@@ -1065,6 +1066,7 @@ export async function createApplication({
     push,
     new NotificationsAccountsAdministrators(accounts.accountQueries),
     notificationSubjects,
+    new NotificationsAccountsOrganisationManagers(accounts.organisationQueries),
   );
 
   const app = new FastifyApplication({
