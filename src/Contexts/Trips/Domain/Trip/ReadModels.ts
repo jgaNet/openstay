@@ -1,4 +1,5 @@
-import { TripPlace, TripStage, TripVisit } from './DTOs';
+import { StageBookedElsewhere, TripPlace, TripStage, TripVisit } from './DTOs';
+import { TripPhase, TripProblem } from './TripNow';
 
 /** A trip in a member's list. */
 export interface TripSummaryView {
@@ -38,6 +39,7 @@ export interface TripStageView {
   nights: number;
   addedBy: string;
   booking: StageBookingView | null;
+  bookedElsewhere: StageBookedElsewhere | null;
 }
 
 /** A trip as its members read it, its stages in order of arrival, its visits by day and time. */
@@ -71,4 +73,31 @@ export interface TripCalendarSource {
   name: string;
   stages: TripStage[];
   visits: TripVisit[];
+}
+
+/** The weather where the trip is now (ADR 188): the place it is for, its time zone, its days left in the trip and its next hours. */
+export interface TripWeatherView {
+  place: string;
+  timeZone: string;
+  days: { day: string; sky: string; minC: number; maxC: number; rainChance: number | null; windKmh: number | null }[];
+  hours: { time: string; sky: string; temperatureC: number; rainChance: number | null }[];
+}
+
+/**
+ * A trip now, as a member asks what to do (the trips storm): the day and, where the weather says it, the local time where the trip is;
+ * where the day falls in it; tonight's stage and the next one; the day's visits; the weather, or the name of what kept it from being
+ * read; and what is left to settle from that day on.
+ */
+export interface TripNowView {
+  trip: { id: string; name: string; from: string; to: string };
+  today: string;
+  localTime: string | null;
+  timeZone: string | null;
+  phase: TripPhase;
+  stage: TripStageView | null;
+  nextStage: TripStageView | null;
+  visits: TripVisit[];
+  weather: TripWeatherView | null;
+  weatherMissing: string | null;
+  problems: TripProblem[];
 }

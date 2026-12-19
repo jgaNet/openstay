@@ -15,6 +15,7 @@ import {
   CreateTripBodySchema,
   ExportTripCalendarResSchema,
   GetTripInvitationResSchema,
+  GetTripNowResSchema,
   GetTripResSchema,
   InvitationParamsSchema,
   InvitationResSchema,
@@ -41,6 +42,11 @@ export const tripRoutes = function (
     '/trips/:id',
     { schema: { tags, params: TripParamsSchema, response: GetTripResSchema } },
     trips.getTrip.bind(trips),
+  );
+  fastify.get(
+    '/trips/:id/now',
+    { schema: { tags, params: TripParamsSchema, response: GetTripNowResSchema } },
+    trips.getTripNow.bind(trips),
   );
   fastify.patch(
     '/trips/:id',

@@ -1518,7 +1518,108 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, to
   };
 }
 
-export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, TRIP];
+/**
+ * What to do now on a trip (ADR 188): the trip under way, or the next one, or the one given; its « now » as get_trip_now answers it
+ * (the day and the local time, tonight's stage, the day's visits, the weather, what is left to settle), each of the day's visits with
+ * its route from tonight's stage and whether its time has passed, the day's round through them, and the route to the next stage.
+ */
+const NOW: ComposedTool = {
+  asks: ['get_my_trips', 'get_trip_now'],
+  tool: {
+    name: 'what_to_do_now',
+    title: 'what to do now',
+    description:
+      'What to do now on a trip the person keeps: call it whenever they ask what to do now, today, this afternoon or next, ' +
+      'during a trip or just before it. Without `tripId`, the trip under way (else the next one) of the signed-in person. ' +
+      'Answers the day and the local time where the trip is, tonight’s stage and the next, the day’s visits (each with its ' +
+      'route from the stage and `past` once its time has gone by), the day’s round, the weather there (its days and next hours; ' +
+      '`weatherMissing` names what kept it from being read: then say you do not know it) and `problems`, what is left to settle, ' +
+      'by day. Answer as a travel companion: first what is urgent (tonight with nowhere to sleep, a booking cancelled), then ' +
+      'what to do from the local time on, fitted to the weather (indoors when it rains, the views when it is clear) and to ' +
+      'the visits planned, with their routes; your own ideas are said as yours, never an opening hour or a price you do not ' +
+      'know. Then propose the next steps with their tools: plan_trip with tripId for a stage with nowhere to sleep, ' +
+      'change_trip_visit when a visit is booked, change_trip_stage when a stage was booked elsewhere, add_trip_visits for ' +
+      'what they choose. It changes nothing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tripId: { type: 'string', description: 'A trip the person keeps (get_my_trips); by default the one under way' },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: 'object',
+      required: ['trip', 'today', 'phase', 'visits', 'problems'],
+      properties: {
+        trip: { type: 'object' },
+        today: { type: 'string' },
+        localTime: { type: ['string', 'null'] },
+        timeZone: { type: ['string', 'null'] },
+        phase: { type: 'string', enum: ['before', 'during', 'after'] },
+        stage: { type: ['object', 'null'] },
+        nextStage: { type: ['object', 'null'] },
+        visits: { type: 'array', items: { type: 'object' } },
+        dayRoute: { type: ['string', 'null'] },
+        weather: { type: ['object', 'null'] },
+        weatherMissing: { type: ['string', 'null'] },
+        problems: { type: 'array', items: { type: 'object' } },
+      },
+    },
+    annotations: READ_ONLY,
+    _meta: meta('Looking at the trip now…', 'What to do now: ready', ['booking:read'], 'L1'),
+  },
+  async compose(args, ask, today) {
+    let tripId = text(args.tripId);
+    if (!tripId) {
+      const mine = await ask('get_my_trips', {});
+      if ('refusal' in mine) return mine;
+      tripId = tripNow(rowsOf(mine), today);
+      if (!tripId)
+        return {
+          refusal: {
+            error: 'NoTripUnderway',
+            message: 'No trip of the person is under way or to come: plan one with plan_trip, keep it with create_trip',
+            status: 404,
+          },
+        };
+    }
+    const read = await ask('get_trip_now', { tripId });
+    if (!('data' in read)) return read;
+    const now = read.data as Row & {
+      localTime: string | null;
+      stage: Row | null;
+      nextStage: Row | null;
+      visits: Row[];
+    };
+    const from = (now.stage?.place ?? null) as Where | null;
+    const visits: Row[] = (Array.isArray(now.visits) ? now.visits : []).map(visit => ({
+      ...visit,
+      route: visit.place ? directionsTo(visit.place as Where, from) : null,
+      past: typeof visit.time === 'string' && typeof now.localTime === 'string' && visit.time < now.localTime,
+    }));
+    const located = visits.filter(visit => visit.place && !visit.past).map(visit => visit.place as Where);
+    return {
+      data: {
+        ...now,
+        visits,
+        dayRoute: located.length ? directionsThrough(from ? [from, ...located, from] : located) : null,
+        nextStage: now.nextStage ? { ...now.nextStage, route: directionsTo(now.nextStage.place as Where, from) } : null,
+      },
+    };
+  },
+};
+
+/** The trip under way on a day, else the next one to start: its id, or none. */
+export function tripNow(trips: Row[], today: string): string | undefined {
+  const dated = trips
+    .filter(trip => typeof trip.id === 'string' && typeof trip.from === 'string' && typeof trip.to === 'string')
+    .sort((a, b) => String(a.from).localeCompare(String(b.from)));
+  const under = dated.find(trip => String(trip.from) <= today && today <= String(trip.to));
+  const next = dated.find(trip => String(trip.from) > today);
+  return (under ?? next)?.id as string | undefined;
+}
+
+export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, TRIP, NOW];
 
 export const COMPOSED_BY_NAME: ReadonlyMap<string, ComposedTool> = new Map(
   COMPOSED_TOOLS.map(composed => [composed.tool.name, composed]),

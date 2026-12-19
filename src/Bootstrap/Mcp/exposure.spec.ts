@@ -162,6 +162,7 @@ describe('the exposure fragments', () => {
       'get_traveller_passport',
       'get_trip',
       'get_trip_calendar_link',
+      'get_trip_now',
       'get_unread_messages',
       'hold_nights',
       'join_trip',

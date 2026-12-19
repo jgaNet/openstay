@@ -145,3 +145,17 @@ export class StageBookedOnAkoste extends Exception {
     );
   }
 }
+
+/** No weather forecast is configured: the trip's « now » is answered without the weather (ADR 188). */
+export class WeatherNotConfigured extends Exception {
+  constructor() {
+    super(refusal('WeatherNotConfigured', 'No weather forecast is configured on this server'));
+  }
+}
+
+/** The weather forecast did not answer, or answered what it is not read as: the trip's « now » is answered without it (ADR 188). */
+export class WeatherUnavailable extends Exception {
+  constructor(reason: string) {
+    super(refusal('WeatherUnavailable', `The weather forecast is unavailable: ${reason}`, { reason }));
+  }
+}

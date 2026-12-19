@@ -13,6 +13,7 @@ import {
   directionsTo,
   directionsThrough,
   tripDays,
+  tripNow,
   stagesFrom,
   widenArea,
   windowsOf,
@@ -458,5 +459,75 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(answer.data.stages).toMatchObject([{ stageId: 's1', bookedElsewhere: away, options: [] }]);
     expect(answer.data.cheapest).toBeNull();
     expect(tools).toEqual(['get_trip']);
+  });
+  it('what to do now: the trip under way, else the next; its « now » with each visit’s route and whether its time has passed', async () => {
+    expect(
+      tripNow(
+        [
+          { id: 'later', from: '2027-08-01', to: '2027-08-05' },
+          { id: 'past', from: '2027-06-01', to: '2027-06-05' },
+          { id: 'soon', from: '2027-07-10', to: '2027-07-12' },
+        ],
+        '2027-07-01',
+      ),
+    ).toBe('soon');
+    expect(
+      tripNow(
+        [
+          { id: 'on', from: '2027-06-28', to: '2027-07-02' },
+          { id: 'soon', from: '2027-07-10', to: '2027-07-12' },
+        ],
+        '2027-07-01',
+      ),
+    ).toBe('on');
+    expect(tripNow([{ id: 'past', from: '2027-06-01', to: '2027-06-05' }], '2027-07-01')).toBeUndefined();
+
+    const asked: string[] = [];
+    const annecy = { name: 'Annecy', lat: 45.9, lng: 6.13 };
+    const ask: Ask = async (tool, args) => {
+      asked.push(`${tool} ${JSON.stringify(args)}`);
+      if (tool === 'get_my_trips') return { data: { items: [{ id: 't1', from: '2027-06-30', to: '2027-07-03' }] } };
+      return {
+        data: {
+          trip: { id: 't1', name: 'Alpes', from: '2027-06-30', to: '2027-07-03' },
+          today: '2027-07-01',
+          localTime: '13:05',
+          phase: 'during',
+          stage: { id: 's1', place: annecy },
+          nextStage: { id: 's2', place: { name: 'Chamonix', lat: null, lng: null } },
+          visits: [
+            { id: 'v1', title: 'Market', time: '09:00', place: { name: 'Vieille ville', lat: 45.89, lng: 6.12 } },
+            { id: 'v2', title: 'Lake', time: '15:00', place: { name: 'Lac', lat: 45.85, lng: 6.17 } },
+            { id: 'v3', title: 'Rest', time: null, place: null },
+          ],
+          weather: null,
+          weatherMissing: 'WeatherNotConfigured',
+          problems: [],
+        },
+      };
+    };
+    const answer = await COMPOSED_BY_NAME.get('what_to_do_now')!.compose({}, ask, '2027-07-01');
+    if (!('data' in answer)) throw new Error('refused');
+    expect(asked).toEqual(['get_my_trips {}', 'get_trip_now {"tripId":"t1"}']);
+    expect((answer.data.visits as Record<string, unknown>[]).map(v => [v.id, v.past, v.route])).toEqual([
+      ['v1', true, 'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=45.89%2C6.12'],
+      ['v2', false, 'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=45.85%2C6.17'],
+      ['v3', false, null],
+    ]);
+    // The day's round goes through what is still to come, from the stage and back to it.
+    expect(answer.data.dayRoute).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=45.9%2C6.13&waypoints=45.85%2C6.17',
+    );
+    expect((answer.data.nextStage as { route: string }).route).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=Chamonix',
+    );
+    expect(answer.data.weatherMissing).toBe('WeatherNotConfigured');
+
+    const none = await COMPOSED_BY_NAME.get('what_to_do_now')!.compose(
+      {},
+      async () => ({ data: { items: [] } }),
+      '2027-07-01',
+    );
+    expect(none).toMatchObject({ refusal: { error: 'NoTripUnderway', status: 404 } });
   });
 });

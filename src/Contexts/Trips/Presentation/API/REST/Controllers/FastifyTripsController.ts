@@ -19,6 +19,7 @@ import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/Re
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
+import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
@@ -153,6 +154,16 @@ export class FastifyTripsController {
   async getTrip(req: FastifyRequest<Id>, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
     const result = await this.#module.getQuery(GetTripQueryHandler).handle({ id: req.params.id }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  /** A trip now, as a member asks what to do: the day, the weather where the trip is, what is left to settle (ADR 188). */
+  async getTripNow(req: FastifyRequest<Id>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetTripNowQueryHandler)
+      .handle({ id: req.params.id }, req.executionContext);
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
     return result.data;
   }
