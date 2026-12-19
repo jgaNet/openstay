@@ -29,10 +29,15 @@ export interface OutboxEntry {
 export interface Outbox {
   /** Stores the events with the transaction's writes, to be rolled back with them. The entries, in order. */
   append(events: Event<unknown>[]): Promise<OutboxEntry[]>;
-  /** What is durable and not yet published, oldest first. */
+  /**
+   * What is durable and not yet published, oldest first, that this process may deliver: an outbox shared by several processes
+   * claims the entries it answers for a while, so that another process does not deliver them at the same time (ADR 184).
+   */
   pending(): Promise<OutboxEntry[]>;
   /** Acknowledges a delivery: the entry will not be published again. */
   markPublished(id: string): Promise<void>;
+  /** Gives back an entry whose delivery failed: any process may deliver it again at its next relay. */
+  release(id: string): Promise<void>;
 }
 
 /**
@@ -50,7 +55,8 @@ const inDelivery = new Set<string>();
  * it only to the subscriber that failed (the inbox skips the others). A
  * publication that throws leaves the entry pending, and the relay goes on with the next entry:
  * one fact that cannot go out does not hold the others. The context's relay after each commit
- * and the bootstrap's at start are the two callers.
+ * and the bootstrap's at start are the two callers. With several processes on one outbox, each
+ * relays the entries it claimed (ADR 184), and gives back one whose delivery failed.
  */
 export async function relayOutbox(
   outbox: Outbox,
@@ -67,8 +73,11 @@ export async function relayOutbox(
       if (everyOne !== false) {
         await outbox.markPublished(entry.id);
         published.push(entry);
+      } else {
+        await outbox.release(entry.id);
       }
     } catch (error) {
+      await outbox.release(entry.id).catch(() => undefined);
       context.logger?.error(`Outbox entry ${entry.id} (${entry.event.name}) stays pending`, error, {
         traceId: context.traceId,
       });

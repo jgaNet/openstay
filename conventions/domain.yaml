@@ -1345,6 +1345,16 @@ relationships:
     why: >-
       Only the owners and managers of an establishment's organisation connect it to a channel manager and map it: Distribution asks
       Accounts, through a port it owns, what the caller may do in that organisation, as Hotels does (ADR 151).
+  - upstream: Distribution
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A booking that could not be told to the channel manager is told again later and later, and given up three days after its
+      first failure; then the room may be sold twice unless someone tells the channel manager by hand. Distribution says so in its
+      own words (TellingGivenUp: the connection, its establishment and organisation, the booking, what was not told); Notifications
+      decides who is told — the organisation's owner and managers, asked of Accounts through the port it owns — and delivers the
+      notice (ADR 183).
   - upstream: Accounts
     downstream: Tracker
     patterns: [customer-supplier, anti-corruption-layer]

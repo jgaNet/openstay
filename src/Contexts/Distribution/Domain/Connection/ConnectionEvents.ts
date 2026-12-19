@@ -119,3 +119,16 @@ export class ReservationCancellationToldEvent extends DomainEvent<{
   roomTypeId: string;
   at: string;
 }> {}
+
+/**
+ * A booking's telling to the channel manager was given up, three days after it first failed (ADR 183): its reservation, its change or
+ * its cancellation (`subject`) is not told, and the organisation is to tell the channel manager by hand.
+ */
+export class TellingGivenUpEvent extends DomainEvent<{
+  connectionId: string;
+  establishmentId: string;
+  organisationId: string;
+  bookingId: string;
+  subject: 'reservation' | 'change' | 'cancellation';
+  at: string;
+}> {}
