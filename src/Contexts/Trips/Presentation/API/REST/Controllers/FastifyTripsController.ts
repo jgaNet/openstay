@@ -16,6 +16,9 @@ import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/Leav
 import { RemoveTripMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandEvent';
 import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
+import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
+import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
@@ -26,7 +29,13 @@ import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetM
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
-import { BookedElsewhereInput, PlaceInput, StageInput, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
+import {
+  BookedElsewhereInput,
+  PlaceInput,
+  StageInput,
+  SuggestionInput,
+  VisitInput,
+} from '@Contexts/Trips/Domain/Trip/DTOs';
 
 /** The address a member's trip calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
 export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}.ics`;
@@ -34,6 +43,7 @@ export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}
 type Id = { Params: { id: string } };
 type StageId = { Params: { id: string; stageId: string } };
 type VisitId = { Params: { id: string; visitId: string } };
+type SuggestionId = { Params: { id: string; suggestionId: string } };
 
 /** Trips over HTTP (ADR 179). A command is answered 202 with its operation, as request 1 says; a refusal is named by its rule. */
 export class FastifyTripsController {
@@ -113,6 +123,31 @@ export class FastifyTripsController {
 
   async removeVisit(req: FastifyRequest<VisitId>, reply: FastifyReply) {
     return reply.acceptCommand(RemoveVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }));
+  }
+
+  async suggestVisits(req: FastifyRequest<Id & { Body: { suggestions: SuggestionInput[] } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      SuggestVisitsCommandEvent.set({ tripId: req.params.id, suggestions: req.body.suggestions }),
+    );
+  }
+
+  async keepSuggestion(
+    req: FastifyRequest<SuggestionId & { Body: { day?: string | null } | null }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      KeepSuggestionCommandEvent.set({
+        tripId: req.params.id,
+        suggestionId: req.params.suggestionId,
+        day: req.body?.day ?? null,
+      }),
+    );
+  }
+
+  async passSuggestion(req: FastifyRequest<SuggestionId>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      PassSuggestionCommandEvent.set({ tripId: req.params.id, suggestionId: req.params.suggestionId }),
+    );
   }
 
   /** Joining answers at once with the trip's id, so that the page opens the trip. */

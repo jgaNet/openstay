@@ -800,7 +800,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -1090,6 +1091,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -1298,7 +1408,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -1588,6 +1699,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -2603,7 +2823,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -2893,6 +3114,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -4466,7 +4796,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -4756,6 +5087,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -4822,7 +5262,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -5112,6 +5553,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -5251,7 +5801,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -5541,6 +6092,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -8668,7 +9328,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -8958,6 +9619,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -13423,7 +14193,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -13713,6 +14484,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -26918,7 +27798,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -27208,6 +28089,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -27416,7 +28406,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -27709,6 +28700,115 @@
                 }
               }
             }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -27731,6 +28831,474 @@
         "openai/toolInvocation/invoked": "Join trip: done",
         "akoste/context": "Trips",
         "akoste/operation": "JoinTrip",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "keep_trip_suggestion",
+      "title": "keep trip suggestion",
+      "description": "Keeps a visit proposed in a trip, once the person has said so: it becomes a visit of the trip, on the day given (YYYY-MM-DD) or else its own; a visit proposed with no day needs one. Any member may. Refused InvalidVisit, VisitOutsideTrip, TooManyVisits, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "suggestionId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "suggestionId": {
+            "type": "string"
+          },
+          "day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day it is kept for (YYYY-MM-DD), else its own"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits",
+          "suggestions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "bookedElsewhere",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Keep trip suggestion…",
+        "openai/toolInvocation/invoked": "Keep trip suggestion: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "KeepSuggestion",
         "akoste/risk": "L2",
         "akoste/approval": "none"
       }
@@ -30843,6 +32411,467 @@
       }
     },
     {
+      "name": "pass_trip_suggestion",
+      "title": "pass trip suggestion",
+      "description": "Passes a visit proposed in a trip, once the person has said so: it is no longer proposed. Any member may.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "suggestionId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "suggestionId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits",
+          "suggestions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "bookedElsewhere",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Pass trip suggestion…",
+        "openai/toolInvocation/invoked": "Pass trip suggestion: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "PassSuggestion",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "pause_channel_connection",
       "title": "pause channel connection",
       "description": "Pauses an establishment's connection to its channel manager: what the channel manager sends is recorded on the connection's activity and applied to nothing until it is resumed; bookings are still told. Paused already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected), a pending one (ConnectionPending: Channex has not sent its hotel code yet) or anyone but the owner or a manager (NotAnEstablishmentManager).",
@@ -33602,7 +35631,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -33892,6 +35922,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -33953,7 +36092,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -34243,6 +36383,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -34304,7 +36553,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -34594,6 +36844,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -34749,7 +37108,8 @@
           "createdAt",
           "members",
           "stages",
-          "visits"
+          "visits",
+          "suggestions"
         ],
         "properties": {
           "id": {
@@ -35039,6 +37399,115 @@
                 },
                 "addedBy": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -54142,6 +56611,552 @@
         "openai/toolInvocation/invoked": "Stop acting as: done",
         "akoste/context": "Accounts",
         "akoste/operation": "EndActingAs",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "suggest_trip_visits",
+      "title": "suggest trip visits",
+      "description": "Proposes visits to the members of a trip when you think something matters for a stage and the outings or places to visit proposed do not show it (a festival, a local speciality, a place to book ahead): each for a stage (stageId), with a title, its kind, a reason (1 to 500 characters, said to the members: why you propose it), and when known a day of that stage (YYYY-MM-DD, from its arrival to its departure; leave it out for a place to visit on any day), a time, a duration, a place, a note and a link (http or https). They wait in the trip, first in the stage's cards on the site, named as yours, until a member keeps or passes them. Propose rather than add when the person has not chosen yet; invent no opening hours or prices. All are proposed or none. Refused InvalidSuggestion, InvalidVisit, SuggestionOutsideStage, TooManySuggestions (60 waiting at most), NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "suggestions"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "stageId",
+                "title",
+                "reason"
+              ],
+              "properties": {
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits",
+          "suggestions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "bookedElsewhere",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Suggest trip visits…",
+        "openai/toolInvocation/invoked": "Suggest trip visits: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "SuggestVisits",
         "akoste/risk": "L2",
         "akoste/approval": "none"
       }

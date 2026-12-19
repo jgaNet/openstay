@@ -1,0 +1,16 @@
+operation: KeepSuggestion
+context: Trips
+mcp:
+  name: keep_trip_suggestion
+  description: >-
+    Keeps a visit proposed in a trip, once the person has said so: it becomes a visit of the trip, on the day given (YYYY-MM-DD) or
+    else its own; a visit proposed with no day needs one. Any member may. Refused InvalidVisit, VisitOutsideTrip, TooManyVisits,
+    NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

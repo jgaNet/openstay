@@ -187,3 +187,24 @@ export class TourismUnavailable extends Exception {
     super(refusal('TourismUnavailable', `The source of events and places is unavailable: ${reason}`, { reason }));
   }
 }
+
+/** A visit proposed is for a day outside its stage's days, from its arrival to its departure (ADR 189). */
+export class SuggestionOutsideStage extends Exception {
+  constructor(day: string) {
+    super(refusal('SuggestionOutsideStage', `A visit proposed falls within its stage's days, not on ${day}`, { day }));
+  }
+}
+
+/** A trip keeps at most 60 visits proposed and not yet kept or passed (ADR 189). */
+export class TooManySuggestions extends Exception {
+  constructor() {
+    super(refusal('TooManySuggestions', 'A trip keeps at most 60 visits proposed: keep or pass some first'));
+  }
+}
+
+/** A visit proposed says why, in 1 to 500 characters (ADR 189). */
+export class InvalidSuggestion extends Exception {
+  constructor(reason: string) {
+    super(refusal('InvalidSuggestion', `The visit proposed is not valid: ${reason}`, { reason }));
+  }
+}

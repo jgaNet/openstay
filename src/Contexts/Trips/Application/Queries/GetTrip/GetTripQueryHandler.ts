@@ -78,6 +78,7 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
         };
       }),
       visits: trip.visits,
+      suggestions: trip.suggestions,
     });
   }
 }

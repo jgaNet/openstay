@@ -54,6 +54,11 @@ export const VisitParamsSchema = {
   required: ['id', 'visitId'],
   properties: { id: { type: 'string' }, visitId: { type: 'string' } },
 } as const;
+export const SuggestionParamsSchema = {
+  type: 'object',
+  required: ['id', 'suggestionId'],
+  properties: { id: { type: 'string' }, suggestionId: { type: 'string' } },
+} as const;
 export const MemberParamsSchema = {
   type: 'object',
   required: ['id', 'accountId'],
@@ -110,6 +115,34 @@ export const AddVisitsBodySchema = {
   properties: {
     visits: { type: 'array', items: { type: 'object', required: ['title', 'day'], properties: VisitBodyProperties } },
   },
+} as const;
+export const SuggestVisitsBodySchema = {
+  type: 'object',
+  required: ['suggestions'],
+  properties: {
+    suggestions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['stageId', 'title', 'reason'],
+        properties: {
+          stageId: { type: 'string' },
+          title: { type: 'string' },
+          kind: { type: ['string', 'null'] },
+          day: { type: ['string', 'null'] },
+          time: { type: ['string', 'null'] },
+          duration: { type: ['integer', 'null'] },
+          place: { anyOf: [PlaceSchema, { type: 'null' }] },
+          note: { type: ['string', 'null'] },
+          url: { type: ['string', 'null'] },
+          reason: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+export const KeepSuggestionBodySchema = {
+  anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
 export const ChangeVisitBodySchema = { type: 'object', properties: VisitBodyProperties } as const;
 
@@ -219,6 +252,40 @@ export const ListTripsResSchema = {
   401: Refused,
 } as const;
 
+const SuggestionView = {
+  type: 'object',
+  required: [
+    'id',
+    'stageId',
+    'title',
+    'kind',
+    'day',
+    'time',
+    'duration',
+    'place',
+    'note',
+    'url',
+    'reason',
+    'suggestedBy',
+    'assistant',
+  ],
+  properties: {
+    id: { type: 'string' },
+    stageId: { type: 'string' },
+    title: { type: 'string' },
+    kind: { type: 'string' },
+    day: { type: ['string', 'null'] },
+    time: { type: ['string', 'null'] },
+    duration: { type: ['integer', 'null'] },
+    place: { anyOf: [PlaceView, { type: 'null' }] },
+    note: { type: ['string', 'null'] },
+    url: { type: ['string', 'null'] },
+    reason: { type: 'string' },
+    suggestedBy: { type: 'string' },
+    assistant: { type: ['string', 'null'] },
+  },
+} as const;
+
 export const GetTripResSchema = {
   200: {
     type: 'object',
@@ -234,6 +301,7 @@ export const GetTripResSchema = {
       'members',
       'stages',
       'visits',
+      'suggestions',
     ],
     properties: {
       ...SummaryProperties,
@@ -258,6 +326,7 @@ export const GetTripResSchema = {
         items: StageView,
       },
       visits: { type: 'array', items: VisitView },
+      suggestions: { type: 'array', items: SuggestionView },
     },
   },
   401: Refused,

@@ -1,4 +1,4 @@
-import { StageBookedElsewhere, TripPlace, TripStage, TripVisit, VisitKind } from './DTOs';
+import { StageBookedElsewhere, TripPlace, TripStage, TripSuggestion, TripVisit, VisitKind } from './DTOs';
 import { TripPhase, TripProblem } from './TripNow';
 
 /** A trip in a member's list. */
@@ -56,6 +56,8 @@ export interface TripView {
   members: TripMemberView[];
   stages: TripStageView[];
   visits: TripVisit[];
+  /** The visits proposed and waiting for a member to keep or pass them (ADR 189), in the order they were proposed. */
+  suggestions: TripSuggestion[];
 }
 
 /** A trip as an invitation shows it before one joins. */

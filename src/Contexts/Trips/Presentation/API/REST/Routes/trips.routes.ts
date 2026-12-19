@@ -19,6 +19,7 @@ import {
   GetTripResSchema,
   InvitationParamsSchema,
   InvitationResSchema,
+  KeepSuggestionBodySchema,
   JoinTripResSchema,
   ListTripsResSchema,
   MemberParamsSchema,
@@ -26,6 +27,8 @@ import {
   StageEventsQuerySchema,
   StageEventsResSchema,
   StageSightsResSchema,
+  SuggestionParamsSchema,
+  SuggestVisitsBodySchema,
   TripParamsSchema,
   VisitParamsSchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
@@ -112,6 +115,22 @@ export const tripRoutes = function (
     '/trips/:id/visits/:visitId',
     { schema: { tags, params: VisitParamsSchema } },
     trips.removeVisit.bind(trips),
+  );
+
+  fastify.post(
+    '/trips/:id/suggestions',
+    { schema: { tags, params: TripParamsSchema, body: SuggestVisitsBodySchema } },
+    trips.suggestVisits.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/suggestions/:suggestionId/keep',
+    { schema: { tags, params: SuggestionParamsSchema, body: KeepSuggestionBodySchema } },
+    trips.keepSuggestion.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/suggestions/:suggestionId/pass',
+    { schema: { tags, params: SuggestionParamsSchema } },
+    trips.passSuggestion.bind(trips),
   );
 
   fastify.post('/trips/:id/leave', { schema: { tags, params: TripParamsSchema } }, trips.leaveTrip.bind(trips));

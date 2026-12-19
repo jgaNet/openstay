@@ -30,6 +30,12 @@ import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/Ch
 import { ChangeVisitCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandHandler';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { RemoveVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandHandler';
+import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
+import { SuggestVisitsCommandHandler } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandHandler';
+import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { KeepSuggestionCommandHandler } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandHandler';
+import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
+import { PassSuggestionCommandHandler } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandHandler';
 import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandEvent';
 import { JoinTripCommandHandler } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandHandler';
 import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandEvent';
@@ -94,6 +100,9 @@ export function tripsWiring(
       { event: AddVisitsCommandEvent, handlers: [new AddVisitsCommandHandler(trips, clock)] },
       { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock)] },
       { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
+      { event: SuggestVisitsCommandEvent, handlers: [new SuggestVisitsCommandHandler(trips, clock)] },
+      { event: KeepSuggestionCommandEvent, handlers: [new KeepSuggestionCommandHandler(trips, clock)] },
+      { event: PassSuggestionCommandEvent, handlers: [new PassSuggestionCommandHandler(trips, clock)] },
       { event: JoinTripCommandEvent, handlers: [new JoinTripCommandHandler(trips, secrets, clock)] },
       { event: LeaveTripCommandEvent, handlers: [new LeaveTripCommandHandler(trips, clock)] },
       { event: RemoveTripMemberCommandEvent, handlers: [new RemoveTripMemberCommandHandler(trips, clock)] },

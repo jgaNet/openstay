@@ -42,6 +42,14 @@ export class VisitsAddedEvent extends DomainEvent<TripFact & { visitIds: string[
 export class VisitChangedEvent extends DomainEvent<TripFact & { visitId: string }> {}
 /** A visit was removed. */
 export class VisitRemovedEvent extends DomainEvent<TripFact & { visitId: string }> {}
+/** Visits were proposed to a trip's members, in one go, by a member or an assistant for them (ADR 189). */
+export class VisitsSuggestedEvent extends DomainEvent<
+  TripFact & { suggestionIds: string[]; assistant: string | null }
+> {}
+/** A member kept a visit proposed: it became the visit named. */
+export class SuggestionKeptEvent extends DomainEvent<TripFact & { suggestionId: string; visitId: string }> {}
+/** A member passed a visit proposed: it is gone. */
+export class SuggestionPassedEvent extends DomainEvent<TripFact & { suggestionId: string }> {}
 /** An account joined a trip by its invitation. */
 export class MemberJoinedEvent extends DomainEvent<{ tripId: string; accountId: string; at: string }> {}
 /** A member left a trip. */

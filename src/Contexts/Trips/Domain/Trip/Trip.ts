@@ -6,7 +6,9 @@ import {
   TRIP_LIMITS,
   TripMember,
   TripSnapshot,
+  SuggestionInput,
   TripStage,
+  TripSuggestion,
   TripVisit,
   VisitInput,
 } from './DTOs';
@@ -29,10 +31,14 @@ import {
   VisitChangedEvent,
   VisitRemovedEvent,
   VisitsAddedEvent,
+  VisitsSuggestedEvent,
+  SuggestionKeptEvent,
+  SuggestionPassedEvent,
 } from './TripEvents';
 import {
   BookingAlreadyAttached,
   BookingDatesDiffer,
+  InvalidSuggestion,
   InvalidVisit,
   NotATripMember,
   NotTheTripOwner,
@@ -41,7 +47,9 @@ import {
   StageBookedOnAkoste,
   StageOutsideTrip,
   StagesOverlap,
+  SuggestionOutsideStage,
   TooManyStages,
+  TooManySuggestions,
   TooManyVisits,
   TripFull,
   VisitOutsideTrip,
@@ -71,6 +79,7 @@ export class Trip extends AggregateRoot {
   #members: TripMember[];
   #stages: TripStage[];
   #visits: TripVisit[];
+  #suggestions: TripSuggestion[];
   #deleted: boolean;
   readonly #createdAt: string;
 
@@ -84,6 +93,7 @@ export class Trip extends AggregateRoot {
     this.#members = s.members;
     this.#stages = s.stages;
     this.#visits = s.visits;
+    this.#suggestions = s.suggestions ?? [];
     this.#deleted = s.deleted;
     this.#createdAt = s.createdAt;
   }
@@ -149,6 +159,7 @@ export class Trip extends AggregateRoot {
       members: [{ accountId: input.ownerId, joinedAt: at, calendarSecret: input.calendarSecret }],
       stages: sortStages(stages),
       visits: [],
+      suggestions: [],
       deleted: false,
       createdAt: at,
     });
@@ -319,6 +330,7 @@ export class Trip extends AggregateRoot {
     const current = this.#stage(input.stageId);
     if (current.isFailure()) return current;
     this.#stages = this.#stages.filter(s => s.id !== input.stageId);
+    this.#suggestions = this.#suggestions.filter(s => s.stageId !== input.stageId);
     this.record(
       StageRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), stageId: input.stageId }),
     );
@@ -499,6 +511,116 @@ export class Trip extends AggregateRoot {
     return Result.ok(input.visitId);
   }
 
+  /**
+   * Proposes visits to the members, in one go, all or none (ADR 189): each for a stage of the trip, on one of its days (from its
+   * arrival to its departure) or on none, to be chosen when it is kept, and with the reason it is proposed; 60 waiting at most. An
+   * assistant proposing them for a member is named, so that the members know who proposed them.
+   */
+  suggestVisits(input: {
+    by: string;
+    assistant: string | null;
+    suggestions: SuggestionInput[];
+    at: Date;
+  }): IResult<string[]> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (input.suggestions.length === 0) return Result.fail(new InvalidSuggestion('at least one visit is proposed'));
+    if (this.#suggestions.length + input.suggestions.length > TRIP_LIMITS.suggestions)
+      return Result.fail(new TooManySuggestions());
+    const added: TripSuggestion[] = [];
+    for (const each of input.suggestions) {
+      const stage = this.#stage(each.stageId);
+      if (stage.isFailure()) return stage;
+      const reason = typeof each.reason === 'string' ? each.reason.trim() : '';
+      if (reason.length < 1 || reason.length > 500)
+        return Result.fail(new InvalidSuggestion('its reason is 1 to 500 characters'));
+      const day = each.day ?? null;
+      const visit = checkVisit({ ...each, day: day ?? stage.data.checkIn, reservation: null, reservationRef: null });
+      if (visit.isFailure()) return visit;
+      if (day !== null && (day < stage.data.checkIn || day > stage.data.checkOut))
+        return Result.fail(new SuggestionOutsideStage(day));
+      const { title, kind, time, duration, place, note, url } = visit.data;
+      added.push({
+        id: Id.generate().value,
+        stageId: stage.data.id,
+        title,
+        kind,
+        day,
+        time,
+        duration,
+        place,
+        note,
+        url,
+        reason,
+        suggestedBy: input.by,
+        assistant: input.assistant?.trim() ? input.assistant.trim().slice(0, 80) : null,
+      });
+    }
+    this.#suggestions = [...this.#suggestions, ...added];
+    const suggestionIds = added.map(s => s.id);
+    this.record(
+      VisitsSuggestedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        suggestionIds,
+        assistant: added[0].assistant,
+      }),
+    );
+    return Result.ok(suggestionIds);
+  }
+
+  /**
+   * Keeps a visit proposed: it becomes a visit of the trip, on the day chosen or else its own, and is no longer proposed. A visit
+   * proposed with no day needs one chosen; the day falls within the trip. Answers the visit's id.
+   */
+  keepSuggestion(input: { by: string; suggestionId: string; day?: string | null; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const suggestion = this.#suggestions.find(s => s.id === input.suggestionId);
+    if (!suggestion) return Result.fail(new NotFoundException('Trips', 'Suggestion not found'));
+    if (this.#visits.length + 1 > TRIP_LIMITS.visits) return Result.fail(new TooManyVisits());
+    const day = input.day ?? suggestion.day;
+    if (!day) return Result.fail(new InvalidVisit('a day is chosen for it'));
+    const visit = checkVisit({ ...suggestion, day, reservation: null, reservationRef: null });
+    if (visit.isFailure()) return visit;
+    if (visit.data.day < this.#from || visit.data.day > this.#to)
+      return Result.fail(new VisitOutsideTrip(visit.data.day));
+    const kept: TripVisit = { id: Id.generate().value, ...visit.data, addedBy: input.by };
+    this.#visits = sortVisits([...this.#visits, kept]);
+    this.#suggestions = this.#suggestions.filter(s => s.id !== input.suggestionId);
+    const at = input.at.toISOString();
+    this.record(
+      SuggestionKeptEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at,
+        suggestionId: input.suggestionId,
+        visitId: kept.id,
+      }),
+    );
+    this.record(VisitsAddedEvent.set({ tripId: this.id, by: input.by, at, visitIds: [kept.id] }));
+    return Result.ok(kept.id);
+  }
+
+  /** Passes a visit proposed: it is no longer proposed, and nothing else changes. */
+  passSuggestion(input: { by: string; suggestionId: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (!this.#suggestions.some(s => s.id === input.suggestionId))
+      return Result.fail(new NotFoundException('Trips', 'Suggestion not found'));
+    this.#suggestions = this.#suggestions.filter(s => s.id !== input.suggestionId);
+    this.record(
+      SuggestionPassedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        suggestionId: input.suggestionId,
+      }),
+    );
+    return Result.ok(input.suggestionId);
+  }
+
   /** An account joins by the invitation: 20 members at most; a member who joins again changes nothing. */
   join(input: { accountId: string; invitation: string; calendarSecret: string; at: Date }): IResult<string> {
     if (this.#deleted || input.invitation !== this.#invitation) {
@@ -577,6 +699,7 @@ export class Trip extends AggregateRoot {
       members: this.#members,
       stages: this.#stages,
       visits: this.#visits,
+      suggestions: this.#suggestions,
       deleted: this.#deleted,
       createdAt: this.#createdAt,
     };

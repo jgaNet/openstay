@@ -1,0 +1,14 @@
+operation: PassSuggestion
+context: Trips
+mcp:
+  name: pass_trip_suggestion
+  description: >-
+    Passes a visit proposed in a trip, once the person has said so: it is no longer proposed. Any member may.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
