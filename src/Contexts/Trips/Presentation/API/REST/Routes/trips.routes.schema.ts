@@ -465,3 +465,54 @@ export const StageEventsResSchema = {
   403: Refused,
   404: Refused,
 } as const;
+
+const StageSightSchema = {
+  type: 'object',
+  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'url', 'publisher'],
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    summary: { type: ['string', 'null'] },
+    kind: { type: 'string', description: 'The kind of visit it would be kept as' },
+    place: {
+      type: 'object',
+      required: ['name', 'lat', 'lng'],
+      properties: { name: { type: 'string' }, lat: { type: 'number' }, lng: { type: 'number' } },
+    },
+    distanceKm: { type: 'number' },
+    hoursKnown: { type: 'boolean', description: 'Whether its opening hours are known; when not, it is proposed every day' },
+    openDays: {
+      type: 'array',
+      description: 'The days of the stay it is open, with its hours those days (HH:MM, null when not known)',
+      items: {
+        type: 'object',
+        required: ['day', 'opens', 'closes'],
+        properties: { day: { type: 'string' }, opens: { type: ['string', 'null'] }, closes: { type: ['string', 'null'] } },
+      },
+    },
+    day: { type: 'string', description: 'The day it is proposed on: the first open day with nothing planned yet, else the first' },
+    imageUrl: { type: ['string', 'null'] },
+    url: { type: ['string', 'null'] },
+    publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+  },
+} as const; // prettier-ignore
+
+/** The places to visit proposed for a stage (ADR 189), nearest first, and their source, to be credited where they are shown. */
+export const StageSightsResSchema = {
+  200: {
+    type: 'object',
+    required: ['stage', 'from', 'to', 'days', 'sights', 'source'],
+    properties: {
+      stage: StageEventsResSchema[200].properties.stage,
+      from: { type: 'string' },
+      to: { type: 'string' },
+      days: { type: 'array', items: { type: 'string' } },
+      sights: { type: 'array', items: StageSightSchema },
+      source: StageEventsResSchema[200].properties.source,
+    },
+  },
+  400: Refused,
+  401: Refused,
+  403: Refused,
+  404: Refused,
+} as const;

@@ -22,8 +22,8 @@ export interface TripEvent {
 
 /**
  * The events around a trip's stage (ADR 189): an outside system, asked for a point, a distance and the days of the stay. Trips owns
- * the question; an adapter over a source of events answers it. A server that has none refuses EventsNotConfigured, a source that
- * fails EventsUnavailable.
+ * the question; an adapter over a source of events answers it. A server that has none refuses TourismNotConfigured, a source that
+ * fails TourismUnavailable.
  */
 export interface ITripEvents {
   eventsAround(

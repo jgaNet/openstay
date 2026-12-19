@@ -156,6 +156,7 @@ describe('the exposure fragments', () => {
       'get_review_rules',
       'get_room_type',
       'get_stage_events',
+      'get_stage_sights',
       'get_team_conversation',
       'get_tourist_tax_collected',
       'get_tourist_tax_to_declare',

@@ -131,3 +131,33 @@ export interface StageEventsView {
   events: StageEventView[];
   source: { name: string; licence: string; url: string };
 }
+
+/**
+ * A place to visit proposed for a stage (ADR 189): a site to see or a place to eat, the kind of visit it would be kept as, where it is
+ * and how far, the days of the stay it is open with its hours (every day, without hours, when its hours are not known), and the day
+ * it is proposed on — the first of them with nothing planned yet, else the first.
+ */
+export interface StageSightView {
+  id: string;
+  title: string;
+  summary: string | null;
+  kind: VisitKind;
+  place: { name: string; lat: number; lng: number };
+  distanceKm: number;
+  hoursKnown: boolean;
+  openDays: { day: string; opens: string | null; closes: string | null }[];
+  day: string;
+  imageUrl: string | null;
+  url: string | null;
+  publisher: string | null;
+}
+
+/** The places to visit proposed for a stage, nearest first, the days of the stay, and their source, to be credited. */
+export interface StageSightsView {
+  stage: { id: string; place: string; checkIn: string; checkOut: string };
+  from: string;
+  to: string;
+  days: string[];
+  sights: StageSightView[];
+  source: { name: string; licence: string; url: string };
+}

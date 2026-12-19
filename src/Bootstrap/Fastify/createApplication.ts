@@ -172,6 +172,8 @@ import { NoTripWeather } from '@Contexts/Trips/Infrastructure/NoTripWeather';
 import { OpenMeteoTripWeather } from '@Contexts/Trips/Infrastructure/OpenMeteoTripWeather';
 import { DataTourismeTripEvents } from '@Contexts/Trips/Infrastructure/DataTourismeTripEvents';
 import { NoTripEvents } from '@Contexts/Trips/Infrastructure/NoTripEvents';
+import { DataTourismeTripSights } from '@Contexts/Trips/Infrastructure/DataTourismeTripSights';
+import { NoTripSights } from '@Contexts/Trips/Infrastructure/NoTripSights';
 import { BookingTripBookings } from '@Contexts/Trips/Infrastructure/BookingTripBookings';
 import { AccountsTripMembers } from '@Contexts/Trips/Infrastructure/AccountsTripMembers';
 import { tripRoutes } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes';
@@ -549,7 +551,7 @@ export async function createApplication({
   weatherForecastApiKey?: string;
   /**
    * The key of DATAtourisme's API (`DATATOURISME_API_KEY`, a secret, ADR 189): the events proposed around a trip's stage. None, and they
-   * are refused EventsNotConfigured.
+   * are refused TourismNotConfigured.
    */
   dataTourismeApiKey?: string;
   /** Where DATAtourisme's API answers (`DATATOURISME_URL`), `https://api.datatourisme.fr/v1` by default. */
@@ -844,6 +846,7 @@ export async function createApplication({
     frontEnd,
     weatherForecastUrl ? new OpenMeteoTripWeather(weatherForecastUrl, weatherForecastApiKey) : new NoTripWeather(),
     dataTourismeApiKey ? new DataTourismeTripEvents(dataTourismeApiKey, dataTourismeUrl) : new NoTripEvents(),
+    dataTourismeApiKey ? new DataTourismeTripSights(dataTourismeApiKey, dataTourismeUrl) : new NoTripSights(),
   );
   const distribution = distributionWiring(
     database,

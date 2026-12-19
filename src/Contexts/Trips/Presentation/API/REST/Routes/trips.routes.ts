@@ -25,6 +25,7 @@ import {
   StageParamsSchema,
   StageEventsQuerySchema,
   StageEventsResSchema,
+  StageSightsResSchema,
   TripParamsSchema,
   VisitParamsSchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
@@ -78,6 +79,13 @@ export const tripRoutes = function (
       schema: { tags, params: StageParamsSchema, querystring: StageEventsQuerySchema, response: StageEventsResSchema },
     },
     trips.getStageEvents.bind(trips),
+  );
+  fastify.get(
+    '/trips/:id/stages/:stageId/sights',
+    {
+      schema: { tags, params: StageParamsSchema, querystring: StageEventsQuerySchema, response: StageSightsResSchema },
+    },
+    trips.getStageSights.bind(trips),
   );
   fastify.post(
     '/trips/:id/stages/:stageId/attach-booking',

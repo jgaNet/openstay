@@ -9,7 +9,7 @@ mcp:
     propose a few that fit the group, let the person choose, and keep only those they choose with add_trip_visits (title, kind, day,
     time, place, the summary as note, url). An event the trip already keeps as a visit is not proposed again. Credit the source
     (`source`: DATAtourisme, Licence Ouverte 2.0). A stage with no point is StageNotLocated (give it one with change_trip_stage);
-    EventsNotConfigured and EventsUnavailable say the source cannot be read.
+    TourismNotConfigured and TourismUnavailable say the source cannot be read.
   read_only: true
   risk: L1
   approval: none

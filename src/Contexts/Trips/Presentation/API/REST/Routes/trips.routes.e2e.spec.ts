@@ -9,7 +9,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  // No source of events here, whatever the environment says: the stage's events are EventsNotConfigured (ADR 189).
+  // No source of events here, whatever the environment says: the stage's events are TourismNotConfigured (ADR 189).
   app = await createApplication({ dataTourismeApiKey: '' });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
@@ -389,6 +389,6 @@ describe('Trips', () => {
       owner.token,
     );
     expect(refused.status).toBe(400);
-    expect(await refused.json()).toMatchObject({ error: 'EventsNotConfigured' });
+    expect(await refused.json()).toMatchObject({ error: 'TourismNotConfigured' });
   });
 });

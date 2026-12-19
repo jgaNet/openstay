@@ -171,16 +171,19 @@ export class StageNotLocated extends Exception {
   }
 }
 
-/** No source of events is configured on this server (`DATATOURISME_API_KEY` unset, ADR 189). */
-export class EventsNotConfigured extends Exception {
+/** No source of events and places to visit is configured on this server (neither a DATAtourisme key nor its files, ADR 189). */
+export class TourismNotConfigured extends Exception {
   constructor() {
-    super(refusal('EventsNotConfigured', 'No source of events is configured on this server'));
+    super(refusal('TourismNotConfigured', 'No source of events and places to visit is configured on this server'));
   }
 }
 
-/** The source of events did not answer, or answered what it is not read as; the proposals may be asked again (ADR 189). */
-export class EventsUnavailable extends Exception {
+/**
+ * The source of events and places did not answer, answered what it is not read as, or is still loading its files; the proposals may
+ * be asked again (ADR 189).
+ */
+export class TourismUnavailable extends Exception {
   constructor(reason: string) {
-    super(refusal('EventsUnavailable', `The source of events is unavailable: ${reason}`, { reason }));
+    super(refusal('TourismUnavailable', `The source of events and places is unavailable: ${reason}`, { reason }));
   }
 }

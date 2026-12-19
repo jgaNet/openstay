@@ -18,6 +18,7 @@ import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/Re
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
+import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
 import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
 import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
@@ -36,6 +37,7 @@ import {
   GetTripResSchema,
   ListTripsResSchema,
   StageEventsResSchema,
+  StageSightsResSchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
 import { answer, listed, outcomeOf, underPath, type Answers, type JsonSchema, type Operation } from './table';
@@ -231,6 +233,33 @@ export const tripOperations: Operation[] = [
       return application
         .getModule('Trips')
         .getQuery(GetStageEventsQueryHandler)
+        .handle(
+          {
+            id: tripId(input),
+            stageId: String(input.stageId),
+            lang: typeof input.lang === 'string' ? input.lang : undefined,
+          },
+          context,
+        );
+    },
+  },
+  {
+    name: 'GetStageSights',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: underPath(['tripId', 'stageId'], {
+      type: 'object',
+      properties: {
+        lang: { type: 'string', enum: ['fr', 'en'], description: 'The language of the places: fr (default) or en' },
+      },
+    }),
+    output: answer(StageSightsResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Trips')
+        .getQuery(GetStageSightsQueryHandler)
         .handle(
           {
             id: tripId(input),

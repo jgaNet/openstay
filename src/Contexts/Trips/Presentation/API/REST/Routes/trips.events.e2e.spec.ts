@@ -26,6 +26,38 @@ const poi = (uuid: string, label: string, type: string, start: string, end: stri
   ...more,
 });
 
+const place = (uuid: string, label: string, type: string, lat: number, lng: number, more: object = {}) => ({
+  uuid,
+  label: { fr: [label] },
+  type: ['PlaceOfInterest', `https://www.datatourisme.fr/ontology/core#${type}`],
+  isLocatedAt: [{ geo: { latitude: lat, longitude: lng }, address: [{ addressLocality: 'Nantes' }] }],
+  ...more,
+});
+const weekdayOf = (day: string) =>
+  ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
+    new Date(`${day}T00:00:00Z`).getUTCDay()
+  ];
+// The museum is open on the stay's second day only; the closed place on none of its days; the park's hours are not known.
+const MUSEUM = place('museum', "Musée d'arts", 'Museum', 47.219, -1.547, {
+  isLocatedAt: [
+    {
+      geo: { latitude: 47.219, longitude: -1.547 },
+      address: [{ addressLocality: 'Nantes' }],
+      openingHoursSpecification: [{ dayOfWeek: [weekdayOf(after(1))], opens: '11:00:00', closes: '19:00:00' }],
+    },
+  ],
+});
+const CLOSED = place('closed', 'Fermé', 'CulturalSite', 47.218, -1.553, {
+  isLocatedAt: [
+    {
+      geo: { latitude: 47.218, longitude: -1.553 },
+      openingHoursSpecification: [{ validFrom: after(40), validThrough: after(50) }],
+    },
+  ],
+});
+const PARK = place('park', 'Jardin des plantes', 'ParkAndGarden', 47.22, -1.543);
+const BISTRO = place('bistro', 'Le Bistrot', 'Restaurant', 47.2185, -1.5545);
+
 beforeAll(async () => {
   datatourisme = createServer((req, res) => {
     asked.push({
@@ -33,6 +65,11 @@ beforeAll(async () => {
       key: req.headers['x-api-key'] as string | undefined,
     });
     res.setHeader('content-type', 'application/json');
+    const url = new URL(req.url ?? '/', 'http://datatourisme');
+    if (url.pathname.endsWith('/placeOfInterest')) {
+      const food = (url.searchParams.get('filters') ?? '').includes('Restaurant');
+      return void res.end(JSON.stringify({ objects: food ? [BISTRO] : [MUSEUM, CLOSED, PARK] }));
+    }
     res.end(
       JSON.stringify({
         objects: [
@@ -174,5 +211,58 @@ describe('Trips: events proposed for a stage', () => {
     expect(kept.status).toBe('SUCCESS');
     const again = (await (await request('GET', path, undefined, token)).json()) as Proposals;
     expect(again.events.map(e => e.id)).toEqual(['market']);
+  });
+
+  it('proposes the places to visit around the stage on the days they are open, the nearest first', async () => {
+    const token = await account(`sights-${Date.now()}@example.com`);
+    const created = await command(
+      'POST',
+      '/trips',
+      {
+        name: 'Nantes',
+        from: today,
+        to: after(2),
+        stages: [{ place: { name: 'Nantes', lat: 47.218, lng: -1.554 }, checkIn: today, checkOut: after(2) }],
+      },
+      token,
+    );
+    const tripId = created.result!.id;
+    const stageId = (
+      (await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as { stages: { id: string }[] }
+    ).stages[0].id;
+    await command('POST', `/trips/${tripId}/visits`, { visits: [{ title: 'Déjà prévu', day: today }] }, token);
+
+    const answered = await request('GET', `/trips/${tripId}/stages/${stageId}/sights`, undefined, token);
+    expect(answered.status).toBe(200);
+    const sights = (await answered.json()) as {
+      days: string[];
+      sights: {
+        id: string;
+        kind: string;
+        day: string;
+        hoursKnown: boolean;
+        openDays: { day: string; opens: string | null }[];
+      }[];
+    };
+    expect(sights.days).toEqual([today, after(1), after(2)]);
+    expect(sights.sights.map(s => [s.id, s.kind, s.day, s.hoursKnown])).toEqual([
+      ['bistro', 'meal', after(1), false],
+      ['museum', 'culture', after(1), true],
+      ['park', 'nature', after(1), false],
+    ]);
+    expect(sights.sights[1].openDays).toEqual([{ day: after(1), opens: '11:00', closes: '19:00' }]);
+    expect(sights.sights[2].openDays.map(d => d.day)).toEqual([today, after(1), after(2)]);
+
+    // Kept on a day of the stay, the museum is not proposed again.
+    await command(
+      'POST',
+      `/trips/${tripId}/visits`,
+      { visits: [{ title: "Musée d'arts", kind: 'culture', day: after(1) }] },
+      token,
+    );
+    const again = (await (
+      await request('GET', `/trips/${tripId}/stages/${stageId}/sights`, undefined, token)
+    ).json()) as { sights: { id: string }[] };
+    expect(again.sights.map(s => s.id)).toEqual(['bistro', 'park']);
   });
 });

@@ -24,8 +24,8 @@ the Licence Ouverte 2.0, through an API with a free key.
   `DATATOURISME_URL`, `https://api.datatourisme.fr/v1` by default) with the key `DATATOURISME_API_KEY`, a secret kept in
   `akoste-secrets`, never in the configuration. Asked with a timeout of eight seconds, one page of 100. Its texts are read whatever
   their shape (a string, a text per language, a list); only http(s) pictures and pages are kept.
-- **A missing source is a refusal at once, never a 5xx**: no key is `EventsNotConfigured`, a source that fails is
-  `EventsUnavailable`, a stage with no point `StageNotLocated` (400, named); a member who is not one is `NotATripMember` (403).
+- **A missing source is a refusal at once, never a 5xx**: no key is `TourismNotConfigured`, a source that fails is
+  `TourismUnavailable`, a stage with no point `StageNotLocated` (400, named); a member who is not one is `NotATripMember` (403).
 - **The traveller chooses.** The trip's page opens the proposals of a located stage as a deck of cards, one at a time: swiped right
   (or the → key, or the button) it is kept, left (←) it is passed; at the end, what was kept shows on its day. The assistant proposes a
   few with its reasons and keeps only the ones the person chooses, with `add_trip_visits`.

@@ -20,6 +20,7 @@ import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Command
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
 import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
+import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
 import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
@@ -177,6 +178,18 @@ export class FastifyTripsController {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
     const result = await this.#module
       .getQuery(GetStageEventsQueryHandler)
+      .handle({ id: req.params.id, stageId: req.params.stageId, lang: req.query.lang }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async getStageSights(
+    req: FastifyRequest<{ Params: { id: string; stageId: string }; Querystring: { lang?: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetStageSightsQueryHandler)
       .handle({ id: req.params.id, stageId: req.params.stageId, lang: req.query.lang }, req.executionContext);
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
     return result.data;

@@ -25286,7 +25286,7 @@
     {
       "name": "get_stage_events",
       "title": "get stage events",
-      "description": "The outings to propose around a stage of a trip: the festivals, concerts, markets, shows and other events DATAtourisme knows within 15 km of the stage's place, on its days from today on, soonest first (at most 30), each with its `kind` of visit, the `day` it would be kept on, its time, its distance, a short summary, a picture and a page when it has them. Changes nothing: propose a few that fit the group, let the person choose, and keep only those they choose with add_trip_visits (title, kind, day, time, place, the summary as note, url). An event the trip already keeps as a visit is not proposed again. Credit the source (`source`: DATAtourisme, Licence Ouverte 2.0). A stage with no point is StageNotLocated (give it one with change_trip_stage); EventsNotConfigured and EventsUnavailable say the source cannot be read.",
+      "description": "The outings to propose around a stage of a trip: the festivals, concerts, markets, shows and other events DATAtourisme knows within 15 km of the stage's place, on its days from today on, soonest first (at most 30), each with its `kind` of visit, the `day` it would be kept on, its time, its distance, a short summary, a picture and a page when it has them. Changes nothing: propose a few that fit the group, let the person choose, and keep only those they choose with add_trip_visits (title, kind, day, time, place, the summary as note, url). An event the trip already keeps as a visit is not proposed again. Credit the source (`source`: DATAtourisme, Licence Ouverte 2.0). A stage with no point is StageNotLocated (give it one with change_trip_stage); TourismNotConfigured and TourismUnavailable say the source cannot be read.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -25493,6 +25493,239 @@
         "openai/toolInvocation/invoked": "Get stage events: done",
         "akoste/context": "Trips",
         "akoste/operation": "GetStageEvents",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "get_stage_sights",
+      "title": "get stage sights",
+      "description": "The places to visit to propose around a stage of a trip: the sites to see (museums, monuments, castles, churches, natural sites, parks, beaches, viewpoints) within 10 km of the stage's place and the places to eat within 3 km, nearest first, each with its `kind` of visit, its distance, a short summary, a picture and a page when it has them, the days of the stay it is open with its hours (`openDays`; every day without hours when `hoursKnown` is false) and the `day` proposed (the first open day with nothing planned yet). Changes nothing: propose a few that fit the group, on a day they are open, let the person choose, and keep only those they choose with add_trip_visits (title, kind, the chosen day, place, the summary as note, url). A place the trip already keeps is not proposed again. Credit the source (`source`). A stage with no point is StageNotLocated (give it one with change_trip_stage); TourismNotConfigured and TourismUnavailable say the source cannot be read.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "stageId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "description": "The language of the places: fr (default) or en"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "stage",
+          "from",
+          "to",
+          "days",
+          "sights",
+          "source"
+        ],
+        "properties": {
+          "stage": {
+            "type": "object",
+            "required": [
+              "id",
+              "place",
+              "checkIn",
+              "checkOut"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "place": {
+                "type": "string"
+              },
+              "checkIn": {
+                "type": "string"
+              },
+              "checkOut": {
+                "type": "string"
+              }
+            }
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "summary",
+                "kind",
+                "place",
+                "distanceKm",
+                "hoursKnown",
+                "openDays",
+                "day",
+                "imageUrl",
+                "url",
+                "publisher"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of visit it would be kept as"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "distanceKm": {
+                  "type": "number"
+                },
+                "hoursKnown": {
+                  "type": "boolean",
+                  "description": "Whether its opening hours are known; when not, it is proposed every day"
+                },
+                "openDays": {
+                  "type": "array",
+                  "description": "The days of the stay it is open, with its hours those days (HH:MM, null when not known)",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "day",
+                      "opens",
+                      "closes"
+                    ],
+                    "properties": {
+                      "day": {
+                        "type": "string"
+                      },
+                      "opens": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "closes": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day it is proposed on: the first open day with nothing planned yet, else the first"
+                },
+                "imageUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Who published it in DATAtourisme, to be credited with it"
+                }
+              }
+            }
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "name",
+              "licence",
+              "url"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "licence": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get stage sights…",
+        "openai/toolInvocation/invoked": "Get stage sights: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "GetStageSights",
         "akoste/risk": "L1",
         "akoste/approval": "none"
       }

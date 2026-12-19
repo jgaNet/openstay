@@ -735,7 +735,7 @@ test('the outings, in English: kept with the button; a server with no source of 
     await page.waitForSelector('[data-visit="VN0"]');
     assert.match(await page.textContent('#alert'), /1 outing kept in the plan/);
 
-    w.eventsRefused = 'EventsNotConfigured';
+    w.eventsRefused = 'TourismNotConfigured';
     await page.click('[data-stage="S1"] [data-action="events"]');
     await page.waitForSelector('[data-deck="S1"] .alert');
     assert.equal(await page.textContent('[data-deck="S1"] .alert'), 'Outing suggestions are not open on Akoste yet.');

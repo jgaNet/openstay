@@ -1,6 +1,6 @@
 import { DataTourismeTripEvents } from './DataTourismeTripEvents';
 
-/** Events from DATAtourisme (ADR 189): read whatever shape its texts come in, only http(s) links, a failure EventsUnavailable. */
+/** Events from DATAtourisme (ADR 189): read whatever shape its texts come in, only http(s) links, a failure TourismUnavailable. */
 const answering =
   (status: number, body: unknown, asked: { url: string; headers: Record<string, string> }[] = []): typeof fetch =>
   async (input, init) => {
@@ -103,14 +103,14 @@ describe('DataTourismeTripEvents', () => {
     ]);
   });
 
-  it('is EventsUnavailable when DATAtourisme fails, refuses, or answers what is not read as events', async () => {
+  it('is TourismUnavailable when DATAtourisme fails, refuses, or answers what is not read as events', async () => {
     const failing: typeof fetch = async () => {
       throw new Error('connection refused');
     };
     for (const fetcher of [failing, answering(401, { error: 'key' }), answering(200, { meta: {} })]) {
       const read = await new DataTourismeTripEvents('k', undefined, fetcher).eventsAround(AT, 15, DAYS, 'fr');
       expect(read.isFailure()).toBe(true);
-      expect(read.error?.type).toBe('EventsUnavailable');
+      expect(read.error?.type).toBe('TourismUnavailable');
     }
   });
 });
