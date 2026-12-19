@@ -135,15 +135,34 @@
     return `<a href="../bookings/#${esc(b.id)}" data-nav-keep>${esc(T.booked.replace('{title}', b.listingTitle || T.aPlace))}</a>`;
   }
 
+  // Each kind of visit its icon (the trips storm): the same as the assistant's view of the trip.
+  const KIND_ICONS = {
+    meal: 'M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12',
+    walk: 'M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
+    culture: 'M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z',
+    nature: 'm8 3 4 8 5-5 5 15H2L8 3Z',
+    activity:
+      'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
+    shopping: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
+    transport: 'M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2',
+    other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+  };
+  const KINDS = Object.keys(KIND_ICONS);
+  const kindOf = visit => (KINDS.includes(visit.kind) ? visit.kind : 'other');
+
   function visitItem(visit) {
     const url = link(visit.url);
+    const kind = kindOf(visit);
     const when = [visit.time, visit.duration ? minutes(visit.duration) : null].filter(Boolean).join(' · ');
-    return `<li class="trip-visit" data-visit="${esc(visit.id)}">
+    return `<li class="trip-visit k-${kind}" data-visit="${esc(visit.id)}" data-kind="${kind}">
+      <div class="trip-visit-main">
+      <span class="trip-visit-kind" role="img" aria-label="${esc(T.kinds[kind])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_ICONS[kind]}" /></svg></span>
       <div class="trip-visit-text">
         <strong>${esc(visit.title)}</strong>${when ? ` <span class="muted">${esc(when)}</span>` : ''}
         ${visit.place && visit.place.name ? `<div class="muted">${esc(visit.place.name)}</div>` : ''}
         ${visit.note ? `<div>${esc(visit.note)}</div>` : ''}
         ${url ? `<div><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></div>` : ''}
+      </div>
       </div>
       <button type="button" class="link-btn" data-action="remove-visit" data-id="${esc(visit.id)}" aria-label="${esc(
         T.removeVisit.replace('{title}', visit.title),
@@ -213,6 +232,9 @@
       <form class="auth-card trip-form" id="add-visit" aria-labelledby="add-visit-title">
         <h2 id="add-visit-title">${esc(T.addVisit)}</h2>
         <div class="field"><label for="visit-title">${esc(T.visitTitle)}</label><input type="text" id="visit-title" name="title" required maxlength="200" /></div>
+        <div class="field"><label for="visit-kind">${esc(T.visitKind)}</label><select id="visit-kind" name="kind">${KINDS.map(
+          kind => `<option value="${kind}"${kind === 'other' ? ' selected' : ''}>${esc(T.kinds[kind])}</option>`,
+        ).join('')}</select></div>
         <div class="trip-row">
           <div class="field"><label for="visit-day">${esc(T.visitDay)}</label><select id="visit-day" name="day">${options}</select></div>
           <div class="field"><label for="visit-time">${esc(T.visitTime)}</label><input type="time" id="visit-time" name="time" /></div>
@@ -270,6 +292,7 @@
       const place = text('place');
       const visit = {
         title: String(f.get('title') || ''),
+        kind: String(f.get('kind') || 'other'),
         day: String(f.get('day') || ''),
         time: text('time'),
         duration: duration === null ? null : Number(duration),

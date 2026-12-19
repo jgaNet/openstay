@@ -62,6 +62,13 @@ hotSpots:
 - question: Can plan_trip (formerly plan_road_trip) work on a kept trip?
   decision: >-
     Yes. Given a trip, it searches for the stages that have no booking yet, on their dates, as it searches the stages it is given.
+- question: Does a visit say what kind of thing it is?
+  decision: >-
+    Yes, asked by the maintainer after a trip's visits were hard to tell apart on a phone ("ajoute des icônes et couleurs en
+    fonction du type d'événements"), and kept in the trip rather than guessed from its title: a visit is a meal, a walk, culture,
+    nature, an activity, shopping, a journey or other, each shown with its icon and its colour. The assistant chooses it when it
+    adds a visit and any member changes it; a kind that is none of these is refused InvalidVisit; a visit given none, or kept
+    before visits had one, is other.
 contexts:
 - id: Trips
   commands:

@@ -307,10 +307,30 @@ describe('Trip: visits', () => {
     [{ duration: 0 }, 'duration'],
     [{ note: 'x'.repeat(2001) }, 'note'],
     [{ url: 'javascript:alert(1)' }, 'link'],
+    [{ kind: 'party' }, 'kind'],
   ])('refuses a visit with %j (its %s), InvalidVisit', (change: object, _field: string) => {
     const trip = planned();
     const result = trip.addVisits({ by: OWNER, visits: [{ title: 'Visit', day: '2027-07-11', ...change }], at: AT });
     expect(refusal(result)).toBe('InvalidVisit');
+  });
+
+  it('keeps what kind of visit it is, other when none is given, and changes it', () => {
+    const trip = planned();
+    const [lunch, walk] = trip.addVisits({
+      by: OWNER,
+      visits: [
+        { title: 'Lunch', day: '2027-07-11', kind: 'meal' },
+        { title: 'Somewhere', day: '2027-07-12' },
+      ],
+      at: AT,
+    }).data!;
+    const kindOf = (id: string) => trip.toSnapshot().visits.find(v => v.id === id)!.kind;
+    expect([kindOf(lunch), kindOf(walk)]).toEqual(['meal', 'other']);
+    expect(trip.changeVisit({ by: OWNER, visitId: walk, changes: { kind: 'walk' }, at: AT }).isSuccess()).toBe(true);
+    expect(kindOf(walk)).toBe('walk');
+    expect(refusal(trip.changeVisit({ by: OWNER, visitId: walk, changes: { kind: 'rave' }, at: AT }))).toBe(
+      'InvalidVisit',
+    );
   });
 
   it('holds 300 visits at most, TooManyVisits', () => {

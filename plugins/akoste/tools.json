@@ -963,6 +963,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -976,6 +977,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -1131,7 +1135,7 @@
     {
       "name": "add_trip_visits",
       "title": "add trip visits",
-      "description": "Adds places to visit to a trip, several in one call: each a title, a day of the trip (YYYY-MM-DD) and, when known, a time (HH:MM, local to the place), a duration in minutes, a place ({ name, lat, lng }), a note and a link (http or https). Propose the visits first, then add them once the person agrees; what you say of a place is your own advice, never Akoste's data, and invent no opening hours or prices. Any member may; all are added or none. Refused InvalidVisit, VisitOutsideTrip, TooManyVisits (300 at most), NotATripMember.",
+      "description": "Adds places to visit to a trip, several in one call: each a title, its kind (meal, walk, culture, nature, activity, shopping, transport or other, which the trip shows as an icon and a colour), a day of the trip (YYYY-MM-DD) and, when known, a time (HH:MM, local to the place), a duration in minutes, a place ({ name, lat, lng }), a note and a link (http or https). Propose the visits first, then add them once the person agrees; what you say of a place is your own advice, never Akoste's data, and invent no opening hours or prices. Any member may; all are added or none. Refused InvalidVisit, VisitOutsideTrip, TooManyVisits (300 at most), NotATripMember.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -1153,6 +1157,12 @@
               "properties": {
                 "title": {
                   "type": "string"
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "day": {
                   "type": "string"
@@ -1392,6 +1402,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -1405,6 +1416,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -2646,6 +2660,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -2659,6 +2674,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -4428,6 +4446,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -4441,6 +4460,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -4733,6 +4755,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -4746,6 +4769,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -4857,6 +4883,12 @@
           },
           "title": {
             "type": "string"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "day": {
             "type": "string"
@@ -5093,6 +5125,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -5106,6 +5139,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -8459,6 +8495,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -8472,6 +8509,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -13163,6 +13203,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -13176,6 +13217,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -25532,6 +25576,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -25545,6 +25590,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -25979,6 +26027,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -25992,6 +26041,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -32114,6 +32166,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -32127,6 +32180,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -32414,6 +32470,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -32427,6 +32484,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -32714,6 +32774,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -32727,6 +32788,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
@@ -33108,6 +33172,7 @@
               "required": [
                 "id",
                 "title",
+                "kind",
                 "day",
                 "time",
                 "duration",
@@ -33121,6 +33186,9 @@
                   "type": "string"
                 },
                 "title": {
+                  "type": "string"
+                },
+                "kind": {
                   "type": "string"
                 },
                 "day": {
