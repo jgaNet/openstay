@@ -1279,7 +1279,7 @@ const TRIP: ComposedTool = {
         options.push({ ...shown, total: Number(price.data.total), currency: String(price.data.currency) });
       }
       const [found] = placesAnswer([searched]);
-      return { stage: { ...found, ...stay, nights, options } as Row, refusal: searched.refusal };
+      return { stage: { ...found, place: whereOf(place), ...stay, nights, options } as Row, refusal: searched.refusal };
     };
 
     const tripId = text(args.tripId);
@@ -1314,7 +1314,7 @@ const TRIP: ComposedTool = {
         end: days[days.length - 1].checkOut,
         nights,
         guests,
-        stages: shown,
+        stages: withRoutes(shown).stages,
         cheapest: cheapestOf(shown),
         keep: {
           stages: places.map((place, index) => ({ place: keptPlaceOf(place, index), ...days[index] })),
@@ -1331,6 +1331,44 @@ interface KeptStage {
   checkOut: string;
   nights: number;
   booking: { cancelled: boolean } | null;
+}
+
+/**
+ * Where a stage of a trip is, for a route on a map: its name, a city or a region, and its point when it has one; null for an area
+ * with neither, which no route can reach.
+ */
+export function whereOf(place: Place): { name: string; lat: number | null; lng: number | null } | null {
+  const name = place.label?.trim() || place.city?.trim() || place.region?.trim() || '';
+  if (hasPoint(place)) return { name, lat: place.latitude!, lng: place.longitude! };
+  return name ? { name, lat: null, lng: null } : null;
+}
+
+type Where = { name: string | null; lat: number | null; lng: number | null } | null | undefined;
+const pointText = (where: Where): string | null =>
+  where && typeof where.lat === 'number' && typeof where.lng === 'number'
+    ? `${where.lat},${where.lng}`
+    : where?.name?.trim() || null;
+
+/**
+ * A route on a map, the same address as a search's journey: from a place to another, or to a place from where the person is;
+ * null when the place cannot be found. The trip's view opens it through the host: it holds no address of its own.
+ */
+export function directionsTo(to: Where, from?: Where): string | null {
+  const destination = pointText(to);
+  if (!destination) return null;
+  const origin = pointText(from);
+  return `https://www.google.com/maps/dir/?api=1${origin ? `&origin=${encodeURIComponent(origin)}` : ''}&destination=${encodeURIComponent(destination)}`;
+}
+
+/** Each stage its route from the stage before (the first from where the person is), each visit with a place its route to it. */
+export function withRoutes(stages: Row[], visits?: Row[]): { stages: Row[]; visits?: Row[] } {
+  return {
+    stages: stages.map((stage, index) => ({
+      ...stage,
+      route: directionsTo(stage.place as Where, index > 0 ? (stages[index - 1].place as Where) : null),
+    })),
+    ...(visits && { visits: visits.map(visit => ({ ...visit, route: directionsTo(visit.place as Where) })) }),
+  };
 }
 
 /** A kept trip's place as a search takes it: its point when it has one, else its name as a city. */
@@ -1359,6 +1397,7 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): P
         return {
           ...kept,
           label: stage.place.name,
+          place: stage.place,
           checkIn: stage.checkIn,
           checkOut: stage.checkOut,
           nights: stage.nights,
@@ -1380,8 +1419,7 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): P
       end: trip.to,
       nights: trip.stages.reduce((sum, stage) => sum + stage.nights, 0),
       guests,
-      stages,
-      visits: trip.visits,
+      ...withRoutes(stages as Row[], trip.visits),
       cheapest: cheapestOf(searched as unknown as { options: { total: number; currency: string }[] }[]),
     },
   };

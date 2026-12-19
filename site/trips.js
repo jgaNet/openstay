@@ -148,6 +148,15 @@
     other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
   };
   const KINDS = Object.keys(KIND_ICONS);
+  // A route on a map (the same address as a search's journey): from a place to another, or to a place from where the person is.
+  const pointOf = place =>
+    place && Number.isFinite(place.lat) && Number.isFinite(place.lng)
+      ? `${place.lat},${place.lng}`
+      : place && place.name;
+  const directions = (from, to) =>
+    `https://www.google.com/maps/dir/?api=1${from ? `&origin=${encodeURIComponent(from)}` : ''}&destination=${encodeURIComponent(to)}`;
+  const routeLink = (href, text, attrs = '') =>
+    `<a class="link-btn trip-route" href="${esc(href)}" rel="noopener noreferrer" target="_blank"${attrs}>${esc(text)}</a>`;
   const kindOf = visit => (KINDS.includes(visit.kind) ? visit.kind : 'other');
 
   function visitItem(visit) {
@@ -162,6 +171,7 @@
         ${visit.place && visit.place.name ? `<div class="muted">${esc(visit.place.name)}</div>` : ''}
         ${visit.note ? `<div>${esc(visit.note)}</div>` : ''}
         ${url ? `<div><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></div>` : ''}
+        ${pointOf(visit.place) ? `<div>${routeLink(directions(null, pointOf(visit.place)), T.route, ` aria-label="${esc(T.routeTo.replace('{place}', visit.place.name))}"`)}</div>` : ''}
       </div>
       </div>
       <button type="button" class="link-btn" data-action="remove-visit" data-id="${esc(visit.id)}" aria-label="${esc(
@@ -208,11 +218,15 @@
       .join('');
     const stages = trip.stages
       .map(
-        s => `<li class="trip-stage" data-stage="${esc(s.id)}">
+        (s, i) => `<li class="trip-stage" data-stage="${esc(s.id)}">
           <div><strong>${esc(s.place.name)}</strong>
           <div class="muted">${esc(T.dates.replace('{from}', day(s.checkIn)).replace('{to}', day(s.checkOut)))} · ${esc(plural(s.nights, T.nightsCount))}</div>
           <div>${bookingLine(s)}</div></div>
           <span class="trip-stage-actions">
+            ${routeLink(
+              directions(i > 0 ? pointOf(trip.stages[i - 1].place) : null, pointOf(s.place)),
+              i > 0 ? T.routeFrom.replace('{place}', trip.stages[i - 1].place.name) : T.route,
+            )}
             ${s.booking ? `<button type="button" class="link-btn" data-action="detach" data-id="${esc(s.id)}">${esc(T.detach)}</button>` : `<a class="link-btn" href="../search/?city=${encodeURIComponent(s.place.name)}&checkIn=${s.checkIn}&checkOut=${s.checkOut}" data-nav-keep>${esc(T.findStay)}</a>`}
             <button type="button" class="link-btn" data-action="remove-stage" data-id="${esc(s.id)}" aria-label="${esc(T.removeStage.replace('{place}', s.place.name))}">${esc(T.remove)}</button>
           </span>

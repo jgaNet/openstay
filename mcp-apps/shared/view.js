@@ -477,6 +477,29 @@ globalThis.akosteView = function akosteView({
     }
   }
 
+  /**
+   * Asks the host to open an address outside the conversation (a route on a map): ChatGPT's `openExternal` where it hosts the view,
+   * elsewhere MCP Apps' `ui/open-link`. The view never navigates its own frame, which a host may forbid; the host says whether it
+   * opened the address, and a refusal is either a JSON-RPC error or a result that says `isError`.
+   */
+  async function openLink(url) {
+    const openai = window.openai;
+    if (openai && typeof openai.openExternal === 'function') {
+      try {
+        await openai.openExternal({ href: url });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    try {
+      const result = await request('ui/open-link', { url }, READ_TIMEOUT);
+      return !(result && result.isError);
+    } catch {
+      return false;
+    }
+  }
+
   // ---- A listing as a card (ListingCard): its cover, what names it, what it costs a night; host text as text. ----
   function card(listing, { onOpen, eager = false } = {}) {
     const photos = Array.isArray(listing.photos) ? listing.photos : [];
@@ -571,6 +594,7 @@ globalThis.akosteView = function akosteView({
     gallery,
     card,
     message,
+    openLink,
     read,
     call,
     command,

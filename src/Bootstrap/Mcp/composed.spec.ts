@@ -9,6 +9,8 @@ import {
   gapsOf,
   mergePlaces,
   keptPlaceOf,
+  whereOf,
+  directionsTo,
   stagesFrom,
   widenArea,
   windowsOf,
@@ -123,6 +125,21 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(keptPlaceOf({ latitude: 1, longitude: 2 }, 3)).toEqual({ name: '4', lat: 1, lng: 2 });
   });
 
+  it('say where a planned stage is, for its route: its name and its point, its name alone, nothing for an unnamed area', () => {
+    expect(whereOf({ city: 'Lyon' })).toEqual({ name: 'Lyon', lat: null, lng: null });
+    expect(whereOf({ label: 'Le lac', latitude: 45.9, longitude: 6.13, radiusKm: 10 })).toEqual({
+      name: 'Le lac',
+      lat: 45.9,
+      lng: 6.13,
+    });
+    expect(whereOf({ latitude: 1, longitude: 2 })).toEqual({ name: '', lat: 1, lng: 2 });
+    expect(whereOf({ south: 47, west: -5, north: 49, east: -1 })).toBeNull();
+    expect(directionsTo(null)).toBeNull();
+    expect(directionsTo({ name: 'Saint-Malo <b>', lat: null, lng: null }, { name: '', lat: 48.1, lng: -1.68 })).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=48.1%2C-1.68&destination=Saint-Malo%20%3Cb%3E',
+    );
+  });
+
   it('total a trip from the cheapest option of each stage, only when every stage has one in one currency', () => {
     const option = (total: number, currency = 'EUR') => ({ total, currency });
     expect(cheapestOf([{ options: [option(300), option(200)] }, { options: [option(150)] }])).toEqual({
@@ -175,12 +192,26 @@ describe('the assistant’s composed tools (ADR 171)', () => {
           {
             label: 'Lyon',
             found: 2,
+            // Where the stage is, for its route on a map.
+            place: { name: 'Lyon', lat: null, lng: null },
+            // The route to the first stage, from where the person is.
+            route: 'https://www.google.com/maps/dir/?api=1&destination=Lyon',
             checkIn: '2027-05-01',
             checkOut: '2027-05-03',
             nights: 2,
             options: [{ id: 'a', title: 'A', photos: [{ url: 'p1' }], total: 30000, currency: 'EUR' }],
           },
-          { label: 'Annecy', found: 0, checkIn: '2027-05-03', checkOut: '2027-05-06', nights: 3, options: [] },
+          {
+            label: 'Annecy',
+            found: 0,
+            place: { name: 'Annecy', lat: null, lng: null },
+            // The route to the next, from the stage before.
+            route: 'https://www.google.com/maps/dir/?api=1&origin=Lyon&destination=Annecy',
+            checkIn: '2027-05-03',
+            checkOut: '2027-05-06',
+            nights: 3,
+            options: [],
+          },
         ],
         cheapest: null,
         // The trip ready to keep: the stages create_trip takes, each its place by name and its days.
@@ -247,7 +278,10 @@ describe('the assistant’s composed tools (ADR 171)', () => {
                 booking: null,
               },
             ],
-            visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+            visits: [
+              { id: 'v1', title: 'Le lac', day: '2027-05-04', place: { name: 'Lac d’Annecy', lat: 45.85, lng: 6.17 } },
+              { id: 'v2', title: 'Marché', day: '2027-05-05', place: null },
+            ],
           },
         };
       if (tool === 'search_accommodations') return { data: { listings: [{ id: 'a', title: 'A' }] } };
@@ -260,18 +294,37 @@ describe('the assistant’s composed tools (ADR 171)', () => {
       stageId: 's1',
       booking: { id: 'b1', cancelled: false },
       label: 'Lyon',
+      place: { name: 'Lyon', lat: null, lng: null },
+      route: 'https://www.google.com/maps/dir/?api=1&destination=Lyon',
       checkIn: '2027-05-01',
       checkOut: '2027-05-03',
       nights: 2,
       options: [],
     });
-    expect(stages[1]).toMatchObject({ stageId: 's2', booking: null, checkIn: '2027-05-03', nights: 3 });
+    expect(stages[1]).toMatchObject({
+      stageId: 's2',
+      booking: null,
+      place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
+      route: 'https://www.google.com/maps/dir/?api=1&origin=Lyon&destination=45.9%2C6.13',
+      checkIn: '2027-05-03',
+      nights: 3,
+    });
     expect(answer.data).toMatchObject({
       trip: { id: 't1', name: 'Alpes' },
       start: '2027-05-01',
       end: '2027-05-06',
       nights: 5,
-      visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+      // Each visit with a place its route to it, from where the person is; one with none, no route.
+      visits: [
+        {
+          id: 'v1',
+          title: 'Le lac',
+          day: '2027-05-04',
+          place: { name: 'Lac d’Annecy', lat: 45.85, lng: 6.17 },
+          route: 'https://www.google.com/maps/dir/?api=1&destination=45.85%2C6.17',
+        },
+        { id: 'v2', title: 'Marché', day: '2027-05-05', place: null, route: null },
+      ],
       cheapest: { total: 45000, currency: 'EUR' },
     });
     expect(asked.filter(each => each.tool === 'search_accommodations').map(each => each.args)).toEqual([

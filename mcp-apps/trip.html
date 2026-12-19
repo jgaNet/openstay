@@ -48,7 +48,16 @@
       }
       .visits .visit-open:hover { background: color-mix(in srgb, var(--kind) 8%, transparent); }
       .visits .more { align-self: center; color: var(--os-muted); font-size: 1.3rem; line-height: 1; }
-      .stage-more { margin: 6px 0 0; }
+      .stage-more { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      .visits li { display: flex; align-items: stretch; }
+      .visits .visit-open { flex: 1; min-width: 0; }
+      /* The route to a visit's place: a button of its own beside the visit, which asks the conversation. */
+      .visits .route {
+        flex: none; width: 44px; display: grid; place-items: center; border: 0; border-left: 1px solid var(--os-border);
+        border-radius: 0 9px 9px 0; background: none; color: var(--kind); cursor: pointer; padding: 0;
+      }
+      .visits .route:hover { background: color-mix(in srgb, var(--kind) 10%, transparent); }
+      .visits .route svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       /* Each kind of visit its colour (the trips storm), legible on the light and the dark theme alike. */
       .visits li.k-meal { --kind: #e07a3f; }
       .visits li.k-walk { --kind: #3f9e5a; }
@@ -120,6 +129,10 @@
             keepNote: 'Vous le retrouverez dans vos voyages sur Akoste, à partager avec votre groupe.',
             visitsOn: n => `${n} visite${n > 1 ? 's' : ''}`,
             allDay: 'Journée',
+            route: 'Itinéraire',
+            routeFrom: place => `Itinéraire depuis ${place}`,
+            routeTo: place => `Itinéraire jusqu’à ${place}`,
+            notOpened: 'Le lien ne s’est pas ouvert : réessayez.',
             stageMore: 'Détails de l’étape et itinéraire',
             stageAsk: (n, label, from, to, previous, titles) =>
               `Détaille l’étape ${n} de mon voyage, ${label}, du ${from} au ${to} : l’itinéraire ${previous ? `depuis ${previous}` : 'pour y arriver'} (le trajet, sa durée, ce qu’il y a à voir en chemin), puis ${titles.length ? `chaque visite prévue en détail (${titles.join(', ')})` : 'ce qu’il y a à voir et à faire sur place'}, avec des conseils pratiques.`,
@@ -169,6 +182,10 @@
             keepNote: 'You will find it in your trips on Akoste, to share with your group.',
             visitsOn: n => `${n} visit${n > 1 ? 's' : ''}`,
             allDay: 'Any time',
+            route: 'Route',
+            routeFrom: place => `Route from ${place}`,
+            routeTo: place => `Route to ${place}`,
+            notOpened: 'The link did not open: try again.',
             stageMore: 'Stage details and route',
             stageAsk: (n, label, from, to, previous, titles) =>
               `Tell me about stage ${n} of my trip, ${label}, from ${from} to ${to}: the route ${previous ? `from ${previous}` : 'to get there'} (the journey, how long it takes, what to see on the way), then ${titles.length ? `each planned visit in detail (${titles.join(', ')})` : 'what to see and do there'}, with practical tips.`,
@@ -210,8 +227,19 @@
           return svg;
         };
 
+        // A route on a map: the address plan_trip answers for each stage and each visit with a place, opened by the host.
+        const ROUTE_ICON = 'M3 11 22 2l-9 19-2-8-8-2Z';
+        const routeIcon = () => {
+          const svg = kindIcon('other');
+          svg.firstChild.setAttribute('d', ROUTE_ICON);
+          return svg;
+        };
+
         function render(trip, kit, { refreshed }) {
-          const { el, fill, toolbar, status, message, money, score, t } = kit;
+          const { el, fill, toolbar, status, message, openLink, money, score, t } = kit;
+          const open = async url => {
+            if (!(await openLink(url))) status(t.notOpened);
+          };
           const stages = Array.isArray(trip.stages) ? trip.stages : [];
           const long = day => asDate(day).toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
           const colour = index => `s${index % STAGE_COLOURS}`;
@@ -268,6 +296,21 @@
                           ),
                           el('span', { class: 'more', 'aria-hidden': 'true', text: '›' }),
                         ),
+                        // The route to the visit's place, from where the person is, opened by the host on a map.
+                        typeof visit.route === 'string'
+                          ? el(
+                              'button',
+                              {
+                                type: 'button',
+                                class: 'route',
+                                'data-route': visit.id,
+                                title: t.routeTo((visit.place && visit.place.name) || visit.title),
+                                'aria-label': t.routeTo((visit.place && visit.place.name) || visit.title),
+                                onclick: () => open(visit.route),
+                              },
+                              routeIcon(),
+                            )
+                          : null,
                       ),
                     ),
                 ),
@@ -335,6 +378,16 @@
                     ),
                   text: t.stageMore,
                 }),
+                // The route to the stage, from the stage before, or from where the person is for the first, opened on a map.
+                typeof stage.route === 'string'
+                  ? el('button', {
+                      type: 'button',
+                      class: 'route-stage',
+                      'data-stage-route': String(index),
+                      onclick: () => open(stage.route),
+                      text: index > 0 && /[?&]origin=/.test(stage.route) ? t.routeFrom(stages[index - 1].label) : t.route,
+                    })
+                  : null,
               ),
               stage.widenedToKm ? el('p', { class: 'notice', text: t.widenedKm(stage.widenedToKm) }) : stage.widenedTo ? el('p', { class: 'notice', text: t.widenedArea }) : null,
               stage.booking && stage.booking.cancelled ? el('p', { class: 'notice warn', text: t.bookingCancelled }) : null,

@@ -71,7 +71,7 @@ function world() {
       stages: [
         {
           id: 'S1',
-          place: { name: 'Lyon', lat: null, lng: null },
+          place: { name: 'Lyon', lat: 45.76, lng: 4.84 },
           checkIn: '2027-07-05',
           checkOut: '2027-07-07',
           nights: 2,
@@ -300,11 +300,30 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
       (await lake.textContent()).replace(/\s+/g, ' '),
       /Le lac 10:00 · 1 h 30 Annecy Pique-nique <i>au bord<\/i>/,
     );
-    assert.equal(await lake.locator('a').count(), 0);
+    // A link that is not http(s) is not one; the route to the visit's place is.
+    assert.equal(await lake.locator('a:not(.trip-route)').count(), 0);
+    assert.equal(
+      await lake.locator('a.trip-route').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&destination=Annecy',
+    );
+    assert.equal(await lake.locator('a.trip-route').getAttribute('aria-label'), 'Route to Annecy');
+    assert.equal(await first.locator('[data-visit="V1"] a.trip-route').count(), 0);
+    // The route to each stage: the first from where the person is, the next from the stage before, by its point when known.
+    assert.equal(await page.locator('[data-stage="S1"] a.trip-route').textContent(), 'Route');
+    assert.equal(
+      await page.locator('[data-stage="S1"] a.trip-route').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&destination=45.76%2C4.84',
+    );
+    assert.equal(await page.locator('[data-stage="S2"] a.trip-route').textContent(), 'Route from Lyon');
+    assert.equal(
+      await page.locator('[data-stage="S2"] a.trip-route').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy',
+    );
+    assert.equal(await page.locator('[data-stage="S2"] a.trip-route').getAttribute('target'), '_blank');
     assert.equal(await lake.locator('i').count(), 0);
     assert.match(await page.locator('[data-stage="S2"]').textContent(), /No accommodation booked yet/);
     assert.match(
-      await page.locator('[data-stage="S2"] a').getAttribute('href'),
+      await page.locator('[data-stage="S2"] a[data-nav-keep]').getAttribute('href'),
       /search\/\?city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09/,
     );
     assert.match(await page.inputValue('#invitation'), /\/en\/trips\/join\/#inv-secret$/);

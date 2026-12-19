@@ -138,6 +138,7 @@ window.addEventListener('message', event => {
       ? { id: message.id, error: { code: -32602, message: 'Invalid message format' } }
       : ${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
   if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
+  if (message.method === 'ui/open-link') post({ id: message.id, result: {} });
 });
 </script></body></html>`;
 }
@@ -2281,6 +2282,7 @@ const plannedTrip = () => ({
     {
       label: 'Lyon',
       found: 2,
+      place: { name: 'Lyon', lat: null, lng: null },
       checkIn: '2027-07-05',
       checkOut: '2027-07-07',
       nights: 2,
@@ -2289,6 +2291,7 @@ const plannedTrip = () => ({
     {
       label: 'Annecy <b>lac</b>',
       found: 3,
+      place: { name: 'Annecy <b>lac</b>', lat: null, lng: null },
       widenedToKm: 60,
       checkIn: '2027-07-07',
       checkOut: '2027-07-10',
@@ -2395,10 +2398,18 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
       {
         ...full.stages[0],
         stageId: 's-1',
+        place: { name: 'Lyon', lat: 45.76, lng: 4.84 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=45.76%2C4.84',
         options: [],
         booking: { id: 'b-1', cancelled: false, listingTitle: 'Loft des Pentes' },
       },
-      { ...full.stages[1], stageId: 's-2', booking: null },
+      {
+        ...full.stages[1],
+        stageId: 's-2',
+        place: { name: 'Annecy', lat: null, lng: null },
+        route: 'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy',
+        booking: null,
+      },
     ],
     visits: [
       {
@@ -2408,7 +2419,8 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
         day: '2027-07-08',
         time: '10:00',
         duration: 90,
-        place: { name: 'Annecy' },
+        place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=45.9%2C6.13',
         note: 'Pique-nique',
       },
       { id: 'v-1', title: 'Fourvière', day: '2027-07-05', time: null, duration: null, place: null, note: null },
@@ -2456,7 +2468,7 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
   assert.equal(await second.locator('[data-visit="v-2"] .kind').getAttribute('aria-label'), 'Nature');
   assert.equal(await first.locator('[data-visit="v-1"]').getAttribute('data-kind'), 'other');
   // A visit, then a stage, asked in detail in the conversation: the visit itself, the stage's route and its visits.
-  await second.locator('[data-visit="v-2"] button').click();
+  await second.locator('[data-visit="v-2"] button.visit-open').click();
   await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 1);
   await second.locator('[data-stage-more]').click();
   await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
@@ -2471,6 +2483,25 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
     stageAsk,
     /^Détaille l’étape 2 de mon voyage, .* : l’itinéraire depuis .*, puis chaque visite prévue en détail \(Le lac <i>bleu<\/i>\)/,
   );
+  // The route plan_trip answers to each stage, from the stage before, and to each visit with a place, opened by the host.
+  assert.equal(await first.locator('[data-stage-route]').textContent(), 'Itinéraire');
+  assert.equal(await second.locator('[data-stage-route]').textContent(), 'Itinéraire depuis Lyon');
+  assert.equal(await first.locator('[data-visit="v-1"] .route').count(), 0);
+  assert.equal(await second.locator('[data-route="v-2"]').getAttribute('aria-label'), 'Itinéraire jusqu’à Annecy');
+  await second.locator('[data-stage-route]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/open-link').length === 1);
+  await second.locator('[data-route="v-2"]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/open-link').length === 2);
+  assert.deepEqual(
+    (await page.evaluate(() => window.__log))
+      .filter(message => message.method === 'ui/open-link')
+      .map(message => message.params.url),
+    [
+      'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy',
+      'https://www.google.com/maps/dir/?api=1&destination=45.9%2C6.13',
+    ],
+  );
+  assert.doesNotMatch(await frame.locator('#status').textContent(), /ne s’est pas ouvert/);
   // A kept trip is not offered to be kept again.
   assert.equal(await frame.getByRole('button', { name: 'Garder ce voyage' }).count(), 0);
   assert.deepEqual(await axe(view), []);
