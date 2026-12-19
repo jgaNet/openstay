@@ -36,7 +36,15 @@ export interface View {
    * again to refresh or to read another range: each is declared callable from a view, as every tool that renders one is.
    */
   calls?: string[];
+  /** Whether the view draws maps from OpenStreetMap's tiles (ADR 187): their origin is then one its frame may load images from. */
+  maps?: boolean;
 }
+
+/** The tiles a view draws a map from, and what it credits for them (ADR 187): the answer carries them, the view holds no address. */
+export const MAP_TILES = {
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: '© OpenStreetMap',
+} as const;
 
 /** Whether the view shows a field of the answer. */
 const shows = (view: View, key: string): boolean => !view.omit.includes(key) && (!view.pick || view.pick.includes(key));
@@ -201,12 +209,13 @@ export const VIEWS: View[] = [
   },
   {
     name: 'trip',
-    uri: 'ui://akoste/trip-v1.html',
+    uri: 'ui://akoste/trip-v2.html',
     title: 'Trip',
     description:
       'A trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
     file: join('mcp-apps', 'trip.html'),
     omit: [],
+    maps: true,
   },
 ];
 
@@ -334,7 +343,7 @@ export function photoAddresses(store: {
 
 /**
  * The content of a view as `resources/read` answers it: the HTML, and under `_meta.ui` the policy the host builds the frame's
- * Content Security Policy from — images from the photos' origins and nowhere else, no connection of its own (the view reaches
+ * Content Security Policy from — images from the photos' origins and, for a view that draws maps, OpenStreetMap's tiles (ADR 187), no connection of its own (the view reaches
  * the server through the host, never by `fetch`), no frame — and a border around it.
  */
 export function viewContent(
@@ -342,14 +351,15 @@ export function viewContent(
   html: string,
   photoOrigins: string[],
 ): { uri: string; mimeType: string; text: string; _meta: Record<string, unknown> } {
+  const origins = [...photoOrigins, ...(view.maps ? [new URL(MAP_TILES.url).origin] : [])];
   return {
     uri: view.uri,
     mimeType: UI_MIME_TYPE,
     text: html,
     _meta: {
-      ui: { csp: { connectDomains: [], resourceDomains: [...photoOrigins] }, prefersBorder: true },
+      ui: { csp: { connectDomains: [], resourceDomains: origins }, prefersBorder: true },
       // ChatGPT's own keys beside the standard's, for a client that reads only those.
-      'openai/widgetCSP': { connect_domains: [], resource_domains: [...photoOrigins] },
+      'openai/widgetCSP': { connect_domains: [], resource_domains: [...origins] },
       'openai/widgetPrefersBorder': true,
     },
   };

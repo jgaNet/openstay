@@ -73,7 +73,9 @@ before(async () => {
   hostOrigin = `http://localhost:${port}`;
   viewOrigin = `http://127.0.0.1:${port}`;
   photos = createServer((req, res) => {
-    const body = PHOTOS[new URL(req.url, 'http://x').pathname];
+    const path = new URL(req.url, 'http://x').pathname;
+    // A map's tiles, served from the photos' origin, the one the policy names: every tile the same small picture.
+    const body = path.startsWith('/tiles/') ? PHOTOS['/p1.png'] : PHOTOS[path];
     if (!body) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': 'image/png' });
     res.end(body);
@@ -2394,6 +2396,18 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
   const kept = {
     ...full,
     trip: { id: 't-1', name: 'Les Alpes en famille' },
+    today: '2027-07-08',
+    map: { url: `${photoOrigin}/tiles/{z}/{x}/{y}.png`, attribution: '© OpenStreetMap' },
+    days: [
+      {
+        day: '2027-07-08',
+        route: 'https://www.google.com/maps/dir/?api=1&origin=Annecy&destination=Annecy&waypoints=45.9%2C6.13',
+        points: [
+          { n: null, label: 'Annecy', kind: 'stage', lat: 45.899, lng: 6.129 },
+          { n: 1, label: 'Le lac <i>bleu</i>', kind: 'nature', lat: 45.9, lng: 6.13 },
+        ],
+      },
+    ],
     stages: [
       {
         ...full.stages[0],
@@ -2502,6 +2516,35 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
     ],
   );
   assert.doesNotMatch(await frame.locator('#status').textContent(), /ne s’est pas ouvert/);
+  // The day's map: the tiles from the address the answer gives, the stage a house and the visit its number; and its route.
+  const map = second.locator('.day-map');
+  assert.equal(await map.getAttribute('aria-label'), 'Carte du jour : Annecy, 1. Le lac <i>bleu</i>');
+  assert.ok((await map.locator('img.tile').count()) >= 2);
+  // The tiles load from the address the answer gives, under the frame's policy.
+  assert.match(await map.locator('img.tile').first().getAttribute('src'), /\/tiles\/\d+\/\d+\/\d+\.png$/);
+  await map
+    .locator('img.tile')
+    .first()
+    .evaluate(img => img.decode());
+  assert.deepEqual(await map.locator('.pin').allTextContents(), ['⌂', '1']);
+  assert.equal(await map.locator('.pin.k-nature').count(), 1);
+  assert.equal(await map.locator('.path polyline').count(), 1);
+  assert.equal(await map.locator('.credit').textContent(), '© OpenStreetMap');
+  assert.equal(await first.locator('.day-map').count(), 0);
+  await second.locator('[data-day-route="2027-07-08"]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/open-link').length === 3);
+  assert.equal(
+    (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/open-link').at(-1).params.url,
+    'https://www.google.com/maps/dir/?api=1&origin=Annecy&destination=Annecy&waypoints=45.9%2C6.13',
+  );
+  // What to do now, asked with the trip's context: the server's day, the stage it falls in, the day's programme.
+  await frame.locator('[data-now]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 3);
+  assert.equal(
+    (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/message').at(-1).params
+      .content[0].text,
+    'Que faire maintenant ? Nous sommes le jeu. 8 juil., à l’étape 2 de mon voyage « Les Alpes en famille » (Annecy <b>lac</b>). Au programme aujourd’hui : 10:00 Le lac <i>bleu</i>. Propose-moi quoi faire à partir de maintenant, selon l’heure et le temps qu’il fait, avec l’itinéraire pour y aller.',
+  );
   // A kept trip is not offered to be kept again.
   assert.equal(await frame.getByRole('button', { name: 'Garder ce voyage' }).count(), 0);
   assert.deepEqual(await axe(view), []);

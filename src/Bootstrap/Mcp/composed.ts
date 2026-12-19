@@ -1,6 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
-import { VIEWS, type View, viewMeta } from './apps';
+import { MAP_TILES, VIEWS, type View, viewMeta } from './apps';
 import type { ToolRefusal } from './AkosteMcpServer';
 
 /**
@@ -1283,7 +1283,7 @@ const TRIP: ComposedTool = {
     };
 
     const tripId = text(args.tripId);
-    if (tripId) return planKept(tripId, ask, guests, plan);
+    if (tripId) return planKept(tripId, ask, guests, plan, today);
 
     const start = String(args.start ?? '');
     const stages = Array.isArray(args.stages) ? (args.stages as Stage[]) : [];
@@ -1371,6 +1371,88 @@ export function withRoutes(stages: Row[], visits?: Row[]): { stages: Row[]; visi
   };
 }
 
+/** A route through several places in turn, on a map: the first the origin, the last the destination, at most 9 in between. */
+export function directionsThrough(places: Where[]): string | null {
+  const stops = places.map(pointText).filter((stop): stop is string => Boolean(stop));
+  if (!stops.length) return null;
+  if (stops.length === 1) return directionsTo({ name: stops[0], lat: null, lng: null });
+  const [origin, ...rest] = stops;
+  const destination = rest.pop()!;
+  const between = rest.slice(0, 9);
+  return (
+    `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}` +
+    (between.length ? `&waypoints=${encodeURIComponent(between.join('|'))}` : '')
+  );
+}
+
+/** A point of a day's map: a stage (where the day starts or ends) or a visit, numbered in the day's order. */
+export interface DayPoint {
+  n: number | null;
+  label: string;
+  kind: string;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * Each day of a trip with visits in places: its route, from the stage it starts at (the one left that day, else the one slept
+ * at) through its visits in the day's order (by their time, those with none after) to the stage it ends at (the one slept at that
+ * night, else its last visit), and the points of its map, those whose coordinates are known. A day whose visits have no place has
+ * neither, and is left out.
+ */
+export function tripDays(
+  stages: { label?: unknown; place?: unknown; checkIn?: unknown; checkOut?: unknown }[],
+  visits: Row[] = [],
+): { day: string; route: string | null; points: DayPoint[] }[] {
+  const named = (stage: (typeof stages)[number]) => {
+    const where = stage.place as Where;
+    return where ? { ...where, name: where.name || String(stage.label ?? '') } : null;
+  };
+  const days = [...new Set(visits.map(visit => String(visit.day ?? '')).filter(Boolean))].sort();
+  return days
+    .map(day => {
+      const stops = visits
+        .filter(visit => visit.day === day && pointText(visit.place as Where))
+        .sort(
+          (a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || String(a.time ?? '').localeCompare(String(b.time ?? '')),
+        );
+      if (!stops.length) return { day, route: null, points: [] };
+      const left = stages.find(stage => stage.checkOut === day);
+      const slept = stages.find(stage => String(stage.checkIn) <= day && day < String(stage.checkOut));
+      const start = left ?? slept;
+      const route = stops.length
+        ? directionsThrough(
+            [start && named(start), ...stops.map(visit => visit.place as Where), slept && named(slept)].filter(Boolean),
+          )
+        : null;
+      const located = (where: Where): where is { name: string; lat: number; lng: number } =>
+        Boolean(where && typeof where.lat === 'number' && typeof where.lng === 'number');
+      const ends = [start, slept].filter((stage, index, all) => stage && all.indexOf(stage) === index);
+      const points: DayPoint[] = [
+        ...ends
+          .map(stage => named(stage!))
+          .filter(located)
+          .map(where => ({ n: null, label: where.name ?? '', kind: 'stage', lat: where.lat, lng: where.lng })),
+        ...stops.flatMap((visit, index) => {
+          const where = visit.place as Where;
+          return located(where)
+            ? [
+                {
+                  n: index + 1,
+                  label: String(visit.title ?? ''),
+                  kind: String(visit.kind ?? 'other'),
+                  lat: where.lat,
+                  lng: where.lng,
+                },
+              ]
+            : [];
+        }),
+      ];
+      return { day, route, points };
+    })
+    .filter(each => each.route || each.points.length);
+}
+
 /** A kept trip's place as a search takes it: its point when it has one, else its name as a city. */
 export function placeOfStage(place: KeptStage['place']): Place {
   return place.lat !== null && place.lng !== null
@@ -1385,7 +1467,7 @@ type Plan = (
 ) => Promise<{ stage: Row; refusal?: unknown }>;
 
 /** A kept trip (ADR 179): a stage with its booking is answered with it, the others are searched, the visits come beside them. */
-async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): Promise<Answer> {
+async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, today: string): Promise<Answer> {
   const read = await ask('get_trip', { tripId });
   if (!('data' in read)) return read;
   const trip = read.data as { id: string; name: string; from: string; to: string; stages: KeptStage[]; visits: Row[] };
@@ -1415,11 +1497,16 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): P
   return {
     data: {
       trip: { id: trip.id, name: trip.name },
+      // The server's day (Akoste's one clock): what "now" is when the person asks what to do.
+      today,
       start: trip.from,
       end: trip.to,
       nights: trip.stages.reduce((sum, stage) => sum + stage.nights, 0),
       guests,
       ...withRoutes(stages as Row[], trip.visits),
+      // Each day with visits in places: its route and its map (ADR 187).
+      days: tripDays(stages as Row[], trip.visits),
+      map: MAP_TILES,
       cheapest: cheapestOf(searched as unknown as { options: { total: number; currency: string }[] }[]),
     },
   };

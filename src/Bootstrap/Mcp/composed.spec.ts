@@ -11,6 +11,8 @@ import {
   keptPlaceOf,
   whereOf,
   directionsTo,
+  directionsThrough,
+  tripDays,
   stagesFrom,
   widenArea,
   windowsOf,
@@ -138,6 +140,90 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(directionsTo({ name: 'Saint-Malo <b>', lat: null, lng: null }, { name: '', lat: 48.1, lng: -1.68 })).toBe(
       'https://www.google.com/maps/dir/?api=1&origin=48.1%2C-1.68&destination=Saint-Malo%20%3Cb%3E',
     );
+  });
+
+  it('route through several places in turn: the first the origin, the last the destination, at most nine between', () => {
+    expect(directionsThrough([null, { name: '', lat: null, lng: null }])).toBeNull();
+    expect(directionsThrough([{ name: 'Lyon', lat: null, lng: null }])).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=Lyon',
+    );
+    const places = Array.from({ length: 12 }, (_, i) => ({ name: `P${i}`, lat: null, lng: null }));
+    expect(directionsThrough(places)).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=P0&destination=P11&waypoints=' +
+        encodeURIComponent('P1|P2|P3|P4|P5|P6|P7|P8|P9'),
+    );
+  });
+
+  it('give each day with visits in places its route, from its stage through its visits in order and back, and its map', () => {
+    const stages = [
+      { label: 'Lyon', place: { name: 'Lyon', lat: 45.76, lng: 4.84 }, checkIn: '2027-05-01', checkOut: '2027-05-03' },
+      {
+        label: 'Annecy',
+        place: { name: 'Annecy', lat: null, lng: null },
+        checkIn: '2027-05-03',
+        checkOut: '2027-05-06',
+      },
+    ];
+    const visits = [
+      {
+        id: 'a',
+        title: 'Halles',
+        kind: 'shopping',
+        day: '2027-05-02',
+        time: '15:00',
+        place: { name: 'Halles', lat: 45.763, lng: 4.85 },
+      },
+      {
+        id: 'b',
+        title: 'Fourvière',
+        kind: 'culture',
+        day: '2027-05-02',
+        time: '09:00',
+        place: { name: 'Fourvière', lat: null, lng: null },
+      },
+      {
+        id: 'c',
+        title: 'Parc',
+        kind: 'nature',
+        day: '2027-05-02',
+        time: null,
+        place: { name: 'Parc', lat: 45.77, lng: 4.85 },
+      },
+      {
+        id: 'd',
+        title: 'Pérouges',
+        kind: 'culture',
+        day: '2027-05-03',
+        time: '11:00',
+        place: { name: 'Pérouges', lat: 45.9, lng: 5.18 },
+      },
+      { id: 'e', title: 'Lecture', kind: 'other', day: '2027-05-04', time: null, place: null },
+    ];
+    expect(tripDays(stages, visits)).toEqual([
+      {
+        // A day at Lyon: from it, through the visits by time (the one without after), back to it; the map the points known.
+        day: '2027-05-02',
+        route:
+          'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=45.76%2C4.84&waypoints=' +
+          encodeURIComponent('Fourvière|45.763,4.85|45.77,4.85'),
+        points: [
+          { n: null, label: 'Lyon', kind: 'stage', lat: 45.76, lng: 4.84 },
+          { n: 2, label: 'Halles', kind: 'shopping', lat: 45.763, lng: 4.85 },
+          { n: 3, label: 'Parc', kind: 'nature', lat: 45.77, lng: 4.85 },
+        ],
+      },
+      {
+        // The day Lyon is left for Annecy: from Lyon, through the visit on the way, to Annecy.
+        day: '2027-05-03',
+        route:
+          'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy&waypoints=' +
+          encodeURIComponent('45.9,5.18'),
+        points: [
+          { n: null, label: 'Lyon', kind: 'stage', lat: 45.76, lng: 4.84 },
+          { n: 1, label: 'Pérouges', kind: 'culture', lat: 45.9, lng: 5.18 },
+        ],
+      },
+    ]);
   });
 
   it('total a trip from the cheapest option of each stage, only when every stage has one in one currency', () => {

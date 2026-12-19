@@ -155,6 +155,48 @@
       : place && place.name;
   const directions = (from, to) =>
     `https://www.google.com/maps/dir/?api=1${from ? `&origin=${encodeURIComponent(from)}` : ''}&destination=${encodeURIComponent(to)}`;
+  // A route through several places in turn: the first the origin, the last the destination, at most 9 in between.
+  const through = places => {
+    const stops = places.map(pointOf).filter(Boolean);
+    if (!stops.length) return null;
+    if (stops.length === 1) return directions(null, stops[0]);
+    const [origin, ...rest] = stops;
+    const destination = rest.pop();
+    const between = rest.slice(0, 9);
+    return (
+      directions(origin, destination) + (between.length ? `&waypoints=${encodeURIComponent(between.join('|'))}` : '')
+    );
+  };
+  /**
+   * A day of the trip, as plan_trip answers it to the assistant's view (ADR 187): its route, from the stage it starts at (the one
+   * left that day, else the one slept at) through its visits in the day's order (by their time, those with none after) to the
+   * stage it ends at (the one slept at that night, else its last visit), and the points of its map whose coordinates are known.
+   */
+  const dayPlan = d => {
+    const stops = trip.visits
+      .filter(v => v.day === d && pointOf(v.place))
+      .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || '').localeCompare(b.time || ''));
+    if (!stops.length) return { route: null, points: [] };
+    const left = trip.stages.find(s => s.checkOut === d);
+    const slept = trip.stages.find(s => s.checkIn <= d && d < s.checkOut);
+    const start = left || slept;
+    const route = through([start && start.place, ...stops.map(v => v.place), slept && slept.place].filter(Boolean));
+    const located = place => place && Number.isFinite(place.lat) && Number.isFinite(place.lng);
+    const ends = [start, slept].filter((s, i, all) => s && all.indexOf(s) === i);
+    const points = [
+      ...ends
+        .filter(s => located(s.place))
+        .map(s => ({ n: null, label: s.place.name, kind: 'stage', latitude: s.place.lat, longitude: s.place.lng })),
+      ...stops.flatMap((v, i) =>
+        located(v.place)
+          ? [{ n: i + 1, label: v.title, kind: kindOf(v), latitude: v.place.lat, longitude: v.place.lng }]
+          : [],
+      ),
+    ];
+    return { route, points };
+  };
+  // A place's point, found by its name (OpenStreetMap's Nominatim, through map.js); null when the map is not there or finds none.
+  const locate = name => (window.AkosteMap ? window.AkosteMap.locate(name) : Promise.resolve(null));
   const routeLink = (href, text, attrs = '') =>
     `<a class="link-btn trip-route" href="${esc(href)}" rel="noopener noreferrer" target="_blank"${attrs}>${esc(text)}</a>`;
   const kindOf = visit => (KINDS.includes(visit.kind) ? visit.kind : 'other');
@@ -200,8 +242,11 @@
             ? []
             : staying.map(s => `<li class="trip-move muted">${esc(T.staying.replace('{place}', s.place.name))}</li>`)),
         ];
+        const plan = dayPlan(d);
         return `<li class="trip-day" data-day="${d}">
           <h3>${esc(short(d))}</h3>
+          ${plan.points.length ? `<div class="trip-day-map" data-day-map="${d}" role="img" aria-label="${esc(T.dayMap.replace('{places}', plan.points.map(p => (p.n ? `${p.n}. ${p.label}` : p.label)).join(', ')))}"></div>` : ''}
+          ${plan.route ? `<p class="trip-day-route">${routeLink(plan.route, T.dayRoute, ' data-day-route')}</p>` : ''}
           ${lines.length ? `<ul class="trip-moves">${lines.join('')}</ul>` : ''}
           ${visits.length ? `<ul class="trip-visits">${visits.map(visitItem).join('')}</ul>` : ''}
         </li>`;
@@ -296,6 +341,11 @@
           : `<button type="button" class="pill-btn" data-action="leave">${esc(T.leaveTrip)}</button>`
       }</p>`;
 
+    // Each day's map, once its box is on the page.
+    if (window.AkosteMap)
+      for (const box of oneBody.querySelectorAll('[data-day-map]'))
+        window.AkosteMap.itinerary(box, dayPlan(box.dataset.dayMap).points);
+
     const visitForm = document.getElementById('add-visit');
     visitForm.addEventListener('submit', e => {
       e.preventDefault();
@@ -315,6 +365,9 @@
         url: text('url'),
       };
       busy(visitForm.querySelector('button[type=submit]'), async () => {
+        // The place's point, found by its name, for its route and the day's map: the visit is added without it when none is found.
+        const at = place ? await locate(place) : null;
+        if (at) visit.place = { name: place, lat: at.latitude, lng: at.longitude };
         if (await command(`/trips/${encodeURIComponent(trip.id)}/visits`, { body: { visits: [visit] }, auth }))
           await one(trip.id).then(() => show('ok', esc(T.visitAdded)));
       });
@@ -330,6 +383,8 @@
         checkOut: String(f.get('checkOut') || ''),
       };
       busy(stageForm.querySelector('button[type=submit]'), async () => {
+        const at = await locate(body.place.name);
+        if (at) body.place = { name: body.place.name, lat: at.latitude, lng: at.longitude };
         if (await command(`/trips/${encodeURIComponent(trip.id)}/stages`, { body, auth }))
           await one(trip.id).then(() => show('ok', esc(T.stageAdded)));
       });
