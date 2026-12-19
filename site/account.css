@@ -2797,6 +2797,26 @@ html :where(.fold, .subfold) p {
 .deck-card-when {
   font-weight: 600;
 }
+.deck-card-day {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+  font-weight: 600;
+}
+.deck-card-day select {
+  max-width: 100%;
+  font: inherit;
+  font-weight: 400;
+}
+.deck-card-reason {
+  padding-left: 10px;
+  border-left: 3px solid var(--deck-keep);
+  font-style: italic;
+}
+.deck-card-proposed {
+  outline: 2px solid var(--deck-keep);
+  outline-offset: -2px;
+}
 .deck-card-summary {
   display: -webkit-box;
   -webkit-line-clamp: 5;

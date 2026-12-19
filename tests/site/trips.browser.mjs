@@ -83,6 +83,7 @@ function world() {
       ownerId: 'me',
       invitation: 'inv-secret',
       invitationUrl: 'https://akoste.exostic.com/trips/join/#inv-secret',
+      suggestions: [],
       createdAt: '2027-01-01T00:00:00.000Z',
       members: [
         { accountId: 'me', name: 'Jeanne D.', owner: true, joinedAt: '2027-01-01T00:00:00.000Z' },
@@ -179,8 +180,9 @@ function answer(w, method, url, body) {
   if (method === 'POST' && path === '/trips/T1/visits') {
     w.sent.push({ path, body });
     if (body.visits[0].day > w.trip.to) return accept(); // never reached: the day is chosen among the trip's
-    w.trip.visits.push(...body.visits.map((v, i) => ({ ...v, id: 'VN' + i, addedBy: 'me' })));
-    return accept({ ids: ['VN0'] });
+    const ids = body.visits.map(() => 'VN' + (w.added = (w.added ?? -1) + 1));
+    w.trip.visits.push(...body.visits.map((v, i) => ({ ...v, id: ids[i], addedBy: 'me' })));
+    return accept({ ids });
   }
   if (method === 'DELETE' && (m = path.match(/^\/trips\/T1\/visits\/(.+)$/))) {
     w.sent.push({ path, method });
@@ -246,6 +248,58 @@ function answer(w, method, url, body) {
         },
       ],
     });
+  }
+  if (method === 'GET' && path === '/trips/T1/stages/S1/sights') {
+    w.sent.push({ path, query: url.split('?')[1] || '' });
+    return json(200, {
+      stage: { id: 'S1', place: 'Lyon', checkIn: '2027-07-05', checkOut: '2027-07-07' },
+      from: '2027-07-05',
+      to: '2027-07-07',
+      days: ['2027-07-05', '2027-07-06', '2027-07-07'],
+      source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' },
+      sights: [
+        {
+          id: 'M1',
+          title: 'Musée des Confluences',
+          summary: 'Sciences et sociétés.',
+          kind: 'culture',
+          place: { name: 'Lyon', lat: 45.733, lng: 4.818 },
+          distanceKm: 3.2,
+          hoursKnown: true,
+          openDays: [{ day: '2027-07-06', opens: '10:30', closes: '18:30' }],
+          day: '2027-07-06',
+          imageUrl: null,
+          url: 'https://museedesconfluences.example/',
+          publisher: null,
+        },
+        {
+          id: 'G1',
+          title: 'Parc de la Tête d’Or',
+          summary: null,
+          kind: 'nature',
+          place: { name: 'Lyon', lat: 45.777, lng: 4.855 },
+          distanceKm: 2.1,
+          hoursKnown: false,
+          openDays: [
+            { day: '2027-07-05', opens: null, closes: null },
+            { day: '2027-07-06', opens: null, closes: null },
+            { day: '2027-07-07', opens: null, closes: null },
+          ],
+          day: '2027-07-06',
+          imageUrl: null,
+          url: null,
+          publisher: null,
+        },
+      ],
+    });
+  }
+  if (method === 'POST' && (m = path.match(/^\/trips\/T1\/suggestions\/(.+)\/(keep|pass)$/))) {
+    w.sent.push({ path, body });
+    const suggestion = w.trip.suggestions.find(x => x.id === m[1]);
+    w.trip.suggestions = w.trip.suggestions.filter(x => x.id !== m[1]);
+    if (m[2] === 'keep')
+      w.trip.visits.push({ ...suggestion, day: (body && body.day) || suggestion.day, id: 'VK' + m[1], addedBy: 'me' });
+    return accept({ id: m[1] });
   }
   if (method === 'GET' && path === '/trips/T1/calendar-link')
     return json(200, { url: '/v1/trip-calendars/cal-secret.ics' });
@@ -647,9 +701,9 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
   const w = world();
   const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day', device: PHONE });
   try {
-    // Only a stage whose place is on the map has its outings.
-    assert.equal(await page.locator('[data-stage="S2"] [data-action="events"]').count(), 0);
-    await page.click('[data-stage="S1"] [data-action="events"]');
+    // Only a stage whose place is on the map, or with visits proposed, has its packs.
+    assert.equal(await page.locator('[data-stage="S2"] [data-action="deck"]').count(), 0);
+    await page.click('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
     await page.waitForSelector('.deck-card');
     assert.match(w.sent.at(-1).query, /lang=fr/);
     const deck = page.locator('[data-deck="S1"]');
@@ -710,7 +764,7 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
       /Concert aux Nuits de Fourvière/,
     );
     assert.equal(await page.locator('[data-deck="S1"]').isHidden(), true);
-    assert.match(await page.textContent('#alert'), /1\ssortie gardée au programme/);
+    assert.match(await page.textContent('#alert'), /1\svisite gardée au programme/);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -721,7 +775,7 @@ test('the outings, in English: kept with the button; a server with no source of 
   const w = world();
   const { page, context, errors } = await open('/en/trips/#T1', { w, wait: '.trip-day' });
   try {
-    await page.click('[data-stage="S1"] [data-action="events"]');
+    await page.click('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
     await page.waitForSelector('.deck-card');
     assert.match(w.sent.at(-1).query, /lang=en/);
     assert.equal(
@@ -733,12 +787,114 @@ test('the outings, in English: kept with the button; a server with no source of 
     assert.equal(w.sent.find(x => x.path === '/trips/T1/visits').body.visits[0].url, null);
     await page.click('[data-action="deck-pass"]');
     await page.waitForSelector('[data-visit="VN0"]');
-    assert.match(await page.textContent('#alert'), /1 outing kept in the plan/);
+    assert.match(await page.textContent('#alert'), /1 visit kept in the plan/);
 
     w.eventsRefused = 'TourismNotConfigured';
-    await page.click('[data-stage="S1"] [data-action="events"]');
+    await page.click('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
     await page.waitForSelector('[data-deck="S1"] .alert');
-    assert.equal(await page.textContent('[data-deck="S1"] .alert'), 'Outing suggestions are not open on Akoste yet.');
+    assert.equal(
+      await page.textContent('[data-deck="S1"] .alert'),
+      'Suggestions of outings and places are not open on Akoste yet.',
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the places to visit and the visits proposed: who proposed them and why, on a day chosen, kept or passed for the group', async () => {
+  const w = world();
+  const proposal = { time: null, duration: null, place: null, note: null, url: null };
+  w.trip.suggestions = [
+    {
+      ...proposal,
+      id: 'P1',
+      stageId: 'S1',
+      title: 'Bouchon <i>lyonnais</i>',
+      kind: 'meal',
+      day: null,
+      reason: 'Une spécialité à ne pas manquer',
+      suggestedBy: 'me',
+      assistant: 'ChatGPT',
+    },
+    {
+      ...proposal,
+      id: 'P2',
+      stageId: 'S1',
+      title: 'Guignol',
+      kind: 'culture',
+      day: '2027-07-06',
+      reason: 'Pour les enfants',
+      suggestedBy: 'p2',
+      assistant: null,
+    },
+  ];
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
+  try {
+    const outings = page.locator('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
+    const sights = page.locator('[data-stage="S1"] [data-action="deck"][data-pack="sights"]');
+    assert.match(await outings.textContent(), /Sorties à Lyon · 1\sproposée/);
+    assert.match(await sights.textContent(), /À visiter à Lyon · 1\sproposée/);
+
+    // The places to visit: the visit proposed first, named for the assistant, on the first day with nothing planned.
+    await sights.click();
+    await page.waitForSelector('.deck-card');
+    const deck = page.locator('[data-deck="S1"]');
+    let card = deck.locator('.deck-card');
+    assert.match(await card.locator('h3').textContent(), /Bouchon <i>lyonnais<\/i>/);
+    assert.match(await card.textContent(), /Proposé par l’assistant \(ChatGPT\)/);
+    assert.match(await card.textContent(), /Une spécialité à ne pas manquer/);
+    assert.equal(await card.locator('select').inputValue(), '2027-07-06');
+    assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 3');
+    assert.match(await deck.textContent(), /Lieux\s:\sDATAtourisme/);
+    assert.deepEqual(await axe(page), []);
+    await card.locator('select').selectOption('2027-07-07');
+    await page.click('[data-action="deck-keep"]');
+    await page.waitForFunction(() => /2 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
+    assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/suggestions/P1/keep', body: { day: '2027-07-07' } });
+
+    // A place open on one day of the stay, with its hours; kept on that day.
+    card = deck.locator('.deck-card');
+    assert.match(await card.textContent(), /Musée des Confluences/);
+    assert.equal(await card.locator('option').count(), 1);
+    assert.match(await card.locator('option').textContent(), /10:30–18:30/);
+    await page.click('[data-action="deck-keep"]');
+    await page.waitForFunction(() => /3 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
+    assert.deepEqual(w.sent.at(-1).body.visits[0], {
+      title: 'Musée des Confluences',
+      kind: 'culture',
+      day: '2027-07-06',
+      time: null,
+      place: { name: 'Lyon', lat: 45.733, lng: 4.818 },
+      note: 'Sciences et sociétés.',
+      url: 'https://museedesconfluences.example/',
+    });
+
+    // A place whose hours are not known says so; passed, nothing is sent; the plan is read again.
+    card = deck.locator('.deck-card');
+    assert.match(await card.textContent(), /Horaires inconnus/);
+    const before = w.sent.length;
+    await page.click('[data-action="deck-pass"]');
+    await page.waitForSelector('[data-visit="VKP1"]');
+    assert.equal(w.sent.length, before);
+    assert.match(await page.textContent('#alert'), /2\svisites gardées au programme/);
+    assert.match(await page.locator('.trip-day[data-day="2027-07-07"]').textContent(), /Bouchon/);
+    assert.doesNotMatch(await sights.textContent(), /proposée/);
+
+    // The outings: the visit proposed by a member first; passed, it is passed for the whole group.
+    await outings.click();
+    await page.waitForSelector('.deck-card');
+    card = deck.locator('.deck-card');
+    assert.match(await card.textContent(), /Guignol/);
+    assert.match(await card.textContent(), /Proposé par Paul M\./);
+    assert.equal(await card.locator('select').count(), 0);
+    await page.click('[data-action="deck-pass"]');
+    await page.waitForFunction(() => /2 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
+    assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/suggestions/P2/pass', body: undefined });
+    await page.click('[data-action="deck-close"]');
+    await page.waitForFunction(
+      () => !/proposée/.test(document.querySelector('[data-pack="events"]')?.textContent || 'x'),
+    );
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
