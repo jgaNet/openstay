@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { Client, types } from 'pg';
 
 import { PostgresLeadership } from './PostgresLeadership';
@@ -31,6 +32,8 @@ const ARCHITECTURE_DDL = `
     name TEXT NOT NULL,
     payload TEXT NOT NULL
   );
+  ALTER TABLE outbox ADD COLUMN IF NOT EXISTS claimed_by TEXT;
+  ALTER TABLE outbox ADD COLUMN IF NOT EXISTS claimed_until TIMESTAMPTZ;
   CREATE TABLE IF NOT EXISTS inbox (
     subscriber TEXT NOT NULL,
     message_id TEXT NOT NULL,
@@ -88,6 +91,9 @@ export function identifier(name: string): string {
 export class PostgresDatabase {
   readonly #client: Client;
   readonly #url: string;
+  /** Who this process is to the other processes on the database: the outbox entries it claims carry it (ADR 184). */
+  readonly instance: string = randomUUID();
+
   /** The second connection `autonomous()` writes on, opened at its first statement (ADR 159). */
   #autonomous: Promise<Client> | null = null;
   /** The statements of the second connection, one after the other, as the driver asks. */

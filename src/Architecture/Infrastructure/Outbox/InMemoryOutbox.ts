@@ -33,4 +33,7 @@ export class InMemoryOutbox implements Outbox {
   async markPublished(id: string): Promise<void> {
     this.store.collection.delete(id);
   }
+
+  /** One process reads it: there is no claim to give back. */
+  async release(): Promise<void> {}
 }
