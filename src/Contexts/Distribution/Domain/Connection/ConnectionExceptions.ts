@@ -101,3 +101,17 @@ export class ChannelManagerDidNotAnswer extends Exception {
     });
   }
 }
+
+/**
+ * A booking whose telling failed is told again later and later (ADR 183): until `at`, it is not told, and the fact waits in the outbox.
+ */
+export class TellingPostponed extends Exception {
+  constructor(bookingId: string, at: string) {
+    super({
+      service: 'Distribution',
+      type: 'TellingPostponed',
+      message: `Booking ${bookingId} is told to the channel manager again at ${at}`,
+      context: { bookingId, at },
+    });
+  }
+}

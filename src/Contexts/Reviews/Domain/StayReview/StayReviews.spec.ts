@@ -76,7 +76,7 @@ describe('StayReviews: the traveller reviews the stay', () => {
     expect(opened().reviewByTraveller(travellerReview({ tookPlace: false })).error!.type).toBe('StayDidNotTakePlace');
   });
 
-  it('is taken from the day of the check-out (ADR 179), and refused before it and once the 14 days after it are over', () => {
+  it('is taken from the day of the check-out (ADR 186), and refused before it and once the 14 days after it are over', () => {
     expect(
       opened()
         .reviewByTraveller(travellerReview({ today: '2026-11-10' }))

@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="../../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../../home.css" />
     <link rel="stylesheet" href="../../../account.css" />
+    <link rel="stylesheet" href="../../../nav.css" />
   </head>
   <body data-page="admin-verifications">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -53,6 +54,7 @@
             <div class="nav-menu account-menu" id="account-menu" hidden>
               <a href="../../account/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg><span>My account</span></a>
               <a href="../../bookings/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>My bookings</span></a>
+              <a href="../../trips/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span>My trips</span></a>
               <a href="../../messages/" data-nav-keep data-when="in" data-unread><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/></svg><span>Messages</span></a>
               <a href="../../notifications/" data-nav-keep data-when="in" data-notices><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
               <a href="../../passport/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/></svg><span>My passport</span></a>
@@ -84,6 +86,7 @@
             <p class="panel-title">My account</p>
             <a href="../../account/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg><span>My account</span></a>
             <a href="../../bookings/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>My bookings</span></a>
+            <a href="../../trips/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span>My trips</span></a>
             <a href="../../messages/" data-nav-keep data-when="in" data-unread><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/></svg><span>Messages</span></a>
             <a href="../../notifications/" data-nav-keep data-when="in" data-notices><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
             <a href="../../passport/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/></svg><span>My passport</span></a>
@@ -121,6 +124,42 @@
         <div id="queue"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, no commission. A platform made to cover its costs, not to maximise its profits.</p>
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../../search/">Search</a>
+            <a href="../../#host">Host</a>
+            <a href="../../#price">The price</a>
+            <a href="../../donate/">Donate</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">AI assistants</p>
+            <a href="../../connect/">Connect your AI</a>
+            <a href="../../assistant/hosts/">The hosts’ assistant</a>
+            <a href="../../assistant/travellers/">The travellers’ assistant</a>
+            <a href="../../developers/">Developers</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Help and legal</p>
+            <a href="../../support/">Help</a>
+            <a href="../../terms/">Terms</a>
+            <a href="../../terms/#mentions-legales">Legal notice</a>
+            <a href="../../privacy/">Privacy</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Texts under CC BY-SA 4.0, code under AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">The code</a>
+          <a href="../../../llms.txt">llms.txt</a>
+          <a href="../../../admin/verifications/" lang="fr" hreflang="fr">Français</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "en-GB", "prelaunch": "Akoste is in pre-launch: administration opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "notAnAdmin": "Your account is not an administrator.", "count": "{n} request(s) pending, the oldest first.", "empty": "No request pending.", "askedOn": "Asked on {when}", "host": "host", "seePage": "see the page", "history": "history", "kinds": {"identity": "Identity", "home": "Home"}, "noDocs": "No document.", "open": "Open", "openTab": "Open in a tab", "pdfFallback": "Your browser does not show the PDF here.", "docGone": "This document no longer exists.", "verify": "Verify the listing", "note": "What you checked", "notePlaceholder": "Identity in the account's name; property tax at the listing's address.", "verifyBtn": "Verify", "verified": "\"{title}\" is verified; its documents are deleted.", "refuse": "Refuse the request", "reason": "Reason, read by the host", "reasonPlaceholder": "The lease's name does not match the account.", "reasonHint": "Say what is missing or does not match, so that an honest host can fix it.", "refuseBtn": "Refuse", "refused": "Request on \"{title}\" refused; its documents are deleted.", "errors": {"NotAnAdministrator": "Your account is not an administrator.", "NotAllowed": "Your account is not an administrator.", "VerificationRequestNotPending": "No request pending on this listing.", "ListingAlreadyVerified": "This listing is already verified.", "InvalidVerificationNote": "The note is 1 to 500 characters.", "InvalidVerificationRefusalReason": "The reason is 1 to 500 characters.", "unknown": "Refused: {name}."}};
     </script>

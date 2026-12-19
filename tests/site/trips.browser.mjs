@@ -1,0 +1,441 @@
+// My trips (ADR 179), in a real browser (Chromium, through Playwright): the list and a new trip; one trip day by day with its
+// stages, the booking each has and the places to visit, a visit added and removed; the group and the invitation link; the
+// member's calendar link; and the join page, before and after signing in. Both languages, a phone and a desktop, the light and
+// the dark scheme, and axe's WCAG 2.2 AA rules. The site is served from site/ by a static server in this process and the API is
+// a fake answered here: nothing outside is reached. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const require = createRequire(import.meta.url);
+const SITE = join(process.cwd(), 'site');
+const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+const SHOTS = process.env.SCREENSHOTS || '';
+const API = 'https://api.akoste.exostic.com/v1';
+
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' }; // prettier-ignore
+
+let server;
+let origin;
+let browser;
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    if (path.endsWith('/')) path += 'index.html';
+    try {
+      const body = await readFile(join(SITE, path));
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/html' });
+      res.end(await readFile(join(SITE, '404.html')));
+    }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise(r => server?.close(r));
+});
+
+const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true };
+const DESKTOP = { viewport: { width: 1280, height: 900 } };
+const COVER = Buffer.from('iVBORw0KGgo=', 'base64');
+
+/** The fake API's state: one trip of two stages, the first booked, two visits; what the page sent. */
+function world() {
+  return {
+    sent: [],
+    operations: {},
+    trip: {
+      id: 'T1',
+      name: 'Les Alpes <b>en famille</b>',
+      from: '2027-07-05',
+      to: '2027-07-09',
+      ownerId: 'me',
+      invitation: 'inv-secret',
+      invitationUrl: 'https://akoste.exostic.com/trips/join/#inv-secret',
+      createdAt: '2027-01-01T00:00:00.000Z',
+      members: [
+        { accountId: 'me', name: 'Jeanne D.', owner: true, joinedAt: '2027-01-01T00:00:00.000Z' },
+        { accountId: 'p2', name: 'Paul M.', owner: false, joinedAt: '2027-01-02T00:00:00.000Z' },
+      ],
+      stages: [
+        {
+          id: 'S1',
+          place: { name: 'Lyon', lat: null, lng: null },
+          checkIn: '2027-07-05',
+          checkOut: '2027-07-07',
+          nights: 2,
+          addedBy: 'me',
+          booking: {
+            id: 'B1',
+            status: 'confirmed',
+            cancelled: false,
+            listingId: 'L1',
+            listingTitle: 'Loft des Pentes',
+          },
+        },
+        {
+          id: 'S2',
+          place: { name: 'Annecy', lat: null, lng: null },
+          checkIn: '2027-07-07',
+          checkOut: '2027-07-09',
+          nights: 2,
+          addedBy: 'p2',
+          booking: null,
+        },
+      ],
+      visits: [
+        {
+          id: 'V2',
+          title: 'Le lac',
+          day: '2027-07-08',
+          time: '10:00',
+          duration: 90,
+          place: { name: 'Annecy', lat: null, lng: null },
+          note: 'Pique-nique <i>au bord</i>',
+          url: 'javascript:alert(1)',
+          addedBy: 'p2',
+        },
+        {
+          id: 'V1',
+          title: 'Fourvière',
+          day: '2027-07-05',
+          time: null,
+          duration: null,
+          place: null,
+          note: null,
+          url: 'https://fourviere.example/',
+          addedBy: 'me',
+        },
+      ],
+    },
+  };
+}
+
+function answer(w, method, url, body) {
+  const path = url.slice(API.length).split('?')[0];
+  const json = (status, data) => ({ status, data });
+  const accept = (result = {}) => {
+    const id = 'op-' + Object.keys(w.operations).length;
+    w.operations[id] = { status: 'SUCCESS', result };
+    return json(202, { operationId: id });
+  };
+  let m;
+  if (method === 'GET' && path === '/accounts/me')
+    return json(200, { id: 'me', email: 'me@example.com', roles: ['traveller'] });
+  if (method === 'GET' && path === '/conversations/unread') return json(200, { total: 0 });
+  if (method === 'GET' && path === '/accounts/me/notifications') return json(200, { unread: 0, notifications: [] });
+  if (method === 'GET' && (m = path.match(/^\/operations\/(.+)$/)))
+    return json(200, w.operations[m[1]] || { status: 'PENDING' });
+  if (method === 'GET' && path === '/trips/mine')
+    return json(200, [
+      {
+        id: 'T1',
+        name: w.trip.name,
+        from: w.trip.from,
+        to: w.trip.to,
+        ownerId: 'me',
+        stages: 2,
+        visits: w.trip.visits.length,
+        members: 2,
+      },
+    ]);
+  if (method === 'POST' && path === '/trips') {
+    w.sent.push({ path, body });
+    return accept({ id: 'T1' });
+  }
+  if (method === 'GET' && path === '/trips/T1') return json(200, w.trip);
+  if (method === 'GET' && path === '/trips/T9') return json(403, { error: 'NotATripMember', message: 'no' });
+  if (method === 'POST' && path === '/trips/T1/visits') {
+    w.sent.push({ path, body });
+    if (body.visits[0].day > w.trip.to) return accept(); // never reached: the day is chosen among the trip's
+    w.trip.visits.push(...body.visits.map((v, i) => ({ ...v, id: 'VN' + i, addedBy: 'me' })));
+    return accept({ ids: ['VN0'] });
+  }
+  if (method === 'DELETE' && (m = path.match(/^\/trips\/T1\/visits\/(.+)$/))) {
+    w.sent.push({ path, method });
+    w.trip.visits = w.trip.visits.filter(v => v.id !== m[1]);
+    return accept({ id: 'T1' });
+  }
+  if (method === 'POST' && path === '/trips/T1/stages') {
+    w.sent.push({ path, body });
+    const id = 'op-' + Object.keys(w.operations).length;
+    w.operations[id] = { status: 'ERROR', error: 'StagesOverlap' };
+    return json(202, { operationId: id });
+  }
+  if (method === 'GET' && path === '/trips/T1/calendar-link')
+    return json(200, { url: '/v1/trip-calendars/cal-secret.ics' });
+  if (method === 'GET' && path === '/trip-invitations/inv-secret')
+    return json(200, { id: 'T1', name: w.trip.name, from: w.trip.from, to: w.trip.to, members: 2 });
+  if (method === 'GET' && path.startsWith('/trip-invitations/')) return json(404, { message: 'Not found' });
+  if (method === 'POST' && path === '/trip-invitations/inv-secret/join') {
+    w.sent.push({ path });
+    return json(200, { id: 'T1' });
+  }
+  return json(404, { message: 'Not found' });
+}
+
+/** A page of a new context, signed in, the API answered by the fake; every number given to the app's icon is kept. */
+async function open(path, { device = DESKTOP, colorScheme = 'light', w = world(), wait, signedIn = true } = {}) {
+  const context = await browser.newContext({ ...device, colorScheme });
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
+    const request = route.request();
+    const url = request.url();
+    if (url.startsWith(API)) {
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
+      let body;
+      try {
+        body = request.postData() ? JSON.parse(request.postData()) : undefined;
+      } catch {
+        body = undefined;
+      }
+      const { status, data } = answer(w, request.method(), url, body);
+      return route.fulfill({
+        status,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: data === undefined || data === null ? '' : JSON.stringify(data),
+      });
+    }
+    // A listing's cover: a small picture of its own.
+    if (url.startsWith('https://photos.example/'))
+      return route.fulfill({ status: 200, contentType: 'image/png', body: COVER });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
+  });
+  await context.addInitScript(signedIn => {
+    if (signedIn) localStorage.setItem('akoste.token', 'a-token');
+    window.__badges = [];
+    navigator.setAppBadge = async n => window.__badges.push(n);
+    navigator.clearAppBadge = async () => window.__badges.push(0);
+    window.confirm = () => true;
+  }, signedIn);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const response = await page.goto(`${origin}${path}`);
+  if (wait) await page.waitForSelector(wait);
+  return { page, context, response, errors, w };
+}
+
+async function axe(page) {
+  await page.addScriptTag({ content: AXE });
+  return page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
+    });
+    return result.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`);
+  });
+}
+
+for (const { root, lang, h1, program } of [
+  { root: '/trips/', lang: 'fr', h1: 'Mes voyages', program: 'Le programme, jour par jour' },
+  { root: '/en/trips/', lang: 'en', h1: 'My trips', program: 'The plan, day by day' },
+]) {
+  for (const [deviceName, device] of [
+    ['phone', PHONE],
+    ['desktop', DESKTOP],
+  ]) {
+    for (const colorScheme of ['light', 'dark']) {
+      test(`${root} on a ${deviceName}, ${colorScheme}: the list, one trip day by day, fits, and passes axe`, async () => {
+        const { page, context, response, errors } = await open(root, { device, colorScheme, wait: '.trip-card' });
+        try {
+          assert.equal(response.status(), 200);
+          assert.equal(await page.getAttribute('html', 'lang'), lang);
+          assert.equal((await page.textContent('#list h1')).trim(), h1);
+          assert.match(await page.textContent('.trip-card'), /Les Alpes <b>en famille<\/b>/);
+          assert.deepEqual(await axe(page), []);
+          if (SHOTS) {
+            await mkdir(SHOTS, { recursive: true });
+            await page.screenshot({
+              path: join(SHOTS, `trips-${lang}-${deviceName}-${colorScheme}.png`),
+              fullPage: true,
+            });
+          }
+          await page.click('.trip-card');
+          await page.waitForSelector('.trip-day');
+          assert.match(await page.textContent('#one h1'), /Les Alpes <b>en famille<\/b>/);
+          assert.equal(await page.locator('#one h1 b').count(), 0);
+          assert.equal(await page.textContent('#program-title'), program);
+          assert.equal(await page.locator('.trip-day').count(), 5);
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
+          assert.ok(overflow <= 0, `the page is ${overflow}px wider than the screen`);
+          assert.deepEqual(await axe(page), []);
+          if (SHOTS)
+            await page.screenshot({
+              path: join(SHOTS, `trip-${lang}-${deviceName}-${colorScheme}.png`),
+              fullPage: true,
+            });
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+}
+
+test('one trip: each visit on its day, a link only when it is http(s), the booking of a stage, the invitation link of the page’s language', async () => {
+  const { page, context, errors } = await open('/en/trips/#T1', { wait: '.trip-day' });
+  try {
+    const first = page.locator('.trip-day[data-day="2027-07-05"]');
+    assert.match(await first.textContent(), /Arrive in Lyon/);
+    assert.match(await first.textContent(), /Booked: Loft des Pentes/);
+    assert.equal(await first.locator('a[href="../bookings/#B1"]').count(), 1);
+    assert.match(await first.locator('[data-visit="V1"]').textContent(), /Fourvière/);
+    assert.equal(await first.locator('[data-visit="V1"] a').getAttribute('href'), 'https://fourviere.example/');
+    const lake = page.locator('[data-visit="V2"]');
+    assert.match(
+      (await lake.textContent()).replace(/\s+/g, ' '),
+      /Le lac 10:00 · 1 h 30 Annecy Pique-nique <i>au bord<\/i>/,
+    );
+    assert.equal(await lake.locator('a').count(), 0);
+    assert.equal(await lake.locator('i').count(), 0);
+    assert.match(await page.locator('[data-stage="S2"]').textContent(), /No accommodation booked yet/);
+    assert.match(
+      await page.locator('[data-stage="S2"] a').getAttribute('href'),
+      /search\/\?city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09/,
+    );
+    assert.match(await page.inputValue('#invitation'), /\/en\/trips\/join\/#inv-secret$/);
+    assert.match(await page.textContent('.trip-members'), /Jeanne D\. Organiser \(you\)/);
+    assert.equal(await page.locator('[data-action="remove-member"]').count(), 1);
+    assert.equal(await page.locator('[data-action="delete"]').count(), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a visit is added in one call, shown on its day, and removed; a refused stage says the rule in the page’s words', async () => {
+  const w = world();
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
+  try {
+    await page.fill('#visit-title', 'Marché couvert');
+    assert.equal(await page.inputValue('#visit-kind'), 'other');
+    await page.selectOption('#visit-kind', 'shopping');
+    await page.selectOption('#visit-day', '2027-07-06');
+    await page.fill('#visit-time', '09:30');
+    await page.fill('#visit-duration', '45');
+    await page.fill('#visit-url', 'https://marche.example/');
+    await page.click('#add-visit button[type=submit]');
+    await page.waitForSelector('.trip-day[data-day="2027-07-06"] [data-visit="VN0"]');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1/visits',
+      body: {
+        visits: [
+          {
+            title: 'Marché couvert',
+            kind: 'shopping',
+            day: '2027-07-06',
+            time: '09:30',
+            duration: 45,
+            place: null,
+            note: null,
+            url: 'https://marche.example/',
+          },
+        ],
+      },
+    });
+    assert.match(await page.textContent('#alert'), /Visite ajoutée au programme/);
+    // The visit shows its kind, as an icon and a colour, named for a screen reader.
+    assert.equal(await page.getAttribute('[data-visit="VN0"]', 'data-kind'), 'shopping');
+    assert.equal(await page.getAttribute('[data-visit="VN0"] .trip-visit-kind', 'aria-label'), 'Marché et boutiques');
+    await page.click('[data-visit="VN0"] [data-action="remove-visit"]');
+    await page.waitForSelector('[data-visit="VN0"]', { state: 'detached' });
+    assert.equal(w.sent.at(-1).method, 'DELETE');
+
+    await page.fill('#stage-place', 'Chamonix');
+    await page.click('#add-stage button[type=submit]');
+    await page.waitForSelector('#alert:not([hidden])');
+    assert.match(await page.textContent('#alert'), /Cette étape chevauche une autre étape/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the calendar link is the member’s own, absolute, with a webcal subscription', async () => {
+  const { page, context } = await open('/trips/#T1', { wait: '.trip-day' });
+  try {
+    await page.click('[data-action="calendar"]');
+    await page.waitForSelector('#calendar-url');
+    assert.equal(
+      await page.inputValue('#calendar-url'),
+      'https://api.akoste.exostic.com/v1/trip-calendars/cal-secret.ics',
+    );
+    assert.equal(
+      await page.getAttribute('#calendar-link a.pill-btn', 'href'),
+      'webcal://api.akoste.exostic.com/v1/trip-calendars/cal-secret.ics',
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test('a trip that is not the member’s says so, and the list makes a new trip and opens it', async () => {
+  const w = world();
+  const { page, context } = await open('/trips/#T9', { w, wait: '#one .alert' });
+  try {
+    assert.match(await page.textContent('#one .alert'), /n’est pas le vôtre/);
+    await page.goto(page.url().replace('#T9', '#'));
+    await page.waitForSelector('.trip-card');
+    await page.fill('#trip-name', 'Été');
+    await page.fill('#trip-from', '2027-08-01');
+    await page.fill('#trip-to', '2027-08-10');
+    await page.click('#new-trip button[type=submit]');
+    await page.waitForSelector('.trip-day');
+    assert.deepEqual(w.sent.at(-1), { path: '/trips', body: { name: 'Été', from: '2027-08-01', to: '2027-08-10' } });
+    assert.ok(page.url().endsWith('#T1'));
+  } finally {
+    await context.close();
+  }
+});
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`the join page, ${colorScheme}: what the trip is, then joined and opened`, async () => {
+    const w = world();
+    const { page, context, errors } = await open('/trips/join/#inv-secret', { w, colorScheme, wait: '#join' });
+    try {
+      assert.match(await page.textContent('#join-body h1'), /Les Alpes <b>en famille<\/b>/);
+      assert.match(await page.textContent('#join-body'), /2 membres/);
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `trip-join-${colorScheme}.png`), fullPage: true });
+      await page.click('#join');
+      await page.waitForURL(/\/trips\/#T1$/);
+      await page.waitForSelector('.trip-day');
+      assert.deepEqual(w.sent.at(-1), { path: '/trip-invitations/inv-secret/join' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('the join page signed out sends to sign in and back; a link that no longer works says so', async () => {
+  const { page, context } = await open('/en/trips/join/#inv-secret', {
+    signedIn: false,
+    wait: '#join-body a.pill-btn',
+  });
+  try {
+    const href = await page.getAttribute('#join-body a.pill-btn.primary', 'href');
+    assert.equal(href, '../../login/?next=' + encodeURIComponent('/en/trips/join/#inv-secret'));
+    assert.deepEqual(await axe(page), []);
+    await page.goto(page.url().replace('#inv-secret', '#old-one'));
+    await page.reload();
+    await page.waitForSelector('#join-body .alert');
+    assert.match(await page.textContent('#join-body'), /no longer works/);
+  } finally {
+    await context.close();
+  }
+});

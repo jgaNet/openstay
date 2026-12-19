@@ -14,7 +14,7 @@ export class StayDidNotTakePlace extends Exception {
   }
 }
 
-/** A stay is reviewed from its check-out day, up to 14 days after it (ADR 179). */
+/** A stay is reviewed from its check-out day, up to 14 days after it (ADR 186). */
 export class OutsideReviewWindow extends Exception {
   constructor(bookingId: string) {
     super({

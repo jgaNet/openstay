@@ -1,4 +1,7 @@
+import { randomUUID } from 'crypto';
 import { Client, types } from 'pg';
+
+import { PostgresLeadership } from './PostgresLeadership';
 
 // COUNT and SUM are int8 in PostgreSQL: read them as numbers, as SQLite did. Every value the
 // application stores is far below 2^53.
@@ -29,6 +32,8 @@ const ARCHITECTURE_DDL = `
     name TEXT NOT NULL,
     payload TEXT NOT NULL
   );
+  ALTER TABLE outbox ADD COLUMN IF NOT EXISTS claimed_by TEXT;
+  ALTER TABLE outbox ADD COLUMN IF NOT EXISTS claimed_until TIMESTAMPTZ;
   CREATE TABLE IF NOT EXISTS inbox (
     subscriber TEXT NOT NULL,
     message_id TEXT NOT NULL,
@@ -86,6 +91,9 @@ export function identifier(name: string): string {
 export class PostgresDatabase {
   readonly #client: Client;
   readonly #url: string;
+  /** Who this process is to the other processes on the database: the outbox entries it claims carry it (ADR 184). */
+  readonly instance: string = randomUUID();
+
   /** The second connection `autonomous()` writes on, opened at its first statement (ADR 159). */
   #autonomous: Promise<Client> | null = null;
   /** The statements of the second connection, one after the other, as the driver asks. */
@@ -282,6 +290,14 @@ export class PostgresDatabase {
       await client.end().catch(() => undefined);
       throw error;
     }
+  }
+
+  /**
+   * Which one of the processes sharing this database leads (docs/adr/0182), on a connection of its own: the sweeps and the sending of
+   * the owed notices run where it answers true.
+   */
+  leadership(): PostgresLeadership {
+    return new PostgresLeadership(this.#url);
   }
 
   async close(): Promise<void> {

@@ -45,7 +45,7 @@ export class GetChannelActivityQueryHandler extends QueryHandler<
       establishmentId: view.establishmentId,
       organisationId: view.organisationId,
       entries: await this.queries.activityOf(connectionId),
-      notTold: [...(await this.queries.notToldOf(connectionId)), ...this.failures.of(connectionId)],
+      notTold: [...(await this.queries.notToldOf(connectionId)), ...(await this.failures.of(connectionId))],
     });
   }
 }

@@ -1,0 +1,126 @@
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { TripMember, TripSnapshot, TripStage, TripVisit } from '@Contexts/Trips/Domain/Trip/DTOs';
+import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
+import { Trip } from '@Contexts/Trips/Domain/Trip/Trip';
+
+import { TRIPS_SCHEMA } from './TripsSchema';
+
+/** One trip row, as the database keeps it. */
+export type TripRow = {
+  id: string;
+  name: string;
+  owner_id: string;
+  from_day: string;
+  to_day: string;
+  invitation: string;
+  members: TripMember[];
+  stages: TripStage[];
+  /** Kept as saved: a visit saved before visits had a kind has none. */
+  visits: (Omit<TripVisit, 'kind'> & { kind?: TripVisit['kind'] })[];
+  deleted: boolean;
+  created_at: string;
+  version: number;
+};
+
+/** The visits a row keeps; one kept before visits had a kind is `other`. */
+export function visitsOf(row: Pick<TripRow, 'visits'>): TripVisit[] {
+  return row.visits.map(visit => ({ ...visit, kind: visit.kind ?? 'other' }));
+}
+
+/** A row as the trip it was saved as, with its version. */
+export function tripSnapshotOf(row: TripRow): TripSnapshot {
+  return {
+    id: row.id,
+    version: row.version,
+    name: row.name,
+    ownerId: row.owner_id,
+    from: row.from_day,
+    to: row.to_day,
+    invitation: row.invitation,
+    members: row.members,
+    stages: row.stages,
+    visits: visitsOf(row),
+    deleted: row.deleted,
+    createdAt: row.created_at,
+  };
+}
+
+/** The trips in the database, read as the aggregates they make and saved at the version they were read at. */
+export class PostgresTrips implements ITripRepository {
+  constructor(private readonly database: PostgresDatabase) {
+    database.declare('trips', TRIPS_SCHEMA);
+  }
+
+  async findById(id: string): Promise<Trip | null> {
+    const row = await this.database.get<TripRow>('SELECT * FROM trips WHERE id = ?', id);
+    return row ? Trip.fromSnapshot(tripSnapshotOf(row)) : null;
+  }
+
+  async findByInvitation(invitation: string): Promise<Trip | null> {
+    const row = await this.database.get<TripRow>('SELECT * FROM trips WHERE invitation = ?', invitation);
+    return row ? Trip.fromSnapshot(tripSnapshotOf(row)) : null;
+  }
+
+  async findByBooking(bookingId: string): Promise<Trip[]> {
+    const rows = await this.database.all<TripRow>(
+      'SELECT * FROM trips WHERE NOT deleted AND stages @> ?::jsonb ORDER BY created_at, seq',
+      JSON.stringify([{ bookingId }]),
+    );
+    return rows.map(row => Trip.fromSnapshot(tripSnapshotOf(row)));
+  }
+
+  async findByMember(accountId: string): Promise<Trip[]> {
+    const rows = await this.database.all<TripRow>(
+      'SELECT * FROM trips WHERE NOT deleted AND members @> ?::jsonb ORDER BY created_at, seq',
+      JSON.stringify([{ accountId }]),
+    );
+    return rows.map(row => Trip.fromSnapshot(tripSnapshotOf(row)));
+  }
+
+  async save(trip: Trip): Promise<IResult<undefined>> {
+    const s = trip.toSnapshot();
+    const members = JSON.stringify(s.members);
+    const stages = JSON.stringify(s.stages);
+    const visits = JSON.stringify(s.visits);
+    const changes =
+      s.version === 0
+        ? await this.database.run(
+            `INSERT INTO trips (id, name, owner_id, from_day, to_day, invitation, members, stages, visits, deleted, created_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, 1)`,
+            s.id,
+            s.name,
+            s.ownerId,
+            s.from,
+            s.to,
+            s.invitation,
+            members,
+            stages,
+            visits,
+            s.deleted,
+            s.createdAt,
+          )
+        : await this.database.run(
+            `UPDATE trips SET name = ?, from_day = ?, to_day = ?, invitation = ?, members = ?::jsonb, stages = ?::jsonb,
+               visits = ?::jsonb, deleted = ?, version = ? WHERE id = ? AND version = ?`,
+            s.name,
+            s.from,
+            s.to,
+            s.invitation,
+            members,
+            stages,
+            visits,
+            s.deleted,
+            s.version + 1,
+            s.id,
+            s.version,
+          );
+    if (changes === 0) {
+      return Result.fail(
+        new ConcurrencyConflictException('Trips', 'The trip changed since it was read', { tripId: s.id }),
+      );
+    }
+    return Result.ok(undefined);
+  }
+}

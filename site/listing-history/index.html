@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="../home.css" />
     <link rel="stylesheet" href="../account.css" />
+    <link rel="stylesheet" href="../nav.css" />
   </head>
   <body data-page="listing-history">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -57,6 +58,7 @@
             <div class="nav-menu account-menu" id="account-menu" hidden>
               <a href="../account/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg><span>Mon compte</span></a>
               <a href="../bookings/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Mes réservations</span></a>
+              <a href="../trips/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span>Mes voyages</span></a>
               <a href="../messages/" data-nav-keep data-when="in" data-unread><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/></svg><span>Messages</span></a>
               <a href="../notifications/" data-nav-keep data-when="in" data-notices><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
               <a href="../passport/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/></svg><span>Mon passeport</span></a>
@@ -88,6 +90,7 @@
             <p class="panel-title">Mon compte</p>
             <a href="../account/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg><span>Mon compte</span></a>
             <a href="../bookings/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Mes réservations</span></a>
+            <a href="../trips/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span>Mes voyages</span></a>
             <a href="../messages/" data-nav-keep data-when="in" data-unread><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/></svg><span>Messages</span></a>
             <a href="../notifications/" data-nav-keep data-when="in" data-notices><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
             <a href="../passport/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/></svg><span>Mon passeport</span></a>
@@ -123,6 +126,42 @@
         <div id="history" aria-live="polite"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.</p>
+        <nav class="foot-cols" aria-label="Pied de page">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Rechercher</a>
+            <a href="../#heberger">Héberger</a>
+            <a href="../#prix">Le prix</a>
+            <a href="../donate/">Faire un don</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Assistants IA</p>
+            <a href="../connect/">Connecter votre IA</a>
+            <a href="../assistant/hosts/">L’assistant des hôtes</a>
+            <a href="../assistant/travellers/">L’assistant des voyageurs</a>
+            <a href="../developers/">Développeurs</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Aide et légal</p>
+            <a href="../support/">Aide</a>
+            <a href="../terms/">Conditions</a>
+            <a href="../terms/#mentions-legales">Mentions légales</a>
+            <a href="../privacy/">Confidentialité</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">Le code</a>
+          <a href="../llms.txt">llms.txt</a>
+          <a href="../en/listing-history/" lang="en" hreflang="en">English</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "fr-FR", "decimal": ",", "pageTitle": "Historique de l’annonce", "prelaunch": "Akoste est en pré-lancement : l’historique des annonces arrivera avec les premières annonces.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "loading": "Chargement de l’historique…", "missing": "Aucune annonce n’est indiquée : ouvrez l’historique depuis une annonce ou une réservation.", "notFound": "Cette annonce n’existe pas.", "notYours": "Cet historique est lu par l’hôte de l’annonce, ses voyageurs et les administrateurs.", "none": "Rien à montrer pour l’instant.", "undated": "Date inconnue (avant l’historique)", "removed": "Retiré par la modération", "byAkoste": "par Akoste", "byNamed": "par {name} ({role})", "byRole": "par un·e {role}", "stay": "séjour du {from} au {to}", "readAs": {"host": "Vous lisez cet historique en tant qu’hôte : les décisions d’Akoste y figurent sans leur auteur, et les signalements n’y sont pas.", "traveller": "Vous lisez cet historique en tant que voyageur : vos séjours ici, et ce qui est arrivé à l’annonce pendant qu’un séjour vous attendait.", "administrator": "Vous lisez cet historique en tant qu’administrateur : tout, avec chaque auteur et les signalements."}, "roles": {"host": "hôte", "traveller": "voyageur", "administrator": "administrateur", "account": "compte"}, "about": {"listing": "Annonce", "booking": "Réservation", "review": "Avis", "claim": "Réclamation", "report": "Signalement"}, "filters": {"all": "Tout", "listing": "Annonce", "booking": "Réservations", "review": "Avis", "claim": "Réclamations", "report": "Signalements"}, "values": {"mode": {"instant": "instantanée", "request": "sur demande"}, "visibility": {"listed": "dans la recherche", "unlisted": "hors recherche, lien direct seulement"}, "outcome": {"accepted": "acceptée", "merged": "fusionnée", "refused": "refusée", "traveller": "en faveur du voyageur", "host": "en faveur de l’hôte", "rejected": "rejetée"}}, "facts": {"ListingDrafted": "Annonce créée", "ListingDescribed": "Description et prix modifiés", "ListingTranslated": "Traduction ajoutée ({language})", "ListingDefaultLanguageSet": "Langue principale : {language}", "ListingCurrencySet": "Devise : {currency}", "ListingLocated": "Adresse placée sur la carte", "ListingCountrySet": "Pays modifié", "ListingTimeZoneSet": "Fuseau horaire modifié", "ArrivalInstructionsSet": "Instructions d’arrivée modifiées", "StayLimitsSet": "Durées de séjour modifiées", "TouristTaxDeclared": "Taxe de séjour déclarée", "BookingModeSet": "Réservation {mode}", "FreeHostingSet": {"on": "Hébergement gratuit activé", "off": "Hébergement gratuit désactivé"}, "EventVenueSet": "Lieu d’événements modifié", "ListingVisibilitySet": "Visibilité : {visibility}", "AmenitiesDeclared": "Équipements modifiés", "SettingsDeclared": "Caractéristiques modifiées", "SettingProposed": "Caractéristique proposée : « {wording} »", "ProposedSettingSettled": "Proposition « {wording} » {outcome}", "HouseRulesDeclared": "Règlement intérieur modifié", "BookingWindowSet": "Fenêtre de réservation modifiée", "ArrivalDaysSet": "Jours d’arrivée modifiés", "RegistrationNumberSet": "Numéro d’enregistrement renseigné", "ListingPublished": "Annonce publiée", "ListingSuspended": "Annonce suspendue", "ListingSuspendedByModeration": "Annonce suspendue par la modération", "ListingReinstated": "Annonce rétablie", "ListingModerationSuspensionLifted": "Suspension levée après recours", "ListingVerificationRequested": "Vérification demandée", "VerificationDocumentSent": "Justificatif envoyé", "ListingVerified": "Annonce vérifiée", "ListingVerificationRefused": "Vérification refusée", "ListingMovedToOrganisation": "Annonce rattachée à une organisation", "ListingArchived": "Annonce archivée", "ListingPhotoAdded": "Photo ajoutée", "ListingPhotoRemoved": "Photo retirée", "ListingPhotosReordered": "Photos réordonnées", "ListingUnlisted": "Retirée de la recherche, comme unité d’un type de chambre", "ListingRelisted": "De retour dans la recherche", "BookingRequested": "Demande de réservation", "BookingConfirmed": "Réservation confirmée", "BookingDeclined": "Demande refusée", "BookingCancelled": "Réservation annulée", "BookingExpired": "Demande expirée", "BookingLapsed": "Réservation caduque, faute de paiement", "BookingChanged": "Dates modifiées", "StayReviewed": "Avis sur le séjour ({rating}/5)", "GuestReviewed": "Avis de l’hôte sur le voyageur ({rating}/5)", "ReviewReplied": "Réponse de l’hôte à l’avis", "ClaimOpened": "Réclamation ouverte", "ClaimAnswered": "Réponse à la réclamation", "ClaimDecided": "Réclamation tranchée {outcome}", "ListingReported": "Annonce signalée : {reason}", "ReportUpheld": "Signalement retenu", "ReportDismissed": "Signalement écarté", "ReportAppealed": "Recours contre la décision", "AppealConfirmed": "Décision confirmée après recours", "AppealReversed": "Décision annulée après recours"}};
     </script>

@@ -1,7 +1,7 @@
 import { addDays, COMPOSED_BY_NAME, type Answer } from './composed';
 
 /**
- * What is due, around a stay's reviews (ADR 179): a stay is reviewed from its check-out day up to 14 days after it, so the list
+ * What is due, around a stay's reviews (ADR 186): a stay is reviewed from its check-out day up to 14 days after it, so the list
  * proposes both reviews on those days, the check-out day and the last day included, and on no other.
  */
 const TODAY = '2026-12-19';
@@ -30,7 +30,7 @@ async function due(checkOut: string, stay = 'past') {
   return items.filter(item => item.kind === 'review-stay' || item.kind === 'review-guest');
 }
 
-describe('show_my_todo, the reviews of a stay (ADR 179)', () => {
+describe('show_my_todo, the reviews of a stay (ADR 186)', () => {
   it('proposes both reviews from the check-out day, due 14 days after it', async () => {
     expect(await due(TODAY)).toEqual([
       expect.objectContaining({ kind: 'review-stay', dueBy: addDays(TODAY, 14) }),

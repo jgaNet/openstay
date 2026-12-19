@@ -141,63 +141,8 @@ button {
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 
-/* header: the home's bar */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 9;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line-soft);
-}
-.bar .wrap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 60px;
-}
 section[id] {
   scroll-margin-top: 72px;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font: 500 1.15rem var(--display);
-  text-decoration: none;
-  color: var(--ink);
-}
-.brand svg {
-  width: 30px;
-  height: 30px;
-}
-.bar nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.bar nav a {
-  color: var(--ink-2);
-  text-decoration: none;
-  font-weight: 500;
-  padding: 8px 12px;
-  border-radius: 999px;
-}
-.bar nav a:hover {
-  color: var(--ink);
-  background: var(--bg);
-}
-/* The language is a pill, the one link a phone keeps: the sections are on the page below, and in the footer. */
-.bar nav a.lang {
-  color: var(--ink);
-  border: 1px solid var(--line);
-  margin-left: 6px;
-  padding: 6px 14px;
-}
-@media (max-width: 639px) {
-  .bar nav a.sec {
-    display: none;
-  }
 }
 
 /* hero */
@@ -579,23 +524,6 @@ details.manual[open] > summary::after {
   color: var(--ink-2);
 }
 
-footer {
-  border-top: 1px solid var(--line-soft);
-  padding-block: 24px 40px;
-  margin-top: 24px;
-  color: var(--ink-2);
-  font-size: 0.92rem;
-}
-footer .wrap {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-footer a {
-  color: var(--ink);
-}
-
 @media (min-width: 640px) {
   .values {
     grid-template-columns: repeat(2, 1fr);
@@ -638,18 +566,4 @@ footer a {
 }
 details.manual[open] {
   flex: 1 1 100%;
-}
-/* The header carries the lockup: the arch, the name outlined, the quay and "BY EXOSTIC" under its end, in the
-   text's colour (the brand's charter). */
-.brand {
-  white-space: nowrap;
-}
-.brand svg {
-  width: auto;
-  height: 44px;
-}
-@media (max-width: 640px) {
-  .brand svg {
-    height: 36px;
-  }
 }

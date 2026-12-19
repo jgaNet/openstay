@@ -407,22 +407,99 @@ describe('Telling the channel manager (the hotel-distribution storm)', () => {
     const channelManager = new InMemoryChannelManager();
     channelManager.failing = 1;
     const failures = new InMemoryTellingFailures();
+    let now = NOW;
     const handler = new BookingConfirmedIntegrationEventHandler(
       connections,
       roomTypes,
       channelManager,
       failures,
-      () => NOW,
+      () => now,
     );
 
     const failed = await handler.execute(confirmed(), contextOf().context);
     expect(typeOf(failed.error)).toBe('ChannelManagerDidNotAnswer');
-    expect(failures.of(connection._id.value)).toMatchObject([{ bookingId: 'b-1', subject: 'reservation' }]);
+    expect(await failures.of(connection._id.value)).toMatchObject([{ bookingId: 'b-1', subject: 'reservation' }]);
     expect((await connections.findById(connection._id.value))?.awaits('b-1')).toBe(true);
 
+    now = new Date(NOW.getTime() + 60_000);
     expect((await handler.execute(confirmed(), contextOf().context)).isSuccess()).toBe(true);
     expect(channelManager.told).toHaveLength(1);
-    expect(failures.of(connection._id.value)).toEqual([]);
+    expect(await failures.of(connection._id.value)).toEqual([]);
+  });
+
+  it('tells a booking whose telling failed again later and later, and not before (ADR 183)', async () => {
+    const { connections } = await connectedHotel();
+    const channelManager = new InMemoryChannelManager();
+    channelManager.failing = 3;
+    const failures = new InMemoryTellingFailures();
+    let minutes = 0;
+    const handler = new BookingConfirmedIntegrationEventHandler(
+      connections,
+      roomTypes,
+      channelManager,
+      failures,
+      () => new Date(NOW.getTime() + minutes * 60_000),
+    );
+    const at = async (minute: number) => {
+      minutes = minute;
+      const result = await handler.execute(confirmed(), contextOf().context);
+      return result.isSuccess() ? 'told' : typeOf(result.error);
+    };
+
+    expect(await at(0)).toBe('ChannelManagerDidNotAnswer');
+    expect(await at(0.5)).toBe('TellingPostponed');
+    expect(await at(1)).toBe('ChannelManagerDidNotAnswer');
+    expect(await at(5)).toBe('TellingPostponed');
+    expect(await at(6)).toBe('ChannelManagerDidNotAnswer');
+    expect(await at(35)).toBe('TellingPostponed');
+    expect(await at(36)).toBe('told');
+    expect(channelManager.told).toHaveLength(1);
+  });
+
+  it('gives a booking up three days after its first failed telling, notes it not told and says so (ADR 183)', async () => {
+    const { connections, connection } = await connectedHotel();
+    const channelManager = new InMemoryChannelManager();
+    channelManager.failing = 1000;
+    const failures = new InMemoryTellingFailures();
+    let now = NOW;
+    const handler = new BookingConfirmedIntegrationEventHandler(
+      connections,
+      roomTypes,
+      channelManager,
+      failures,
+      () => now,
+    );
+
+    for (let hour = 0; hour < 72; hour++) {
+      now = new Date(NOW.getTime() + hour * 3_600_000);
+      expect((await handler.execute(confirmed(), contextOf().context)).isFailure()).toBe(true);
+    }
+    const tried = channelManager.attempts;
+
+    now = new Date(NOW.getTime() + 72 * 3_600_000);
+    const { context, published } = contextOf();
+    expect((await handler.execute(confirmed(), context)).isSuccess()).toBe(true);
+    expect(channelManager.attempts).toBe(tried);
+    expect((await connections.findById(connection._id.value))?.reservationOf('b-1')).toMatchObject({
+      status: 'notTold',
+      reason: 'gaveUp',
+    });
+    expect(published.map(each => [each.name, each.payload])).toEqual([
+      [
+        'TellingGivenUpEvent',
+        {
+          connectionId: connection._id.value,
+          establishmentId: 'est-1',
+          organisationId: 'org-1',
+          bookingId: 'b-1',
+          subject: 'reservation',
+          at: now.toISOString(),
+        },
+      ],
+    ]);
+    expect(await failures.of(connection._id.value)).toEqual([]);
+    expect((await handler.execute(confirmed(), contextOf().context)).isSuccess()).toBe(true);
+    expect(channelManager.attempts).toBe(tried);
   });
 
   it('ignores a booking of a unit no connected establishment has, and notes one it cannot tell', async () => {

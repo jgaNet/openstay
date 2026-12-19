@@ -367,7 +367,7 @@
       const r = await S.call('/accounts/me/agents', { auth });
       if (r.status !== 200) return void (box.innerHTML = `<p class="muted">${T.network}</p>`);
       if (!r.data.length) return void (box.innerHTML = `<p class="muted">${L.agentsNone}</p>`);
-      const day = iso => (iso ? new Date(iso).toLocaleDateString(T.locale, { dateStyle: 'medium' }) : '—');
+      const day = iso => (iso ? S.figures(iso, T.locale, { dateStyle: 'medium' }) : '—');
       box.innerHTML = '';
       for (const a of r.data) {
         const row = document.createElement('div');

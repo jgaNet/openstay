@@ -2261,7 +2261,7 @@ test('the passport on a phone, dark, in English: fits the width, says what is mi
   await context.close();
 });
 
-// ---- The road trip (plan_road_trip): the trip as a calendar, each stage and its options; a quote asked in the conversation. ----
+// ---- The trip (plan_trip): the trip as a calendar, each stage and its options; a quote, and keeping it, asked in the conversation. ----
 const option = (id, title, photo, total, overrides = {}) => ({
   id,
   title,
@@ -2272,7 +2272,7 @@ const option = (id, title, photo, total, overrides = {}) => ({
   total,
   ...overrides,
 });
-const roadTrip = () => ({
+const plannedTrip = () => ({
   start: '2027-07-05',
   end: '2027-07-10',
   nights: 5,
@@ -2300,6 +2300,12 @@ const roadTrip = () => ({
     },
   ],
   cheapest: { total: 63000, currency: 'EUR' },
+  keep: {
+    stages: [
+      { place: { name: 'Lyon', lat: null, lng: null }, checkIn: '2027-07-05', checkOut: '2027-07-07' },
+      { place: { name: 'Annecy', lat: null, lng: null }, checkIn: '2027-07-07', checkOut: '2027-07-10' },
+    ],
+  },
 });
 const TRIP_INPUT = {
   start: '2027-07-05',
@@ -2310,11 +2316,11 @@ const TRIP_INPUT = {
   guests: '2',
 };
 
-test('the road trip shows its nights as a calendar in each stage’s colour, each stage’s options priced, and the cheapest total', async () => {
+test('the trip shows its nights as a calendar in each stage’s colour, each stage’s options priced, and the cheapest total', async () => {
   const { page, frame, view, context } = await open({
-    view: 'road-trip',
+    view: 'trip',
     context: { theme: 'light', locale: 'fr-FR' },
-    result: answered(roadTrip()),
+    result: answered(plannedTrip()),
     input: TRIP_INPUT,
   });
   await frame.locator('section.leg').nth(1).waitFor();
@@ -2346,20 +2352,28 @@ test('the road trip shows its nights as a calendar in each stage’s colour, eac
   assert.deepEqual(request.params.content, [
     { type: 'text', text: 'Fais-moi un devis pour « Chalet du lac » (l-2) du 2027-07-07 au 2027-07-10.' },
   ]);
+  // A trip planned and not kept yet: keeping it is asked in the conversation, where the person agrees.
+  await frame.getByRole('button', { name: 'Garder ce voyage' }).click();
+  // The status already says the quote was sent: the second message itself is waited for.
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
+  const keep = (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/message').at(-1);
+  assert.deepEqual(keep.params.content, [
+    { type: 'text', text: 'Garde ce voyage dans mes voyages, pour le partager avec mon groupe.' },
+  ]);
   assert.deepEqual(await axe(view), []);
-  await shot(page, 'road-trip-desktop-light');
+  await shot(page, 'trip-desktop-light');
   await context.close();
 });
 
-test('the road trip says when a stage has no free accommodation, and gives no total', async () => {
-  const full = roadTrip();
+test('the trip says when a stage has no free accommodation, and gives no total', async () => {
+  const full = plannedTrip();
   const incomplete = {
     ...full,
     stages: [full.stages[0], { ...full.stages[1], widenedToKm: undefined, options: [] }],
     cheapest: null,
   };
   const { frame, context } = await open({
-    view: 'road-trip',
+    view: 'trip',
     context: { theme: 'light', locale: 'en-GB' },
     result: answered(incomplete),
     input: TRIP_INPUT,
@@ -2372,10 +2386,102 @@ test('the road trip says when a stage has no free accommodation, and gives no to
   await context.close();
 });
 
+test('a kept trip (ADR 179): its name, a booked stage without options, each visit under the stage whose days hold it', async () => {
+  const full = plannedTrip();
+  const kept = {
+    ...full,
+    trip: { id: 't-1', name: 'Les Alpes en famille' },
+    stages: [
+      {
+        ...full.stages[0],
+        stageId: 's-1',
+        options: [],
+        booking: { id: 'b-1', cancelled: false, listingTitle: 'Loft des Pentes' },
+      },
+      { ...full.stages[1], stageId: 's-2', booking: null },
+    ],
+    visits: [
+      {
+        id: 'v-2',
+        title: 'Le lac <i>bleu</i>',
+        kind: 'nature',
+        day: '2027-07-08',
+        time: '10:00',
+        duration: 90,
+        place: { name: 'Annecy' },
+        note: 'Pique-nique',
+      },
+      { id: 'v-1', title: 'Fourvière', day: '2027-07-05', time: null, duration: null, place: null, note: null },
+      {
+        id: 'v-3',
+        title: 'Retour par Chambéry',
+        day: '2027-07-10',
+        time: null,
+        duration: null,
+        place: null,
+        note: null,
+      },
+    ],
+  };
+  const { page, frame, view, context } = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+  });
+  await frame.locator('section.leg').nth(1).waitFor();
+  assert.equal(await frame.locator('h1').textContent(), 'Les Alpes en famille');
+  const first = frame.locator('section.leg').nth(0);
+  assert.match(await first.textContent(), /Réservé : Loft des Pentes/);
+  assert.equal(await first.locator('article.option').count(), 0);
+  assert.equal(await first.locator('[data-visit]').count(), 1);
+  const second = frame.locator('section.leg').nth(1);
+  assert.match(
+    (await second.locator('[data-visit="v-2"]').textContent()).replace(/\s/g, ' '),
+    /10:00.*1 h 30.*Le lac <i>bleu<\/i>.*Annecy.*Pique-nique/,
+  );
+  // The visits are listed by day, under the day's date; one with no time says so.
+  assert.match(await second.locator('.visit-day h4').first().textContent(), /jeu\. 8 juil\./);
+  assert.equal(await second.locator('[data-visit="v-2"] .title').textContent(), 'Le lac <i>bleu</i>');
+  assert.equal(await second.locator('[data-visit="v-2"] .place').textContent(), 'Annecy');
+  assert.match(await first.locator('[data-visit="v-1"] .when').textContent(), /Journée/);
+  assert.equal(await second.locator('[data-visit] i').count(), 0);
+  // A visit on the day of departure is in no stage's nights: it is listed after the stages.
+  const other = frame.locator('section.leg').nth(2);
+  assert.match(await other.textContent(), /Autres visites du voyage.*Retour par Chambéry/);
+  assert.doesNotMatch(await frame.locator('main').textContent(), /n’a pas encore d’hébergement libre/);
+  assert.match(await frame.locator('.calendar .night').first().textContent(), /1 visite/);
+  // Each visit shows its kind, as an icon and a colour; a visit with none is "other".
+  assert.equal(await second.locator('[data-visit="v-2"]').getAttribute('data-kind'), 'nature');
+  assert.equal(await second.locator('[data-visit="v-2"] .kind').getAttribute('aria-label'), 'Nature');
+  assert.equal(await first.locator('[data-visit="v-1"]').getAttribute('data-kind'), 'other');
+  // A visit, then a stage, asked in detail in the conversation: the visit itself, the stage's route and its visits.
+  await second.locator('[data-visit="v-2"] button').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 1);
+  await second.locator('[data-stage-more]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
+  const [visitAsk, stageAsk] = (await page.evaluate(() => window.__log))
+    .filter(message => message.method === 'ui/message')
+    .map(message => message.params.content[0].text);
+  assert.equal(
+    visitAsk,
+    'Parle-moi en détail de « Le lac <i>bleu</i> » (Annecy), prévu le jeu. 8 juil. à 10:00 : ce qu’on y fait, combien de temps prévoir, comment y aller depuis l’hébergement de l’étape, et des conseils pratiques.',
+  );
+  assert.match(
+    stageAsk,
+    /^Détaille l’étape 2 de mon voyage, .* : l’itinéraire depuis .*, puis chaque visite prévue en détail \(Le lac <i>bleu<\/i>\)/,
+  );
+  // A kept trip is not offered to be kept again.
+  assert.equal(await frame.getByRole('button', { name: 'Garder ce voyage' }).count(), 0);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trip-kept-trip');
+  await context.close();
+});
+
 for (const theme of ['light', 'dark']) {
-  test(`the road trip on a phone, ${theme}: fits the width, and passes axe`, async () => {
+  test(`the trip on a phone, ${theme}: fits the width, and passes axe`, async () => {
     const { page, frame, view, context } = await open(
-      { view: 'road-trip', context: { theme, locale: 'en-GB' }, result: answered(roadTrip()), input: TRIP_INPUT },
+      { view: 'trip', context: { theme, locale: 'en-GB' }, result: answered(plannedTrip()), input: TRIP_INPUT },
       { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
     );
     await frame.locator('section.leg').nth(1).waitFor();
@@ -2384,7 +2490,7 @@ for (const theme of ['light', 'dark']) {
     );
     assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
     assert.deepEqual(await axe(view), []);
-    await shot(page, `road-trip-phone-${theme}`);
+    await shot(page, `trip-phone-${theme}`);
     await context.close();
   });
 }

@@ -37,7 +37,7 @@ const unpaid = (booking: Row): boolean => {
 };
 
 /** The steps one booking calls for, as the reader's side sees it (`traveller`, `host`, or unknown). */
-/** When a stay's reviews are written: from its check-out day, up to 14 days after it (ADR 179). */
+/** When a stay's reviews are written: from its check-out day, up to 14 days after it (ADR 186). */
 function reviewWindow(booking: Row): string {
   const checkOut = typeof booking.checkOut === 'string' ? booking.checkOut : null;
   return checkOut

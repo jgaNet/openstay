@@ -68,3 +68,21 @@ export interface EstablishmentDisconnectedPayload {
 }
 
 export class EstablishmentDisconnectedIntegrationEvent extends IntegrationEvent<EstablishmentDisconnectedPayload> {}
+
+/**
+ * A booking's telling to the channel manager was given up, as Distribution says it to Notifications (ADR 183): told again later and
+ * later, it still failed three days after its first failure. `subject` is what was not told (the reservation, a change of dates, a
+ * cancellation), `bookingId` the booking, `connectionId`, `establishmentId` and `organisationId` the connection, its establishment and
+ * its organisation, whose owner and managers are to tell the channel manager by hand. `at` is when, in ISO 8601. Delivery is at least
+ * once: a booking's subject given up owes one notice.
+ */
+export interface TellingGivenUpPayload {
+  connectionId: string;
+  establishmentId: string;
+  organisationId: string;
+  bookingId: string;
+  subject: 'reservation' | 'change' | 'cancellation';
+  at: string;
+}
+
+export class TellingGivenUpIntegrationEvent extends IntegrationEvent<TellingGivenUpPayload> {}

@@ -162,18 +162,22 @@ function threadLead(thread: ThreadNamed, content: NoticeContent, lang: Lang): st
   return first && first.kind === 'paragraph' ? `${content.subject} — ${first.text}` : content.subject;
 }
 
-/** A stay's days in few words, as the locale writes a range: « 14–15 janv. 2027 », "14–15 Jan 2027". */
+/**
+ * A stay's days in few words, as the locale writes a range: in figures in French, « 14/01/2027 – 15/01/2027 » (ADR 185),
+ * "14–15 Jan 2027" in English.
+ */
 function stayRange(checkIn: string, checkOut: string, lang: string): string {
   const day = (on: string) => {
     const [y, m, d] = on.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d));
   };
-  return new Intl.DateTimeFormat(languageOf(lang) === 'fr' ? 'fr-FR' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).formatRange(day(checkIn), day(checkOut));
+  const fr = languageOf(lang) === 'fr';
+  return new Intl.DateTimeFormat(
+    fr ? 'fr-FR' : 'en-GB',
+    fr
+      ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+      : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+  ).formatRange(day(checkIn), day(checkOut));
 }
 
 /**
@@ -185,12 +189,13 @@ export function welcomeStampOf(notice: NoticeToSend): WelcomeStamp | null {
   const lang = languageOf(notice.lang);
   const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
   const [y, m, d] = notice.on.split('-').map(Number);
-  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  // In figures in French, as the passport page dates it (« 11/12/2026 », ADR 185); "11 Dec 2026" in English.
+  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(
+    locale,
+    lang === 'fr'
+      ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+      : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+  );
   return { accountId: notice.accountId, words: lang === 'fr' ? 'Bienvenue' : 'Welcome', day, locale };
 }
 
@@ -736,6 +741,37 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   `The traveller may have another card verified; you may also cancel, or keep the event without a deposit.`,
               ),
               action('See the booking', page(hostBookingsPath(notice))),
+            ],
+          };
+    }
+
+    case 'telling-given-up': {
+      const what = {
+        reservation: ['la réservation', 'the booking'],
+        change: ['le changement de dates de la réservation', 'the change of dates of the booking'],
+        cancellation: ['l’annulation de la réservation', 'the cancellation of the booking'],
+      }[notice.subject];
+      const booking = notice.bookingId.slice(0, 8);
+      return lang === 'fr'
+        ? {
+            subject: 'Une réservation n’a pas pu être transmise à votre gestionnaire de canaux',
+            blocks: [
+              paragraph(
+                `Akoste n’a pas pu transmettre ${what[0]} ${booking} à votre gestionnaire de canaux : il a réessayé pendant ` +
+                  `trois jours, puis a abandonné. Faites-le à la main dans votre gestionnaire de canaux, pour que la chambre ` +
+                  `ne soit pas vendue deux fois.`,
+              ),
+              action('Voir la connexion', page('hotels/')),
+            ],
+          }
+        : {
+            subject: 'A booking could not be passed on to your channel manager',
+            blocks: [
+              paragraph(
+                `Akoste could not pass ${what[1]} ${booking} on to your channel manager: it tried again for three days, then ` +
+                  `gave up. Do it by hand in your channel manager, so that the room is not sold twice.`,
+              ),
+              action('See the connection', page('hotels/')),
             ],
           };
     }
@@ -1477,6 +1513,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'account-reinstated':
     case 'invoice-issued':
     case 'deposit-hold-failed':
+    case 'telling-given-up':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':

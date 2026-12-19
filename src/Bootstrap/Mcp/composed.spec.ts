@@ -8,6 +8,7 @@ import {
   COMPOSED_TOOLS,
   gapsOf,
   mergePlaces,
+  keptPlaceOf,
   stagesFrom,
   widenArea,
   windowsOf,
@@ -99,7 +100,7 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     ]);
   });
 
-  it('put a road trip’s stages one after the other, each check-out the next check-in', () => {
+  it('put a trip’s stages one after the other, each check-out the next check-in', () => {
     expect(stagesFrom('2027-05-01', [2, 3, 1])).toEqual([
       { checkIn: '2027-05-01', checkOut: '2027-05-03' },
       { checkIn: '2027-05-03', checkOut: '2027-05-06' },
@@ -107,7 +108,22 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     ]);
   });
 
-  it('total a road trip from the cheapest option of each stage, only when every stage has one in one currency', () => {
+  it('name a planned stage’s place for a kept trip: its label, city or region, its point or its area’s centre', () => {
+    expect(keptPlaceOf({ city: 'Lyon' }, 0)).toEqual({ name: 'Lyon', lat: null, lng: null });
+    expect(keptPlaceOf({ label: 'Le lac', latitude: 45.9, longitude: 6.13, radiusKm: 10 }, 1)).toEqual({
+      name: 'Le lac',
+      lat: 45.9,
+      lng: 6.13,
+    });
+    expect(keptPlaceOf({ region: 'Bretagne', south: 47, west: -5, north: 49, east: -1 }, 2)).toEqual({
+      name: 'Bretagne',
+      lat: 48,
+      lng: -3,
+    });
+    expect(keptPlaceOf({ latitude: 1, longitude: 2 }, 3)).toEqual({ name: '4', lat: 1, lng: 2 });
+  });
+
+  it('total a trip from the cheapest option of each stage, only when every stage has one in one currency', () => {
     const option = (total: number, currency = 'EUR') => ({ total, currency });
     expect(cheapestOf([{ options: [option(300), option(200)] }, { options: [option(150)] }])).toEqual({
       total: 350,
@@ -117,7 +133,7 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(cheapestOf([{ options: [option(300)] }, { options: [option(100, 'GBP')] }])).toBeNull();
   });
 
-  it('plan a road trip: each stage searched on its own dates, its options priced, a listing that refuses the stay left out', async () => {
+  it('plan a trip: each stage searched on its own dates, its options priced, a listing that refuses the stay left out', async () => {
     const asked: { tool: string; args: Record<string, unknown> }[] = [];
     const ask: Ask = async (tool, args) => {
       asked.push({ tool, args });
@@ -136,7 +152,7 @@ describe('the assistant’s composed tools (ADR 171)', () => {
       if (args.listingId === 'b') return { refusal: { error: 'StayTooShort', message: 'too short', status: 409 } };
       return { data: { total: 30000, currency: 'EUR' } };
     };
-    const trip = COMPOSED_BY_NAME.get('plan_road_trip')!;
+    const trip = COMPOSED_BY_NAME.get('plan_trip')!;
     const answer = await trip.compose(
       {
         start: '2027-05-01',
@@ -167,6 +183,13 @@ describe('the assistant’s composed tools (ADR 171)', () => {
           { label: 'Annecy', found: 0, checkIn: '2027-05-03', checkOut: '2027-05-06', nights: 3, options: [] },
         ],
         cheapest: null,
+        // The trip ready to keep: the stages create_trip takes, each its place by name and its days.
+        keep: {
+          stages: [
+            { place: { name: 'Lyon', lat: null, lng: null }, checkIn: '2027-05-01', checkOut: '2027-05-03' },
+            { place: { name: 'Annecy', lat: null, lng: null }, checkIn: '2027-05-03', checkOut: '2027-05-06' },
+          ],
+        },
       },
     });
     expect(asked.filter(each => each.tool === 'search_accommodations').map(each => each.args)).toEqual([
@@ -175,8 +198,8 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     ]);
   });
 
-  it('refuse a road trip by name: a start in the past, one stage, too many nights, a stage with no place', async () => {
-    const trip = COMPOSED_BY_NAME.get('plan_road_trip')!;
+  it('refuse a trip by name: a start in the past, no stage, too many nights, a stage with no place', async () => {
+    const trip = COMPOSED_BY_NAME.get('plan_trip')!;
     const ask: Ask = async () => ({ data: { listings: [] } });
     const refused = async (args: Record<string, unknown>) => {
       const answer = await trip.compose(args, ask, '2027-04-01');
@@ -187,11 +210,79 @@ describe('the assistant’s composed tools (ADR 171)', () => {
       { city: 'Annecy', nights: 2 },
     ];
     expect(await refused({ start: '2027-03-31', stages: two })).toBe('InvalidTrip');
-    expect(await refused({ start: '2027-05-01', stages: two.slice(0, 1) })).toBe('InvalidTrip');
+    expect(await refused({ start: '2027-05-01', stages: [] })).toBe('InvalidTrip');
+    expect(await refused({ start: '2027-05-01', stages: two.slice(0, 1) })).toBe('answered');
     expect(await refused({ start: '2027-05-01', stages: [1, 2, 3, 4].map(n => ({ city: `C${n}`, nights: 12 })) })).toBe(
       'InvalidTrip',
     );
     expect(await refused({ start: '2027-05-01', stages: [{ nights: 2 }, two[1]] })).toBe('InvalidPlace');
     expect(await refused({ start: '2027-05-01', stages: two })).toBe('answered');
+  });
+  it('plan a kept trip (ADR 179): a stage with its booking answered with it, the others searched on their dates, the visits beside', async () => {
+    const asked: { tool: string; args: Record<string, unknown> }[] = [];
+    const ask: Ask = async (tool, args) => {
+      asked.push({ tool, args });
+      if (tool === 'get_trip')
+        return {
+          data: {
+            id: 't1',
+            name: 'Alpes',
+            from: '2027-05-01',
+            to: '2027-05-06',
+            stages: [
+              {
+                id: 's1',
+                place: { name: 'Lyon', lat: null, lng: null },
+                checkIn: '2027-05-01',
+                checkOut: '2027-05-03',
+                nights: 2,
+                booking: { id: 'b1', cancelled: false },
+              },
+              {
+                id: 's2',
+                place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
+                checkIn: '2027-05-03',
+                checkOut: '2027-05-06',
+                nights: 3,
+                booking: null,
+              },
+            ],
+            visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+          },
+        };
+      if (tool === 'search_accommodations') return { data: { listings: [{ id: 'a', title: 'A' }] } };
+      return { data: { total: 45000, currency: 'EUR' } };
+    };
+    const answer = await COMPOSED_BY_NAME.get('plan_trip')!.compose({ tripId: 't1' }, ask, '2027-04-01');
+    if (!('data' in answer)) throw new Error('refused');
+    const stages = answer.data.stages as Record<string, unknown>[];
+    expect(stages[0]).toEqual({
+      stageId: 's1',
+      booking: { id: 'b1', cancelled: false },
+      label: 'Lyon',
+      checkIn: '2027-05-01',
+      checkOut: '2027-05-03',
+      nights: 2,
+      options: [],
+    });
+    expect(stages[1]).toMatchObject({ stageId: 's2', booking: null, checkIn: '2027-05-03', nights: 3 });
+    expect(answer.data).toMatchObject({
+      trip: { id: 't1', name: 'Alpes' },
+      start: '2027-05-01',
+      end: '2027-05-06',
+      nights: 5,
+      visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+      cheapest: { total: 45000, currency: 'EUR' },
+    });
+    expect(asked.filter(each => each.tool === 'search_accommodations').map(each => each.args)).toEqual([
+      {
+        south: '45.630204',
+        west: '5.742313',
+        north: '46.169796',
+        east: '6.517687',
+        checkIn: '2027-05-03',
+        checkOut: '2027-05-06',
+      },
+    ]);
   });
 });

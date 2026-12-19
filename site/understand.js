@@ -704,9 +704,17 @@
   const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   const plural = (pair, n) => fill(n > 1 ? pair[1] : pair[0], { n });
 
-  /** A stay's dates as a person reads them: "10–17 juil.", "28 juin – 3 juil.", "10 – 17 Jul". */
+  /** A day in figures as French writes it, « 10/07/2027 » (ADR 185). */
+  const figures = iso =>
+    new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(
+      new Date(parseDay(iso)),
+    );
+
+  /** A stay's dates as a person reads them: « 10/07/2027 – 17/07/2027 » in French, in figures (ADR 185); "10 – 17 Jul". */
   function datesLabel(checkIn, checkOut, lang) {
     const L = LABELS[lang];
+    if (lang === 'fr')
+      return checkOut ? `${figures(checkIn)} – ${figures(checkOut)}` : fill(L.from, { d: figures(checkIn) });
     const d = iso => new Date(parseDay(iso));
     const day = iso => new Intl.DateTimeFormat(L.locale, { day: 'numeric', timeZone: 'UTC' }).format(d(iso));
     const dm = iso =>
@@ -867,8 +875,14 @@
     let dates = { text: B.when, empty: true };
     if (q.checkIn && q.checkOut) {
       const same = q.checkIn.slice(0, 7) === q.checkOut.slice(0, 7);
-      const a = same ? fmt(q.checkIn, { day: 'numeric' }) : fmt(q.checkIn, { day: 'numeric', month: 'short' });
-      dates = { text: fill(B.span, { a, b: fmt(q.checkOut, { day: 'numeric', month: 'short' }) }) };
+      const a =
+        lang === 'fr'
+          ? figures(q.checkIn)
+          : same
+            ? fmt(q.checkIn, { day: 'numeric' })
+            : fmt(q.checkIn, { day: 'numeric', month: 'short' });
+      const b = lang === 'fr' ? figures(q.checkOut) : fmt(q.checkOut, { day: 'numeric', month: 'short' });
+      dates = { text: fill(B.span, { a, b }) };
     } else if (q.month !== null && q.month !== undefined) {
       const m = new Intl.DateTimeFormat(L.locale, { month: 'long', timeZone: 'UTC' }).format(
         new Date(Date.UTC(2000, q.month, 1)),

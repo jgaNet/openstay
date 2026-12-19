@@ -1,4 +1,4 @@
-# 179. A stay is reviewed from its check-out day
+# 186. A stay is reviewed from its check-out day
 
 Date: 2026-12-19. **Accepted**, by the maintainer: a traveller who has just left wants to review the stay that day. Amends the
 opening of the review window of [ADR 59](0059-a-stay-is-reviewed-once-by-its-traveller-in-a-new-context-that-asks-booking-through-a-port.md)

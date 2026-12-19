@@ -200,12 +200,12 @@ export const VIEWS: View[] = [
     omit: [],
   },
   {
-    name: 'road-trip',
-    uri: 'ui://akoste/road-trip-v1.html',
-    title: 'Road trip',
+    name: 'trip',
+    uri: 'ui://akoste/trip-v1.html',
+    title: 'Trip',
     description:
-      'A road trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
-    file: join('mcp-apps', 'road-trip.html'),
+      'A trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
+    file: join('mcp-apps', 'trip.html'),
     omit: [],
   },
 ];

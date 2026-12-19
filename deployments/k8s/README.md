@@ -6,7 +6,7 @@ with that tag. What runs:
 
 | Object                     | What it is                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------- |
-| `Deployment/akoste-api`  | The API server, MCP over HTTP at `/mcp` included; one replica (the sweeps run inside) |
+| `Deployment/akoste-api`  | The API server, MCP over HTTP at `/mcp` included; one replica (the sweeps run inside, in the replica that leads: ADR 182) |
 | `StatefulSet/postgres`     | PostgreSQL 16, 10 GiB volume, reached at `postgres:5432`                              |
 | `Ingress/akoste-api`     | One host for the API and `/mcp`, TLS by cert-manager                                  |
 | `ConfigMap/akoste-config`| [`production/config.env`](production/config.env): everything that is not a secret      |

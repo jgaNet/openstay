@@ -1,0 +1,19 @@
+operation: CreateTrip
+context: Trips
+mcp:
+  name: create_trip
+  description: >-
+    Keeps a trip for the signed-in traveller: a stay in one place or several places in turn, with or without an Akoste booking. Give its name and either
+    its days (from, to: YYYY-MM-DD) or its stages, each a place ({ name, lat, lng }, the coordinates when you know them) with its
+    arrival and departure; a trip planned with plan_trip is kept in one call: its name and the stages plan_trip answers in `keep`. The
+    traveller is its owner. A booking made later for a stage's dates attaches itself to that stage. Answers the trip's id; then
+    read it with get_trip. Refused InvalidTripName, InvalidTripDates, TripTooLong (60 days at most), InvalidStage, StagesOverlap,
+    StageOutsideTrip, TooManyStages (20 at most).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

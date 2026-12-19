@@ -66,8 +66,8 @@ describe('SmtpNoticeService: one thread per booking and per conversation (ADR 16
 
     // One subject for both, so that Gmail keeps them together; one root, so that Apple Mail, Outlook and Thunderbird do.
     expect(sent.map(email => email.subject)).toEqual([
-      'Maison au Gué-d’Alléré · 14–15 janv. 2027',
-      'Maison au Gué-d’Alléré · 14–15 janv. 2027',
+      'Maison au Gué-d’Alléré · 14/01/2027\u2009–\u200915/01/2027',
+      'Maison au Gué-d’Alléré · 14/01/2027\u2009–\u200915/01/2027',
     ]);
     expect(sent.map(email => [email.messageId, email.inReplyTo, email.references])).toEqual([
       ['<n-1@exostic.test>', '<booking-bk-1@exostic.test>', '<booking-bk-1@exostic.test>'],

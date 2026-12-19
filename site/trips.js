@@ -1,0 +1,409 @@
+// My trips (ADR 179): the trips the account keeps with its group (GET /trips/mine), a new one (POST /trips), and one trip
+// chosen by the hash (#<id>, GET /trips/{id}), day by day: its stages, with the booking each one has, and the places to visit,
+// added, changed or removed by any member; the group, the invitation link to share and the member's own calendar link. The
+// page decides nothing: every limit and refusal is the API's, shown in the page's words.
+(() => {
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
+  const alertBox = document.getElementById('alert');
+  const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
+  const listView = document.getElementById('list');
+  const listBody = document.getElementById('list-body');
+  const oneView = document.getElementById('one');
+  const oneBody = document.getElementById('one-body');
+  const newTrip = document.getElementById('new-trip');
+  const esc = S.esc;
+  const day = iso => S.day(iso, T.locale);
+  const short = iso =>
+    new Date(iso + 'T00:00:00').toLocaleDateString(T.locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const plural = (n, [one, many]) => (n > 1 ? many : one).replace('{n}', n);
+  const addDays = (iso, n) => {
+    const d = new Date(iso + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const daysOf = (from, to) => {
+    const days = [];
+    for (let d = from; d <= to && days.length < 400; d = addDays(d, 1)) days.push(d);
+    return days;
+  };
+  const link = url => (/^https?:\/\//i.test(url || '') ? url : null);
+  const minutes = m =>
+    m >= 60
+      ? T.hours
+          .replace('{h}', Math.floor(m / 60))
+          .replace('{m}', m % 60 ? String(m % 60).padStart(2, '0') : '')
+          .trim()
+      : T.minutes.replace('{m}', m);
+
+  if (!S.api) {
+    show('notice', T.prelaunch);
+    return;
+  }
+  const auth = S.token.get();
+  if (!auth) {
+    location.href =
+      '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(location.pathname + location.hash);
+    return;
+  }
+
+  let me = null;
+  async function whoAmI() {
+    if (me) return me;
+    const { status, data } = await S.call('/accounts/me', { auth }).catch(() => ({ status: 0 }));
+    if (status === 200 && data) me = data.id;
+    return me;
+  }
+
+  // ---- The list ----------------------------------------------------------------------------------------------------
+
+  async function list() {
+    listView.hidden = false;
+    oneView.hidden = true;
+    document.title = T.titleList;
+    listBody.innerHTML = `<p class="muted">${esc(T.loading)}</p>`;
+    const { status, data } = await S.call('/trips/mine', { auth }).catch(() => ({ status: 0 }));
+    if (status === 401) return void (location.href = '../login/' + S.keep);
+    if (status !== 200 || !Array.isArray(data))
+      return void (listBody.innerHTML = `<p class="alert error">${esc(T.network)}</p>`);
+    listBody.innerHTML = data.length
+      ? `<ul class="trip-list">${data
+          .map(
+            trip => `<li><a class="trip-card" href="#${esc(trip.id)}">
+              <span class="trip-name">${esc(trip.name)}</span>
+              <span class="muted">${esc(T.dates.replace('{from}', day(trip.from)).replace('{to}', day(trip.to)))}</span>
+              <span class="trip-counts">${esc(
+                [
+                  plural(trip.stages, T.stagesCount),
+                  plural(trip.visits, T.visitsCount),
+                  plural(trip.members, T.membersCount),
+                ].join(' · '),
+              )}</span>
+            </a></li>`,
+          )
+          .join('')}</ul>`
+      : `<p class="muted">${esc(T.none)}</p>`;
+  }
+
+  newTrip.addEventListener('submit', e => {
+    e.preventDefault();
+    hide();
+    const form = new FormData(newTrip);
+    busy(newTrip.querySelector('button[type=submit]'), async () => {
+      const outcome = await command('/trips', {
+        body: {
+          name: String(form.get('name') || ''),
+          from: String(form.get('from') || ''),
+          to: String(form.get('to') || ''),
+        },
+        auth,
+      });
+      if (!outcome) return;
+      newTrip.reset();
+      location.hash = outcome.result.id;
+    });
+  });
+
+  // ---- One trip ----------------------------------------------------------------------------------------------------
+
+  let trip = null;
+
+  async function one(id) {
+    listView.hidden = true;
+    oneView.hidden = false;
+    oneBody.innerHTML = `<p class="muted">${esc(T.loading)}</p>`;
+    const [{ status, data }] = await Promise.all([
+      S.call('/trips/' + encodeURIComponent(id), { auth }).catch(() => ({ status: 0 })),
+      whoAmI(),
+    ]);
+    if (status === 401) return void (location.href = '../login/' + S.keep);
+    if (status === 403 || status === 404)
+      return void (oneBody.innerHTML = `<p class="alert error">${esc(status === 403 ? T.notMember : T.notFound)}</p>`);
+    if (status !== 200 || !data) return void (oneBody.innerHTML = `<p class="alert error">${esc(T.network)}</p>`);
+    trip = data;
+    render();
+  }
+
+  const stageOn = d => trip.stages.filter(stage => stage.checkIn <= d && d < stage.checkOut);
+  const arrivals = d => trip.stages.filter(stage => stage.checkIn === d);
+  const departures = d => trip.stages.filter(stage => stage.checkOut === d);
+
+  function bookingLine(stage) {
+    const b = stage.booking;
+    if (!b) return `<span class="muted">${esc(T.noBooking)}</span>`;
+    if (b.cancelled) return `<span class="pill warn">${esc(T.bookingCancelled)}</span>`;
+    return `<a href="../bookings/#${esc(b.id)}" data-nav-keep>${esc(T.booked.replace('{title}', b.listingTitle || T.aPlace))}</a>`;
+  }
+
+  // Each kind of visit its icon (the trips storm): the same as the assistant's view of the trip.
+  const KIND_ICONS = {
+    meal: 'M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12',
+    walk: 'M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
+    culture: 'M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z',
+    nature: 'm8 3 4 8 5-5 5 15H2L8 3Z',
+    activity:
+      'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
+    shopping: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
+    transport: 'M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2',
+    other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+  };
+  const KINDS = Object.keys(KIND_ICONS);
+  const kindOf = visit => (KINDS.includes(visit.kind) ? visit.kind : 'other');
+
+  function visitItem(visit) {
+    const url = link(visit.url);
+    const kind = kindOf(visit);
+    const when = [visit.time, visit.duration ? minutes(visit.duration) : null].filter(Boolean).join(' · ');
+    return `<li class="trip-visit k-${kind}" data-visit="${esc(visit.id)}" data-kind="${kind}">
+      <div class="trip-visit-main">
+      <span class="trip-visit-kind" role="img" aria-label="${esc(T.kinds[kind])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_ICONS[kind]}" /></svg></span>
+      <div class="trip-visit-text">
+        <strong>${esc(visit.title)}</strong>${when ? ` <span class="muted">${esc(when)}</span>` : ''}
+        ${visit.place && visit.place.name ? `<div class="muted">${esc(visit.place.name)}</div>` : ''}
+        ${visit.note ? `<div>${esc(visit.note)}</div>` : ''}
+        ${url ? `<div><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></div>` : ''}
+      </div>
+      </div>
+      <button type="button" class="link-btn" data-action="remove-visit" data-id="${esc(visit.id)}" aria-label="${esc(
+        T.removeVisit.replace('{title}', visit.title),
+      )}">${esc(T.remove)}</button>
+    </li>`;
+  }
+
+  function render() {
+    const owner = trip.ownerId === me;
+    const days = daysOf(trip.from, trip.to);
+    const invitation = new URL('join/#' + trip.invitation, location.href.split('#')[0]).href;
+    document.title = T.titleOne.replace('{name}', trip.name);
+    const program = days
+      .map(d => {
+        const staying = stageOn(d);
+        const visits = trip.visits.filter(v => v.day === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+        const lines = [
+          ...arrivals(d).map(
+            s => `<li class="trip-move">${esc(T.arrive.replace('{place}', s.place.name))} · ${bookingLine(s)}</li>`,
+          ),
+          ...departures(d).map(
+            s => `<li class="trip-move muted">${esc(T.leave.replace('{place}', s.place.name))}</li>`,
+          ),
+          ...(arrivals(d).length || departures(d).length
+            ? []
+            : staying.map(s => `<li class="trip-move muted">${esc(T.staying.replace('{place}', s.place.name))}</li>`)),
+        ];
+        return `<li class="trip-day" data-day="${d}">
+          <h3>${esc(short(d))}</h3>
+          ${lines.length ? `<ul class="trip-moves">${lines.join('')}</ul>` : ''}
+          ${visits.length ? `<ul class="trip-visits">${visits.map(visitItem).join('')}</ul>` : ''}
+        </li>`;
+      })
+      .join('');
+    const options = days.map(d => `<option value="${d}">${esc(short(d))}</option>`).join('');
+    const members = trip.members
+      .map(
+        m => `<li>
+          <span>${esc(m.name || T.someone)}${m.owner ? ` <span class="pill">${esc(T.organiser)}</span>` : ''}${m.accountId === me ? ` <span class="muted">${esc(T.you)}</span>` : ''}</span>
+          ${owner && !m.owner ? `<button type="button" class="link-btn" data-action="remove-member" data-id="${esc(m.accountId)}">${esc(T.removeMember)}</button>` : ''}
+        </li>`,
+      )
+      .join('');
+    const stages = trip.stages
+      .map(
+        s => `<li class="trip-stage" data-stage="${esc(s.id)}">
+          <div><strong>${esc(s.place.name)}</strong>
+          <div class="muted">${esc(T.dates.replace('{from}', day(s.checkIn)).replace('{to}', day(s.checkOut)))} · ${esc(plural(s.nights, T.nightsCount))}</div>
+          <div>${bookingLine(s)}</div></div>
+          <span class="trip-stage-actions">
+            ${s.booking ? `<button type="button" class="link-btn" data-action="detach" data-id="${esc(s.id)}">${esc(T.detach)}</button>` : `<a class="link-btn" href="../search/?city=${encodeURIComponent(s.place.name)}&checkIn=${s.checkIn}&checkOut=${s.checkOut}" data-nav-keep>${esc(T.findStay)}</a>`}
+            <button type="button" class="link-btn" data-action="remove-stage" data-id="${esc(s.id)}" aria-label="${esc(T.removeStage.replace('{place}', s.place.name))}">${esc(T.remove)}</button>
+          </span>
+        </li>`,
+      )
+      .join('');
+
+    oneBody.innerHTML = `
+      <h1>${esc(trip.name)}</h1>
+      <p class="lede">${esc(T.dates.replace('{from}', day(trip.from)).replace('{to}', day(trip.to)))} · ${esc(plural(days.length, T.daysCount))}</p>
+
+      <section class="trip-section" aria-labelledby="program-title">
+        <h2 id="program-title">${esc(T.program)}</h2>
+        <ol class="trip-days">${program}</ol>
+      </section>
+
+      <form class="auth-card trip-form" id="add-visit" aria-labelledby="add-visit-title">
+        <h2 id="add-visit-title">${esc(T.addVisit)}</h2>
+        <div class="field"><label for="visit-title">${esc(T.visitTitle)}</label><input type="text" id="visit-title" name="title" required maxlength="200" /></div>
+        <div class="field"><label for="visit-kind">${esc(T.visitKind)}</label><select id="visit-kind" name="kind">${KINDS.map(
+          kind => `<option value="${kind}"${kind === 'other' ? ' selected' : ''}>${esc(T.kinds[kind])}</option>`,
+        ).join('')}</select></div>
+        <div class="trip-row">
+          <div class="field"><label for="visit-day">${esc(T.visitDay)}</label><select id="visit-day" name="day">${options}</select></div>
+          <div class="field"><label for="visit-time">${esc(T.visitTime)}</label><input type="time" id="visit-time" name="time" /></div>
+          <div class="field"><label for="visit-duration">${esc(T.visitDuration)}</label><input type="number" id="visit-duration" name="duration" min="1" max="1440" inputmode="numeric" /></div>
+        </div>
+        <div class="field"><label for="visit-place">${esc(T.visitPlace)}</label><input type="text" id="visit-place" name="place" maxlength="200" /></div>
+        <div class="field"><label for="visit-note">${esc(T.visitNote)}</label><textarea id="visit-note" name="note" rows="2" maxlength="2000"></textarea></div>
+        <div class="field"><label for="visit-url">${esc(T.visitUrl)}</label><input type="url" id="visit-url" name="url" placeholder="https://" /></div>
+        <button type="submit" class="pill-btn primary">${esc(T.addVisitSend)}</button>
+      </form>
+
+      <section class="trip-section" aria-labelledby="stages-title">
+        <h2 id="stages-title">${esc(T.stages)}</h2>
+        ${stages ? `<ul class="trip-stages">${stages}</ul>` : `<p class="muted">${esc(T.noStages)}</p>`}
+        <form class="trip-form trip-add-stage" id="add-stage" aria-label="${esc(T.addStage)}">
+          <div class="field"><label for="stage-place">${esc(T.stagePlace)}</label><input type="text" id="stage-place" name="place" required maxlength="200" /></div>
+          <div class="trip-row">
+            <div class="field"><label for="stage-in">${esc(T.stageIn)}</label><input type="date" id="stage-in" name="checkIn" required min="${trip.from}" max="${trip.to}" value="${trip.from}" /></div>
+            <div class="field"><label for="stage-out">${esc(T.stageOut)}</label><input type="date" id="stage-out" name="checkOut" required min="${trip.from}" max="${trip.to}" value="${trip.to}" /></div>
+          </div>
+          <button type="submit" class="pill-btn">${esc(T.addStage)}</button>
+        </form>
+      </section>
+
+      <section class="trip-section" aria-labelledby="group-title">
+        <h2 id="group-title">${esc(T.group)}</h2>
+        <ul class="trip-members">${members}</ul>
+        <div class="field">
+          <label for="invitation">${esc(T.invitation)}</label>
+          <div class="trip-copy"><input type="text" id="invitation" readonly value="${esc(invitation)}" /><button type="button" class="pill-btn" data-action="copy" data-target="invitation">${esc(T.copy)}</button></div>
+          <span class="hint">${esc(T.invitationHint)}</span>
+        </div>
+        ${owner ? `<button type="button" class="link-btn" data-action="renew-invitation">${esc(T.renewInvitation)}</button>` : ''}
+      </section>
+
+      <section class="trip-section" aria-labelledby="calendar-title">
+        <h2 id="calendar-title">${esc(T.calendar)}</h2>
+        <p class="muted">${esc(T.calendarHint)}</p>
+        <div id="calendar-link"><button type="button" class="pill-btn" data-action="calendar">${esc(T.showCalendar)}</button></div>
+      </section>
+
+      <p class="trip-end">${
+        owner
+          ? `<button type="button" class="pill-btn danger" data-action="delete">${esc(T.deleteTrip)}</button>`
+          : `<button type="button" class="pill-btn" data-action="leave">${esc(T.leaveTrip)}</button>`
+      }</p>`;
+
+    const visitForm = document.getElementById('add-visit');
+    visitForm.addEventListener('submit', e => {
+      e.preventDefault();
+      hide();
+      const f = new FormData(visitForm);
+      const text = name => String(f.get(name) || '').trim() || null;
+      const duration = text('duration');
+      const place = text('place');
+      const visit = {
+        title: String(f.get('title') || ''),
+        kind: String(f.get('kind') || 'other'),
+        day: String(f.get('day') || ''),
+        time: text('time'),
+        duration: duration === null ? null : Number(duration),
+        place: place ? { name: place, lat: null, lng: null } : null,
+        note: text('note'),
+        url: text('url'),
+      };
+      busy(visitForm.querySelector('button[type=submit]'), async () => {
+        if (await command(`/trips/${encodeURIComponent(trip.id)}/visits`, { body: { visits: [visit] }, auth }))
+          await one(trip.id).then(() => show('ok', esc(T.visitAdded)));
+      });
+    });
+    const stageForm = document.getElementById('add-stage');
+    stageForm.addEventListener('submit', e => {
+      e.preventDefault();
+      hide();
+      const f = new FormData(stageForm);
+      const body = {
+        place: { name: String(f.get('place') || ''), lat: null, lng: null },
+        checkIn: String(f.get('checkIn') || ''),
+        checkOut: String(f.get('checkOut') || ''),
+      };
+      busy(stageForm.querySelector('button[type=submit]'), async () => {
+        if (await command(`/trips/${encodeURIComponent(trip.id)}/stages`, { body, auth }))
+          await one(trip.id).then(() => show('ok', esc(T.stageAdded)));
+      });
+    });
+  }
+
+  async function showCalendar(renew) {
+    const box = document.getElementById('calendar-link');
+    const path = `/trips/${encodeURIComponent(trip.id)}/calendar-link`;
+    const answer = renew
+      ? await command(path + '/renew', { auth })
+      : await S.call(path, { auth }).then(
+          r => (r.status === 200 ? { result: r.data } : null),
+          () => null,
+        );
+    if (!answer) return void (renew || show('error', esc(T.network)));
+    const url = new URL(answer.result.url, new URL(S.api).origin).href;
+    box.innerHTML = `<div class="trip-copy"><input type="text" id="calendar-url" readonly aria-label="${esc(T.calendar)}" value="${esc(url)}" /><button type="button" class="pill-btn" data-action="copy" data-target="calendar-url">${esc(T.copy)}</button></div>
+      <p><a class="pill-btn primary" href="${esc(url.replace(/^https?:/, 'webcal:'))}">${esc(T.subscribe)}</a>
+      <button type="button" class="link-btn" data-action="renew-calendar">${esc(T.renewCalendar)}</button></p>
+      <p class="hint">${esc(T.calendarPrivate)}</p>`;
+    if (renew) show('ok', esc(T.calendarRenewed));
+  }
+
+  oneBody.addEventListener('click', e => {
+    const button = e.target instanceof Element && e.target.closest('button[data-action]');
+    if (!button) return;
+    const id = button.dataset.id;
+    const base = `/trips/${encodeURIComponent(trip.id)}`;
+    const then = message => one(trip.id).then(() => message && show('ok', esc(message)));
+    hide();
+    switch (button.dataset.action) {
+      case 'copy': {
+        const input = document.getElementById(button.dataset.target);
+        input.select();
+        return void navigator.clipboard?.writeText(input.value).then(
+          () => show('ok', esc(T.copied)),
+          () => show('notice', esc(T.copyByHand)),
+        );
+      }
+      case 'calendar':
+        return void busy(button, () => showCalendar(false));
+      case 'renew-calendar':
+        return void busy(button, () => showCalendar(true));
+      case 'renew-invitation':
+        if (!confirm(T.confirmRenewInvitation)) return;
+        return void busy(button, async () => {
+          if (await command(base + '/invitation/renew', { auth })) await then(T.invitationRenewed);
+        });
+      case 'remove-visit':
+        return void busy(button, async () => {
+          if (await command(`${base}/visits/${encodeURIComponent(id)}`, { method: 'DELETE', auth }))
+            await then(T.visitRemoved);
+        });
+      case 'remove-stage':
+        if (!confirm(T.confirmRemoveStage)) return;
+        return void busy(button, async () => {
+          if (await command(`${base}/stages/${encodeURIComponent(id)}`, { method: 'DELETE', auth }))
+            await then(T.stageRemoved);
+        });
+      case 'detach':
+        return void busy(button, async () => {
+          if (await command(`${base}/stages/${encodeURIComponent(id)}/detach-booking`, { auth })) await then(null);
+        });
+      case 'remove-member':
+        if (!confirm(T.confirmRemoveMember)) return;
+        return void busy(button, async () => {
+          if (await command(`${base}/members/${encodeURIComponent(id)}/remove`, { auth })) await then(T.memberRemoved);
+        });
+      case 'leave':
+        if (!confirm(T.confirmLeave)) return;
+        return void busy(button, async () => {
+          if (await command(base + '/leave', { auth })) location.hash = '';
+        });
+      case 'delete':
+        if (!confirm(T.confirmDelete)) return;
+        return void busy(button, async () => {
+          if (await command(base, { method: 'DELETE', auth })) location.hash = '';
+        });
+    }
+  });
+
+  function route() {
+    hide();
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) one(id);
+    else list();
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();

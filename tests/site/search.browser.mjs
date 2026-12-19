@@ -188,8 +188,8 @@ async function shot(page, name) {
 }
 
 const PAGES = [
-  { path: '/search/', lang: 'fr', h1: 'Rechercher un séjour', found: '3 résultats à Lisbonne', city: 'Lisbonne', total: /270\s€ pour 2 nuits, tout compris/, none: 'Aucun logement libre à Empty', needPlace: 'Indiquez une ville pour lancer la recherche.', notPaired: "Indiquez la date d'arrivée et la date de départ, ou aucune des deux.", refused: /refusée\u00A0: A search names a city/, submit: 'Rechercher' }, // prettier-ignore
-  { path: '/en/search/', lang: 'en', h1: 'Search for a stay', found: '3 results in Lisbon', city: 'Lisbon', total: /€270 for 2 nights, all in/, none: 'No place free in Empty', needPlace: 'Enter a city to search.', notPaired: 'Give both the check-in and the check-out date, or neither.', refused: /refused: A search names a city/, submit: 'Search' }, // prettier-ignore
+  { path: '/search/', lang: 'fr', h1: 'Rechercher un séjour', found: '3 résultats à Lisbonne', city: 'Lisbonne', total: /270\s€ pour 2 nuits, tout compris/, none: 'Aucun logement libre à Empty', needPlace: 'Indiquez une ville, un département ou une région pour lancer la recherche.', notPaired: "Indiquez la date d'arrivée et la date de départ, ou aucune des deux.", refused: /refusée\u00A0: A search names a city/, submit: 'Rechercher' }, // prettier-ignore
+  { path: '/en/search/', lang: 'en', h1: 'Search for a stay', found: '3 results in Lisbon', city: 'Lisbon', total: /€270 for 2 nights, all in/, none: 'No place free in Empty', needPlace: 'Enter a town, a department or a region to search.', notPaired: 'Give both the check-in and the check-out date, or neither.', refused: /refused: A search names a city/, submit: 'Search' }, // prettier-ignore
 ];
 const STAY = 'city=Lisbon&checkIn=2027-03-12&checkOut=2027-03-14&guests=2';
 const cardTitles = page => page.locator('#results h3').allTextContents();
@@ -210,7 +210,9 @@ for (const t of PAGES) {
           assert.equal((await page.locator('#results .sub').first().textContent()).split(' · ')[0], t.city);
           assert.equal(await page.locator('.search-filters').evaluate(d => getComputedStyle(d).borderTopStyle), 'none');
           assert.equal(await page.inputValue('#city'), 'Lisbon');
-          assert.equal(await page.inputValue('#checkIn'), '2027-03-12');
+          // A French page shows the day in figures, whatever the browser's language (ADR 185); its value stays the calendar day.
+          assert.equal(await page.inputValue('#checkIn'), t.path.startsWith('/en/') ? '2027-03-12' : '12/03/2027');
+          assert.equal(await page.locator('#checkIn').evaluate(input => input.value), '2027-03-12');
           await fits(page);
           assert.deepEqual(await axe(page), []);
           assert.deepEqual(errors, []);
@@ -569,8 +571,8 @@ for (const t of [
 }
 
 for (const t of [
-  { path: '/search/', label: 'Villes proposées', around: 'à 20 km autour de Lyon' },
-  { path: '/en/search/', label: 'Suggested towns', around: 'within 20 km of Lyon' },
+  { path: '/search/', label: 'Lieux proposés', around: 'à 20 km autour de Lyon' },
+  { path: '/en/search/', label: 'Suggested places', around: 'within 20 km of Lyon' },
 ]) {
   test(`${t.path} suggests the towns of the world as one types, picked with the keyboard, and searches around the one picked`, async () => {
     const { page, context, w, errors } = await open(`${t.path}?guests=2`);

@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="../home.css" />
     <link rel="stylesheet" href="../account.css" />
+    <link rel="stylesheet" href="../nav.css" />
   </head>
   <body data-page="host">
     <!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
@@ -57,6 +58,7 @@
             <div class="nav-menu account-menu" id="account-menu" hidden>
               <a href="../account/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg><span>Mon compte</span></a>
               <a href="../bookings/" data-nav-keep data-when="in" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Mes réservations</span></a>
+              <a href="../trips/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span>Mes voyages</span></a>
               <a href="../messages/" data-nav-keep data-when="in" data-unread><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/></svg><span>Messages</span></a>
               <a href="../notifications/" data-nav-keep data-when="in" data-notices><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
               <a href="../passport/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/></svg><span>Mon passeport</span></a>
@@ -88,6 +90,7 @@
             <p class="panel-title">Mon compte</p>
             <a href="../account/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg><span>Mon compte</span></a>
             <a href="../bookings/" data-nav-keep data-when="in" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Mes réservations</span></a>
+            <a href="../trips/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span>Mes voyages</span></a>
             <a href="../messages/" data-nav-keep data-when="in" data-unread><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/></svg><span>Messages</span></a>
             <a href="../notifications/" data-nav-keep data-when="in" data-notices><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
             <a href="../passport/" data-nav-keep data-when="in"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/></svg><span>Mon passeport</span></a>
@@ -119,6 +122,42 @@
         <div id="request"></div>
       </div>
     </main>
+    <!-- footer:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->
+    <footer class="site-foot">
+      <div class="wrap">
+        <p class="foot-tagline">Akoste. Open source, sans commission. Une plateforme faite pour couvrir ses coûts, pas pour maximiser ses profits.</p>
+        <nav class="foot-cols" aria-label="Pied de page">
+          <div class="foot-col">
+            <p class="foot-title">Akoste</p>
+            <a href="../search/">Rechercher</a>
+            <a href="../#heberger">Héberger</a>
+            <a href="../#prix">Le prix</a>
+            <a href="../donate/">Faire un don</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Assistants IA</p>
+            <a href="../connect/">Connecter votre IA</a>
+            <a href="../assistant/hosts/">L’assistant des hôtes</a>
+            <a href="../assistant/travellers/">L’assistant des voyageurs</a>
+            <a href="../developers/">Développeurs</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-title">Aide et légal</p>
+            <a href="../support/">Aide</a>
+            <a href="../terms/">Conditions</a>
+            <a href="../terms/#mentions-legales">Mentions légales</a>
+            <a href="../privacy/">Confidentialité</a>
+          </div>
+        </nav>
+        <p class="foot-meta">
+          <span>Textes sous licence CC BY-SA 4.0, code sous AGPL-3.0.</span>
+          <a href="https://github.com/jgaNet/openstay">Le code</a>
+          <a href="../llms.txt">llms.txt</a>
+          <a href="../en/request/" lang="en" hreflang="en">English</a>
+        </p>
+      </div>
+    </footer>
+    <!-- footer:end -->
     <script>
       window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "noId": "Ce lien ne nomme aucune demande.", "notYours": "Cette demande n'existe pas, ou elle concerne le logement d'un autre hôte. Vérifiez que vous êtes connecté avec le bon compte.", "kicker": "Demande de réservation", "aListing": "Votre logement", "seeListing": "voir l'annonce", "dates": "Séjour", "nights": "{n} nuit(s)", "guests": "Voyageurs", "total": "Total", "freeStay": "Gratuit", "introduction": "Le message du voyageur", "expiresAt": "Répondez avant le {when} : passé ce délai, la demande expire et ses nuits sont libérées.", "accept": "Accepter la demande", "decline": "Refuser", "acceptNote": "En acceptant, le séjour est confirmé et le voyageur est invité à payer.", "declineConfirm": "Refuser cette demande ? Le voyageur en sera informé et les nuits seront de nouveau libres.", "accepted": "Demande acceptée : le séjour est confirmé.", "declined": "Demande refusée.", "already": {"confirmed": "Cette demande a été acceptée : le séjour est confirmé.", "declined": "Cette demande a été refusée.", "expired": "Cette demande a expiré sans réponse.", "cancelled": "Cette réservation a été annulée.", "other": "Cette réservation n'attend plus de réponse."}, "errors": {"NotTheBookingHost": "Cette demande concerne le logement d'un autre hôte.", "RequestExpired": "Cette demande a expiré : ses nuits sont de nouveau libres.", "BookingNotRequested": "Cette réservation n'attend plus de réponse.", "NightsNotHeld": "Ces nuits ne sont plus disponibles.", "NotFound": "Cette réservation n'existe pas.", "unknown": "Refusé : {name}.", "NoDepositHeld": "Aucune caution bloquée sur cette réservation.", "DamageAboveDeposit": "Un dégât ne dépasse jamais la caution.", "DamageClaimTooLate": "La caution est déjà libérée.", "DepositHoldNotFailed": "La caution n’a pas échoué."}, "yourRequest": "C'est votre propre demande : son hôte l'accepte ou la refuse.", "seeBooking": "Voir ma réservation", "event": {"title": "L’événement", "line": "{type} · {n} personnes, dont {sleepers} qui dorment sur place", "types": {"wedding": "Mariage", "birthday": "Anniversaire", "family-party": "Fête de famille", "seminar": "Séminaire", "association-party": "Fête d’association", "concert": "Concert", "other": "Autre événement"}}, "deposit": {"title": "Caution", "status": {"requested": "Une caution de {amount} sera bloquée le {holdOn}, et libérée le {releaseOn}.", "held": "Caution de {amount} bloquée ; libérée le {releaseOn}, sauf dégât déclaré à temps.", "hold-failed": "La caution de {amount} n’a pas pu être bloquée sur la carte.", "released": "Caution de {amount} libérée.", "waived": "L’hôte garde l’événement sans caution.", "captured": "Sur la caution de {amount}, {captured} ont été retenus pour un dégât décidé par Akoste."}, "waiveNote": "Le locataire peut faire vérifier une autre carte. Vous pouvez aussi garder l’événement sans caution, ou annuler.", "waive": "Garder l’événement sans caution", "waived": "L’événement est gardé sans caution.", "damageTitle": "Déclarer un dégât", "damageNote": "Avant le {releaseOn}, jamais plus que la caution. Akoste décide ; ce qui est retenu vous est versé avec votre prochain virement.", "damageAmount": "Montant du dégât", "damageDescription": "Ce qui a été abîmé", "damageSend": "Déclarer le dégât", "claimed": "Dégât déclaré : Akoste décide, la caution reste bloquée jusque-là."}};
     </script>

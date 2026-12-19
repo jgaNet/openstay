@@ -480,8 +480,8 @@
       ? `checkIn=${encodeURIComponent(q.checkIn)}&checkOut=${encodeURIComponent(q.checkOut)}&guests=${q.guests}`
       : `guests=${q.guests}`;
   const lead = () => (S.keep ? `${S.keep}&` : '?');
-  const shortDay = day =>
-    new Date(`${day}T00:00:00Z`).toLocaleDateString(T.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // A day of a stay in few words: in figures in French (« 18/12/2026 », ADR 185), "18 Dec" in English.
+  const shortDay = day => S.figures(day, T.locale, { day: 'numeric', month: 'short' });
   const nightsOf = q =>
     q.checkIn && q.checkOut ? Math.round((Date.parse(q.checkOut) - Date.parse(q.checkIn)) / 86400000) : 0;
 

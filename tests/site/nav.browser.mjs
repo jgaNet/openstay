@@ -96,8 +96,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
-  en: ['My account', 'My bookings', 'Messages', 'Notifications', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Mes réservations', 'Mes voyages', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
+  en: ['My account', 'My bookings', 'My trips', 'Messages', 'Notifications', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -154,7 +154,7 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Mes voyages', 'Messages', 'Notifications', 'Mon passeport', 'Mes dons']); // prettier-ignore
     // What was learnt is kept for the next page, which draws its header in its final state at once.
     const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('akoste.nav')));
     assert.equal(kept.host, false);
@@ -312,5 +312,58 @@ test('signed in, the account button shows the account’s avatar: the first lett
     } finally {
       await context.close();
     }
+  }
+});
+
+const FOOTER = {
+  fr: ['Akoste', 'Assistants IA', 'Aide et légal'],
+  en: ['Akoste', 'AI assistants', 'Help and legal'],
+};
+
+// The footer every page carries (ADR 180): the same three columns everywhere, the page shown marked, and the pages that had a
+// header of their own now carry the site's, their sections kept as a row under it.
+for (const [path, lang, current] of [
+  ['/', 'fr', null],
+  ['/privacy/', 'fr', '/privacy/'],
+  ['/en/terms/', 'en', '/en/terms/'],
+  ['/connect/', 'fr', '/connect/'],
+  ['/en/developers/', 'en', '/en/developers/'],
+  ['/assistant/hosts/', 'fr', '/assistant/hosts/'],
+  ['/search/', 'fr', '/search/'],
+]) {
+  for (const colorScheme of ['light', 'dark']) {
+    test(`${path} (${colorScheme}): the site's header and footer, the page shown marked, and axe passes on both`, async () => {
+      const { page, context, errors } = await open(path, { colorScheme });
+      try {
+        assert.equal(await page.locator('header.bar').count(), 1);
+        assert.equal(await page.locator('footer').count(), 1);
+        assert.deepEqual(await visible(page, '.site-foot .foot-title'), FOOTER[lang]);
+        const marked = await page.$$eval('.site-foot [aria-current="page"]', links =>
+          links.map(a => new URL(a.href).pathname),
+        );
+        assert.deepEqual(marked, current ? [current] : []);
+        const other = await page.locator('.site-foot .foot-meta a[hreflang]').getAttribute('href');
+        assert.equal(other, await page.locator('#other-lang').getAttribute('href'));
+        assert.deepEqual(await axe(page, ['header.bar', '.site-foot']), []);
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+test('on a phone, signed in, the footer ends above the shortcuts at the bottom of the screen', async () => {
+  const { page, context } = await open('/privacy/', { device: PHONE, roles: ['traveller'] });
+  try {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const meta = await page.locator('.site-foot .foot-meta').boundingBox();
+    const tabbar = await page.locator('.tabbar').boundingBox();
+    assert.ok(
+      meta.y + meta.height <= tabbar.y,
+      `the footer ends at ${meta.y + meta.height}px, the shortcuts start at ${tabbar.y}px`,
+    );
+  } finally {
+    await context.close();
   }
 });

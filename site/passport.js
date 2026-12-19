@@ -54,16 +54,8 @@
     }
   };
 
-  // A day on the welcome stamp, as a real stamp dates it (« 11 déc. 2026 »).
-  const day = ymd => {
-    const [y, m, d] = ymd.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(T.locale, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
-  };
+  // A day on the welcome stamp, as a real stamp dates it: in figures in French (« 11/12/2026 », ADR 185), "11 Dec 2026" in English.
+  const day = ymd => S.figures(ymd, T.locale);
 
   // The stamps, inked by site/ink-stamp.js (ADR 146): each one's shape, ink and tilt come from its stay; the host's appreciation
   // on its band, the month in small where the shape has room. The welcome stamp (ADR 145), dated the day it was stamped, comes

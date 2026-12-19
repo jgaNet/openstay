@@ -1,0 +1,14 @@
+operation: RenewTripCalendarLink
+context: Trips
+mcp:
+  name: renew_trip_calendar_link
+  description: >-
+    Replaces the signed-in member's calendar address of a trip: the old one reads nothing from then on. Answers the new path.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
