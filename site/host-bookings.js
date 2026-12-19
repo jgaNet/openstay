@@ -9,9 +9,15 @@
   const alertBox = document.getElementById('alert');
   const { show, hide } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;
-  // A stay or a period in few words, as the locale writes a range: « 2–5 mars 2027 », « 28 févr. – 3 mars 2027 ».
+  // A stay or a period in few words, as the locale writes a range: in figures in French (« 02/03/2027 – 05/03/2027 », ADR 185),
+  // "2–5 Mar 2027" in English.
   const asDay = iso => new Date(iso + 'T00:00:00Z');
-  const short = new Intl.DateTimeFormat(T.locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const short = new Intl.DateTimeFormat(
+    T.locale,
+    T.locale.startsWith('fr')
+      ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+      : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+  );
   const long = new Intl.DateTimeFormat(T.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const range = (format, from, to) =>
     typeof format.formatRange === 'function'
