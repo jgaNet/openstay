@@ -191,5 +191,57 @@ window.AkosteMap = (() => {
       fail(el);
     }
   }
-  return { place, results, picker };
+  // A day of a trip: its points { latitude, longitude, label, n, kind } (a stage has no number), joined in the day's order:
+  // where it starts, its visits by their number, where it ends. Each visit its number in the colour of its kind.
+  async function itinerary(el, points) {
+    try {
+      const L = await load();
+      if (el._map) el._map.remove();
+      const placed = points.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude));
+      if (!placed.length) return;
+      const map = base(L, el, [placed[0].latitude, placed[0].longitude], 14);
+      el._map = map;
+      const esc = text =>
+        String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      for (const p of placed) {
+        const icon = L.divIcon({
+          className: `day-pin ${p.n ? `k-${p.kind}` : 'stage'}`,
+          html: `<span>${p.n ? p.n : '⌂'}</span>`,
+          iconSize: [26, 26],
+        });
+        L.marker([p.latitude, p.longitude], { icon, title: p.label }).addTo(map).bindPopup(esc(p.label));
+      }
+      const stages = placed.filter(p => !p.n);
+      const order = [stages[0], ...placed.filter(p => p.n), stages[stages.length - 1]].filter(Boolean);
+      if (order.length > 1)
+        L.polyline(
+          order.map(p => [p.latitude, p.longitude]),
+          { color: '#1b4a61', weight: 3, dashArray: '6 6' },
+        ).addTo(map);
+      if (placed.length > 1)
+        map.fitBounds(
+          placed.map(p => [p.latitude, p.longitude]),
+          { padding: [30, 30], maxZoom: 15 },
+        );
+      setTimeout(() => map.invalidateSize(), 50);
+    } catch {
+      fail(el);
+    }
+  }
+  // A place found by its name with OpenStreetMap's Nominatim: { latitude, longitude }, or null when it is not found.
+  async function locate(query) {
+    const q = String(query || '').trim();
+    if (!q) return null;
+    try {
+      const r = await fetch(
+        'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q),
+        { headers: { accept: 'application/json' } },
+      );
+      const found = await r.json();
+      return found.length ? { latitude: Number(found[0].lat), longitude: Number(found[0].lon) } : null;
+    } catch {
+      return null;
+    }
+  }
+  return { place, results, picker, itinerary, locate };
 })();

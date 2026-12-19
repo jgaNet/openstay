@@ -8,7 +8,7 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
 import { ChangeStageCommandEvent } from './ChangeStageCommandEvent';
 
-/** A member changes a stage's place or dates. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
+/** A member changes a stage's place or dates, or says its nights were booked elsewhere (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
 export class ChangeStageCommandHandler extends CommandHandler<ChangeStageCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,
@@ -32,6 +32,7 @@ export class ChangeStageCommandHandler extends CommandHandler<ChangeStageCommand
       place: payload.place,
       checkIn: payload.checkIn,
       checkOut: payload.checkOut,
+      bookedElsewhere: payload.bookedElsewhere,
       at,
     });
     if (done.isFailure()) return done;

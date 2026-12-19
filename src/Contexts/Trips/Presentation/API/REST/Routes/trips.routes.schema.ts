@@ -25,6 +25,22 @@ const VisitBodyProperties = {
   place: { anyOf: [PlaceSchema, { type: 'null' }] },
   note: { type: ['string', 'null'] },
   url: { type: ['string', 'null'] },
+  reservation: { type: ['string', 'null'] },
+  reservationRef: { type: ['string', 'null'] },
+} as const;
+
+const BookedElsewhereSchema = {
+  anyOf: [
+    {
+      type: 'object',
+      properties: {
+        name: { type: ['string', 'null'] },
+        address: { type: ['string', 'null'] },
+        reference: { type: ['string', 'null'] },
+      },
+    },
+    { type: 'null' },
+  ],
 } as const;
 
 export const TripParamsSchema = { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } as const;
@@ -78,7 +94,10 @@ export const AddStageBodySchema = {
   required: ['place', 'checkIn', 'checkOut'],
   properties: StageBodyProperties,
 } as const;
-export const ChangeStageBodySchema = { type: 'object', properties: StageBodyProperties } as const;
+export const ChangeStageBodySchema = {
+  type: 'object',
+  properties: { ...StageBodyProperties, bookedElsewhere: BookedElsewhereSchema },
+} as const;
 export const AttachBookingBodySchema = {
   type: 'object',
   required: ['bookingId'],
@@ -102,7 +121,20 @@ const PlaceView = {
 
 const VisitView = {
   type: 'object',
-  required: ['id', 'title', 'kind', 'day', 'time', 'duration', 'place', 'note', 'url', 'addedBy'],
+  required: [
+    'id',
+    'title',
+    'kind',
+    'day',
+    'time',
+    'duration',
+    'place',
+    'note',
+    'url',
+    'reservation',
+    'reservationRef',
+    'addedBy',
+  ],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -113,7 +145,52 @@ const VisitView = {
     place: { anyOf: [PlaceView, { type: 'null' }] },
     note: { type: ['string', 'null'] },
     url: { type: ['string', 'null'] },
+    reservation: { type: 'string' },
+    reservationRef: { type: ['string', 'null'] },
     addedBy: { type: 'string' },
+  },
+} as const;
+
+const StageView = {
+  type: 'object',
+  required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'bookedElsewhere', 'booking'],
+  properties: {
+    id: { type: 'string' },
+    place: PlaceView,
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    nights: { type: 'integer' },
+    addedBy: { type: 'string' },
+    bookedElsewhere: {
+      anyOf: [
+        {
+          type: 'object',
+          required: ['name', 'address', 'reference'],
+          properties: {
+            name: { type: ['string', 'null'] },
+            address: { type: ['string', 'null'] },
+            reference: { type: ['string', 'null'] },
+          },
+        },
+        { type: 'null' },
+      ],
+    },
+    booking: {
+      anyOf: [
+        {
+          type: 'object',
+          required: ['id', 'status', 'cancelled', 'listingId', 'listingTitle'],
+          properties: {
+            id: { type: 'string' },
+            status: { type: ['string', 'null'] },
+            cancelled: { type: 'boolean' },
+            listingId: { type: ['string', 'null'] },
+            listingTitle: { type: ['string', 'null'] },
+          },
+        },
+        { type: 'null' },
+      ],
+    },
   },
 } as const;
 
@@ -178,34 +255,7 @@ export const GetTripResSchema = {
       },
       stages: {
         type: 'array',
-        items: {
-          type: 'object',
-          required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'booking'],
-          properties: {
-            id: { type: 'string' },
-            place: PlaceView,
-            checkIn: { type: 'string' },
-            checkOut: { type: 'string' },
-            nights: { type: 'integer' },
-            addedBy: { type: 'string' },
-            booking: {
-              anyOf: [
-                {
-                  type: 'object',
-                  required: ['id', 'status', 'cancelled', 'listingId', 'listingTitle'],
-                  properties: {
-                    id: { type: 'string' },
-                    status: { type: ['string', 'null'] },
-                    cancelled: { type: 'boolean' },
-                    listingId: { type: ['string', 'null'] },
-                    listingTitle: { type: ['string', 'null'] },
-                  },
-                },
-                { type: 'null' },
-              ],
-            },
-          },
-        },
+        items: StageView,
       },
       visits: { type: 'array', items: VisitView },
     },
@@ -251,5 +301,104 @@ export const JoinTripResSchema = {
 
 export const ExportTripCalendarResSchema = {
   200: { type: 'string', description: 'An iCalendar file (RFC 5545), text/calendar' },
+  404: Refused,
+} as const;
+
+const ForecastDayView = {
+  type: 'object',
+  required: ['day', 'sky', 'minC', 'maxC', 'rainChance', 'windKmh'],
+  properties: {
+    day: { type: 'string' },
+    sky: { type: 'string' },
+    minC: { type: 'number' },
+    maxC: { type: 'number' },
+    rainChance: { type: ['number', 'null'] },
+    windKmh: { type: ['number', 'null'] },
+  },
+} as const;
+
+const ForecastHourView = {
+  type: 'object',
+  required: ['time', 'sky', 'temperatureC', 'rainChance'],
+  properties: {
+    time: { type: 'string' },
+    sky: { type: 'string' },
+    temperatureC: { type: 'number' },
+    rainChance: { type: ['number', 'null'] },
+  },
+} as const;
+
+/** What a trip's problems say: each its kind and its day, and what it is about (a stage, a booking, a visit, the nights). */
+const ProblemView = {
+  type: 'object',
+  required: ['kind', 'day'],
+  properties: {
+    kind: { type: 'string' },
+    day: { type: 'string' },
+    days: { type: 'array', items: { type: 'string' } },
+    stageId: { type: 'string' },
+    place: { type: 'string' },
+    bookingId: { type: 'string' },
+    visitId: { type: 'string' },
+    title: { type: 'string' },
+    time: { type: ['string', 'null'] },
+  },
+} as const;
+
+export const GetTripNowResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'trip',
+      'today',
+      'localTime',
+      'timeZone',
+      'phase',
+      'stage',
+      'nextStage',
+      'visits',
+      'weather',
+      'weatherMissing',
+      'problems',
+    ],
+    properties: {
+      trip: {
+        type: 'object',
+        required: ['id', 'name', 'from', 'to'],
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          from: { type: 'string' },
+          to: { type: 'string' },
+        },
+      },
+      today: { type: 'string' },
+      localTime: { type: ['string', 'null'] },
+      timeZone: { type: ['string', 'null'] },
+      phase: { type: 'string', enum: ['before', 'during', 'after'] },
+      stage: { anyOf: [StageView, { type: 'null' }] },
+      nextStage: { anyOf: [StageView, { type: 'null' }] },
+      visits: { type: 'array', items: VisitView },
+      weather: {
+        anyOf: [
+          {
+            type: 'object',
+            required: ['place', 'timeZone', 'days', 'hours'],
+            properties: {
+              place: { type: 'string' },
+              timeZone: { type: 'string' },
+              days: { type: 'array', items: ForecastDayView },
+              hours: { type: 'array', items: ForecastHourView },
+            },
+          },
+          { type: 'null' },
+        ],
+      },
+      weatherMissing: { type: ['string', 'null'] },
+      problems: { type: 'array', items: ProblemView },
+    },
+  },
+  401: Refused,
+  403: Refused,
   404: Refused,
 } as const;

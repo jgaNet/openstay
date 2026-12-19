@@ -1,6 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
-import { VIEWS, type View, viewMeta } from './apps';
+import { MAP_TILES, VIEWS, type View, viewMeta } from './apps';
 import type { ToolRefusal } from './AkosteMcpServer';
 
 /**
@@ -1279,11 +1279,11 @@ const TRIP: ComposedTool = {
         options.push({ ...shown, total: Number(price.data.total), currency: String(price.data.currency) });
       }
       const [found] = placesAnswer([searched]);
-      return { stage: { ...found, ...stay, nights, options } as Row, refusal: searched.refusal };
+      return { stage: { ...found, place: whereOf(place), ...stay, nights, options } as Row, refusal: searched.refusal };
     };
 
     const tripId = text(args.tripId);
-    if (tripId) return planKept(tripId, ask, guests, plan);
+    if (tripId) return planKept(tripId, ask, guests, plan, today);
 
     const start = String(args.start ?? '');
     const stages = Array.isArray(args.stages) ? (args.stages as Stage[]) : [];
@@ -1314,7 +1314,7 @@ const TRIP: ComposedTool = {
         end: days[days.length - 1].checkOut,
         nights,
         guests,
-        stages: shown,
+        stages: withRoutes(shown).stages,
         cheapest: cheapestOf(shown),
         keep: {
           stages: places.map((place, index) => ({ place: keptPlaceOf(place, index), ...days[index] })),
@@ -1331,6 +1331,127 @@ interface KeptStage {
   checkOut: string;
   nights: number;
   booking: { cancelled: boolean } | null;
+  bookedElsewhere?: { name: string | null; address: string | null; reference: string | null } | null;
+}
+
+/**
+ * Where a stage of a trip is, for a route on a map: its name, a city or a region, and its point when it has one; null for an area
+ * with neither, which no route can reach.
+ */
+export function whereOf(place: Place): { name: string; lat: number | null; lng: number | null } | null {
+  const name = place.label?.trim() || place.city?.trim() || place.region?.trim() || '';
+  if (hasPoint(place)) return { name, lat: place.latitude!, lng: place.longitude! };
+  return name ? { name, lat: null, lng: null } : null;
+}
+
+type Where = { name: string | null; lat: number | null; lng: number | null } | null | undefined;
+const pointText = (where: Where): string | null =>
+  where && typeof where.lat === 'number' && typeof where.lng === 'number'
+    ? `${where.lat},${where.lng}`
+    : where?.name?.trim() || null;
+
+/**
+ * A route on a map, the same address as a search's journey: from a place to another, or to a place from where the person is;
+ * null when the place cannot be found. The trip's view opens it through the host: it holds no address of its own.
+ */
+export function directionsTo(to: Where, from?: Where): string | null {
+  const destination = pointText(to);
+  if (!destination) return null;
+  const origin = pointText(from);
+  return `https://www.google.com/maps/dir/?api=1${origin ? `&origin=${encodeURIComponent(origin)}` : ''}&destination=${encodeURIComponent(destination)}`;
+}
+
+/** Each stage its route from the stage before (the first from where the person is), each visit with a place its route to it. */
+export function withRoutes(stages: Row[], visits?: Row[]): { stages: Row[]; visits?: Row[] } {
+  return {
+    stages: stages.map((stage, index) => ({
+      ...stage,
+      route: directionsTo(stage.place as Where, index > 0 ? (stages[index - 1].place as Where) : null),
+    })),
+    ...(visits && { visits: visits.map(visit => ({ ...visit, route: directionsTo(visit.place as Where) })) }),
+  };
+}
+
+/** A route through several places in turn, on a map: the first the origin, the last the destination, at most 9 in between. */
+export function directionsThrough(places: Where[]): string | null {
+  const stops = places.map(pointText).filter((stop): stop is string => Boolean(stop));
+  if (!stops.length) return null;
+  if (stops.length === 1) return directionsTo({ name: stops[0], lat: null, lng: null });
+  const [origin, ...rest] = stops;
+  const destination = rest.pop()!;
+  const between = rest.slice(0, 9);
+  return (
+    `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}` +
+    (between.length ? `&waypoints=${encodeURIComponent(between.join('|'))}` : '')
+  );
+}
+
+/** A point of a day's map: a stage (where the day starts or ends) or a visit, numbered in the day's order. */
+export interface DayPoint {
+  n: number | null;
+  label: string;
+  kind: string;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * Each day of a trip with visits in places: its route, from the stage it starts at (the one left that day, else the one slept
+ * at) through its visits in the day's order (by their time, those with none after) to the stage it ends at (the one slept at that
+ * night, else its last visit), and the points of its map, those whose coordinates are known. A day whose visits have no place has
+ * neither, and is left out.
+ */
+export function tripDays(
+  stages: { label?: unknown; place?: unknown; checkIn?: unknown; checkOut?: unknown }[],
+  visits: Row[] = [],
+): { day: string; route: string | null; points: DayPoint[] }[] {
+  const named = (stage: (typeof stages)[number]) => {
+    const where = stage.place as Where;
+    return where ? { ...where, name: where.name || String(stage.label ?? '') } : null;
+  };
+  const days = [...new Set(visits.map(visit => String(visit.day ?? '')).filter(Boolean))].sort();
+  return days
+    .map(day => {
+      const stops = visits
+        .filter(visit => visit.day === day && pointText(visit.place as Where))
+        .sort(
+          (a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || String(a.time ?? '').localeCompare(String(b.time ?? '')),
+        );
+      if (!stops.length) return { day, route: null, points: [] };
+      const left = stages.find(stage => stage.checkOut === day);
+      const slept = stages.find(stage => String(stage.checkIn) <= day && day < String(stage.checkOut));
+      const start = left ?? slept;
+      const route = stops.length
+        ? directionsThrough(
+            [start && named(start), ...stops.map(visit => visit.place as Where), slept && named(slept)].filter(Boolean),
+          )
+        : null;
+      const located = (where: Where): where is { name: string; lat: number; lng: number } =>
+        Boolean(where && typeof where.lat === 'number' && typeof where.lng === 'number');
+      const ends = [start, slept].filter((stage, index, all) => stage && all.indexOf(stage) === index);
+      const points: DayPoint[] = [
+        ...ends
+          .map(stage => named(stage!))
+          .filter(located)
+          .map(where => ({ n: null, label: where.name ?? '', kind: 'stage', lat: where.lat, lng: where.lng })),
+        ...stops.flatMap((visit, index) => {
+          const where = visit.place as Where;
+          return located(where)
+            ? [
+                {
+                  n: index + 1,
+                  label: String(visit.title ?? ''),
+                  kind: String(visit.kind ?? 'other'),
+                  lat: where.lat,
+                  lng: where.lng,
+                },
+              ]
+            : [];
+        }),
+      ];
+      return { day, route, points };
+    })
+    .filter(each => each.route || each.points.length);
 }
 
 /** A kept trip's place as a search takes it: its point when it has one, else its name as a city. */
@@ -1346,19 +1467,23 @@ type Plan = (
   nights: number,
 ) => Promise<{ stage: Row; refusal?: unknown }>;
 
-/** A kept trip (ADR 179): a stage with its booking is answered with it, the others are searched, the visits come beside them. */
-async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): Promise<Answer> {
+/**
+ * A kept trip (ADR 179): a stage with its booking, or booked elsewhere, is answered with it, the others are searched, the visits come
+ * beside them.
+ */
+async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, today: string): Promise<Answer> {
   const read = await ask('get_trip', { tripId });
   if (!('data' in read)) return read;
   const trip = read.data as { id: string; name: string; from: string; to: string; stages: KeptStage[]; visits: Row[] };
   if (!trip.stages.length) return invalidTrip('the trip has no stage yet: add its stages first (add_trip_stage)');
   const stages = await Promise.all(
     trip.stages.map(async stage => {
-      const kept = { stageId: stage.id, booking: stage.booking };
-      if (stage.booking && !stage.booking.cancelled)
+      const kept = { stageId: stage.id, booking: stage.booking, bookedElsewhere: stage.bookedElsewhere ?? null };
+      if ((stage.booking && !stage.booking.cancelled) || kept.bookedElsewhere)
         return {
           ...kept,
           label: stage.place.name,
+          place: stage.place,
           checkIn: stage.checkIn,
           checkOut: stage.checkOut,
           nights: stage.nights,
@@ -1372,22 +1497,129 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan): P
       return { ...planned, ...kept };
     }),
   );
-  const searched = stages.filter(stage => !stage.booking || (stage.booking as { cancelled: boolean }).cancelled);
+  const searched = stages.filter(
+    stage => !stage.bookedElsewhere && (!stage.booking || (stage.booking as { cancelled: boolean }).cancelled),
+  );
   return {
     data: {
       trip: { id: trip.id, name: trip.name },
+      // The server's day (Akoste's one clock): what "now" is when the person asks what to do.
+      today,
       start: trip.from,
       end: trip.to,
       nights: trip.stages.reduce((sum, stage) => sum + stage.nights, 0),
       guests,
-      stages,
-      visits: trip.visits,
+      ...withRoutes(stages as Row[], trip.visits),
+      // Each day with visits in places: its route and its map (ADR 187).
+      days: tripDays(stages as Row[], trip.visits),
+      map: MAP_TILES,
       cheapest: cheapestOf(searched as unknown as { options: { total: number; currency: string }[] }[]),
     },
   };
 }
 
-export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, TRIP];
+/**
+ * What to do now on a trip (ADR 188): the trip under way, or the next one, or the one given; its « now » as get_trip_now answers it
+ * (the day and the local time, tonight's stage, the day's visits, the weather, what is left to settle), each of the day's visits with
+ * its route from tonight's stage and whether its time has passed, the day's round through them, and the route to the next stage.
+ */
+const NOW: ComposedTool = {
+  asks: ['get_my_trips', 'get_trip_now'],
+  tool: {
+    name: 'what_to_do_now',
+    title: 'what to do now',
+    description:
+      'What to do now on a trip the person keeps: call it whenever they ask what to do now, today, this afternoon or next, ' +
+      'during a trip or just before it. Without `tripId`, the trip under way (else the next one) of the signed-in person. ' +
+      'Answers the day and the local time where the trip is, tonight’s stage and the next, the day’s visits (each with its ' +
+      'route from the stage and `past` once its time has gone by), the day’s round, the weather there (its days and next hours; ' +
+      '`weatherMissing` names what kept it from being read: then say you do not know it) and `problems`, what is left to settle, ' +
+      'by day. Answer as a travel companion: first what is urgent (tonight with nowhere to sleep, a booking cancelled), then ' +
+      'what to do from the local time on, fitted to the weather (indoors when it rains, the views when it is clear) and to ' +
+      'the visits planned, with their routes; your own ideas are said as yours, never an opening hour or a price you do not ' +
+      'know. Then propose the next steps with their tools: plan_trip with tripId for a stage with nowhere to sleep, ' +
+      'change_trip_visit when a visit is booked, change_trip_stage when a stage was booked elsewhere, add_trip_visits for ' +
+      'what they choose. It changes nothing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tripId: { type: 'string', description: 'A trip the person keeps (get_my_trips); by default the one under way' },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: 'object',
+      required: ['trip', 'today', 'phase', 'visits', 'problems'],
+      properties: {
+        trip: { type: 'object' },
+        today: { type: 'string' },
+        localTime: { type: ['string', 'null'] },
+        timeZone: { type: ['string', 'null'] },
+        phase: { type: 'string', enum: ['before', 'during', 'after'] },
+        stage: { type: ['object', 'null'] },
+        nextStage: { type: ['object', 'null'] },
+        visits: { type: 'array', items: { type: 'object' } },
+        dayRoute: { type: ['string', 'null'] },
+        weather: { type: ['object', 'null'] },
+        weatherMissing: { type: ['string', 'null'] },
+        problems: { type: 'array', items: { type: 'object' } },
+      },
+    },
+    annotations: READ_ONLY,
+    _meta: meta('Looking at the trip now…', 'What to do now: ready', ['booking:read'], 'L1'),
+  },
+  async compose(args, ask, today) {
+    let tripId = text(args.tripId);
+    if (!tripId) {
+      const mine = await ask('get_my_trips', {});
+      if ('refusal' in mine) return mine;
+      tripId = tripNow(rowsOf(mine), today);
+      if (!tripId)
+        return {
+          refusal: {
+            error: 'NoTripUnderway',
+            message: 'No trip of the person is under way or to come: plan one with plan_trip, keep it with create_trip',
+            status: 404,
+          },
+        };
+    }
+    const read = await ask('get_trip_now', { tripId });
+    if (!('data' in read)) return read;
+    const now = read.data as Row & {
+      localTime: string | null;
+      stage: Row | null;
+      nextStage: Row | null;
+      visits: Row[];
+    };
+    const from = (now.stage?.place ?? null) as Where | null;
+    const visits: Row[] = (Array.isArray(now.visits) ? now.visits : []).map(visit => ({
+      ...visit,
+      route: visit.place ? directionsTo(visit.place as Where, from) : null,
+      past: typeof visit.time === 'string' && typeof now.localTime === 'string' && visit.time < now.localTime,
+    }));
+    const located = visits.filter(visit => visit.place && !visit.past).map(visit => visit.place as Where);
+    return {
+      data: {
+        ...now,
+        visits,
+        dayRoute: located.length ? directionsThrough(from ? [from, ...located, from] : located) : null,
+        nextStage: now.nextStage ? { ...now.nextStage, route: directionsTo(now.nextStage.place as Where, from) } : null,
+      },
+    };
+  },
+};
+
+/** The trip under way on a day, else the next one to start: its id, or none. */
+export function tripNow(trips: Row[], today: string): string | undefined {
+  const dated = trips
+    .filter(trip => typeof trip.id === 'string' && typeof trip.from === 'string' && typeof trip.to === 'string')
+    .sort((a, b) => String(a.from).localeCompare(String(b.from)));
+  const under = dated.find(trip => String(trip.from) <= today && today <= String(trip.to));
+  const next = dated.find(trip => String(trip.from) > today);
+  return (under ?? next)?.id as string | undefined;
+}
+
+export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, TRIP, NOW];
 
 export const COMPOSED_BY_NAME: ReadonlyMap<string, ComposedTool> = new Map(
   COMPOSED_TOOLS.map(composed => [composed.tool.name, composed]),

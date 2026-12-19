@@ -9,6 +9,7 @@ import {
   viewOutput,
   viewResource,
   asViewed,
+  viewNamed,
 } from './apps';
 import { loadExposures } from './exposure';
 import { AMENITIES } from '@SharedKernel/Domain/Amenities';
@@ -69,6 +70,23 @@ describe('the MCP Apps views', () => {
     });
     // The list's entry says the same, for a host that reads the policy there.
     expect(viewResource(preview, ['https://storage.googleapis.com'])._meta).toEqual(content._meta);
+  });
+
+  it('let the trip’s view, which draws maps, load OpenStreetMap’s tiles beside the photos (ADR 187), and no other view', () => {
+    const trip = viewNamed('trip')!;
+    const policy = viewContent(trip, '', ['https://storage.googleapis.com'])._meta;
+    expect(policy.ui).toEqual({
+      csp: {
+        connectDomains: [],
+        resourceDomains: ['https://storage.googleapis.com', 'https://tile.openstreetmap.org'],
+      },
+      prefersBorder: true,
+    });
+    expect(policy['openai/widgetCSP']).toEqual({
+      connect_domains: [],
+      resource_domains: ['https://storage.googleapis.com', 'https://tile.openstreetmap.org'],
+    });
+    expect(VIEWS.filter(view => view.maps).map(view => view.name)).toEqual(['trip']);
   });
 
   it('take the photos’ origins from where they are stored: the bucket, its CDN, or the stand-in on a loopback host', () => {

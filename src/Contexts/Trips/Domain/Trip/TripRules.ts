@@ -1,6 +1,19 @@
 import { Exception, IResult, Result } from '@Architecture/Domain';
 
-import { PlaceInput, StageInput, TRIP_LIMITS, TripPlace, TripVisit, VISIT_KINDS, VisitInput, VisitKind } from './DTOs';
+import {
+  BookedElsewhereInput,
+  PlaceInput,
+  StageBookedElsewhere,
+  StageInput,
+  TRIP_LIMITS,
+  TripPlace,
+  TripVisit,
+  VISIT_KINDS,
+  VISIT_RESERVATIONS,
+  VisitInput,
+  VisitKind,
+  VisitReservation,
+} from './DTOs';
 import { InvalidStage, InvalidTripDates, InvalidTripName, InvalidVisit, TripTooLong } from './TripExceptions';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -90,7 +103,34 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
   if (note !== null && note.length > 2000) return fail('its note is at most 2,000 characters');
   const url = input.url?.trim() ? input.url.trim() : null;
   if (url !== null && !isWebLink(url)) return fail('its link is an http or https address');
-  return Result.ok({ title, kind: kind as VisitKind, day: input.day, time, duration, place, note, url });
+  const reservation = input.reservation ?? 'none';
+  if (!(VISIT_RESERVATIONS as readonly string[]).includes(reservation)) {
+    return fail(`its reservation is one of ${VISIT_RESERVATIONS.join(', ')}`);
+  }
+  // A reference belongs to what was booked: a visit no longer booked keeps none.
+  const given = reservation === 'booked' && input.reservationRef?.trim() ? input.reservationRef.trim() : null;
+  if (given !== null && given.length > 120) return fail('its reservation reference is at most 120 characters');
+  return Result.ok({
+    title,
+    kind: kind as VisitKind,
+    day: input.day,
+    time,
+    duration,
+    place,
+    note,
+    url,
+    reservation: reservation as VisitReservation,
+    reservationRef: given,
+  });
+}
+
+/** A stay booked elsewhere: a name, an address and a reference, each optional, each at most 200 characters; kept trimmed. */
+export function checkBookedElsewhere(input: BookedElsewhereInput): IResult<StageBookedElsewhere> {
+  const part = (value: string | null | undefined) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  const kept = { name: part(input.name), address: part(input.address), reference: part(input.reference) };
+  const long = Object.entries(kept).find(([, value]) => value !== null && value.length > 200);
+  if (long) return Result.fail(new InvalidStage(`its ${long[0]} booked elsewhere is at most 200 characters`));
+  return Result.ok(kept);
 }
 
 function isWebLink(value: string): boolean {

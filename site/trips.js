@@ -130,6 +130,11 @@
 
   function bookingLine(stage) {
     const b = stage.booking;
+    const away = stage.bookedElsewhere;
+    if (away && (!b || b.cancelled)) {
+      const more = [away.address, away.reference].filter(Boolean).join(' · ');
+      return `<span class="pill ok" data-elsewhere>${esc(away.name ? T.bookedElsewhereAt.replace('{name}', away.name) : T.bookedElsewhere)}</span>${more ? ` <span class="muted">${esc(more)}</span>` : ''}`;
+    }
     if (!b) return `<span class="muted">${esc(T.noBooking)}</span>`;
     if (b.cancelled) return `<span class="pill warn">${esc(T.bookingCancelled)}</span>`;
     return `<a href="../bookings/#${esc(b.id)}" data-nav-keep>${esc(T.booked.replace('{title}', b.listingTitle || T.aPlace))}</a>`;
@@ -148,7 +153,68 @@
     other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
   };
   const KINDS = Object.keys(KIND_ICONS);
+  // A route on a map (the same address as a search's journey): from a place to another, or to a place from where the person is.
+  const pointOf = place =>
+    place && Number.isFinite(place.lat) && Number.isFinite(place.lng)
+      ? `${place.lat},${place.lng}`
+      : place && place.name;
+  const directions = (from, to) =>
+    `https://www.google.com/maps/dir/?api=1${from ? `&origin=${encodeURIComponent(from)}` : ''}&destination=${encodeURIComponent(to)}`;
+  // A route through several places in turn: the first the origin, the last the destination, at most 9 in between.
+  const through = places => {
+    const stops = places.map(pointOf).filter(Boolean);
+    if (!stops.length) return null;
+    if (stops.length === 1) return directions(null, stops[0]);
+    const [origin, ...rest] = stops;
+    const destination = rest.pop();
+    const between = rest.slice(0, 9);
+    return (
+      directions(origin, destination) + (between.length ? `&waypoints=${encodeURIComponent(between.join('|'))}` : '')
+    );
+  };
+  /**
+   * A day of the trip, as plan_trip answers it to the assistant's view (ADR 187): its route, from the stage it starts at (the one
+   * left that day, else the one slept at) through its visits in the day's order (by their time, those with none after) to the
+   * stage it ends at (the one slept at that night, else its last visit), and the points of its map whose coordinates are known.
+   */
+  const dayPlan = d => {
+    const stops = trip.visits
+      .filter(v => v.day === d && pointOf(v.place))
+      .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || '').localeCompare(b.time || ''));
+    if (!stops.length) return { route: null, points: [] };
+    const left = trip.stages.find(s => s.checkOut === d);
+    const slept = trip.stages.find(s => s.checkIn <= d && d < s.checkOut);
+    const start = left || slept;
+    const route = through([start && start.place, ...stops.map(v => v.place), slept && slept.place].filter(Boolean));
+    const located = place => place && Number.isFinite(place.lat) && Number.isFinite(place.lng);
+    const ends = [start, slept].filter((s, i, all) => s && all.indexOf(s) === i);
+    const points = [
+      ...ends
+        .filter(s => located(s.place))
+        .map(s => ({ n: null, label: s.place.name, kind: 'stage', latitude: s.place.lat, longitude: s.place.lng })),
+      ...stops.flatMap((v, i) =>
+        located(v.place)
+          ? [{ n: i + 1, label: v.title, kind: kindOf(v), latitude: v.place.lat, longitude: v.place.lng }]
+          : [],
+      ),
+    ];
+    return { route, points };
+  };
+  // A place's point, found by its name (OpenStreetMap's Nominatim, through map.js); null when the map is not there or finds none.
+  const locate = name => (window.AkosteMap ? window.AkosteMap.locate(name) : Promise.resolve(null));
+  const routeLink = (href, text, attrs = '') =>
+    `<a class="link-btn trip-route" href="${esc(href)}" rel="noopener noreferrer" target="_blank"${attrs}>${esc(text)}</a>`;
+  const RESERVATIONS = ['none', 'needed', 'booked'];
   const kindOf = visit => (KINDS.includes(visit.kind) ? visit.kind : 'other');
+
+  // Whether a visit needs booking: still to book, with the button that says it is booked, or booked, with its reference.
+  function reservationLine(visit) {
+    if (visit.reservation === 'needed')
+      return `<div class="trip-resa"><span class="pill warn" data-resa="needed">${esc(T.resaNeeded)}</span> <button type="button" class="link-btn" data-action="visit-booked" data-id="${esc(visit.id)}" aria-label="${esc(T.markBookedOf.replace('{title}', visit.title))}">${esc(T.markBooked)}</button></div>`;
+    if (visit.reservation === 'booked')
+      return `<div class="trip-resa"><span class="pill ok" data-resa="booked">${esc(T.resaBooked)}</span>${visit.reservationRef ? ` <span class="muted">${esc(visit.reservationRef)}</span>` : ''}</div>`;
+    return '';
+  }
 
   function visitItem(visit) {
     const url = link(visit.url);
@@ -161,7 +227,9 @@
         <strong>${esc(visit.title)}</strong>${when ? ` <span class="muted">${esc(when)}</span>` : ''}
         ${visit.place && visit.place.name ? `<div class="muted">${esc(visit.place.name)}</div>` : ''}
         ${visit.note ? `<div>${esc(visit.note)}</div>` : ''}
+        ${reservationLine(visit)}
         ${url ? `<div><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></div>` : ''}
+        ${pointOf(visit.place) ? `<div>${routeLink(directions(null, pointOf(visit.place)), T.route, ` aria-label="${esc(T.routeTo.replace('{place}', visit.place.name))}"`)}</div>` : ''}
       </div>
       </div>
       <button type="button" class="link-btn" data-action="remove-visit" data-id="${esc(visit.id)}" aria-label="${esc(
@@ -190,8 +258,11 @@
             ? []
             : staying.map(s => `<li class="trip-move muted">${esc(T.staying.replace('{place}', s.place.name))}</li>`)),
         ];
+        const plan = dayPlan(d);
         return `<li class="trip-day" data-day="${d}">
           <h3>${esc(short(d))}</h3>
+          ${plan.points.length ? `<div class="trip-day-map" data-day-map="${d}" role="img" aria-label="${esc(T.dayMap.replace('{places}', plan.points.map(p => (p.n ? `${p.n}. ${p.label}` : p.label)).join(', ')))}"></div>` : ''}
+          ${plan.route ? `<p class="trip-day-route">${routeLink(plan.route, T.dayRoute, ' data-day-route')}</p>` : ''}
           ${lines.length ? `<ul class="trip-moves">${lines.join('')}</ul>` : ''}
           ${visits.length ? `<ul class="trip-visits">${visits.map(visitItem).join('')}</ul>` : ''}
         </li>`;
@@ -208,14 +279,38 @@
       .join('');
     const stages = trip.stages
       .map(
-        s => `<li class="trip-stage" data-stage="${esc(s.id)}">
+        (s, i) => `<li class="trip-stage" data-stage="${esc(s.id)}">
           <div><strong>${esc(s.place.name)}</strong>
           <div class="muted">${esc(T.dates.replace('{from}', day(s.checkIn)).replace('{to}', day(s.checkOut)))} · ${esc(plural(s.nights, T.nightsCount))}</div>
           <div>${bookingLine(s)}</div></div>
           <span class="trip-stage-actions">
-            ${s.booking ? `<button type="button" class="link-btn" data-action="detach" data-id="${esc(s.id)}">${esc(T.detach)}</button>` : `<a class="link-btn" href="../search/?city=${encodeURIComponent(s.place.name)}&checkIn=${s.checkIn}&checkOut=${s.checkOut}" data-nav-keep>${esc(T.findStay)}</a>`}
+            ${routeLink(
+              directions(i > 0 ? pointOf(trip.stages[i - 1].place) : null, pointOf(s.place)),
+              i > 0 ? T.routeFrom.replace('{place}', trip.stages[i - 1].place.name) : T.route,
+            )}
+            ${
+              s.booking
+                ? `<button type="button" class="link-btn" data-action="detach" data-id="${esc(s.id)}">${esc(T.detach)}</button>`
+                : s.bookedElsewhere
+                  ? `<button type="button" class="link-btn" data-action="not-elsewhere" data-id="${esc(s.id)}">${esc(T.notElsewhere)}</button>`
+                  : `<a class="link-btn" href="../search/?city=${encodeURIComponent(s.place.name)}&checkIn=${s.checkIn}&checkOut=${s.checkOut}" data-nav-keep>${esc(T.findStay)}</a>`
+            }
             <button type="button" class="link-btn" data-action="remove-stage" data-id="${esc(s.id)}" aria-label="${esc(T.removeStage.replace('{place}', s.place.name))}">${esc(T.remove)}</button>
           </span>
+          ${
+            s.booking && !s.booking.cancelled
+              ? ''
+              : `<details class="trip-elsewhere">
+            <summary>${esc(s.bookedElsewhere ? T.elsewhereChange : T.elsewhereAsk)}</summary>
+            <form class="trip-form" data-elsewhere-form="${esc(s.id)}">
+              <p class="hint">${esc(T.elsewhereHint)}</p>
+              <div class="field"><label for="away-name-${esc(s.id)}">${esc(T.elsewhereName)}</label><input type="text" id="away-name-${esc(s.id)}" name="name" maxlength="200" value="${esc(s.bookedElsewhere?.name || '')}" /></div>
+              <div class="field"><label for="away-address-${esc(s.id)}">${esc(T.elsewhereAddress)}</label><input type="text" id="away-address-${esc(s.id)}" name="address" maxlength="200" value="${esc(s.bookedElsewhere?.address || '')}" /></div>
+              <div class="field"><label for="away-reference-${esc(s.id)}">${esc(T.elsewhereReference)}</label><input type="text" id="away-reference-${esc(s.id)}" name="reference" maxlength="200" value="${esc(s.bookedElsewhere?.reference || '')}" /></div>
+              <button type="submit" class="pill-btn">${esc(T.elsewhereSend)}</button>
+            </form>
+          </details>`
+          }
         </li>`,
       )
       .join('');
@@ -243,6 +338,13 @@
         <div class="field"><label for="visit-place">${esc(T.visitPlace)}</label><input type="text" id="visit-place" name="place" maxlength="200" /></div>
         <div class="field"><label for="visit-note">${esc(T.visitNote)}</label><textarea id="visit-note" name="note" rows="2" maxlength="2000"></textarea></div>
         <div class="field"><label for="visit-url">${esc(T.visitUrl)}</label><input type="url" id="visit-url" name="url" placeholder="https://" /></div>
+        <div class="trip-row">
+          <div class="field"><label for="visit-reservation">${esc(T.visitReservation)}</label><select id="visit-reservation" name="reservation">${RESERVATIONS.map(
+            each =>
+              `<option value="${each}"${each === 'none' ? ' selected' : ''}>${esc(T.reservations[each])}</option>`,
+          ).join('')}</select></div>
+          <div class="field"><label for="visit-reservation-ref">${esc(T.visitReservationRef)}</label><input type="text" id="visit-reservation-ref" name="reservationRef" maxlength="120" /></div>
+        </div>
         <button type="submit" class="pill-btn primary">${esc(T.addVisitSend)}</button>
       </form>
 
@@ -282,6 +384,11 @@
           : `<button type="button" class="pill-btn" data-action="leave">${esc(T.leaveTrip)}</button>`
       }</p>`;
 
+    // Each day's map, once its box is on the page.
+    if (window.AkosteMap)
+      for (const box of oneBody.querySelectorAll('[data-day-map]'))
+        window.AkosteMap.itinerary(box, dayPlan(box.dataset.dayMap).points);
+
     const visitForm = document.getElementById('add-visit');
     visitForm.addEventListener('submit', e => {
       e.preventDefault();
@@ -299,8 +406,13 @@
         place: place ? { name: place, lat: null, lng: null } : null,
         note: text('note'),
         url: text('url'),
+        reservation: String(f.get('reservation') || 'none'),
+        reservationRef: text('reservationRef'),
       };
       busy(visitForm.querySelector('button[type=submit]'), async () => {
+        // The place's point, found by its name, for its route and the day's map: the visit is added without it when none is found.
+        const at = place ? await locate(place) : null;
+        if (at) visit.place = { name: place, lat: at.latitude, lng: at.longitude };
         if (await command(`/trips/${encodeURIComponent(trip.id)}/visits`, { body: { visits: [visit] }, auth }))
           await one(trip.id).then(() => show('ok', esc(T.visitAdded)));
       });
@@ -316,6 +428,8 @@
         checkOut: String(f.get('checkOut') || ''),
       };
       busy(stageForm.querySelector('button[type=submit]'), async () => {
+        const at = await locate(body.place.name);
+        if (at) body.place = { name: body.place.name, lat: at.latitude, lng: at.longitude };
         if (await command(`/trips/${encodeURIComponent(trip.id)}/stages`, { body, auth }))
           await one(trip.id).then(() => show('ok', esc(T.stageAdded)));
       });
@@ -339,6 +453,22 @@
       <p class="hint">${esc(T.calendarPrivate)}</p>`;
     if (renew) show('ok', esc(T.calendarRenewed));
   }
+
+  // A stage's nights booked outside Akoste: what the members know of it, each part optional.
+  oneBody.addEventListener('submit', e => {
+    const form = e.target instanceof HTMLFormElement && e.target.dataset.elsewhereForm ? e.target : null;
+    if (!form) return;
+    e.preventDefault();
+    hide();
+    const f = new FormData(form);
+    const part = name => String(f.get(name) || '').trim() || null;
+    const body = { bookedElsewhere: { name: part('name'), address: part('address'), reference: part('reference') } };
+    const path = `/trips/${encodeURIComponent(trip.id)}/stages/${encodeURIComponent(form.dataset.elsewhereForm)}`;
+    busy(form.querySelector('button[type=submit]'), async () => {
+      if (await command(path, { method: 'PATCH', body, auth }))
+        await one(trip.id).then(() => show('ok', esc(T.elsewhereSaved)));
+    });
+  });
 
   oneBody.addEventListener('click', e => {
     const button = e.target instanceof Element && e.target.closest('button[data-action]');
@@ -376,6 +506,27 @@
           if (await command(`${base}/stages/${encodeURIComponent(id)}`, { method: 'DELETE', auth }))
             await then(T.stageRemoved);
         });
+      case 'not-elsewhere':
+        return void busy(button, async () => {
+          if (
+            await command(`${base}/stages/${encodeURIComponent(id)}`, {
+              method: 'PATCH',
+              body: { bookedElsewhere: null },
+              auth,
+            })
+          )
+            await then(T.elsewhereRemoved);
+        });
+      case 'visit-booked': {
+        // The reference is optional: an empty answer says booked without one; cancelling the question changes nothing.
+        const reference = prompt(T.reservationRefAsk, '');
+        if (reference === null) return;
+        return void busy(button, async () => {
+          const body = { reservation: 'booked', reservationRef: reference.trim() || null };
+          if (await command(`${base}/visits/${encodeURIComponent(id)}`, { method: 'PATCH', body, auth }))
+            await then(T.visitBooked);
+        });
+      }
       case 'detach':
         return void busy(button, async () => {
           if (await command(`${base}/stages/${encodeURIComponent(id)}/detach-booking`, { auth })) await then(null);

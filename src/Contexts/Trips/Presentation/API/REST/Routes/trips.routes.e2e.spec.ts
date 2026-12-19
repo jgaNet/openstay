@@ -64,8 +64,17 @@ type TripView = {
     checkIn: string;
     checkOut: string;
     booking: { id: string; status: string | null; cancelled: boolean; listingTitle: string | null } | null;
+    bookedElsewhere: { name: string | null; address: string | null; reference: string | null } | null;
   }[];
-  visits: { id: string; title: string; kind: string; day: string; addedBy: string }[];
+  visits: {
+    id: string;
+    title: string;
+    kind: string;
+    day: string;
+    reservation: string;
+    reservationRef: string | null;
+    addedBy: string;
+  }[];
 };
 
 const tripOf = async (id: string, token: string) => {
@@ -174,6 +183,39 @@ describe('Trips', () => {
     expect((await tripOf(tripId, owner.token)).body.visits.map(v => [v.title, v.kind, v.addedBy])).toEqual([
       ['Old port', 'other', friend.id],
       ['Phare des Baleines', 'culture', friend.id],
+    ]);
+
+    // A member says a visit is booked, with its reference, and that a stage's nights were booked elsewhere.
+    const [phare] = visits.result!.ids as string[];
+    const changed = await command(
+      'PATCH',
+      `/trips/${tripId}/visits/${phare}`,
+      { reservation: 'booked', reservationRef: 'PH-12' },
+      friend.token,
+    );
+    expect(changed.status).toBe('SUCCESS');
+    expect(
+      (await command('PATCH', `/trips/${tripId}/visits/${phare}`, { reservation: 'soon' }, friend.token)).error,
+    ).toBe('InvalidVisit');
+    const ile = trip.body.stages[1].id;
+    expect(
+      (
+        await command(
+          'PATCH',
+          `/trips/${tripId}/stages/${ile}`,
+          { bookedElsewhere: { name: 'Camping des Dunes', reference: 'CD-3' } },
+          friend.token,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+    const marked = (await tripOf(tripId, owner.token)).body;
+    expect(marked.visits.map(v => [v.title, v.reservation, v.reservationRef])).toEqual([
+      ['Old port', 'none', null],
+      ['Phare des Baleines', 'booked', 'PH-12'],
+    ]);
+    expect(marked.stages.map(s => s.bookedElsewhere)).toEqual([
+      null,
+      { name: 'Camping des Dunes', address: null, reference: 'CD-3' },
     ]);
 
     // Only the owner renews the invitation; the old one then answers nothing.

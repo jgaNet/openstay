@@ -73,7 +73,9 @@ before(async () => {
   hostOrigin = `http://localhost:${port}`;
   viewOrigin = `http://127.0.0.1:${port}`;
   photos = createServer((req, res) => {
-    const body = PHOTOS[new URL(req.url, 'http://x').pathname];
+    const path = new URL(req.url, 'http://x').pathname;
+    // A map's tiles, served from the photos' origin, the one the policy names: every tile the same small picture.
+    const body = path.startsWith('/tiles/') ? PHOTOS['/p1.png'] : PHOTOS[path];
     if (!body) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': 'image/png' });
     res.end(body);
@@ -138,6 +140,7 @@ window.addEventListener('message', event => {
       ? { id: message.id, error: { code: -32602, message: 'Invalid message format' } }
       : ${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
   if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
+  if (message.method === 'ui/open-link') post({ id: message.id, result: {} });
 });
 </script></body></html>`;
 }
@@ -2281,6 +2284,7 @@ const plannedTrip = () => ({
     {
       label: 'Lyon',
       found: 2,
+      place: { name: 'Lyon', lat: null, lng: null },
       checkIn: '2027-07-05',
       checkOut: '2027-07-07',
       nights: 2,
@@ -2289,6 +2293,7 @@ const plannedTrip = () => ({
     {
       label: 'Annecy <b>lac</b>',
       found: 3,
+      place: { name: 'Annecy <b>lac</b>', lat: null, lng: null },
       widenedToKm: 60,
       checkIn: '2027-07-07',
       checkOut: '2027-07-10',
@@ -2391,14 +2396,34 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
   const kept = {
     ...full,
     trip: { id: 't-1', name: 'Les Alpes en famille' },
+    today: '2027-07-08',
+    map: { url: `${photoOrigin}/tiles/{z}/{x}/{y}.png`, attribution: '© OpenStreetMap' },
+    days: [
+      {
+        day: '2027-07-08',
+        route: 'https://www.google.com/maps/dir/?api=1&origin=Annecy&destination=Annecy&waypoints=45.9%2C6.13',
+        points: [
+          { n: null, label: 'Annecy', kind: 'stage', lat: 45.899, lng: 6.129 },
+          { n: 1, label: 'Le lac <i>bleu</i>', kind: 'nature', lat: 45.9, lng: 6.13 },
+        ],
+      },
+    ],
     stages: [
       {
         ...full.stages[0],
         stageId: 's-1',
+        place: { name: 'Lyon', lat: 45.76, lng: 4.84 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=45.76%2C4.84',
         options: [],
         booking: { id: 'b-1', cancelled: false, listingTitle: 'Loft des Pentes' },
       },
-      { ...full.stages[1], stageId: 's-2', booking: null },
+      {
+        ...full.stages[1],
+        stageId: 's-2',
+        place: { name: 'Annecy', lat: null, lng: null },
+        route: 'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy',
+        booking: null,
+      },
     ],
     visits: [
       {
@@ -2408,7 +2433,8 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
         day: '2027-07-08',
         time: '10:00',
         duration: 90,
-        place: { name: 'Annecy' },
+        place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
+        route: 'https://www.google.com/maps/dir/?api=1&destination=45.9%2C6.13',
         note: 'Pique-nique',
       },
       { id: 'v-1', title: 'Fourvière', day: '2027-07-05', time: null, duration: null, place: null, note: null },
@@ -2456,7 +2482,7 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
   assert.equal(await second.locator('[data-visit="v-2"] .kind').getAttribute('aria-label'), 'Nature');
   assert.equal(await first.locator('[data-visit="v-1"]').getAttribute('data-kind'), 'other');
   // A visit, then a stage, asked in detail in the conversation: the visit itself, the stage's route and its visits.
-  await second.locator('[data-visit="v-2"] button').click();
+  await second.locator('[data-visit="v-2"] button.visit-open').click();
   await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 1);
   await second.locator('[data-stage-more]').click();
   await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
@@ -2471,10 +2497,126 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
     stageAsk,
     /^Détaille l’étape 2 de mon voyage, .* : l’itinéraire depuis .*, puis chaque visite prévue en détail \(Le lac <i>bleu<\/i>\)/,
   );
+  // The route plan_trip answers to each stage, from the stage before, and to each visit with a place, opened by the host.
+  assert.equal(await first.locator('[data-stage-route]').textContent(), 'Itinéraire');
+  assert.equal(await second.locator('[data-stage-route]').textContent(), 'Itinéraire depuis Lyon');
+  assert.equal(await first.locator('[data-visit="v-1"] .route').count(), 0);
+  assert.equal(await second.locator('[data-route="v-2"]').getAttribute('aria-label'), 'Itinéraire jusqu’à Annecy');
+  await second.locator('[data-stage-route]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/open-link').length === 1);
+  await second.locator('[data-route="v-2"]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/open-link').length === 2);
+  assert.deepEqual(
+    (await page.evaluate(() => window.__log))
+      .filter(message => message.method === 'ui/open-link')
+      .map(message => message.params.url),
+    [
+      'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy',
+      'https://www.google.com/maps/dir/?api=1&destination=45.9%2C6.13',
+    ],
+  );
+  assert.doesNotMatch(await frame.locator('#status').textContent(), /ne s’est pas ouvert/);
+  // The day's map: the tiles from the address the answer gives, the stage a house and the visit its number; and its route.
+  const map = second.locator('.day-map');
+  assert.equal(await map.getAttribute('aria-label'), 'Carte du jour : Annecy, 1. Le lac <i>bleu</i>');
+  assert.ok((await map.locator('img.tile').count()) >= 2);
+  // The tiles load from the address the answer gives, under the frame's policy.
+  assert.match(await map.locator('img.tile').first().getAttribute('src'), /\/tiles\/\d+\/\d+\/\d+\.png$/);
+  await map
+    .locator('img.tile')
+    .first()
+    .evaluate(img => img.decode());
+  assert.deepEqual(await map.locator('.pin').allTextContents(), ['⌂', '1']);
+  assert.equal(await map.locator('.pin.k-nature').count(), 1);
+  assert.equal(await map.locator('.path polyline').count(), 1);
+  assert.equal(await map.locator('.credit').textContent(), '© OpenStreetMap');
+  assert.equal(await first.locator('.day-map').count(), 0);
+  await second.locator('[data-day-route="2027-07-08"]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/open-link').length === 3);
+  assert.equal(
+    (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/open-link').at(-1).params.url,
+    'https://www.google.com/maps/dir/?api=1&origin=Annecy&destination=Annecy&waypoints=45.9%2C6.13',
+  );
+  // What to do now, asked with the trip's context: the server's day, the stage it falls in, the day's programme.
+  await frame.locator('[data-now]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 3);
+  assert.equal(
+    (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/message').at(-1).params
+      .content[0].text,
+    'Que faire maintenant ? Nous sommes le jeu. 8 juil., à l’étape 2 de mon voyage « Les Alpes en famille » (Annecy <b>lac</b>). Au programme aujourd’hui : 10:00 Le lac <i>bleu</i>. Propose-moi quoi faire à partir de maintenant, selon l’heure et le temps qu’il fait, avec l’itinéraire pour y aller.',
+  );
   // A kept trip is not offered to be kept again.
   assert.equal(await frame.getByRole('button', { name: 'Garder ce voyage' }).count(), 0);
   assert.deepEqual(await axe(view), []);
   await shot(page, 'trip-kept-trip');
+  await context.close();
+});
+
+test('a kept trip: a stage booked elsewhere is booked, and each visit says whether it is to book or booked', async () => {
+  const full = plannedTrip();
+  const kept = {
+    ...full,
+    trip: { id: 't-1', name: 'Les Alpes' },
+    stages: [
+      { ...full.stages[0], stageId: 's-1', options: [], booking: null, bookedElsewhere: null },
+      {
+        ...full.stages[1],
+        stageId: 's-2',
+        options: [],
+        booking: null,
+        bookedElsewhere: { name: 'Camping <b>du lac</b>', address: '1 route du Lac', reference: 'CL-7' },
+      },
+    ],
+    visits: [
+      {
+        id: 'v-1',
+        title: 'Dîner',
+        kind: 'meal',
+        day: full.stages[0].checkIn,
+        time: '20:00',
+        reservation: 'needed',
+        reservationRef: null,
+      },
+      {
+        id: 'v-2',
+        title: 'Bateau',
+        kind: 'activity',
+        day: full.stages[1].checkIn,
+        time: null,
+        reservation: 'booked',
+        reservationRef: 'B-12',
+      },
+      {
+        id: 'v-3',
+        title: 'Balade',
+        kind: 'walk',
+        day: full.stages[1].checkIn,
+        time: null,
+        reservation: 'none',
+        reservationRef: null,
+      },
+    ],
+  };
+  const { frame, view, context } = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+  });
+  await frame.locator('section.leg').nth(1).waitFor();
+  const [first, second] = [frame.locator('section.leg').nth(0), frame.locator('section.leg').nth(1)];
+  // The stage with nothing free still says so; the one booked elsewhere says it is booked, with what the members gave.
+  assert.match(await first.textContent(), /Aucun hébergement libre/);
+  assert.equal(await second.locator('[data-elsewhere]').count(), 1);
+  assert.match(
+    await second.locator('[data-elsewhere]').textContent(),
+    /^Réservé ailleurs : Camping <b>du lac<\/b>1 route du Lac · CL-7$/,
+  );
+  assert.doesNotMatch(await second.textContent(), /Aucun hébergement libre/);
+  assert.equal(await frame.locator('[data-visit="v-1"] [data-resa="needed"]').textContent(), 'À réserver');
+  assert.equal(await frame.locator('[data-visit="v-2"] [data-resa="booked"]').textContent(), 'Réservé · B-12');
+  assert.equal(await frame.locator('[data-visit="v-3"] [data-resa]').count(), 0);
+  assert.deepEqual(await axe(view), []);
   await context.close();
 });
 

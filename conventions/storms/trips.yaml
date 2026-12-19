@@ -69,6 +69,26 @@ hotSpots:
     nature, an activity, shopping, a journey or other, each shown with its icon and its colour. The assistant chooses it when it
     adds a visit and any member changes it; a kind that is none of these is refused InvalidVisit; a visit given none, or kept
     before visits had one, is other.
+- question: Can a member say that something is booked, without Akoste?
+  decision: >-
+    Yes, asked by the maintainer on 19 December 2026 ("pour les étapes qui ont besoin d'une réservation, ajouter la possibilité de
+    dire que c'est réservé"), for visits and for a stage's nights; the decision that a trip needs no Akoste booking stands. A visit
+    says whether it needs booking: nothing to book (the default, and a visit kept before), to book (a table, a ticket, a tour), or
+    booked, with its reference when there is one; a reference belongs to a booked visit only. A stage's nights may be booked outside
+    Akoste, said by any member with ChangeStage, with a name, an address and a reference, each optional; null when they no longer are.
+    A stage has an Akoste booking or a stay booked elsewhere, never both: a stage with a live Akoste booking is refused
+    StageBookedOnAkoste, and a booking attached to a stage booked elsewhere replaces it. A stage booked elsewhere takes no booking
+    of itself, and plan_trip does not search it: it is booked. Nothing here moves money or tells anyone; the calendar says it.
+- question: Can a member ask what to do now, and what does the answer know?
+  decision: >-
+    Yes, asked by the maintainer on 19 December 2026 (« que faire maintenant », « c'est également une action du mcp », « il pourra
+    également prendre en compte la météo du jour, de l'heure, des problèmes éventuels »). A trip now is a read, GetTripNow: the day
+    from Akoste's one clock, where it falls in the trip, tonight's stage and the next, the day's visits and what is left to settle
+    from that day on — nights no stage holds, a stage with nowhere to sleep, a booking cancelled or awaiting its host, a visit still
+    to book. The weather where the trip is that day comes from an outside forecast behind a port Trips owns (ADR 188), which also
+    gives the place's time zone: the day is then the place's own, and its local time is answered. A forecast not configured, failed
+    or without a located place is not a refusal: the trip is answered without it, with the name of what kept it. The assistant's
+    what_to_do_now finds the trip under way and adds the routes; it decides nothing and keeps nothing.
 contexts:
 - id: Trips
   commands:
@@ -175,6 +195,9 @@ contexts:
   - name: GetTrip
     actor: a signed-in account
     route: GET /trips/{param}
+  - name: GetTripNow
+    actor: a signed-in account
+    route: GET /trips/{param}/now
   - name: GetTripInvitation
     actor: anyone
     route: GET /trip-invitations/{param}

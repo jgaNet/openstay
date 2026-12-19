@@ -9,6 +9,11 @@ import {
   gapsOf,
   mergePlaces,
   keptPlaceOf,
+  whereOf,
+  directionsTo,
+  directionsThrough,
+  tripDays,
+  tripNow,
   stagesFrom,
   widenArea,
   windowsOf,
@@ -123,6 +128,105 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(keptPlaceOf({ latitude: 1, longitude: 2 }, 3)).toEqual({ name: '4', lat: 1, lng: 2 });
   });
 
+  it('say where a planned stage is, for its route: its name and its point, its name alone, nothing for an unnamed area', () => {
+    expect(whereOf({ city: 'Lyon' })).toEqual({ name: 'Lyon', lat: null, lng: null });
+    expect(whereOf({ label: 'Le lac', latitude: 45.9, longitude: 6.13, radiusKm: 10 })).toEqual({
+      name: 'Le lac',
+      lat: 45.9,
+      lng: 6.13,
+    });
+    expect(whereOf({ latitude: 1, longitude: 2 })).toEqual({ name: '', lat: 1, lng: 2 });
+    expect(whereOf({ south: 47, west: -5, north: 49, east: -1 })).toBeNull();
+    expect(directionsTo(null)).toBeNull();
+    expect(directionsTo({ name: 'Saint-Malo <b>', lat: null, lng: null }, { name: '', lat: 48.1, lng: -1.68 })).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=48.1%2C-1.68&destination=Saint-Malo%20%3Cb%3E',
+    );
+  });
+
+  it('route through several places in turn: the first the origin, the last the destination, at most nine between', () => {
+    expect(directionsThrough([null, { name: '', lat: null, lng: null }])).toBeNull();
+    expect(directionsThrough([{ name: 'Lyon', lat: null, lng: null }])).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=Lyon',
+    );
+    const places = Array.from({ length: 12 }, (_, i) => ({ name: `P${i}`, lat: null, lng: null }));
+    expect(directionsThrough(places)).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=P0&destination=P11&waypoints=' +
+        encodeURIComponent('P1|P2|P3|P4|P5|P6|P7|P8|P9'),
+    );
+  });
+
+  it('give each day with visits in places its route, from its stage through its visits in order and back, and its map', () => {
+    const stages = [
+      { label: 'Lyon', place: { name: 'Lyon', lat: 45.76, lng: 4.84 }, checkIn: '2027-05-01', checkOut: '2027-05-03' },
+      {
+        label: 'Annecy',
+        place: { name: 'Annecy', lat: null, lng: null },
+        checkIn: '2027-05-03',
+        checkOut: '2027-05-06',
+      },
+    ];
+    const visits = [
+      {
+        id: 'a',
+        title: 'Halles',
+        kind: 'shopping',
+        day: '2027-05-02',
+        time: '15:00',
+        place: { name: 'Halles', lat: 45.763, lng: 4.85 },
+      },
+      {
+        id: 'b',
+        title: 'Fourvière',
+        kind: 'culture',
+        day: '2027-05-02',
+        time: '09:00',
+        place: { name: 'Fourvière', lat: null, lng: null },
+      },
+      {
+        id: 'c',
+        title: 'Parc',
+        kind: 'nature',
+        day: '2027-05-02',
+        time: null,
+        place: { name: 'Parc', lat: 45.77, lng: 4.85 },
+      },
+      {
+        id: 'd',
+        title: 'Pérouges',
+        kind: 'culture',
+        day: '2027-05-03',
+        time: '11:00',
+        place: { name: 'Pérouges', lat: 45.9, lng: 5.18 },
+      },
+      { id: 'e', title: 'Lecture', kind: 'other', day: '2027-05-04', time: null, place: null },
+    ];
+    expect(tripDays(stages, visits)).toEqual([
+      {
+        // A day at Lyon: from it, through the visits by time (the one without after), back to it; the map the points known.
+        day: '2027-05-02',
+        route:
+          'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=45.76%2C4.84&waypoints=' +
+          encodeURIComponent('Fourvière|45.763,4.85|45.77,4.85'),
+        points: [
+          { n: null, label: 'Lyon', kind: 'stage', lat: 45.76, lng: 4.84 },
+          { n: 2, label: 'Halles', kind: 'shopping', lat: 45.763, lng: 4.85 },
+          { n: 3, label: 'Parc', kind: 'nature', lat: 45.77, lng: 4.85 },
+        ],
+      },
+      {
+        // The day Lyon is left for Annecy: from Lyon, through the visit on the way, to Annecy.
+        day: '2027-05-03',
+        route:
+          'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy&waypoints=' +
+          encodeURIComponent('45.9,5.18'),
+        points: [
+          { n: null, label: 'Lyon', kind: 'stage', lat: 45.76, lng: 4.84 },
+          { n: 1, label: 'Pérouges', kind: 'culture', lat: 45.9, lng: 5.18 },
+        ],
+      },
+    ]);
+  });
+
   it('total a trip from the cheapest option of each stage, only when every stage has one in one currency', () => {
     const option = (total: number, currency = 'EUR') => ({ total, currency });
     expect(cheapestOf([{ options: [option(300), option(200)] }, { options: [option(150)] }])).toEqual({
@@ -175,12 +279,26 @@ describe('the assistant’s composed tools (ADR 171)', () => {
           {
             label: 'Lyon',
             found: 2,
+            // Where the stage is, for its route on a map.
+            place: { name: 'Lyon', lat: null, lng: null },
+            // The route to the first stage, from where the person is.
+            route: 'https://www.google.com/maps/dir/?api=1&destination=Lyon',
             checkIn: '2027-05-01',
             checkOut: '2027-05-03',
             nights: 2,
             options: [{ id: 'a', title: 'A', photos: [{ url: 'p1' }], total: 30000, currency: 'EUR' }],
           },
-          { label: 'Annecy', found: 0, checkIn: '2027-05-03', checkOut: '2027-05-06', nights: 3, options: [] },
+          {
+            label: 'Annecy',
+            found: 0,
+            place: { name: 'Annecy', lat: null, lng: null },
+            // The route to the next, from the stage before.
+            route: 'https://www.google.com/maps/dir/?api=1&origin=Lyon&destination=Annecy',
+            checkIn: '2027-05-03',
+            checkOut: '2027-05-06',
+            nights: 3,
+            options: [],
+          },
         ],
         cheapest: null,
         // The trip ready to keep: the stages create_trip takes, each its place by name and its days.
@@ -247,7 +365,10 @@ describe('the assistant’s composed tools (ADR 171)', () => {
                 booking: null,
               },
             ],
-            visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+            visits: [
+              { id: 'v1', title: 'Le lac', day: '2027-05-04', place: { name: 'Lac d’Annecy', lat: 45.85, lng: 6.17 } },
+              { id: 'v2', title: 'Marché', day: '2027-05-05', place: null },
+            ],
           },
         };
       if (tool === 'search_accommodations') return { data: { listings: [{ id: 'a', title: 'A' }] } };
@@ -259,19 +380,39 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     expect(stages[0]).toEqual({
       stageId: 's1',
       booking: { id: 'b1', cancelled: false },
+      bookedElsewhere: null,
       label: 'Lyon',
+      place: { name: 'Lyon', lat: null, lng: null },
+      route: 'https://www.google.com/maps/dir/?api=1&destination=Lyon',
       checkIn: '2027-05-01',
       checkOut: '2027-05-03',
       nights: 2,
       options: [],
     });
-    expect(stages[1]).toMatchObject({ stageId: 's2', booking: null, checkIn: '2027-05-03', nights: 3 });
+    expect(stages[1]).toMatchObject({
+      stageId: 's2',
+      booking: null,
+      place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
+      route: 'https://www.google.com/maps/dir/?api=1&origin=Lyon&destination=45.9%2C6.13',
+      checkIn: '2027-05-03',
+      nights: 3,
+    });
     expect(answer.data).toMatchObject({
       trip: { id: 't1', name: 'Alpes' },
       start: '2027-05-01',
       end: '2027-05-06',
       nights: 5,
-      visits: [{ id: 'v1', title: 'Le lac', day: '2027-05-04' }],
+      // Each visit with a place its route to it, from where the person is; one with none, no route.
+      visits: [
+        {
+          id: 'v1',
+          title: 'Le lac',
+          day: '2027-05-04',
+          place: { name: 'Lac d’Annecy', lat: 45.85, lng: 6.17 },
+          route: 'https://www.google.com/maps/dir/?api=1&destination=45.85%2C6.17',
+        },
+        { id: 'v2', title: 'Marché', day: '2027-05-05', place: null, route: null },
+      ],
       cheapest: { total: 45000, currency: 'EUR' },
     });
     expect(asked.filter(each => each.tool === 'search_accommodations').map(each => each.args)).toEqual([
@@ -284,5 +425,109 @@ describe('the assistant’s composed tools (ADR 171)', () => {
         checkOut: '2027-05-06',
       },
     ]);
+  });
+  it('plan a kept trip: a stage booked elsewhere is answered with it, and not searched', async () => {
+    const away = { name: 'Camping', address: null, reference: null };
+    const tools: string[] = [];
+    const ask: Ask = async tool => {
+      tools.push(tool);
+      if (tool === 'get_trip')
+        return {
+          data: {
+            id: 't1',
+            name: 'Alpes',
+            from: '2027-05-01',
+            to: '2027-05-03',
+            stages: [
+              {
+                id: 's1',
+                place: { name: 'Annecy', lat: null, lng: null },
+                checkIn: '2027-05-01',
+                checkOut: '2027-05-03',
+                nights: 2,
+                booking: null,
+                bookedElsewhere: away,
+              },
+            ],
+            visits: [],
+          },
+        };
+      return { data: {} };
+    };
+    const answer = await COMPOSED_BY_NAME.get('plan_trip')!.compose({ tripId: 't1' }, ask, '2027-04-01');
+    if (!('data' in answer)) throw new Error('refused');
+    expect(answer.data.stages).toMatchObject([{ stageId: 's1', bookedElsewhere: away, options: [] }]);
+    expect(answer.data.cheapest).toBeNull();
+    expect(tools).toEqual(['get_trip']);
+  });
+  it('what to do now: the trip under way, else the next; its « now » with each visit’s route and whether its time has passed', async () => {
+    expect(
+      tripNow(
+        [
+          { id: 'later', from: '2027-08-01', to: '2027-08-05' },
+          { id: 'past', from: '2027-06-01', to: '2027-06-05' },
+          { id: 'soon', from: '2027-07-10', to: '2027-07-12' },
+        ],
+        '2027-07-01',
+      ),
+    ).toBe('soon');
+    expect(
+      tripNow(
+        [
+          { id: 'on', from: '2027-06-28', to: '2027-07-02' },
+          { id: 'soon', from: '2027-07-10', to: '2027-07-12' },
+        ],
+        '2027-07-01',
+      ),
+    ).toBe('on');
+    expect(tripNow([{ id: 'past', from: '2027-06-01', to: '2027-06-05' }], '2027-07-01')).toBeUndefined();
+
+    const asked: string[] = [];
+    const annecy = { name: 'Annecy', lat: 45.9, lng: 6.13 };
+    const ask: Ask = async (tool, args) => {
+      asked.push(`${tool} ${JSON.stringify(args)}`);
+      if (tool === 'get_my_trips') return { data: { items: [{ id: 't1', from: '2027-06-30', to: '2027-07-03' }] } };
+      return {
+        data: {
+          trip: { id: 't1', name: 'Alpes', from: '2027-06-30', to: '2027-07-03' },
+          today: '2027-07-01',
+          localTime: '13:05',
+          phase: 'during',
+          stage: { id: 's1', place: annecy },
+          nextStage: { id: 's2', place: { name: 'Chamonix', lat: null, lng: null } },
+          visits: [
+            { id: 'v1', title: 'Market', time: '09:00', place: { name: 'Vieille ville', lat: 45.89, lng: 6.12 } },
+            { id: 'v2', title: 'Lake', time: '15:00', place: { name: 'Lac', lat: 45.85, lng: 6.17 } },
+            { id: 'v3', title: 'Rest', time: null, place: null },
+          ],
+          weather: null,
+          weatherMissing: 'WeatherNotConfigured',
+          problems: [],
+        },
+      };
+    };
+    const answer = await COMPOSED_BY_NAME.get('what_to_do_now')!.compose({}, ask, '2027-07-01');
+    if (!('data' in answer)) throw new Error('refused');
+    expect(asked).toEqual(['get_my_trips {}', 'get_trip_now {"tripId":"t1"}']);
+    expect((answer.data.visits as Record<string, unknown>[]).map(v => [v.id, v.past, v.route])).toEqual([
+      ['v1', true, 'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=45.89%2C6.12'],
+      ['v2', false, 'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=45.85%2C6.17'],
+      ['v3', false, null],
+    ]);
+    // The day's round goes through what is still to come, from the stage and back to it.
+    expect(answer.data.dayRoute).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=45.9%2C6.13&waypoints=45.85%2C6.17',
+    );
+    expect((answer.data.nextStage as { route: string }).route).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=45.9%2C6.13&destination=Chamonix',
+    );
+    expect(answer.data.weatherMissing).toBe('WeatherNotConfigured');
+
+    const none = await COMPOSED_BY_NAME.get('what_to_do_now')!.compose(
+      {},
+      async () => ({ data: { items: [] } }),
+      '2027-07-01',
+    );
+    expect(none).toMatchObject({ refusal: { error: 'NoTripUnderway', status: 404 } });
   });
 });

@@ -130,3 +130,32 @@ export class BookingAlreadyAttached extends Exception {
     super(refusal('BookingAlreadyAttached', 'This booking is already attached to a stage of the trip', { bookingId }));
   }
 }
+
+/** A stage booked on Akoste is not also booked elsewhere: its booking is detached first. */
+export class StageBookedOnAkoste extends Exception {
+  constructor(bookingId: string) {
+    super(
+      refusal(
+        'StageBookedOnAkoste',
+        'A stage with an Akoste booking is not booked elsewhere: detach the booking first',
+        {
+          bookingId,
+        },
+      ),
+    );
+  }
+}
+
+/** No weather forecast is configured: the trip's « now » is answered without the weather (ADR 188). */
+export class WeatherNotConfigured extends Exception {
+  constructor() {
+    super(refusal('WeatherNotConfigured', 'No weather forecast is configured on this server'));
+  }
+}
+
+/** The weather forecast did not answer, or answered what it is not read as: the trip's « now » is answered without it (ADR 188). */
+export class WeatherUnavailable extends Exception {
+  constructor(reason: string) {
+    super(refusal('WeatherUnavailable', `The weather forecast is unavailable: ${reason}`, { reason }));
+  }
+}

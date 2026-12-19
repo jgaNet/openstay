@@ -168,6 +168,8 @@ import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingEx
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { distributionWiring } from '@Contexts/Distribution/module.local';
 import { tripsWiring } from '@Contexts/Trips/module.local';
+import { NoTripWeather } from '@Contexts/Trips/Infrastructure/NoTripWeather';
+import { OpenMeteoTripWeather } from '@Contexts/Trips/Infrastructure/OpenMeteoTripWeather';
 import { BookingTripBookings } from '@Contexts/Trips/Infrastructure/BookingTripBookings';
 import { AccountsTripMembers } from '@Contexts/Trips/Infrastructure/AccountsTripMembers';
 import { tripRoutes } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes';
@@ -429,6 +431,8 @@ export async function createApplication({
   openRouteServiceApiKey = process.env.OPENROUTESERVICE_API_KEY || undefined,
   openRouteServiceUrl = process.env.OPENROUTESERVICE_URL || OPENROUTESERVICE_URL,
   transitTimetableUrl = process.env.TRANSIT_TIMETABLE_URL || undefined,
+  weatherForecastUrl = process.env.WEATHER_FORECAST_URL || undefined,
+  weatherForecastApiKey = process.env.WEATHER_FORECAST_API_KEY || undefined,
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -532,6 +536,13 @@ export async function createApplication({
    * in production): Akoste times a journey by public transport from it. None, and such a journey is refused, the others run.
    */
   transitTimetableUrl?: string;
+  /**
+   * Where a weather forecast answers, in Open-Meteo's shape (ADR 188; `WEATHER_FORECAST_URL`, `https://api.open-meteo.com/v1/forecast`
+   * or a server of one's own): a trip's « now » carries the weather where it is. None, and it is answered without the weather.
+   */
+  weatherForecastUrl?: string;
+  /** The key of Open-Meteo's customer API (`WEATHER_FORECAST_API_KEY`), sent with each forecast asked; none for its public API. */
+  weatherForecastApiKey?: string;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -811,13 +822,15 @@ export async function createApplication({
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
-  // Trips reads Booking's and Listings' read models for a stage's booking, and Accounts' passports for its members' names (ADR 179).
+  // Trips reads Booking's and Listings' read models for a stage's booking, and Accounts' passports for its members' names (ADR 179);
+  // the weather where a trip is, from the forecast at WEATHER_FORECAST_URL, or none without it (ADR 188).
   const trips = tripsWiring(
     database,
     new BookingTripBookings(new PostgresBookingQueries(database, clock), listings.listingQueries),
     new AccountsTripMembers(new PostgresPassportQueries(database)),
     clock,
     frontEnd,
+    weatherForecastUrl ? new OpenMeteoTripWeather(weatherForecastUrl, weatherForecastApiKey) : new NoTripWeather(),
   );
   const distribution = distributionWiring(
     database,

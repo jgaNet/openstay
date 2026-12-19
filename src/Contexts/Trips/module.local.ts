@@ -48,16 +48,19 @@ import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetM
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
+import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
 import { ITripBookings } from '@Contexts/Trips/Application/Ports/ITripBookings';
 import { ITripMembers } from '@Contexts/Trips/Application/Ports/ITripMembers';
+import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
 import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
 import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecrets';
 
 /**
  * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
- * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, and follows Booking's published facts.
+ * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), and
+ * follows Booking's published facts.
  */
 export function tripsWiring(
   database: PostgresDatabase,
@@ -65,6 +68,7 @@ export function tripsWiring(
   members: ITripMembers,
   clock: Clock,
   site: string,
+  weather: ITripWeather,
 ) {
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
@@ -99,6 +103,7 @@ export function tripsWiring(
       new GetTripInvitationQueryHandler(queries),
       new GetTripCalendarLinkQueryHandler(queries),
       new ExportTripCalendarQueryHandler(queries, clock),
+      new GetTripNowQueryHandler(queries, bookings, weather, clock),
     ],
     integrationEvents: [
       {

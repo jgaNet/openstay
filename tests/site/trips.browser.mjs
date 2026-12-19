@@ -49,6 +49,26 @@ after(async () => {
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true };
 const DESKTOP = { viewport: { width: 1280, height: 900 } };
 const COVER = Buffer.from('iVBORw0KGgo=', 'base64');
+/** The places Nominatim finds, by name: the page asks it for a place's point when a visit or a stage is added. */
+const FOUND = { 'Halles de Lyon': { lat: '45.7631', lon: '4.8506' }, Chamonix: { lat: '45.9237', lon: '6.8694' } };
+/**
+ * Leaflet, as cdnjs would serve it, stood in for by what a day's map uses of it: each map keeps on window.__maps its markers
+ * (their point, their number or a house, their class) and its line, so the page's drawing is read without a network.
+ */
+const FAKE_LEAFLET = `window.L = (() => {
+  window.__maps = [];
+    return {
+    map(el) {
+      const m = { el: el.dataset.dayMap, markers: [], line: null };
+      window.__maps.push(m);
+      return { setView() { return this; }, fitBounds() { m.fitted = true; }, invalidateSize() {}, remove() {}, _m: m };
+    },
+    tileLayer() { return { addTo() {} }; },
+    divIcon(o) { return o; },
+    marker(at, o) { return { addTo(map) { map._m.markers.push({ at, html: o.icon.html, className: o.icon.className }); return this; }, bindPopup() { return this; } }; },
+    polyline(points) { return { addTo(map) { map._m.line = points; } }; },
+  };
+})();`;
 
 /** The fake API's state: one trip of two stages, the first booked, two visits; what the page sent. */
 function world() {
@@ -71,7 +91,7 @@ function world() {
       stages: [
         {
           id: 'S1',
-          place: { name: 'Lyon', lat: null, lng: null },
+          place: { name: 'Lyon', lat: 45.76, lng: 4.84 },
           checkIn: '2027-07-05',
           checkOut: '2027-07-07',
           nights: 2,
@@ -101,7 +121,7 @@ function world() {
           day: '2027-07-08',
           time: '10:00',
           duration: 90,
-          place: { name: 'Annecy', lat: null, lng: null },
+          place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
           note: 'Pique-nique <i>au bord</i>',
           url: 'javascript:alert(1)',
           addedBy: 'p2',
@@ -173,6 +193,16 @@ function answer(w, method, url, body) {
     w.operations[id] = { status: 'ERROR', error: 'StagesOverlap' };
     return json(202, { operationId: id });
   }
+  if (method === 'PATCH' && (m = path.match(/^\/trips\/T1\/stages\/(.+)$/))) {
+    w.sent.push({ path, method, body });
+    w.trip.stages = w.trip.stages.map(st => (st.id === m[1] ? { ...st, ...body } : st));
+    return accept({ id: m[1] });
+  }
+  if (method === 'PATCH' && (m = path.match(/^\/trips\/T1\/visits\/(.+)$/))) {
+    w.sent.push({ path, method, body });
+    w.trip.visits = w.trip.visits.map(v => (v.id === m[1] ? { ...v, ...body } : v));
+    return accept({ id: m[1] });
+  }
   if (method === 'GET' && path === '/trips/T1/calendar-link')
     return json(200, { url: '/v1/trip-calendars/cal-secret.ics' });
   if (method === 'GET' && path === '/trip-invitations/inv-secret')
@@ -205,6 +235,19 @@ async function open(path, { device = DESKTOP, colorScheme = 'light', w = world()
         contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' },
         body: data === undefined || data === null ? '' : JSON.stringify(data),
+      });
+    }
+    if (url.startsWith('https://cdnjs.cloudflare.com/') && url.endsWith('leaflet.min.js'))
+      return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_LEAFLET });
+    if (url.startsWith('https://cdnjs.cloudflare.com/') && url.endsWith('leaflet.min.css'))
+      return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    if (url.startsWith('https://nominatim.openstreetmap.org/search')) {
+      const found = FOUND[new URL(url).searchParams.get('q')];
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(found ? [found] : []),
       });
     }
     // A listing's cover: a small picture of its own.
@@ -300,11 +343,46 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
       (await lake.textContent()).replace(/\s+/g, ' '),
       /Le lac 10:00 · 1 h 30 Annecy Pique-nique <i>au bord<\/i>/,
     );
-    assert.equal(await lake.locator('a').count(), 0);
+    // A link that is not http(s) is not one; the route to the visit's place is.
+    assert.equal(await lake.locator('a:not(.trip-route)').count(), 0);
+    assert.equal(
+      await lake.locator('a.trip-route').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&destination=45.9%2C6.13',
+    );
+    assert.equal(await lake.locator('a.trip-route').getAttribute('aria-label'), 'Route to Annecy');
+    // Each day with visits in places its route (from the stage, through the visits in order, back) and its map; the others neither.
+    const lakeDay = page.locator('.trip-day[data-day="2027-07-08"]');
+    assert.equal(
+      await lakeDay.locator('[data-day-route]').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&origin=Annecy&destination=Annecy&waypoints=45.9%2C6.13',
+    );
+    assert.equal(await lakeDay.locator('[data-day-route]').textContent(), 'The day’s route');
+    assert.equal(await lakeDay.locator('[data-day-map]').getAttribute('aria-label'), 'The day’s map: 1. Le lac');
+    assert.equal(await first.locator('[data-day-map]').count(), 0);
+    assert.equal(await first.locator('[data-day-route]').count(), 0);
+    await page.waitForFunction(() => (window.__maps || []).some(m => m.el === '2027-07-08' && m.markers.length));
+    const drawn = await page.evaluate(() => window.__maps.find(m => m.el === '2027-07-08'));
+    assert.deepEqual(
+      drawn.markers.map(m => [m.at, m.html, m.className]),
+      [[[45.9, 6.13], '<span>1</span>', 'day-pin k-other']],
+    );
+    assert.equal(await first.locator('[data-visit="V1"] a.trip-route').count(), 0);
+    // The route to each stage: the first from where the person is, the next from the stage before, by its point when known.
+    assert.equal(await page.locator('[data-stage="S1"] a.trip-route').textContent(), 'Route');
+    assert.equal(
+      await page.locator('[data-stage="S1"] a.trip-route').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&destination=45.76%2C4.84',
+    );
+    assert.equal(await page.locator('[data-stage="S2"] a.trip-route').textContent(), 'Route from Lyon');
+    assert.equal(
+      await page.locator('[data-stage="S2"] a.trip-route').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=Annecy',
+    );
+    assert.equal(await page.locator('[data-stage="S2"] a.trip-route').getAttribute('target'), '_blank');
     assert.equal(await lake.locator('i').count(), 0);
     assert.match(await page.locator('[data-stage="S2"]').textContent(), /No accommodation booked yet/);
     assert.match(
-      await page.locator('[data-stage="S2"] a').getAttribute('href'),
+      await page.locator('[data-stage="S2"] a[data-nav-keep]').getAttribute('href'),
       /search\/\?city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09/,
     );
     assert.match(await page.inputValue('#invitation'), /\/en\/trips\/join\/#inv-secret$/);
@@ -328,6 +406,7 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     await page.fill('#visit-time', '09:30');
     await page.fill('#visit-duration', '45');
     await page.fill('#visit-url', 'https://marche.example/');
+    await page.fill('#visit-place', 'Halles de Lyon');
     await page.click('#add-visit button[type=submit]');
     await page.waitForSelector('.trip-day[data-day="2027-07-06"] [data-visit="VN0"]');
     assert.deepEqual(w.sent.at(-1), {
@@ -340,14 +419,38 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
             day: '2027-07-06',
             time: '09:30',
             duration: 45,
-            place: null,
+            // The place's point, found by its name, for its route and the day's map.
+            place: { name: 'Halles de Lyon', lat: 45.7631, lng: 4.8506 },
             note: null,
             url: 'https://marche.example/',
+            reservation: 'none',
+            reservationRef: null,
           },
         ],
       },
     });
     assert.match(await page.textContent('#alert'), /Visite ajoutée au programme/);
+    // Its day now has a route, from Lyon (the stage, at its point) through the market and back, and a map: the house, then 1.
+    const day = page.locator('.trip-day[data-day="2027-07-06"]');
+    assert.equal(
+      await day.locator('[data-day-route]').getAttribute('href'),
+      'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=45.76%2C4.84&waypoints=45.7631%2C4.8506',
+    );
+    assert.equal(
+      await day.locator('[data-day-map]').getAttribute('aria-label'),
+      'Carte du jour\u00a0: Lyon, 1. Marché couvert',
+    );
+    await page.waitForFunction(() => (window.__maps || []).some(m => m.el === '2027-07-06' && m.line));
+    const drawn = await page.evaluate(() => window.__maps.filter(m => m.el === '2027-07-06').at(-1));
+    assert.deepEqual(
+      drawn.markers.map(m => m.className),
+      ['day-pin stage', 'day-pin k-shopping'],
+    );
+    assert.deepEqual(drawn.line, [
+      [45.76, 4.84],
+      [45.7631, 4.8506],
+      [45.76, 4.84],
+    ]);
     // The visit shows its kind, as an icon and a colour, named for a screen reader.
     assert.equal(await page.getAttribute('[data-visit="VN0"]', 'data-kind'), 'shopping');
     assert.equal(await page.getAttribute('[data-visit="VN0"] .trip-visit-kind', 'aria-label'), 'Marché et boutiques');
@@ -359,6 +462,62 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     await page.click('#add-stage button[type=submit]');
     await page.waitForSelector('#alert:not([hidden])');
     assert.match(await page.textContent('#alert'), /Cette étape chevauche une autre étape/);
+    assert.deepEqual(w.sent.at(-1).body.place, { name: 'Chamonix', lat: 45.9237, lng: 6.8694 });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a stage is said booked elsewhere, and no longer; a visit to book is said booked, with its reference', async () => {
+  const w = world();
+  w.trip.visits[0] = { ...w.trip.visits[0], reservation: 'needed', reservationRef: null };
+  w.trip.visits[1] = { ...w.trip.visits[1], reservation: 'booked', reservationRef: 'F-<1>' };
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
+  try {
+    // A stage with an Akoste booking is not offered it; the one without is.
+    assert.equal(await page.locator('[data-stage="S1"] .trip-elsewhere').count(), 0);
+    const annecy = page.locator('[data-stage="S2"]');
+    await annecy.locator('.trip-elsewhere summary').click();
+    await annecy.locator('input[name=name]').fill('Camping des Dunes');
+    await annecy.locator('input[name=reference]').fill('CD-3');
+    await annecy.locator('form[data-elsewhere-form] button[type=submit]').click();
+    await page.waitForSelector('[data-stage="S2"] [data-elsewhere]');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1/stages/S2',
+      method: 'PATCH',
+      body: { bookedElsewhere: { name: 'Camping des Dunes', address: null, reference: 'CD-3' } },
+    });
+    await page.waitForSelector('#alert:not([hidden])');
+    assert.match(await page.textContent('#alert'), /Étape marquée réservée/);
+    assert.equal(
+      await annecy.locator('[data-elsewhere]').first().textContent(),
+      'Réservé ailleurs\u00a0: Camping des Dunes',
+    );
+    assert.match(await annecy.textContent(), /CD-3/);
+    // Its arrival in the programme says so too, and it no longer offers to find a place to stay.
+    assert.match(
+      await page.locator('.trip-day[data-day="2027-07-07"] .trip-move').first().textContent(),
+      /Réservé ailleurs/,
+    );
+    assert.equal(await annecy.getByText('Trouver un hébergement').count(), 0);
+    await annecy.locator('[data-action="not-elsewhere"]').click();
+    await page.waitForSelector('[data-stage="S2"] [data-elsewhere]', { state: 'detached' });
+    assert.deepEqual(w.sent.at(-1).body, { bookedElsewhere: null });
+
+    // A visit to book says so, and is said booked with the reference asked; one booked shows its reference, escaped.
+    const lake = page.locator('[data-visit="V2"]');
+    assert.equal(await lake.locator('[data-resa="needed"]').textContent(), 'À réserver');
+    assert.equal(await page.locator('[data-visit="V1"] [data-resa="booked"]').textContent(), 'Réservé');
+    assert.match(await page.locator('[data-visit="V1"] .trip-resa').textContent(), /F-<1>/);
+    page.once('dialog', dialog => dialog.accept(' LAC-9 '));
+    await lake.locator('[data-action="visit-booked"]').click();
+    await page.waitForSelector('[data-visit="V2"] [data-resa="booked"]');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1/visits/V2',
+      method: 'PATCH',
+      body: { reservation: 'booked', reservationRef: 'LAC-9' },
+    });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

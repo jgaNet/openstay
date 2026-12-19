@@ -16,17 +16,32 @@ export type TripRow = {
   to_day: string;
   invitation: string;
   members: TripMember[];
-  stages: TripStage[];
-  /** Kept as saved: a visit saved before visits had a kind has none. */
-  visits: (Omit<TripVisit, 'kind'> & { kind?: TripVisit['kind'] })[];
+  /** Kept as saved: a stage saved before stages could be booked elsewhere says nothing of it. */
+  stages: (Omit<TripStage, 'bookedElsewhere'> & { bookedElsewhere?: TripStage['bookedElsewhere'] })[];
+  /** Kept as saved: a visit saved before visits had a kind, or a reservation, has none. */
+  visits: (Omit<TripVisit, 'kind' | 'reservation' | 'reservationRef'> & {
+    kind?: TripVisit['kind'];
+    reservation?: TripVisit['reservation'];
+    reservationRef?: string | null;
+  })[];
   deleted: boolean;
   created_at: string;
   version: number;
 };
 
-/** The visits a row keeps; one kept before visits had a kind is `other`. */
+/** The visits a row keeps; one kept before visits had a kind is `other`, before they had a reservation `none`. */
 export function visitsOf(row: Pick<TripRow, 'visits'>): TripVisit[] {
-  return row.visits.map(visit => ({ ...visit, kind: visit.kind ?? 'other' }));
+  return row.visits.map(visit => ({
+    ...visit,
+    kind: visit.kind ?? 'other',
+    reservation: visit.reservation ?? 'none',
+    reservationRef: visit.reservationRef ?? null,
+  }));
+}
+
+/** The stages a row keeps; one kept before stages could be booked elsewhere is not. */
+export function stagesOf(row: Pick<TripRow, 'stages'>): TripStage[] {
+  return row.stages.map(stage => ({ ...stage, bookedElsewhere: stage.bookedElsewhere ?? null }));
 }
 
 /** A row as the trip it was saved as, with its version. */
@@ -40,7 +55,7 @@ export function tripSnapshotOf(row: TripRow): TripSnapshot {
     to: row.to_day,
     invitation: row.invitation,
     members: row.members,
-    stages: row.stages,
+    stages: stagesOf(row),
     visits: visitsOf(row),
     deleted: row.deleted,
     createdAt: row.created_at,

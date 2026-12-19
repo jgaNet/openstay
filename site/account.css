@@ -2594,3 +2594,78 @@ html :where(.fold, .subfold) p {
   border-color: #fca5a5;
   color: #fca5a5;
 }
+
+/* A day of a trip: its map (the stage a house, each visit its number in its kind's colour) and its route (ADR 187). */
+.trip-day-map {
+  height: 220px;
+  margin: 8px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.trip-day-route {
+  margin: 0 0 8px;
+}
+.day-pin span {
+  --kind: #3d5562;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--kind);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+.day-pin.stage span {
+  --kind: #1b4a61;
+}
+.day-pin.k-meal span {
+  --kind: #e07a3f;
+}
+.day-pin.k-walk span {
+  --kind: #3f9e5a;
+}
+.day-pin.k-culture span {
+  --kind: #9466d6;
+}
+.day-pin.k-nature span {
+  --kind: #2a9db5;
+}
+.day-pin.k-activity span {
+  --kind: #d94f70;
+}
+.day-pin.k-shopping span {
+  --kind: #c99a1e;
+}
+.day-pin.k-transport span {
+  --kind: #5b7bd5;
+}
+/* A stay booked outside Akoste, and a visit booked: green as a paid booking; still to book: sun, as the other pills to act on. */
+.pill.ok {
+  background: #dcf5e3;
+  color: #14532d;
+}
+.trip-resa {
+  margin-top: 4px;
+}
+.trip-stage {
+  flex-wrap: wrap;
+}
+.trip-elsewhere {
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+}
+.trip-elsewhere summary {
+  cursor: pointer;
+  color: var(--teal-ink);
+  font-weight: 600;
+}
+.trip-elsewhere .trip-form {
+  margin-top: 8px;
+}

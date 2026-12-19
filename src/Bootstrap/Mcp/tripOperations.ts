@@ -18,6 +18,7 @@ import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/Re
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
+import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
 import { tripCalendarUrl } from '@Contexts/Trips/Presentation/API/REST/Controllers/FastifyTripsController';
@@ -30,6 +31,7 @@ import {
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
   CreateTripBodySchema,
+  GetTripNowResSchema,
   GetTripResSchema,
   ListTripsResSchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
@@ -195,6 +197,21 @@ export const tripOperations: Operation[] = [
     RemoveTripMemberCommandEvent.set({ tripId: tripId(input), accountId: String(input.accountId) }),
   ),
   onTrip('RenewInvitation', TRIP_ID, input => RenewInvitationCommandEvent.set({ tripId: tripId(input) })),
+  {
+    name: 'GetTripNow',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: TRIP_ID,
+    output: answer(GetTripNowResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Trips')
+        .getQuery(GetTripNowQueryHandler)
+        .handle({ id: tripId(input) }, context);
+    },
+  },
   {
     name: 'GetTripCalendarLink',
     kind: 'query',
