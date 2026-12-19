@@ -3,6 +3,8 @@ import { ExecutionContext, QueryHandler } from '@Architecture/Application';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
+import { ITripPictures } from '@Contexts/Trips/Application/Ports/ITripPictures';
+import { withPictures } from '@Contexts/Trips/Application/WithPictures';
 import { ITripEvents } from '@Contexts/Trips/Application/Ports/ITripEvents';
 import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
@@ -13,6 +15,7 @@ import {
   EVENTS_PROPOSED,
   kilometresApart,
   proposedDay,
+  tidyTitle,
   visitKindOf,
 } from '@Contexts/Trips/Domain/Trip/LocalEvents';
 
@@ -39,6 +42,7 @@ export class GetStageEventsQueryHandler extends QueryHandler<
   constructor(
     queries: ITripQueries,
     private readonly events: ITripEvents,
+    private readonly pictures: ITripPictures,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -83,7 +87,7 @@ export class GetStageEventsQueryHandler extends QueryHandler<
       .filter(event => !seen.has(event.id) && seen.add(event.id))
       .map(event => ({
         id: event.id,
-        title: event.title,
+        title: tidyTitle(event.title),
         summary: event.summary,
         kind: visitKindOf(event.classes),
         firstDay: event.firstDay,
@@ -94,6 +98,7 @@ export class GetStageEventsQueryHandler extends QueryHandler<
         place: event.place,
         distanceKm: kilometresApart(at, event.place),
         imageUrl: event.imageUrl,
+        imageCredit: null,
         url: event.url,
         publisher: event.publisher,
       }))
@@ -102,6 +107,6 @@ export class GetStageEventsQueryHandler extends QueryHandler<
           a.day.localeCompare(b.day) || (a.time ?? '99').localeCompare(b.time ?? '99') || a.distanceKm - b.distanceKm,
       )
       .slice(0, EVENTS_PROPOSED);
-    return Result.ok({ ...answer, events });
+    return Result.ok({ ...answer, events: await withPictures(this.pictures, events, lang === 'en' ? 'en' : 'fr') });
   }
 }

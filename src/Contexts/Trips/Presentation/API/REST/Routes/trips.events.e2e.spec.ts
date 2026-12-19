@@ -56,16 +56,58 @@ const CLOSED = place('closed', 'Fermé', 'CulturalSite', 47.218, -1.553, {
   ],
 });
 const PARK = place('park', 'Jardin des plantes', 'ParkAndGarden', 47.22, -1.543);
-const BISTRO = place('bistro', 'Le Bistrot', 'Restaurant', 47.2185, -1.5545);
+const BISTRO = place('bistro', 'LE BISTROT', 'Restaurant', 47.2185, -1.5545);
 
 beforeAll(async () => {
   datatourisme = createServer((req, res) => {
-    asked.push({
-      query: new URL(req.url ?? '/', 'http://datatourisme').searchParams,
-      key: req.headers['x-api-key'] as string | undefined,
-    });
+    if (!/^\/(fr|en)\/w\//.test(req.url ?? ''))
+      asked.push({
+        query: new URL(req.url ?? '/', 'http://datatourisme').searchParams,
+        key: req.headers['x-api-key'] as string | undefined,
+      });
     res.setHeader('content-type', 'application/json');
     const url = new URL(req.url ?? '/', 'http://datatourisme');
+    // The encyclopedia (ADR 190): an article near the park names it; its image and its credit.
+    if (url.pathname.endsWith('/w/api.php')) {
+      if (url.searchParams.get('generator') === 'geosearch')
+        return void res.end(
+          JSON.stringify({
+            query: {
+              pages: url.searchParams.get('ggscoord')!.startsWith('47.22|-1.543')
+                ? [
+                    {
+                      title: 'Nantes',
+                      thumbnail: { source: 'https://upload.wikimedia.org/nantes.jpg' },
+                      pageimage: 'Nantes.jpg',
+                    },
+                    {
+                      title: 'Jardin des Plantes',
+                      thumbnail: { source: 'https://upload.wikimedia.org/jardin.jpg' },
+                      pageimage: 'Jardin_des_plantes.jpg',
+                    },
+                  ]
+                : [],
+            },
+          }),
+        );
+      return void res.end(
+        JSON.stringify({
+          query: {
+            pages: [
+              {
+                title: 'Fichier:Jardin des plantes.jpg',
+                imageinfo: [
+                  {
+                    descriptionurl: 'https://commons.wikimedia.org/wiki/File:Jardin_des_plantes.jpg',
+                    extmetadata: { Artist: { value: '<a>Jules</a>' }, LicenseShortName: { value: 'CC BY 4.0' } },
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+      );
+    }
     if (url.pathname.endsWith('/placeOfInterest')) {
       const food = (url.searchParams.get('filters') ?? '').includes('Restaurant');
       return void res.end(JSON.stringify({ objects: food ? [BISTRO] : [MUSEUM, CLOSED, PARK] }));
@@ -89,6 +131,7 @@ beforeAll(async () => {
   app = await createApplication({
     dataTourismeApiKey: 'dt-key',
     dataTourismeUrl: `http://127.0.0.1:${(datatourisme.address() as AddressInfo).port}/v1`,
+    wikipediaApiUrl: `http://127.0.0.1:${(datatourisme.address() as AddressInfo).port}/{lang}/w/api.php`,
   });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
@@ -238,9 +281,12 @@ describe('Trips: events proposed for a stage', () => {
       days: string[];
       sights: {
         id: string;
+        title: string;
         kind: string;
         day: string;
         hoursKnown: boolean;
+        imageUrl: string | null;
+        imageCredit: { author: string | null; licence: string | null; page: string } | null;
         openDays: { day: string; opens: string | null }[];
       }[];
     };
@@ -250,6 +296,14 @@ describe('Trips: events proposed for a stage', () => {
       ['museum', 'culture', after(1), true],
       ['park', 'nature', after(1), false],
     ]);
+    // A name in capitals is written as a person writes it; the park, which DATAtourisme shows no picture of, has the encyclopedia's.
+    expect(sights.sights[0].title).toBe('Le Bistrot');
+    expect(sights.sights.map(s => s.imageUrl)).toEqual([null, null, 'https://upload.wikimedia.org/jardin.jpg']);
+    expect(sights.sights[2].imageCredit).toEqual({
+      author: 'Jules',
+      licence: 'CC BY 4.0',
+      page: 'https://commons.wikimedia.org/wiki/File:Jardin_des_plantes.jpg',
+    });
     expect(sights.sights[1].openDays).toEqual([{ day: after(1), opens: '11:00', closes: '19:00' }]);
     expect(sights.sights[2].openDays.map(d => d.day)).toEqual([today, after(1), after(2)]);
 

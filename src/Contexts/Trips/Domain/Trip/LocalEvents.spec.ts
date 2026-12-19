@@ -1,7 +1,24 @@
-import { daysBetween, kilometresApart, openingOn, proposedDay, sightKindOf, visitKindOf } from './LocalEvents';
+import {
+  daysBetween,
+  kilometresApart,
+  openingOn,
+  proposedDay,
+  sightKindOf,
+  tidyTitle,
+  visitKindOf,
+} from './LocalEvents';
 
 /** Events around a stage (ADR 189): the kind of visit an event becomes, the day it is proposed on, how far it is. */
 describe('LocalEvents', () => {
+  it('writes a name given in capitals as a person writes it, and keeps any other as it is (ADR 190)', () => {
+    expect(tidyTitle('COL DE PEYRESOURDE')).toBe('Col de Peyresourde');
+    expect(tidyTitle("LAC D'OÔ")).toBe("Lac d'Oô");
+    expect(tidyTitle("L'ÎLE-ROUSSE ET LA CÔTE")).toBe("L'Île-Rousse et la Côte");
+    expect(tidyTitle('  Musée des Confluences ')).toBe('Musée des Confluences');
+    expect(tidyTitle('BALNÉA')).toBe('Balnéa');
+    expect(tidyTitle('A75')).toBe('A75');
+  });
+
   it('reads the kind of visit from the source’s classes, an activity when none is known', () => {
     expect(visitKindOf(['EntertainmentAndEvent', 'Concert'])).toBe('culture');
     expect(visitKindOf(['Market'])).toBe('shopping');

@@ -60,6 +60,7 @@ import { ITripBookings } from '@Contexts/Trips/Application/Ports/ITripBookings';
 import { ITripMembers } from '@Contexts/Trips/Application/Ports/ITripMembers';
 import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
 import { ITripEvents } from '@Contexts/Trips/Application/Ports/ITripEvents';
+import { ITripPictures } from '@Contexts/Trips/Application/Ports/ITripPictures';
 import { ITripSights } from '@Contexts/Trips/Application/Ports/ITripSights';
 import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
 import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
@@ -81,6 +82,7 @@ export function tripsWiring(
   weather: ITripWeather,
   events: ITripEvents,
   sights: ITripSights,
+  pictures: ITripPictures,
 ) {
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
@@ -119,8 +121,8 @@ export function tripsWiring(
       new GetTripCalendarLinkQueryHandler(queries),
       new ExportTripCalendarQueryHandler(queries, clock),
       new GetTripNowQueryHandler(queries, bookings, weather, clock),
-      new GetStageEventsQueryHandler(queries, events, clock),
-      new GetStageSightsQueryHandler(queries, sights, clock),
+      new GetStageEventsQueryHandler(queries, events, pictures, clock),
+      new GetStageSightsQueryHandler(queries, sights, pictures, clock),
     ],
     integrationEvents: [
       {

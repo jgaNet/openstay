@@ -4,6 +4,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { EVENTS_SOURCE } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
+import { ITripPictures } from '@Contexts/Trips/Application/Ports/ITripPictures';
+import { withPictures } from '@Contexts/Trips/Application/WithPictures';
 import { ITripSights, TripSight } from '@Contexts/Trips/Application/Ports/ITripSights';
 import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
@@ -18,6 +20,7 @@ import {
   SIGHTS_AROUND_KM,
   SIGHTS_PROPOSED,
   sightKindOf,
+  tidyTitle,
 } from '@Contexts/Trips/Domain/Trip/LocalEvents';
 
 export type GetStageSightsQuery = { id: string; stageId: string; lang?: string };
@@ -37,6 +40,7 @@ export class GetStageSightsQueryHandler extends QueryHandler<
   constructor(
     queries: ITripQueries,
     private readonly sights: ITripSights,
+    private readonly pictures: ITripPictures,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -95,7 +99,7 @@ export class GetStageSightsQueryHandler extends QueryHandler<
           const free = openDays.find(each => !planned.has(each.day)) ?? openDays[0];
           return {
             id: sight.id,
-            title: sight.title,
+            title: tidyTitle(sight.title),
             summary: sight.summary,
             kind: sightKindOf(sight.classes),
             place: sight.place,
@@ -104,6 +108,7 @@ export class GetStageSightsQueryHandler extends QueryHandler<
             openDays,
             day: free?.day ?? '',
             imageUrl: sight.imageUrl,
+            imageCredit: null,
             url: sight.url,
             publisher: sight.publisher,
           };
@@ -114,6 +119,6 @@ export class GetStageSightsQueryHandler extends QueryHandler<
     const sights = [...proposed(sites.data, SIGHTS_PROPOSED), ...proposed(food.data, FOOD_PROPOSED)].sort(
       (a, b) => a.distanceKm - b.distanceKm,
     );
-    return Result.ok({ ...answer, sights });
+    return Result.ok({ ...answer, sights: await withPictures(this.pictures, sights, language) });
   }
 }

@@ -116,3 +116,44 @@ export function daysBetween(from: string, to: string): string[] {
   }
   return days;
 }
+
+const LOWER_WORDS = new Set([
+  'de',
+  'du',
+  'des',
+  'la',
+  'le',
+  'les',
+  'et',
+  'en',
+  'au',
+  'aux',
+  'sur',
+  'sous',
+  'à',
+  'a',
+  'of',
+  'the',
+  'and',
+]);
+
+/**
+ * A name as a person writes it (ADR 190): sources often write a place's name in capitals (« COL DE PEYRESOURDE »); such a name is
+ * written with a capital to each word but the small ones (« Col de Peyresourde »), and after an apostrophe (« Lac d'Oô »). A name
+ * written otherwise is kept as it is.
+ */
+export function tidyTitle(title: string): string {
+  const trimmed = title.trim();
+  if (!/\p{Lu}/u.test(trimmed) || trimmed !== trimmed.toUpperCase()) return trimmed;
+  return trimmed
+    .toLowerCase()
+    .split(/(\s+|-)/)
+    .map((word, index) => {
+      if (!word.trim() || word === '-') return word;
+      if (index > 0 && LOWER_WORDS.has(word)) return word;
+      const elided = /^([ldjn]['’])(\p{L})(.*)$/u.exec(word);
+      if (elided) return (index > 0 ? elided[1] : elided[1].toUpperCase()) + elided[2].toUpperCase() + elided[3];
+      return word.replace(/^(\p{L})/u, letter => letter.toUpperCase());
+    })
+    .join('');
+}

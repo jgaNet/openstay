@@ -482,9 +482,25 @@ export const StageEventsQuerySchema = {
   properties: { lang: { type: 'string' } },
 } as const;
 
+/** Who a picture found for a place shows, under which licence, and its page (ADR 190); null for the source's own picture. */
+const ImageCreditSchema = {
+  anyOf: [
+    {
+      type: 'object',
+      required: ['author', 'licence', 'page'],
+      properties: {
+        author: { type: ['string', 'null'] },
+        licence: { type: ['string', 'null'] },
+        page: { type: 'string' },
+      },
+    },
+    { type: 'null' },
+  ],
+} as const;
+
 const StageEventSchema = {
   type: 'object',
-  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'url', 'publisher'],
+  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'imageCredit', 'url', 'publisher'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -502,6 +518,7 @@ const StageEventSchema = {
     },
     distanceKm: { type: 'number' },
     imageUrl: { type: ['string', 'null'] },
+    imageCredit: ImageCreditSchema,
     url: { type: ['string', 'null'] },
     publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
   },
@@ -541,7 +558,7 @@ export const StageEventsResSchema = {
 
 const StageSightSchema = {
   type: 'object',
-  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'url', 'publisher'],
+  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'imageCredit', 'url', 'publisher'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -565,6 +582,7 @@ const StageSightSchema = {
     },
     day: { type: 'string', description: 'The day it is proposed on: the first open day with nothing planned yet, else the first' },
     imageUrl: { type: ['string', 'null'] },
+    imageCredit: ImageCreditSchema,
     url: { type: ['string', 'null'] },
     publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
   },
