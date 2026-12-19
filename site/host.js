@@ -565,7 +565,7 @@
         <p class="muted small">${E.hint}</p>
         <ul class="calendar-links">${stays
           .map(
-            each => `<li data-stay="${esc(each.id)}"><strong>${esc(each.checkIn)} → ${esc(each.checkOut)}</strong> <span class="badge">${E.mark}${each.channel ? ' · ' + E.channels[each.channel] : ''}</span>
+            each => `<li data-stay="${esc(each.id)}"><strong>${esc(S.figures(each.checkIn, T.locale))} → ${esc(S.figures(each.checkOut, T.locale))}</strong> <span class="badge">${E.mark}${each.channel ? ' · ' + E.channels[each.channel] : ''}</span>
             <span class="muted small">${E.source[each.source]} · ${E.status[each.status]}${each.guestErased ? ' · ' + E.erased : ''}</span>
             ${
               each.status === 'cancelled'

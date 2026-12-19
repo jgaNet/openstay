@@ -162,18 +162,22 @@ function threadLead(thread: ThreadNamed, content: NoticeContent, lang: Lang): st
   return first && first.kind === 'paragraph' ? `${content.subject} — ${first.text}` : content.subject;
 }
 
-/** A stay's days in few words, as the locale writes a range: « 14–15 janv. 2027 », "14–15 Jan 2027". */
+/**
+ * A stay's days in few words, as the locale writes a range: in figures in French, « 14/01/2027 – 15/01/2027 » (ADR 185),
+ * "14–15 Jan 2027" in English.
+ */
 function stayRange(checkIn: string, checkOut: string, lang: string): string {
   const day = (on: string) => {
     const [y, m, d] = on.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d));
   };
-  return new Intl.DateTimeFormat(languageOf(lang) === 'fr' ? 'fr-FR' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).formatRange(day(checkIn), day(checkOut));
+  const fr = languageOf(lang) === 'fr';
+  return new Intl.DateTimeFormat(
+    fr ? 'fr-FR' : 'en-GB',
+    fr
+      ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+      : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+  ).formatRange(day(checkIn), day(checkOut));
 }
 
 /**
@@ -185,12 +189,13 @@ export function welcomeStampOf(notice: NoticeToSend): WelcomeStamp | null {
   const lang = languageOf(notice.lang);
   const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
   const [y, m, d] = notice.on.split('-').map(Number);
-  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  // In figures in French, as the passport page dates it (« 11/12/2026 », ADR 185); "11 Dec 2026" in English.
+  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(
+    locale,
+    lang === 'fr'
+      ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+      : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+  );
   return { accountId: notice.accountId, words: lang === 'fr' ? 'Bienvenue' : 'Welcome', day, locale };
 }
 

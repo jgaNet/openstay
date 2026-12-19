@@ -147,7 +147,7 @@ for (const [path, empty, town, filled, search] of [
     '/',
     'Je cherche un logement où ? quand ? pour 2 voyageurs, à tout prix.',
     'Douarnenez',
-    'Je cherche un logement à Douarnenez du 10 au 17 juil. pour 3 voyageurs, à 150 € max la nuit.',
+    'Je cherche un logement à Douarnenez du 10/07/2027 au 17/07/2027 pour 3 voyageurs, à 150 € max la nuit.',
     { city: 'Douarnenez', checkIn: '2027-07-10', checkOut: '2027-07-17', guests: '3', maxPrice: '150' },
   ],
   [

@@ -210,7 +210,9 @@ for (const t of PAGES) {
           assert.equal((await page.locator('#results .sub').first().textContent()).split(' · ')[0], t.city);
           assert.equal(await page.locator('.search-filters').evaluate(d => getComputedStyle(d).borderTopStyle), 'none');
           assert.equal(await page.inputValue('#city'), 'Lisbon');
-          assert.equal(await page.inputValue('#checkIn'), '2027-03-12');
+          // A French page shows the day in figures, whatever the browser's language (ADR 185); its value stays the calendar day.
+          assert.equal(await page.inputValue('#checkIn'), t.path.startsWith('/en/') ? '2027-03-12' : '12/03/2027');
+          assert.equal(await page.locator('#checkIn').evaluate(input => input.value), '2027-03-12');
           await fits(page);
           assert.deepEqual(await axe(page), []);
           assert.deepEqual(errors, []);

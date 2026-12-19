@@ -137,7 +137,7 @@ test('the chips say what was read, in the order a search form asks', () => {
     chips(q, 'fr').map(c => [c.field, c.text.replace(/ | /g, ' ')]),
     [
       ['place', 'Douarnenez'],
-      ['dates', '10–17 juil. · 7 nuits'],
+      ['dates', '10/07/2027 – 17/07/2027 · 7 nuits'],
       ['guests', '4 voyageurs'],
       ['maxPrice', '150 € max la nuit'],
       ['pets', 'Animaux acceptés'],
@@ -219,7 +219,7 @@ test('the blanks say the criteria, a question where nothing is said yet', () => 
     {
       kind: 'une maison ou un appartement',
       place: 'à Douarnenez',
-      dates: 'du 10 au 17 juil.',
+      dates: 'du 10/07/2027 au 17/07/2027',
       guests: '4 voyageurs',
       budget: 'à 150 € max la nuit',
       extras: ['Animaux acceptés'],
@@ -230,7 +230,7 @@ test('the blanks say the criteria, a question where nothing is said yet', () => 
     '~en juillet (7 nuits)',
   );
   assert.equal(words(read('un chalet dans les Alpes'), 'fr').place, 'dans les Alpes');
-  assert.equal(words(read('du 28 juin au 3 juillet'), 'fr').dates, 'du 28 juin au 3 juil.');
+  assert.equal(words(read('du 28 juin au 3 juillet'), 'fr').dates, 'du 28/06/2027 au 03/07/2027');
   assert.equal(words(read('un hôtel à Lyon'), 'fr').kind, "une chambre d'hôtel");
   assert.equal(words(read('couchsurfing à Lisbonne'), 'fr').kind, 'un accueil gratuit');
   assert.deepEqual(words(read('A flat in Lisbon July 10-17 for 4', 'en'), 'en'), {
@@ -246,7 +246,7 @@ test('the blanks say the criteria, a question where nothing is said yet', () => 
 test('the sentence an assistant is sent says what the blanks say, and leaves the questions out', () => {
   assert.equal(
     U.sentence(read('Une maison à Douarnenez pour 4, du 10 au 17 juillet, moins de 150 €, avec le chien'), 'fr'),
-    'Je cherche une maison ou un appartement à Douarnenez du 10 au 17 juil. pour 4 voyageurs, à 150 € max la nuit, animaux acceptés.',
+    'Je cherche une maison ou un appartement à Douarnenez du 10/07/2027 au 17/07/2027 pour 4 voyageurs, à 150 € max la nuit, animaux acceptés.',
   );
   assert.equal(U.sentence(read(''), 'fr'), 'Je cherche un logement pour 2 voyageurs.');
   assert.equal(
