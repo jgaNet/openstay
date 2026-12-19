@@ -2672,7 +2672,7 @@ html :where(.fold, .subfold) p {
 
 /* The outings around a stage, one card at a time (ADR 189): swiped right to keep, left to pass. */
 :root {
-  --deck-keep: #1f7a3a;
+  --deck-keep: #16703a;
   --deck-pass: #b3261e;
 }
 :root[data-theme='dark'] {
@@ -2761,56 +2761,176 @@ html :where(.fold, .subfold) p {
 .deck-card.k-transport {
   --kind: #5b7bd5;
 }
+.deck-card.k-activity {
+  --kind: #d94f70;
+}
+.deck-hero {
+  position: relative;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
+  color: #fff;
+  background: var(--kind);
+}
 .deck-card-image {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  height: 100%;
   object-fit: cover;
   pointer-events: none;
 }
 .deck-card-blank {
-  display: grid;
-  place-items: center;
-  color: var(--kind);
-  background: color-mix(in srgb, var(--kind) 16%, var(--surface));
+  background:
+    radial-gradient(circle at 85% 15%, rgb(255 255 255 / 0.28) 0 18%, transparent 19%),
+    radial-gradient(circle at 10% 90%, rgb(255 255 255 / 0.16) 0 24%, transparent 25%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--kind) 70%, #fff) 0%,
+      var(--kind) 45%,
+      color-mix(in srgb, var(--kind) 55%, #000) 100%
+    );
 }
 .deck-card-blank svg {
-  width: 64px;
-  height: 64px;
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 34%;
+  height: auto;
+  transform: translate(-50%, -50%) rotate(-8deg);
   fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
+  stroke: rgb(255 255 255 / 0.92);
+  stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.deck-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, transparent 28%, transparent 45%, rgb(0 0 0 / 0.78) 100%);
+}
+.deck-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.deck-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+}
+.deck-chip-kind {
+  background: color-mix(in srgb, var(--kind) 55%, #000);
+}
+.deck-chip svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.deck-bottom {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+}
+.deck-bottom h3 {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.15;
+  color: #fff;
+}
+.deck-bottom p {
+  margin: 4px 0 0;
+}
+.deck-proposed {
+  display: inline-block;
+  margin-bottom: 6px !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #16703a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-shadow: none;
+}
 .deck-card-body {
+  display: grid;
+  gap: 10px;
   padding: 14px 16px 16px;
   overflow-wrap: anywhere;
 }
-.deck-card-body h3 {
-  margin: 8px 0 4px;
-  font-size: 1.2rem;
-}
 .deck-card-body p {
-  margin: 4px 0;
+  margin: 0;
 }
 .deck-card-when {
   font-weight: 600;
 }
-.deck-card-day {
-  display: grid;
-  gap: 4px;
-  margin: 6px 0;
-  font-weight: 600;
+.deck-days {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
-.deck-card-day select {
-  max-width: 100%;
-  font: inherit;
-  font-weight: 400;
+.deck-days legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.deck-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+}
+.deck-chips label {
+  position: relative;
+  flex: none;
+  display: grid;
+  gap: 1px;
+  min-width: 64px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  text-align: center;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.deck-chips small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.deck-chips input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.deck-chips label:has(input:checked) {
+  border-color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 16%, var(--surface));
+}
+.deck-chips label:has(input:focus-visible) {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
 }
 .deck-card-reason {
-  padding-left: 10px;
-  border-left: 3px solid var(--deck-keep);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--deck-keep) 12%, var(--surface));
   font-style: italic;
 }
 .deck-card-proposed {
@@ -2819,13 +2939,34 @@ html :where(.fold, .subfold) p {
 }
 .deck-card-summary {
   display: -webkit-box;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.deck-note {
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: color-mix(in srgb, #c99a1e 22%, var(--surface));
+}
+.deck-open {
+  font-weight: 700;
+}
+.deck-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.deck-foot a {
+  color: inherit;
+}
 .deck-stamp {
   position: absolute;
-  top: 18px;
+  z-index: 2;
+  top: 56px;
   padding: 4px 12px;
   border: 3px solid currentColor;
   border-radius: 10px;
@@ -2857,18 +2998,47 @@ html :where(.fold, .subfold) p {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 18px;
+  gap: 28px;
   margin: 18px 0 6px;
 }
 .deck-btn {
-  min-width: 112px;
-  min-height: 48px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  border: 2px solid currentColor;
-  background: var(--surface);
-  font: 700 1rem var(--body);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 0.9rem var(--body);
   cursor: pointer;
+}
+.deck-disc {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    0 6px 18px rgb(0 0 0 / 0.2),
+    0 0 0 2px currentColor inset;
+  transition: transform 0.15s ease;
+}
+.deck-btn:hover .deck-disc,
+.deck-btn:focus-visible .deck-disc {
+  transform: scale(1.08);
+}
+.deck-disc svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.deck-keep .deck-disc svg {
+  fill: currentColor;
+  stroke-width: 0;
 }
 .deck-pass {
   color: var(--deck-pass);
@@ -2876,15 +3046,13 @@ html :where(.fold, .subfold) p {
 .deck-keep {
   color: var(--deck-keep);
 }
-.deck-btn:hover {
-  background: color-mix(in srgb, currentColor 10%, var(--surface));
-}
 .deck-credit {
   text-align: center;
 }
 @media (prefers-reduced-motion: reduce) {
   .deck-card,
-  .deck-stamp {
+  .deck-stamp,
+  .deck-disc {
     transition: none;
   }
 }

@@ -200,8 +200,6 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
       config.openai === true ? {} : config.openai,
     );
   const page = await context.newPage();
-  page.on('console', m => process.env.DEBUG_VIEW && console.log('VIEW', m.text()));
-  page.on('pageerror', e => process.env.DEBUG_VIEW && console.log('ERR', e.message));
   await page.goto(`${hostOrigin}/host.html?case=${id}`);
   const frame = page.frameLocator('#view');
   const view = page.frames().find(each => each.url().startsWith(`${viewOrigin}/views/`));
@@ -2784,7 +2782,11 @@ test('a place to visit with a picture found for it: the picture under the title,
       {
         ...sightsAnswer.sights[0],
         imageUrl: `${photoOrigin}/p1.png`,
-        imageCredit: { author: 'Jules <b>V.</b>', licence: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Confluences.jpg' },
+        imageCredit: {
+          author: 'Jules <b>V.</b>',
+          licence: 'CC BY-SA 4.0',
+          page: 'https://commons.wikimedia.org/wiki/File:Confluences.jpg',
+        },
         publisher: 'Office de tourisme',
       },
     ],

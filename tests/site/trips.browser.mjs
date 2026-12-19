@@ -243,6 +243,11 @@ function answer(w, method, url, body) {
           place: { name: 'Lyon', lat: 45.762, lng: 4.822 },
           distanceKm: 1.4,
           imageUrl: 'https://photos.example/concert.png',
+          imageCredit: {
+            author: 'Jules <b>V.</b>',
+            licence: 'CC BY-SA 4.0',
+            page: 'https://commons.wikimedia.org/wiki/File:Nuits.jpg',
+          },
           url: 'https://nuits.example/concert',
           publisher: 'Office de tourisme',
         },
@@ -733,7 +738,9 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     assert.match(await card.textContent(), /21:00 – 23:00/);
     assert.match(await card.textContent(), /Proposé par Office de tourisme/);
     assert.equal(await card.locator('img').getAttribute('src'), 'https://photos.example/concert.png');
-    assert.equal(await card.locator('a').getAttribute('href'), 'https://nuits.example/concert');
+    const credit = card.getByRole('link', { name: 'Photo : Jules <b>V.</b>, CC BY-SA 4.0' });
+    assert.equal(await credit.getAttribute('href'), 'https://commons.wikimedia.org/wiki/File:Nuits.jpg');
+    assert.equal(await card.locator('a.deck-open').getAttribute('href'), 'https://nuits.example/concert');
 
     // Swiped right, it is kept: one visit on its day, then the plan shows it and the deck closes.
     const box = await card.boundingBox();
@@ -844,11 +851,11 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     assert.match(await card.locator('h3').textContent(), /Bouchon <i>lyonnais<\/i>/);
     assert.match(await card.textContent(), /Proposé par l’assistant \(ChatGPT\)/);
     assert.match(await card.textContent(), /Une spécialité à ne pas manquer/);
-    assert.equal(await card.locator('select').inputValue(), '2027-07-06');
+    assert.equal(await card.locator('.deck-days input:checked').inputValue(), '2027-07-06');
     assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 3');
     assert.match(await deck.textContent(), /Lieux\s:\sDATAtourisme/);
     assert.deepEqual(await axe(page), []);
-    await card.locator('select').selectOption('2027-07-07');
+    await card.locator('.deck-days input[value="2027-07-07"]').check();
     await page.click('[data-action="deck-keep"]');
     await page.waitForFunction(() => /2 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
     assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/suggestions/P1/keep', body: { day: '2027-07-07' } });
@@ -856,8 +863,8 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     // A place open on one day of the stay, with its hours; kept on that day.
     card = deck.locator('.deck-card');
     assert.match(await card.textContent(), /Musée des Confluences/);
-    assert.equal(await card.locator('option').count(), 1);
-    assert.match(await card.locator('option').textContent(), /10:30–18:30/);
+    assert.equal(await card.locator('.deck-days label').count(), 1);
+    assert.match(await card.locator('.deck-days label').textContent(), /10:30–18:30/);
     await page.click('[data-action="deck-keep"]');
     await page.waitForFunction(() => /3 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
     assert.deepEqual(w.sent.at(-1).body.visits[0], {
@@ -887,7 +894,7 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     card = deck.locator('.deck-card');
     assert.match(await card.textContent(), /Guignol/);
     assert.match(await card.textContent(), /Proposé par Paul M\./);
-    assert.equal(await card.locator('select').count(), 0);
+    assert.equal(await card.locator('.deck-days').count(), 0);
     await page.click('[data-action="deck-pass"]');
     await page.waitForFunction(() => /2 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
     assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/suggestions/P2/pass', body: undefined });
