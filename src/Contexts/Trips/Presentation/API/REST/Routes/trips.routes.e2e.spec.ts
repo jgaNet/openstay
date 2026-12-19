@@ -65,7 +65,7 @@ type TripView = {
     checkOut: string;
     booking: { id: string; status: string | null; cancelled: boolean; listingTitle: string | null } | null;
   }[];
-  visits: { id: string; title: string; day: string; addedBy: string }[];
+  visits: { id: string; title: string; kind: string; day: string; addedBy: string }[];
 };
 
 const tripOf = async (id: string, token: string) => {
@@ -137,6 +137,7 @@ describe('Trips', () => {
         visits: [
           {
             title: 'Phare des Baleines',
+            kind: 'culture',
             day: '2027-05-05',
             time: '10:00',
             duration: 90,
@@ -169,9 +170,10 @@ describe('Trips', () => {
         )
       ).error,
     ).toBe('NotATripMember');
-    expect((await tripOf(tripId, owner.token)).body.visits.map(v => [v.title, v.addedBy])).toEqual([
-      ['Old port', friend.id],
-      ['Phare des Baleines', friend.id],
+    // Each visit keeps its kind; one given none is "other".
+    expect((await tripOf(tripId, owner.token)).body.visits.map(v => [v.title, v.kind, v.addedBy])).toEqual([
+      ['Old port', 'other', friend.id],
+      ['Phare des Baleines', 'culture', friend.id],
     ]);
 
     // Only the owner renews the invitation; the old one then answers nothing.

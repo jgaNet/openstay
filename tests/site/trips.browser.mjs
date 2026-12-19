@@ -322,6 +322,8 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
   const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
   try {
     await page.fill('#visit-title', 'Marché couvert');
+    assert.equal(await page.inputValue('#visit-kind'), 'other');
+    await page.selectOption('#visit-kind', 'shopping');
     await page.selectOption('#visit-day', '2027-07-06');
     await page.fill('#visit-time', '09:30');
     await page.fill('#visit-duration', '45');
@@ -334,6 +336,7 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
         visits: [
           {
             title: 'Marché couvert',
+            kind: 'shopping',
             day: '2027-07-06',
             time: '09:30',
             duration: 45,
@@ -345,6 +348,9 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
       },
     });
     assert.match(await page.textContent('#alert'), /Visite ajoutée au programme/);
+    // The visit shows its kind, as an icon and a colour, named for a screen reader.
+    assert.equal(await page.getAttribute('[data-visit="VN0"]', 'data-kind'), 'shopping');
+    assert.equal(await page.getAttribute('[data-visit="VN0"] .trip-visit-kind', 'aria-label'), 'Marché et boutiques');
     await page.click('[data-visit="VN0"] [data-action="remove-visit"]');
     await page.waitForSelector('[data-visit="VN0"]', { state: 'detached' });
     assert.equal(w.sent.at(-1).method, 'DELETE');

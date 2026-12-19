@@ -2454,10 +2454,59 @@ html :where(.fold, .subfold) p {
   overflow-wrap: anywhere;
 }
 .trip-visit {
+  --kind: var(--muted);
   background: var(--surface);
   border: 1px solid var(--line);
+  border-left: 4px solid var(--kind);
   border-radius: 12px;
   padding: 10px 12px;
+}
+/* Each kind of visit its icon and its colour (the trips storm), the same as the assistant's view of the trip. */
+.trip-visit.k-meal {
+  --kind: #e07a3f;
+}
+.trip-visit.k-walk {
+  --kind: #3f9e5a;
+}
+.trip-visit.k-culture {
+  --kind: #9466d6;
+}
+.trip-visit.k-nature {
+  --kind: #2a9db5;
+}
+.trip-visit.k-activity {
+  --kind: #d94f70;
+}
+.trip-visit.k-shopping {
+  --kind: #c99a1e;
+}
+.trip-visit.k-transport {
+  --kind: #5b7bd5;
+}
+.trip-visit-main {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.trip-visit-kind {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 18%, transparent);
+}
+.trip-visit-kind svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .trip-stages,
 .trip-members {

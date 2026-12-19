@@ -17,11 +17,17 @@ export type TripRow = {
   invitation: string;
   members: TripMember[];
   stages: TripStage[];
-  visits: TripVisit[];
+  /** Kept as saved: a visit saved before visits had a kind has none. */
+  visits: (Omit<TripVisit, 'kind'> & { kind?: TripVisit['kind'] })[];
   deleted: boolean;
   created_at: string;
   version: number;
 };
+
+/** The visits a row keeps; one kept before visits had a kind is `other`. */
+export function visitsOf(row: Pick<TripRow, 'visits'>): TripVisit[] {
+  return row.visits.map(visit => ({ ...visit, kind: visit.kind ?? 'other' }));
+}
 
 /** A row as the trip it was saved as, with its version. */
 export function tripSnapshotOf(row: TripRow): TripSnapshot {
@@ -35,7 +41,7 @@ export function tripSnapshotOf(row: TripRow): TripSnapshot {
     invitation: row.invitation,
     members: row.members,
     stages: row.stages,
-    visits: row.visits,
+    visits: visitsOf(row),
     deleted: row.deleted,
     createdAt: row.created_at,
   };

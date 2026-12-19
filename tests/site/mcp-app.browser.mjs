@@ -2404,6 +2404,7 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
       {
         id: 'v-2',
         title: 'Le lac <i>bleu</i>',
+        kind: 'nature',
         day: '2027-07-08',
         time: '10:00',
         duration: 90,
@@ -2437,14 +2438,39 @@ test('a kept trip (ADR 179): its name, a booked stage without options, each visi
   const second = frame.locator('section.leg').nth(1);
   assert.match(
     (await second.locator('[data-visit="v-2"]').textContent()).replace(/\s/g, ' '),
-    /10:00 · 1 h 30.*Le lac <i>bleu<\/i> · Annecy.*Pique-nique/,
+    /10:00.*1 h 30.*Le lac <i>bleu<\/i>.*Annecy.*Pique-nique/,
   );
+  // The visits are listed by day, under the day's date; one with no time says so.
+  assert.match(await second.locator('.visit-day h4').first().textContent(), /jeu\. 8 juil\./);
+  assert.equal(await second.locator('[data-visit="v-2"] .title').textContent(), 'Le lac <i>bleu</i>');
+  assert.equal(await second.locator('[data-visit="v-2"] .place').textContent(), 'Annecy');
+  assert.match(await first.locator('[data-visit="v-1"] .when').textContent(), /Journée/);
   assert.equal(await second.locator('[data-visit] i').count(), 0);
   // A visit on the day of departure is in no stage's nights: it is listed after the stages.
   const other = frame.locator('section.leg').nth(2);
   assert.match(await other.textContent(), /Autres visites du voyage.*Retour par Chambéry/);
   assert.doesNotMatch(await frame.locator('main').textContent(), /n’a pas encore d’hébergement libre/);
   assert.match(await frame.locator('.calendar .night').first().textContent(), /1 visite/);
+  // Each visit shows its kind, as an icon and a colour; a visit with none is "other".
+  assert.equal(await second.locator('[data-visit="v-2"]').getAttribute('data-kind'), 'nature');
+  assert.equal(await second.locator('[data-visit="v-2"] .kind').getAttribute('aria-label'), 'Nature');
+  assert.equal(await first.locator('[data-visit="v-1"]').getAttribute('data-kind'), 'other');
+  // A visit, then a stage, asked in detail in the conversation: the visit itself, the stage's route and its visits.
+  await second.locator('[data-visit="v-2"] button').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 1);
+  await second.locator('[data-stage-more]').click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
+  const [visitAsk, stageAsk] = (await page.evaluate(() => window.__log))
+    .filter(message => message.method === 'ui/message')
+    .map(message => message.params.content[0].text);
+  assert.equal(
+    visitAsk,
+    'Parle-moi en détail de « Le lac <i>bleu</i> » (Annecy), prévu le jeu. 8 juil. à 10:00 : ce qu’on y fait, combien de temps prévoir, comment y aller depuis l’hébergement de l’étape, et des conseils pratiques.',
+  );
+  assert.match(
+    stageAsk,
+    /^Détaille l’étape 2 de mon voyage, .* : l’itinéraire depuis .*, puis chaque visite prévue en détail \(Le lac <i>bleu<\/i>\)/,
+  );
   // A kept trip is not offered to be kept again.
   assert.equal(await frame.getByRole('button', { name: 'Garder ce voyage' }).count(), 0);
   assert.deepEqual(await axe(view), []);

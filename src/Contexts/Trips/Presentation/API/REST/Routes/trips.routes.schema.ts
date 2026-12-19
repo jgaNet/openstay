@@ -18,6 +18,7 @@ const StageBodyProperties = {
 
 const VisitBodyProperties = {
   title: { type: 'string' },
+  kind: { type: ['string', 'null'] },
   day: { type: 'string' },
   time: { type: ['string', 'null'] },
   duration: { type: ['integer', 'null'] },
@@ -101,10 +102,11 @@ const PlaceView = {
 
 const VisitView = {
   type: 'object',
-  required: ['id', 'title', 'day', 'time', 'duration', 'place', 'note', 'url', 'addedBy'],
+  required: ['id', 'title', 'kind', 'day', 'time', 'duration', 'place', 'note', 'url', 'addedBy'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
+    kind: { type: 'string' },
     day: { type: 'string' },
     time: { type: ['string', 'null'] },
     duration: { type: ['integer', 'null'] },

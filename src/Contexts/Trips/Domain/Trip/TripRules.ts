@@ -1,6 +1,6 @@
 import { Exception, IResult, Result } from '@Architecture/Domain';
 
-import { PlaceInput, StageInput, TRIP_LIMITS, TripPlace, TripVisit, VisitInput } from './DTOs';
+import { PlaceInput, StageInput, TRIP_LIMITS, TripPlace, TripVisit, VISIT_KINDS, VisitInput, VisitKind } from './DTOs';
 import { InvalidStage, InvalidTripDates, InvalidTripName, InvalidVisit, TripTooLong } from './TripExceptions';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -72,6 +72,8 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   if (title.length < 1 || title.length > 120) return fail('its title is 1 to 120 characters');
   if (!isDay(input.day)) return fail('its day is YYYY-MM-DD');
+  const kind = input.kind ?? 'other';
+  if (!(VISIT_KINDS as readonly string[]).includes(kind)) return fail(`its kind is one of ${VISIT_KINDS.join(', ')}`);
   const time = input.time ?? null;
   if (time !== null && !TIME.test(time)) return fail('its time is HH:MM');
   const duration = input.duration ?? null;
@@ -88,7 +90,7 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
   if (note !== null && note.length > 2000) return fail('its note is at most 2,000 characters');
   const url = input.url?.trim() ? input.url.trim() : null;
   if (url !== null && !isWebLink(url)) return fail('its link is an http or https address');
-  return Result.ok({ title, day: input.day, time, duration, place, note, url });
+  return Result.ok({ title, kind: kind as VisitKind, day: input.day, time, duration, place, note, url });
 }
 
 function isWebLink(value: string): boolean {

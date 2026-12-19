@@ -26,10 +26,18 @@ export interface TripStage {
   addedBy: string;
 }
 
+/**
+ * What a visit is, as its icon and its colour show it: a meal, a walk, a museum or a monument, nature (a lake, a beach, a
+ * view), an activity, a market or shops, a journey, or something else. A visit kept before it had one is `other`.
+ */
+export const VISIT_KINDS = ['meal', 'walk', 'culture', 'nature', 'activity', 'shopping', 'transport', 'other'] as const;
+export type VisitKind = (typeof VISIT_KINDS)[number];
+
 /** Something to see or do on a day of the trip; `time` is HH:MM, local to the place, `duration` in minutes. */
 export interface TripVisit {
   id: string;
   title: string;
+  kind: VisitKind;
   day: string;
   time: string | null;
   duration: number | null;
@@ -72,6 +80,7 @@ export interface StageInput {
 /** A visit as a caller gives it. */
 export interface VisitInput {
   title: string;
+  kind?: string | null;
   day: string;
   time?: string | null;
   duration?: number | null;
