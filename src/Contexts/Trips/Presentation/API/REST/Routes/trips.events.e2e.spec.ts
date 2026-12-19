@@ -82,7 +82,7 @@ beforeAll(async () => {
                     },
                     {
                       title: 'Jardin des Plantes',
-                      thumbnail: { source: 'https://upload.wikimedia.org/jardin.jpg' },
+                      thumbnail: { source: 'https://thumb.wikimedia.org/jardin.jpg' },
                       pageimage: 'Jardin_des_plantes.jpg',
                     },
                   ]
@@ -298,7 +298,7 @@ describe('Trips: events proposed for a stage', () => {
     ]);
     // A name in capitals is written as a person writes it; the park, which DATAtourisme shows no picture of, has the encyclopedia's.
     expect(sights.sights[0].title).toBe('Le Bistrot');
-    expect(sights.sights.map(s => s.imageUrl)).toEqual([null, null, 'https://upload.wikimedia.org/jardin.jpg']);
+    expect(sights.sights.map(s => s.imageUrl)).toEqual([null, null, 'https://thumb.wikimedia.org/jardin.jpg']);
     expect(sights.sights[2].imageCredit).toEqual({
       author: 'Jules',
       licence: 'CC BY 4.0',

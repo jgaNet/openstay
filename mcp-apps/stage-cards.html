@@ -17,37 +17,74 @@
     <title>Akoste</title>
     <style data-include="shared/view.css"></style>
     <style>
-      main { max-width: 520px; }
-      .deck { position: relative; margin: 12px 0; outline: none; touch-action: pan-y; }
-      .deck:focus-visible { outline: 2px solid var(--os-accent); outline-offset: 4px; border-radius: var(--os-radius); }
-      .under { position: absolute; inset: 10px 8px -8px; border: 1px solid var(--os-border); border-radius: var(--os-radius); background: var(--os-bg-2); }
-      .card { position: relative; border: 1px solid var(--os-border); border-radius: var(--os-radius); background: var(--os-bg); overflow: hidden; transition: transform 0.2s ease, opacity 0.2s ease; user-select: none; }
+      :root {
+        --keep: light-dark(#16703a, #7fd39a);
+        --pass: light-dark(#b0332a, #f3a1a6);
+        --kind: #3d5562;
+      }
+      main { max-width: 480px; }
+      h1 { font-size: 1.25rem; margin: 0 0 4px; }
+      .lead { margin: 0 0 12px; }
+      .progress { height: 4px; border-radius: 999px; background: var(--os-bg-2); overflow: hidden; margin: 0 0 14px; }
+      .progress span { display: block; height: 100%; background: var(--os-accent); border-radius: inherit; transition: width 0.3s ease; }
+      .deck { position: relative; outline: none; touch-action: pan-y; padding-bottom: 10px; }
+      .deck:focus-visible { outline: 2px solid var(--os-accent); outline-offset: 4px; border-radius: 22px; }
+      .under { position: absolute; inset: 14px 14px 0; border-radius: 22px; background: var(--os-bg-2); border: 1px solid var(--os-border); transform: rotate(-2deg); }
+      .card { position: relative; border-radius: 22px; background: var(--os-bg); overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--os-border); transition: transform 0.22s ease, opacity 0.22s ease; user-select: none; }
       .card.dragging { transition: none; cursor: grabbing; }
-      .card.proposed { outline: 2px solid var(--keep); outline-offset: -2px; }
-      .card.gone-keep { transform: translateX(120%) rotate(12deg); opacity: 0; }
-      .card.gone-pass { transform: translateX(-120%) rotate(-12deg); opacity: 0; }
-      .card img, .card .blank { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--os-bg-2); }
-      .card .blank { display: grid; place-items: center; font-size: 2.4rem; }
-      .body { padding: 12px 14px 14px; }
-      .body h2 { margin: 6px 0 4px; font-size: 1.15rem; }
-      .body p { margin: 4px 0; }
-      .when { font-weight: 600; }
-      .reason { padding-left: 10px; border-left: 3px solid var(--keep); font-style: italic; }
-      .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-      .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--os-bg-2); font-size: 0.8rem; font-weight: 600; }
-      .pill.by { background: color-mix(in srgb, var(--keep) 18%, var(--os-bg)); }
-      label.day { display: grid; gap: 4px; margin: 6px 0; font-weight: 600; }
-      label.day select { font: inherit; font-weight: 400; max-width: 100%; }
-      .stamp { position: absolute; top: 14px; padding: 2px 10px; border: 3px solid currentColor; border-radius: 10px; background: var(--os-bg); font-weight: 800; text-transform: uppercase; opacity: 0; pointer-events: none; }
-      .stamp.keep { left: 14px; color: var(--keep); transform: rotate(-12deg); }
-      .stamp.pass { right: 14px; color: var(--pass); transform: rotate(12deg); }
+      .card.gone-keep { transform: translateX(130%) rotate(14deg); opacity: 0; }
+      .card.gone-pass { transform: translateX(-130%) rotate(-14deg); opacity: 0; }
+      .k-meal { --kind: #e07a3f; } .k-walk { --kind: #3f9e5a; } .k-culture { --kind: #9466d6; } .k-nature { --kind: #2a9db5; }
+      .k-activity { --kind: #d94f70; } .k-shopping { --kind: #c99a1e; } .k-transport { --kind: #5b7bd5; }
+      .hero { position: relative; aspect-ratio: 16 / 11; color: #fff; background: var(--kind); overflow: hidden; }
+      .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .art { position: absolute; inset: 0; background:
+          radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.28) 0 18%, transparent 19%),
+          radial-gradient(circle at 10% 90%, rgba(255, 255, 255, 0.16) 0 24%, transparent 25%),
+          linear-gradient(135deg, color-mix(in srgb, var(--kind) 70%, #fff) 0%, var(--kind) 45%, color-mix(in srgb, var(--kind) 55%, #000) 100%); }
+      .art svg { position: absolute; left: 50%; top: 40%; width: 34%; height: auto; transform: translate(-50%, -50%) rotate(-8deg); fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.2)); }
+      .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 28%, transparent 45%, rgba(0, 0, 0, 0.78) 100%); }
+      .top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; }
+      .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: rgba(0, 0, 0, 0.62); color: #fff; backdrop-filter: blur(6px); }
+      .chip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .chip.kind { background: color-mix(in srgb, var(--kind) 55%, #000); }
+      .bottom { position: absolute; left: 16px; right: 16px; bottom: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+      .bottom h2 { margin: 0; font-size: 1.5rem; line-height: 1.15; }
+      .bottom p { margin: 4px 0 0; opacity: 0.92; }
+      .by { display: inline-block; margin-bottom: 6px !important; padding: 3px 10px; border-radius: 999px; background: #16703a; color: #fff; font-size: 0.78rem; font-weight: 700; text-shadow: none; opacity: 1 !important; }
+      .stamp { position: absolute; top: 56px; padding: 2px 12px; border: 4px solid currentColor; border-radius: 12px; background: rgba(255, 255, 255, 0.9); font-size: 1.3rem; font-weight: 900; text-transform: uppercase; opacity: 0; pointer-events: none; z-index: 2; }
+      .stamp.keep { left: 18px; color: var(--keep); transform: rotate(-14deg); }
+      .stamp.pass { right: 18px; color: var(--pass); transform: rotate(14deg); }
       .card[data-lean='keep'] .stamp.keep, .card[data-lean='pass'] .stamp.pass { opacity: 1; }
-      .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-      .actions button { min-width: 110px; font-weight: 700; }
-      .actions .keep { color: var(--keep); border-color: currentColor; }
-      .actions .pass { color: var(--pass); border-color: currentColor; }
-      :root { --keep: light-dark(#1f7a3a, #7fd39a); --pass: light-dark(#a3242c, #f3a1a6); }
-      @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+      .body { padding: 14px 16px 16px; display: grid; gap: 10px; }
+      .body p { margin: 0; }
+      .reason { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--keep) 12%, var(--os-bg)); font-style: italic; }
+      .summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .when { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+      .when svg { width: 18px; height: 18px; fill: none; stroke: var(--kind); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      fieldset.days { border: 0; margin: 0; padding: 0; min-width: 0; }
+      fieldset.days legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
+      .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+      .chips label { position: relative; flex: none; display: grid; gap: 1px; min-width: 64px; padding: 6px 10px; border-radius: 14px; border: 1.5px solid var(--os-border); text-align: center; cursor: pointer; line-height: 1.2; }
+      .chips label strong { font-size: 1.05rem; }
+      .chips label small { color: var(--os-muted); font-size: 0.72rem; }
+      .chips input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+      .chips label:has(input:checked) { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 16%, var(--os-bg)); }
+      .chips label:has(input:focus-visible) { outline: 2px solid var(--os-accent); outline-offset: 2px; }
+      .note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--os-warn-bg); color: var(--os-warn-text); justify-self: start; }
+      .foot { font-size: 0.78rem; color: var(--os-muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+      .foot a { color: inherit; }
+      .open { font-weight: 700; color: var(--os-accent); }
+      .actions { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 14px 0 6px; }
+      .round { display: grid; justify-items: center; gap: 4px; background: none; border: 0; padding: 0; font-weight: 700; font-size: 0.85rem; cursor: pointer; color: var(--os-text); }
+      .round .disc { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--os-bg); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), 0 0 0 2px currentColor inset; transition: transform 0.15s ease; }
+      .round:hover .disc, .round:focus-visible .disc { transform: scale(1.08); }
+      .round.pass { color: var(--pass); } .round.keep { color: var(--keep); }
+      .round svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+      .round.keep svg { fill: currentColor; stroke-width: 0; }
+      .count { min-width: 56px; text-align: center; color: var(--os-muted); font-weight: 700; }
+      .hint { text-align: center; font-size: 0.8rem; }
+      @media (prefers-reduced-motion: reduce) { .card, .progress span, .round .disc { transition: none; } }
     </style>
   </head>
   <body>
@@ -79,7 +116,9 @@
             keepOf: title => `Garder « ${title} » dans le programme`,
             passOf: title => `Passer « ${title} »`,
             hint: 'Glissez la carte à droite pour la garder, à gauche pour la passer (ou les flèches ← →).',
-            day: 'Quel jour',
+            day: 'Quel jour ?',
+            between: (a, b) => `Du ${a} au ${b}`,
+            photo: credit => `Photo : ${credit || 'Wikimedia Commons'}`,
             away: km => `à ${String(km).replace('.', ',')} km`,
             hoursUnknown: 'Horaires inconnus : vérifiez avant d’y aller.',
             byAssistant: name => `Proposé par l’assistant (${name})`,
@@ -121,7 +160,9 @@
             keepOf: title => `Keep “${title}” in the plan`,
             passOf: title => `Pass “${title}”`,
             hint: 'Swipe the card right to keep it, left to pass it (or the ← → keys).',
-            day: 'Which day',
+            day: 'Which day?',
+            between: (a, b) => `From ${a} to ${b}`,
+            photo: credit => `Photo: ${credit || 'Wikimedia Commons'}`,
             away: km => `${km} km away`,
             hoursUnknown: 'Opening hours unknown: check before you go.',
             byAssistant: name => `Proposed by the assistant (${name})`,
@@ -145,7 +186,21 @@
             kinds: { meal: 'Meal', walk: 'Walk', culture: 'Culture', nature: 'Nature', activity: 'Activity', shopping: 'Markets and shops', transport: 'Journey', other: 'Other' },
           },
         };
-        const ICONS = { meal: '🍽', walk: '🚶', culture: '🏛', nature: '🌳', activity: '🎟', shopping: '🛍', transport: '🚆', other: '📍' };
+        // The same icons as the trip's page and its view (the trips storm), drawn as lines.
+        const ICONS = {
+          meal: 'M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12',
+          walk: 'M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
+          culture: 'M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z',
+          nature: 'm8 3 4 8 5-5 5 15H2L8 3Z',
+          activity: 'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
+          shopping: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
+          transport: 'M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2',
+          other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+        };
+        const PIN = ICONS.other;
+        const CALENDAR = 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z';
+        const CROSS = 'M6 6l12 12M18 6 6 18';
+        const HEART = 'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.2 1.7-2 3.2-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z';
         const KINDS = Object.keys(ICONS);
         const link = url => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
         const addDays = (iso, n) => {
@@ -205,35 +260,70 @@
           }
           if (refreshed) status(t.refreshed);
 
+          function icon(path) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            shape.setAttribute('d', path);
+            svg.append(shape);
+            return svg;
+          }
+          function dayChip(iso) {
+            const date = new Date(iso + 'T00:00:00');
+            return {
+              weekday: date.toLocaleDateString(locale, { weekday: 'short' }),
+              day: date.toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
+            };
+          }
+
           function card(item) {
             const kind = KINDS.includes(item.kind) ? item.kind : 'activity';
             const image = link(item.imageUrl);
             const url = link(item.url);
+            const credit = item.imageCredit && link(item.imageCredit.page) ? item.imageCredit : null;
             let when = null;
             if (item.days && item.days.length) {
-              when = el('label', { class: 'day' }, t.day,
-                el('select', { 'data-day': '' }, item.days.map(d =>
-                  el('option', { value: d.day, selected: d.day === item.day, text: `${long(d.day)}${d.opens ? ` · ${d.opens}${d.closes ? `–${d.closes}` : ''}` : ''}` }))));
+              when = el('fieldset', { class: 'days' }, el('legend', { text: t.day }),
+                el('div', { class: 'chips' }, item.days.map(d => {
+                  const chip = dayChip(d.day);
+                  return el('label', { title: long(d.day) },
+                    el('input', { type: 'radio', name: 'day', value: d.day, checked: d.day === item.day, 'aria-label': `${long(d.day)}${d.opens ? `, ${d.opens}–${d.closes || ''}` : ''}` }),
+                    el('small', { text: chip.weekday }),
+                    el('strong', { text: chip.day }),
+                    d.opens ? el('small', { text: `${d.opens}–${d.closes || ''}` }) : null);
+                })));
             } else if (item.day) {
               const hours = [item.time, item.endTime].filter(Boolean).join(' – ');
-              when = el('p', { class: 'when', text: `${long(item.day)}${hours ? ` · ${hours}` : ''}` });
+              const dates = item.firstDay && item.lastDay && item.firstDay !== item.lastDay ? t.between(long(item.firstDay), long(item.lastDay)) : long(item.day);
+              when = el('p', { class: 'when' }, icon(CALENDAR), `${dates}${hours ? ` · ${hours}` : ''}`);
             }
-            const where = [item.place && item.place.name, typeof item.distanceKm === 'number' ? t.away(item.distanceKm) : null].filter(Boolean).join(' · ');
-            const node = el('article', { class: `card${item.suggestion ? ' proposed' : ''}`, 'data-card': item.id, 'aria-labelledby': 'card-title' },
-              image ? el('img', { src: image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', draggable: 'false' })
-                : el('div', { class: 'blank', 'aria-hidden': 'true', text: ICONS[kind] }),
-              el('span', { class: 'stamp keep', 'aria-hidden': 'true', text: t.keep }),
-              el('span', { class: 'stamp pass', 'aria-hidden': 'true', text: t.pass }),
+            const node = el('article', { class: `card k-${kind}`, 'data-card': item.id, 'aria-labelledby': 'card-title' },
+              el('div', { class: 'hero' },
+                image
+                  ? el('img', { src: image, alt: '', loading: 'eager', referrerpolicy: 'no-referrer', draggable: 'false' })
+                  : el('div', { class: 'art', 'aria-hidden': 'true' }, icon(ICONS[kind])),
+                el('div', { class: 'shade', 'aria-hidden': 'true' }),
+                el('div', { class: 'top' },
+                  el('span', { class: 'chip kind' }, icon(ICONS[kind]), t.kinds[kind]),
+                  typeof item.distanceKm === 'number' ? el('span', { class: 'chip' }, icon(PIN), t.away(item.distanceKm)) : null),
+                el('div', { class: 'bottom' },
+                  item.by ? el('p', { class: 'by', text: item.by }) : null,
+                  el('h2', { id: 'card-title', text: item.title }),
+                  item.place && item.place.name ? el('p', { text: item.place.name }) : null),
+                el('span', { class: 'stamp keep', 'aria-hidden': 'true', text: t.keep }),
+                el('span', { class: 'stamp pass', 'aria-hidden': 'true', text: t.pass })),
               el('div', { class: 'body' },
-                el('div', { class: 'pills' }, el('span', { class: 'pill', text: t.kinds[kind] }), item.by ? el('span', { class: 'pill by', text: item.by }) : null),
-                el('h2', { id: 'card-title', text: item.title }),
-                when,
-                item.hoursKnown === false ? el('p', { class: 'muted', text: t.hoursUnknown }) : null,
-                where ? el('p', { class: 'muted', text: where }) : null,
                 item.reason ? el('p', { class: 'reason', text: item.reason }) : null,
-                item.summary ? el('p', { text: item.summary }) : null,
-                item.publisher ? el('p', { class: 'muted', text: t.publisher(item.publisher) }) : null,
-                url ? el('p', {}, el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: t.openLink })) : null));
+                when,
+                item.hoursKnown === false ? el('p', { class: 'note', text: t.hoursUnknown }) : null,
+                item.summary ? el('p', { class: 'summary', text: item.summary }) : null,
+                url ? el('p', {}, el('a', { class: 'open', href: url, target: '_blank', rel: 'noopener noreferrer', text: t.openLink })) : null,
+                item.publisher || credit
+                  ? el('p', { class: 'foot' },
+                      item.publisher ? el('span', { text: t.publisher(item.publisher) }) : null,
+                      credit ? el('a', { href: link(credit.page), target: '_blank', rel: 'noopener noreferrer', text: t.photo([credit.author, credit.licence].filter(Boolean).join(', ')) }) : null)
+                  : null));
             swipeable(node);
             return node;
           }
@@ -243,7 +333,7 @@
             let start = null;
             const reset = () => { node.classList.remove('dragging'); node.style.transform = ''; node.dataset.lean = ''; };
             node.addEventListener('pointerdown', e => {
-              if (e.target.closest('a, select, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+              if (e.target.closest('a, input, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
               start = { x: e.clientX, id: e.pointerId };
               node.setPointerCapture(e.pointerId);
               node.classList.add('dragging');
@@ -271,7 +361,7 @@
             if (state.busy || state.at >= state.cards.length) return;
             const item = state.cards[state.at];
             const node = document.querySelector('.card');
-            const chosen = node && node.querySelector('[data-day]');
+            const chosen = node && node.querySelector('.days input:checked');
             const day = chosen ? chosen.value : item.day;
             if (!tripId) return void status(t.noTrip);
             state.busy = true;
@@ -330,17 +420,21 @@
             const item = cards[at];
             const deck = el('div', { class: 'deck', tabindex: '0', role: 'group', 'aria-label': t.hint,
               onkeydown: e => {
-                if (e.target.closest('select')) return;
+                if (e.target.closest('input')) return;
                 if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); decide(e.key === 'ArrowRight'); }
               } },
               cards[at + 1] ? el('div', { class: 'under', 'aria-hidden': 'true' }) : null,
               card(item));
-            fill(document.getElementById('app'), title, deck,
+            fill(document.getElementById('app'), title,
+              el('div', { class: 'progress', 'aria-hidden': 'true' }, el('span', { style: `width: ${Math.round(((at + 1) / cards.length) * 100)}%` })),
+              deck,
               el('div', { class: 'actions' },
-                el('button', { type: 'button', class: 'pass', 'data-action': 'pass', 'aria-label': t.passOf(item.title), onclick: () => decide(false) }, el('span', { 'aria-hidden': 'true', text: '✕ ' }), t.pass),
-                el('span', { class: 'muted', 'data-count': '', text: t.count(at + 1, cards.length) }),
-                el('button', { type: 'button', class: 'keep', 'data-action': 'keep', 'aria-label': t.keepOf(item.title), onclick: () => decide(true) }, el('span', { 'aria-hidden': 'true', text: '♥ ' }), t.keep)),
-              el('p', { class: 'muted', text: t.hint }),
+                el('button', { type: 'button', class: 'round pass', 'data-action': 'pass', 'aria-label': t.passOf(item.title), onclick: () => decide(false) },
+                  el('span', { class: 'disc' }, icon(CROSS)), t.pass),
+                el('span', { class: 'count', 'data-count': '', text: t.count(at + 1, cards.length) }),
+                el('button', { type: 'button', class: 'round keep', 'data-action': 'keep', 'aria-label': t.keepOf(item.title), onclick: () => decide(true) },
+                  el('span', { class: 'disc' }, icon(HEART)), t.keep)),
+              el('p', { class: 'muted hint', text: t.hint }),
               credit, toolbar());
           }
         }

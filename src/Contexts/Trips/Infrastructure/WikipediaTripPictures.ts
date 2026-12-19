@@ -8,8 +8,8 @@ export const PICTURE_RADIUS_M = 1_500;
 const AT_ONCE = 6;
 /** How many places, found or not, are remembered. */
 const REMEMBERED = 5_000;
-/** The media server the pictures are taken from: no other address is answered. */
-const MEDIA = /^https:\/\/upload\.wikimedia\.org\//;
+/** The media servers the pictures are taken from (Commons' files and the thumbnails the API answers): no other address is answered. */
+const MEDIA = /^https:\/\/(upload|thumb)\.wikimedia\.org\//;
 /** Who asks, as the encyclopedia's rules want it said. */
 const USER_AGENT = 'Akoste/1.0 (https://akoste.exostic.com; trip suggestions)';
 

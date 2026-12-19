@@ -11,7 +11,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 
 const require = createRequire(import.meta.url);
@@ -200,6 +200,8 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
       config.openai === true ? {} : config.openai,
     );
   const page = await context.newPage();
+  page.on('console', m => process.env.DEBUG_VIEW && console.log('VIEW', m.text()));
+  page.on('pageerror', e => process.env.DEBUG_VIEW && console.log('ERR', e.message));
   await page.goto(`${hostOrigin}/host.html?case=${id}`);
   const frame = page.frameLocator('#view');
   const view = page.frames().find(each => each.url().startsWith(`${viewOrigin}/views/`));
@@ -2727,10 +2729,10 @@ test('the places to visit of a stage: the visit proposed first, named for the as
   assert.match(await card.textContent(), /Proposé par l’assistant \(ChatGPT\)/);
   assert.match(await card.textContent(), /Une spécialité à ne pas manquer/);
   // The first day of the stage with nothing planned is chosen; the person chooses another.
-  assert.equal(await card.locator('select').inputValue(), '2027-07-06');
+  assert.equal(await card.locator('.days input:checked').inputValue(), '2027-07-06');
   assert.equal(await frame.locator('[data-count]').textContent(), '1 sur 2');
   assert.deepEqual(await axe(view), []);
-  await card.locator('select').selectOption('2027-07-07');
+  await card.getByRole('radio', { name: /^mercredi 7 juillet/ }).check();
   await frame.getByRole('button', { name: 'Garder « Bouchon <i>lyonnais</i> » dans le programme' }).click();
   await frame.locator('[data-card="M1"]').waitFor();
   const calls = () =>
@@ -2742,7 +2744,8 @@ test('the places to visit of a stage: the visit proposed first, named for the as
 
   // The place: its days open with their hours; no picture that is not http(s). Kept with the → key, on the day it shows.
   assert.equal(await frame.locator('.card img').count(), 0);
-  assert.match(await frame.locator('.card option').first().textContent(), /10:30–18:30/);
+  assert.match(await frame.locator('.card .days label').first().textContent(), /10:30–18:30/);
+  await shot(page, 'stage-cards-sight-fr');
   await frame.locator('.deck').focus();
   await page.keyboard.press('ArrowRight');
   await frame.locator('[data-end]').waitFor();
@@ -2774,6 +2777,34 @@ test('the places to visit of a stage: the visit proposed first, named for the as
   await context.close();
 });
 
+test('a place to visit with a picture found for it: the picture under the title, its author and licence credited, on a phone', async () => {
+  const pictured = {
+    ...sightsAnswer,
+    sights: [
+      {
+        ...sightsAnswer.sights[0],
+        imageUrl: `${photoOrigin}/p1.png`,
+        imageCredit: { author: 'Jules <b>V.</b>', licence: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Confluences.jpg' },
+        publisher: 'Office de tourisme',
+      },
+    ],
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'stage-cards', context: { theme: 'light', locale: 'fr-FR' }, result: answered(pictured), input: {} },
+    { device: devices['iPhone 13'] },
+  );
+  await frame.locator('[data-card="M1"]').waitFor();
+  const card = frame.locator('.card');
+  assert.equal(await card.locator('.hero img').getAttribute('src'), `${photoOrigin}/p1.png`);
+  const credit = card.getByRole('link', { name: 'Photo : Jules <b>V.</b>, CC BY-SA 4.0' });
+  assert.equal(await credit.getAttribute('href'), 'https://commons.wikimedia.org/wiki/File:Confluences.jpg');
+  assert.match(await card.textContent(), /Proposé par Office de tourisme/);
+  assert.match(await card.textContent(), /à 3,2 km/);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'stage-cards-picture-phone');
+  await context.close();
+});
+
 test('the outings of a stage, in English: the visit proposed by a member, passed for the group; a refusal by its rule', async () => {
   const outings = { stage: STAGE, from: '2027-07-05', to: '2027-07-07', source: SOURCE, events: [] };
   const { page, frame, context } = await open({
@@ -2794,7 +2825,7 @@ test('the outings of a stage, in English: the visit proposed by a member, passed
   assert.match(await frame.locator('h1').textContent(), /Outings around Lyon/);
   assert.match(await card.textContent(), /Proposed by Paul M\./);
   assert.match(await card.textContent(), /15:00/);
-  assert.equal(await card.locator('select').count(), 0);
+  assert.equal(await card.locator('.days').count(), 0);
   await frame.getByRole('button', { name: 'Pass “Guignol”' }).click();
   await frame.locator('#status', { hasText: 'NotATripMember' }).waitFor();
   const call = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call').at(-1);
