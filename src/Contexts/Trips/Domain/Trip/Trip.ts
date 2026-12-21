@@ -1,7 +1,9 @@
 import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 
 import {
+  AgendaOrigin,
   BookedElsewhereInput,
+  EntrySource,
   StageInput,
   TRIP_LIMITS,
   TripMember,
@@ -29,6 +31,7 @@ import {
   TripCreatedEvent,
   TripDeletedEvent,
   VisitChangedEvent,
+  VisitDetachedEvent,
   VisitRemovedEvent,
   VisitsAddedEvent,
   VisitsSuggestedEvent,
@@ -80,6 +83,7 @@ export class Trip extends AggregateRoot {
   #stages: TripStage[];
   #visits: TripVisit[];
   #suggestions: TripSuggestion[];
+  #fromAgendas: AgendaOrigin[];
   #deleted: boolean;
   readonly #createdAt: string;
 
@@ -94,6 +98,7 @@ export class Trip extends AggregateRoot {
     this.#stages = s.stages;
     this.#visits = s.visits;
     this.#suggestions = s.suggestions ?? [];
+    this.#fromAgendas = s.fromAgendas ?? [];
     this.#deleted = s.deleted;
     this.#createdAt = s.createdAt;
   }
@@ -160,6 +165,7 @@ export class Trip extends AggregateRoot {
       stages: sortStages(stages),
       visits: [],
       suggestions: [],
+      fromAgendas: [],
       deleted: false,
       createdAt: at,
     });
@@ -505,10 +511,66 @@ export class Trip extends AggregateRoot {
     if (!this.#visits.some(v => v.id === input.visitId))
       return Result.fail(new NotFoundException('Trips', 'Visit not found'));
     this.#visits = this.#visits.filter(v => v.id !== input.visitId);
+    this.#fromAgendas = this.#fromAgendas.filter(o => o.visitId !== input.visitId);
     this.record(
       VisitRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),
     );
     return Result.ok(input.visitId);
+  }
+
+  /**
+   * Takes an entry of a member's agenda as a visit (ADR 192), with the id it had there: on a day of the trip, 300 visits at most. The
+   * trip remembers whose agenda it came from, and where it was found, to give it back.
+   */
+  takeFromAgenda(input: {
+    by: string;
+    visit: Omit<TripVisit, 'addedBy'>;
+    source: EntrySource | null;
+    at: Date;
+  }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (this.#visits.some(v => v.id === input.visit.id)) return Result.ok(input.visit.id);
+    if (this.#visits.length >= TRIP_LIMITS.visits) return Result.fail(new TooManyVisits());
+    if (input.visit.day < this.#from || input.visit.day > this.#to)
+      return Result.fail(new VisitOutsideTrip(input.visit.day));
+    this.#visits = sortVisits([...this.#visits, { ...input.visit, addedBy: input.by }]);
+    this.#fromAgendas = [...this.#fromAgendas, { visitId: input.visit.id, accountId: input.by, source: input.source }];
+    this.record(
+      VisitsAddedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitIds: [input.visit.id] }),
+    );
+    return Result.ok(input.visit.id);
+  }
+
+  /**
+   * Detaches a visit (ADR 192): it leaves the trip and is answered, with where it was found if it came from an agenda, for the
+   * member who detaches it to keep in their own agenda. Any member detaches any visit.
+   */
+  detachVisit(input: {
+    by: string;
+    visitId: string;
+    at: Date;
+  }): IResult<{ visit: Omit<TripVisit, 'addedBy'>; source: EntrySource | null }> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const found = this.#visits.find(v => v.id === input.visitId);
+    if (!found) return Result.fail(new NotFoundException('Trips', 'Visit not found'));
+    const origin = this.#fromAgendas.find(o => o.visitId === input.visitId);
+    this.#visits = this.#visits.filter(v => v.id !== input.visitId);
+    this.#fromAgendas = this.#fromAgendas.filter(o => o.visitId !== input.visitId);
+    this.record(
+      VisitDetachedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),
+    );
+    return Result.ok({ visit: withoutAuthor(found), source: origin?.source ?? null });
+  }
+
+  /** The visits that came from an agenda, each with the member who attached it and where it was found (ADR 192). */
+  visitsFromAgendas(): { accountId: string; visit: Omit<TripVisit, 'addedBy'>; source: EntrySource | null }[] {
+    return this.#fromAgendas.flatMap(origin => {
+      const found = this.#visits.find(v => v.id === origin.visitId);
+      if (!found) return [];
+      return [{ accountId: origin.accountId, visit: withoutAuthor(found), source: origin.source }];
+    });
   }
 
   /**
@@ -700,6 +762,7 @@ export class Trip extends AggregateRoot {
       stages: this.#stages,
       visits: this.#visits,
       suggestions: this.#suggestions,
+      fromAgendas: this.#fromAgendas,
       deleted: this.#deleted,
       createdAt: this.#createdAt,
     };
@@ -727,6 +790,23 @@ export class Trip extends AggregateRoot {
       s.id === stageId ? { ...s, bookingId, bookingCancelled: false, bookedElsewhere: null } : s,
     );
   }
+}
+
+/** A visit as an agenda keeps it: who added it is the agenda's owner. */
+function withoutAuthor(v: TripVisit): Omit<TripVisit, 'addedBy'> {
+  return {
+    id: v.id,
+    title: v.title,
+    kind: v.kind,
+    day: v.day,
+    time: v.time,
+    duration: v.duration,
+    place: v.place,
+    note: v.note,
+    url: v.url,
+    reservation: v.reservation,
+    reservationRef: v.reservationRef,
+  };
 }
 
 function sortStages(stages: TripStage[]): TripStage[] {

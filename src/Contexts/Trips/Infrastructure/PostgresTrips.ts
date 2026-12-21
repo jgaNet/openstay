@@ -1,7 +1,14 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { TripMember, TripSnapshot, TripStage, TripSuggestion, TripVisit } from '@Contexts/Trips/Domain/Trip/DTOs';
+import {
+  AgendaOrigin,
+  TripMember,
+  TripSnapshot,
+  TripStage,
+  TripSuggestion,
+  TripVisit,
+} from '@Contexts/Trips/Domain/Trip/DTOs';
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 import { Trip } from '@Contexts/Trips/Domain/Trip/Trip';
 
@@ -26,6 +33,8 @@ export type TripRow = {
   })[];
   /** The visits proposed and not yet kept or passed (ADR 189); none in a row saved before visits could be proposed. */
   suggestions?: TripSuggestion[] | null;
+  /** The visits that came from an agenda (ADR 192); none in a row saved before agendas. */
+  from_agendas?: AgendaOrigin[] | null;
   deleted: boolean;
   created_at: string;
   version: number;
@@ -60,6 +69,7 @@ export function tripSnapshotOf(row: TripRow): TripSnapshot {
     stages: stagesOf(row),
     visits: visitsOf(row),
     suggestions: row.suggestions ?? [],
+    fromAgendas: row.from_agendas ?? [],
     deleted: row.deleted,
     createdAt: row.created_at,
   };
@@ -103,11 +113,12 @@ export class PostgresTrips implements ITripRepository {
     const stages = JSON.stringify(s.stages);
     const visits = JSON.stringify(s.visits);
     const suggestions = JSON.stringify(s.suggestions);
+    const fromAgendas = JSON.stringify(s.fromAgendas ?? []);
     const changes =
       s.version === 0
         ? await this.database.run(
-            `INSERT INTO trips (id, name, owner_id, from_day, to_day, invitation, members, stages, visits, suggestions, deleted, created_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, 1)`,
+            `INSERT INTO trips (id, name, owner_id, from_day, to_day, invitation, members, stages, visits, suggestions, from_agendas, deleted, created_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, 1)`,
             s.id,
             s.name,
             s.ownerId,
@@ -118,12 +129,13 @@ export class PostgresTrips implements ITripRepository {
             stages,
             visits,
             suggestions,
+            fromAgendas,
             s.deleted,
             s.createdAt,
           )
         : await this.database.run(
             `UPDATE trips SET name = ?, from_day = ?, to_day = ?, invitation = ?, members = ?::jsonb, stages = ?::jsonb,
-               visits = ?::jsonb, suggestions = ?::jsonb, deleted = ?, version = ? WHERE id = ? AND version = ?`,
+               visits = ?::jsonb, suggestions = ?::jsonb, from_agendas = ?::jsonb, deleted = ?, version = ? WHERE id = ? AND version = ?`,
             s.name,
             s.from,
             s.to,
@@ -132,6 +144,7 @@ export class PostgresTrips implements ITripRepository {
             stages,
             visits,
             suggestions,
+            fromAgendas,
             s.deleted,
             s.version + 1,
             s.id,

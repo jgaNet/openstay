@@ -60,3 +60,5 @@ export class TripMemberRemovedEvent extends DomainEvent<TripFact & { accountId: 
 export class InvitationRenewedEvent extends DomainEvent<TripFact> {}
 /** A member renewed their own calendar link of a trip: the old one answers no more. */
 export class TripCalendarLinkRenewedEvent extends DomainEvent<TripFact> {}
+/** A member detached a visit from the trip (ADR 192): it went back to their own agenda, with the same id. */
+export class VisitDetachedEvent extends DomainEvent<TripFact & { visitId: string }> {}

@@ -1,0 +1,61 @@
+import { EntrySource, TripPlace, VisitReservation } from '@Contexts/Trips/Domain/Trip/DTOs';
+import { StageEventView, StageSightView } from '@Contexts/Trips/Domain/Trip/ReadModels';
+
+/**
+ * One thing in a person's calendar (ADR 192): an entry of their own agenda (`entry`), or, read-only there, a visit or a stage of a
+ * trip they belong to (`visit`, `stage`). A stage runs from `day` to `endDay`, its departure; `kind` is a visit's kind, or `stage`.
+ * `overlaps` names the other things at the same time that day; `planned` and `booked` tell apart what is only planned from what
+ * is booked.
+ */
+export interface AgendaItemView {
+  id: string;
+  origin: 'entry' | 'visit' | 'stage';
+  tripId: string | null;
+  tripName: string | null;
+  title: string;
+  kind: string;
+  day: string;
+  endDay: string | null;
+  time: string | null;
+  duration: number | null;
+  place: TripPlace | null;
+  note: string | null;
+  url: string | null;
+  reservation: VisitReservation;
+  reservationRef: string | null;
+  booked: boolean;
+  source: EntrySource | null;
+  overlaps: string[];
+}
+
+/** A trip as a calendar names it, to attach an entry to: only those not over by `from`. */
+export interface AgendaTripView {
+  id: string;
+  name: string;
+  from: string;
+  to: string;
+}
+
+/** A person's calendar from a day to another (to: null, to the end): today, from Akoste's one clock, and its things, by day and time. */
+export interface AgendaView {
+  today: string;
+  from: string;
+  to: string | null;
+  items: AgendaItemView[];
+  trips: AgendaTripView[];
+  entries: number;
+}
+
+/**
+ * Things to do found around a point, without a trip (ADR 192): the events on the days asked and the places to visit open on them,
+ * each as a stage's proposals are (ADR 189), and the source they are read from, to be credited where they are shown.
+ */
+export interface ActivitySearchView {
+  place: { name: string | null; lat: number; lng: number };
+  from: string;
+  to: string;
+  days: string[];
+  events: StageEventView[];
+  sights: StageSightView[];
+  source: { name: string; licence: string; url: string };
+}

@@ -4,6 +4,15 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyTripsController } from '@Contexts/Trips/Presentation/API/REST/Controllers/FastifyTripsController';
 import {
+  AddAgendaEntryBodySchema,
+  AgendaCalendarLinkResSchema,
+  AgendaQuerySchema,
+  AttachAgendaEntryBodySchema,
+  ChangeAgendaEntryBodySchema,
+  EntryParamsSchema,
+  GetAgendaResSchema,
+  SearchActivitiesQuerySchema,
+  SearchActivitiesResSchema,
   AddStageBodySchema,
   AddVisitsBodySchema,
   AttachBookingBodySchema,
@@ -169,6 +178,59 @@ export const tripRoutes = function (
     '/trip-calendars/:secret.ics',
     { schema: { tags, params: CalendarParamsSchema, response: ExportTripCalendarResSchema } },
     trips.exportCalendar.bind(trips),
+  );
+
+  // The caller's own agenda, beside their trips (ADR 192).
+  const agendaTags = ['agenda'];
+  fastify.get(
+    '/agenda',
+    { schema: { tags: agendaTags, querystring: AgendaQuerySchema, response: GetAgendaResSchema } },
+    trips.getMyAgenda.bind(trips),
+  );
+  fastify.post(
+    '/agenda/entries',
+    { schema: { tags: agendaTags, body: AddAgendaEntryBodySchema } },
+    trips.addAgendaEntry.bind(trips),
+  );
+  fastify.patch(
+    '/agenda/entries/:entryId',
+    { schema: { tags: agendaTags, params: EntryParamsSchema, body: ChangeAgendaEntryBodySchema } },
+    trips.changeAgendaEntry.bind(trips),
+  );
+  fastify.delete(
+    '/agenda/entries/:entryId',
+    { schema: { tags: agendaTags, params: EntryParamsSchema } },
+    trips.removeAgendaEntry.bind(trips),
+  );
+  fastify.post(
+    '/agenda/entries/:entryId/attach',
+    { schema: { tags: agendaTags, params: EntryParamsSchema, body: AttachAgendaEntryBodySchema } },
+    trips.attachAgendaEntry.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/detach',
+    { schema: { tags, params: VisitParamsSchema } },
+    trips.detachVisit.bind(trips),
+  );
+  fastify.get(
+    '/agenda/calendar-link',
+    { schema: { tags: agendaTags, response: AgendaCalendarLinkResSchema } },
+    trips.getAgendaCalendarLink.bind(trips),
+  );
+  fastify.post(
+    '/agenda/calendar-link/renew',
+    { schema: { tags: agendaTags, response: CalendarLinkResSchema } },
+    trips.renewAgendaCalendarLink.bind(trips),
+  );
+  fastify.get(
+    '/agenda-calendars/:secret.ics',
+    { schema: { tags: agendaTags, params: CalendarParamsSchema, response: ExportTripCalendarResSchema } },
+    trips.exportAgendaCalendar.bind(trips),
+  );
+  fastify.get(
+    '/activities',
+    { schema: { tags: agendaTags, querystring: SearchActivitiesQuerySchema, response: SearchActivitiesResSchema } },
+    trips.searchActivities.bind(trips),
   );
 
   done();

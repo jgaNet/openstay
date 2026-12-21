@@ -64,6 +64,26 @@ import { ITripPictures } from '@Contexts/Trips/Application/Ports/ITripPictures';
 import { ITripSights } from '@Contexts/Trips/Application/Ports/ITripSights';
 import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
 import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
+import { AddAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandEvent';
+import { AddAgendaEntryCommandHandler } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandHandler';
+import { ChangeAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeAgendaEntry/ChangeAgendaEntryCommandEvent';
+import { ChangeAgendaEntryCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeAgendaEntry/ChangeAgendaEntryCommandHandler';
+import { RemoveAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveAgendaEntry/RemoveAgendaEntryCommandEvent';
+import { RemoveAgendaEntryCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveAgendaEntry/RemoveAgendaEntryCommandHandler';
+import { AttachAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AttachAgendaEntry/AttachAgendaEntryCommandEvent';
+import { AttachAgendaEntryCommandHandler } from '@Contexts/Trips/Application/Commands/AttachAgendaEntry/AttachAgendaEntryCommandHandler';
+import { DetachVisitCommandEvent } from '@Contexts/Trips/Application/Commands/DetachVisit/DetachVisitCommandEvent';
+import { DetachVisitCommandHandler } from '@Contexts/Trips/Application/Commands/DetachVisit/DetachVisitCommandHandler';
+import { RenewAgendaCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewAgendaCalendarLink/RenewAgendaCalendarLinkCommandEvent';
+import { RenewAgendaCalendarLinkCommandHandler } from '@Contexts/Trips/Application/Commands/RenewAgendaCalendarLink/RenewAgendaCalendarLinkCommandHandler';
+import { ReturnAgendaVisitsOnTripDeletedHandler } from '@Contexts/Trips/Application/Events/ReturnAgendaVisitsOnTripDeletedHandler';
+import { GetMyAgendaQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyAgenda/GetMyAgendaQueryHandler';
+import { SearchActivitiesQueryHandler } from '@Contexts/Trips/Application/Queries/SearchActivities/SearchActivitiesQueryHandler';
+import { GetAgendaCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetAgendaCalendarLink/GetAgendaCalendarLinkQueryHandler';
+import { ExportAgendaCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportAgendaCalendar/ExportAgendaCalendarQueryHandler';
+import { TripDeletedEvent } from '@Contexts/Trips/Domain/Trip/TripEvents';
+import { PostgresAgendas } from '@Contexts/Trips/Infrastructure/PostgresAgendas';
+import { PostgresAgendaQueries } from '@Contexts/Trips/Infrastructure/PostgresAgendaQueries';
 import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
 import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecrets';
@@ -71,7 +91,8 @@ import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecr
 /**
  * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
  * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), the events and the places to visit around a stage through `events` and `sights` (ADR 189), and
- * follows Booking's published facts.
+ * follows Booking's published facts. Beside the trips, each account's own agenda (ADR 192): the things to do kept without a trip,
+ * attached to a trip and detached back.
  */
 export function tripsWiring(
   database: PostgresDatabase,
@@ -87,6 +108,8 @@ export function tripsWiring(
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
   const secrets = new RandomTripSecrets();
+  const agendas = new PostgresAgendas(database);
+  const agendaQueries = new PostgresAgendaQueries(database);
 
   const module = new Module({
     name: 'Trips',
@@ -113,6 +136,18 @@ export function tripsWiring(
         event: RenewTripCalendarLinkCommandEvent,
         handlers: [new RenewTripCalendarLinkCommandHandler(trips, secrets, clock)],
       },
+      { event: AddAgendaEntryCommandEvent, handlers: [new AddAgendaEntryCommandHandler(agendas, secrets, clock)] },
+      { event: ChangeAgendaEntryCommandEvent, handlers: [new ChangeAgendaEntryCommandHandler(agendas, clock)] },
+      { event: RemoveAgendaEntryCommandEvent, handlers: [new RemoveAgendaEntryCommandHandler(agendas, clock)] },
+      {
+        event: AttachAgendaEntryCommandEvent,
+        handlers: [new AttachAgendaEntryCommandHandler(agendas, trips, clock)],
+      },
+      { event: DetachVisitCommandEvent, handlers: [new DetachVisitCommandHandler(trips, agendas, secrets, clock)] },
+      {
+        event: RenewAgendaCalendarLinkCommandEvent,
+        handlers: [new RenewAgendaCalendarLinkCommandHandler(agendas, secrets, clock)],
+      },
     ],
     queries: [
       new GetMyTripsQueryHandler(queries),
@@ -123,6 +158,16 @@ export function tripsWiring(
       new GetTripNowQueryHandler(queries, bookings, weather, clock),
       new GetStageEventsQueryHandler(queries, events, pictures, clock),
       new GetStageSightsQueryHandler(queries, sights, pictures, clock),
+      new GetMyAgendaQueryHandler(agendaQueries, clock),
+      new SearchActivitiesQueryHandler(agendaQueries, events, sights, pictures, clock),
+      new GetAgendaCalendarLinkQueryHandler(agendaQueries),
+      new ExportAgendaCalendarQueryHandler(agendaQueries, clock),
+    ],
+    domainEvents: [
+      {
+        event: TripDeletedEvent,
+        handlers: [new ReturnAgendaVisitsOnTripDeletedHandler(trips, agendas, secrets, clock)],
+      },
     ],
     integrationEvents: [
       {

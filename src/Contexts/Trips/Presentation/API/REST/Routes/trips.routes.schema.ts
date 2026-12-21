@@ -607,3 +607,139 @@ export const StageSightsResSchema = {
   403: Refused,
   404: Refused,
 } as const;
+
+/** Where an entry was found (ADR 192): the source that gave it, and its id there. */
+const SourceSchema = {
+  anyOf: [
+    {
+      type: 'object',
+      required: ['provider'],
+      properties: { provider: { type: 'string' }, externalId: { type: ['string', 'null'] } },
+    },
+    { type: 'null' },
+  ],
+} as const;
+
+export const EntryParamsSchema = {
+  type: 'object',
+  required: ['entryId'],
+  properties: { entryId: { type: 'string' } },
+} as const;
+
+/** Something to do kept in the caller's agenda (ADR 192): a visit, and where it was found. The owner is the caller, never given. */
+export const AddAgendaEntryBodySchema = {
+  type: 'object',
+  required: ['title', 'day'],
+  properties: { ...VisitBodyProperties, source: SourceSchema },
+} as const;
+export const ChangeAgendaEntryBodySchema = ChangeVisitBodySchema;
+export const AttachAgendaEntryBodySchema = {
+  type: 'object',
+  required: ['tripId'],
+  properties: { tripId: { type: 'string' } },
+} as const;
+
+/** The days of a calendar asked for, YYYY-MM-DD. */
+export const AgendaQuerySchema = {
+  type: 'object',
+  properties: { from: { type: 'string' }, to: { type: 'string' } },
+} as const;
+
+const AgendaItemSchema = {
+  type: 'object',
+  required: ['id', 'origin', 'tripId', 'tripName', 'title', 'kind', 'day', 'endDay', 'time', 'duration', 'place', 'note', 'url', 'reservation', 'reservationRef', 'booked', 'source', 'overlaps'],
+  properties: {
+    id: { type: 'string' },
+    origin: { type: 'string', description: 'entry (the caller\'s own), visit or stage (of a trip, read-only here)' },
+    tripId: { type: ['string', 'null'] },
+    tripName: { type: ['string', 'null'] },
+    title: { type: 'string' },
+    kind: { type: 'string', description: "A visit's kind, or stage" },
+    day: { type: 'string' },
+    endDay: { type: ['string', 'null'], description: "A stage's departure" },
+    time: { type: ['string', 'null'], description: 'HH:MM, local to the place' },
+    duration: { type: ['integer', 'null'] },
+    place: { anyOf: [PlaceView, { type: 'null' }] },
+    note: { type: ['string', 'null'] },
+    url: { type: ['string', 'null'] },
+    reservation: { type: 'string' },
+    reservationRef: { type: ['string', 'null'] },
+    booked: { type: 'boolean' },
+    source: SourceSchema,
+    overlaps: { type: 'array', items: { type: 'string' }, description: 'The ids of the things at the same time that day' },
+  },
+} as const; // prettier-ignore
+
+/** The caller's calendar (ADR 192): their entries and, read-only, the stages and visits of their trips. */
+export const GetAgendaResSchema = {
+  200: {
+    type: 'object',
+    required: ['today', 'from', 'to', 'items', 'trips', 'entries'],
+    properties: {
+      today: { type: 'string' },
+      from: { type: 'string' },
+      to: { type: ['string', 'null'] },
+      items: { type: 'array', items: AgendaItemSchema },
+      trips: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'name', 'from', 'to'],
+          properties: {
+            id: { type: 'string' },
+            name: { type: 'string' },
+            from: { type: 'string' },
+            to: { type: 'string' },
+          },
+        },
+      },
+      entries: { type: 'integer' },
+    },
+  },
+  400: Refused,
+  401: Refused,
+} as const;
+
+/** The caller's agenda calendar link, or null before their agenda is opened. */
+export const AgendaCalendarLinkResSchema = {
+  200: { type: 'object', required: ['url'], properties: { url: { type: ['string', 'null'] } } },
+  401: Refused,
+} as const;
+
+/** Things to do are searched around a point: its coordinates, its name, the days and the language. */
+export const SearchActivitiesQuerySchema = {
+  type: 'object',
+  required: ['lat', 'lng'],
+  properties: {
+    lat: { type: 'string', description: 'A latitude, as a decimal number' },
+    lng: { type: 'string', description: 'A longitude, as a decimal number' },
+    place: { type: 'string' },
+    from: { type: 'string' },
+    to: { type: 'string' },
+    lang: { type: 'string' },
+  },
+} as const;
+
+/** Things to do found around a point, without a trip (ADR 192). */
+export const SearchActivitiesResSchema = {
+  200: {
+    type: 'object',
+    required: ['place', 'from', 'to', 'days', 'events', 'sights', 'source'],
+    properties: {
+      place: {
+        type: 'object',
+        required: ['name', 'lat', 'lng'],
+        properties: { name: { type: ['string', 'null'] }, lat: { type: 'number' }, lng: { type: 'number' } },
+      },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      days: { type: 'array', items: { type: 'string' } },
+      events: { type: 'array', items: StageEventSchema },
+      sights: { type: 'array', items: StageSightSchema },
+      source: StageEventsResSchema[200].properties.source,
+    },
+  },
+  400: Refused,
+  401: Refused,
+  404: Refused,
+} as const;
