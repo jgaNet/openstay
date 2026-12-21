@@ -94,6 +94,16 @@
       .now-card { border: 1px solid var(--os-border); border-radius: var(--os-radius); background: var(--os-bg-2); padding: 14px 16px; margin: 14px 0; display: grid; gap: 12px; }
       .now-card h2 { font-size: 1.05rem; margin: 0; display: flex; align-items: baseline; gap: 8px; }
       .now-card h2 small { font-size: 0.85rem; font-weight: 400; color: var(--os-muted); }
+      .now-card h2 .pip { margin-left: auto; font-size: 0.8rem; font-weight: 400; }
+      .now-card .thread { flex: 1 1 100%; }
+      .now-card .thread:empty { display: none; }
+      .now-card .messages { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+      .now-card ul.items .messages li { display: block; border-radius: 10px; padding: 6px 10px; background: var(--os-bg); border: 1px solid var(--os-border); color: var(--os-text); }
+      .now-card ul.items .messages li.from-me { margin-left: 24px; }
+      .now-card .messages p { margin: 2px 0 0; white-space: pre-wrap; }
+      .now-card .messages b { font-size: 0.8rem; color: var(--os-muted); font-weight: 600; }
+      .all { margin: 12px 0; }
+      .all button { width: 100%; }
       .now-card h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--os-muted); margin: 0 0 6px; }
       .now-card svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
       .now-card .sky { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -200,7 +210,7 @@
             widenedArea: 'Rien dans la zone : zone élargie.',
             noRating: 'Pas encore d’avis',
             quote: 'Demander un devis',
-            ask: (title, id, from, to) => `Fais-moi un devis pour « ${title} » (${id}) du ${from} au ${to}.`,
+            ask: (title, from, to) => `Fais-moi un devis pour « ${title} » du ${from} au ${to}`,
             asked: 'Demande envoyée.',
             notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
             booked: title => `Réservé${title ? ` : ${title}` : ''}`,
@@ -224,10 +234,18 @@
             toSettle: 'À régler',
             payDue: (title, amount, by) => `Payer «\u00a0${title}\u00a0»\u00a0: ${amount}${by ? `, avant ${by}` : ''}`,
             pay: 'Payer',
-            payAsk: (title, id) => `Je veux payer la réservation de «\u00a0${title}\u00a0» (${id}).`,
+            payAsk: title => `Je veux payer la réservation de «\u00a0${title}\u00a0».`,
             unread: (n, title) => `${n} message${n > 1 ? 's' : ''} non lu${n > 1 ? 's' : ''} de l’hôte de «\u00a0${title}\u00a0»`,
             read: 'Lire',
-            readAsk: (title, id) => `Montre-moi les messages de l’hôte de «\u00a0${title}\u00a0» (conversation ${id}).`,
+            readAsk: title => `Montre-moi les messages de l’hôte de «\u00a0${title}\u00a0».`,
+            replyAsk: title => `Aide-moi à répondre à l’hôte de «\u00a0${title}\u00a0».`,
+            reply: 'Répondre',
+            hide: 'Masquer',
+            host: 'L’hôte',
+            you: 'Vous',
+            noMessages: 'Aucun message.',
+            all: n => `Voir tout le voyage (${n} étape${n > 1 ? 's' : ''})`,
+            pip: 'Garder à l’écran',
             toBook: (title, time) => `Réserver «\u00a0${title}\u00a0»${time ? ` (${time})` : ''}`,
             book: 'Réserver',
             bookAsk: (title, day) => `La visite «\u00a0${title}\u00a0» du ${day} est à réserver : aide-moi à la réserver, puis note-la comme réservée.`,
@@ -243,7 +261,7 @@
             instructions: 'Instructions d’arrivée',
             tips: 'Les bons plans de l’hôte',
             confirm: 'Confirmer mon arrivée',
-            confirmAsk: (title, id) => `Je suis arrivé : confirme mon arrivée pour la réservation de «\u00a0${title}\u00a0» (${id}).`,
+            confirmAsk: title => `Je suis arrivé : confirme mon arrivée pour la réservation de «\u00a0${title}\u00a0».`,
             leaving: (title, time) => `Départ de «\u00a0${title}\u00a0»${time ? ` avant ${time}` : ' aujourd’hui'}`,
             leavingTitle: 'Départ',
             program: 'Programme du jour',
@@ -304,7 +322,7 @@
             widenedArea: 'Nothing in the area: area widened.',
             noRating: 'No reviews yet',
             quote: 'Ask for a quote',
-            ask: (title, id, from, to) => `Quote “${title}” (${id}) from ${from} to ${to}.`,
+            ask: (title, from, to) => `Quote “${title}” from ${from} to ${to}`,
             asked: 'Request sent.',
             notAsked: 'The request could not be sent in the conversation.',
             booked: title => `Booked${title ? `: ${title}` : ''}`,
@@ -328,10 +346,18 @@
             toSettle: 'To settle',
             payDue: (title, amount, by) => `Pay “${title}”: ${amount}${by ? `, by ${by}` : ''}`,
             pay: 'Pay',
-            payAsk: (title, id) => `I want to pay the booking of “${title}” (${id}).`,
+            payAsk: title => `I want to pay the booking of “${title}”.`,
             unread: (n, title) => `${n} unread message${n > 1 ? 's' : ''} from the host of “${title}”`,
             read: 'Read',
-            readAsk: (title, id) => `Show me the messages from the host of “${title}” (conversation ${id}).`,
+            readAsk: title => `Show me the messages from the host of “${title}”.`,
+            replyAsk: title => `Help me answer the host of “${title}”.`,
+            reply: 'Reply',
+            hide: 'Hide',
+            host: 'The host',
+            you: 'You',
+            noMessages: 'No messages.',
+            all: n => `See the whole trip (${n} stage${n > 1 ? 's' : ''})`,
+            pip: 'Keep on screen',
             toBook: (title, time) => `Book “${title}”${time ? ` (${time})` : ''}`,
             book: 'Book',
             bookAsk: (title, day) => `The visit “${title}” on ${day} is still to book: help me book it, then mark it as booked.`,
@@ -347,7 +373,7 @@
             instructions: 'Arrival instructions',
             tips: 'The host’s local tips',
             confirm: 'Confirm my arrival',
-            confirmAsk: (title, id) => `I have arrived: confirm my arrival for the booking of “${title}” (${id}).`,
+            confirmAsk: title => `I have arrived: confirm my arrival for the booking of “${title}”.`,
             leaving: (title, time) => `Leave “${title}”${time ? ` by ${time}` : ' today'}`,
             leavingTitle: 'Departure',
             program: 'Today’s plan',
@@ -380,6 +406,8 @@
         };
 
         const STAGE_COLOURS = 8;
+        // The host's messages the person read in place, by conversation: kept while the view lives, read again when it comes back.
+        const threads = new Map();
         const asDate = day => new Date(`${day}T00:00:00Z`);
         const nextDay = day => {
           const date = asDate(day);
@@ -523,7 +551,8 @@
         }
 
         function render(trip, kit, { refreshed }) {
-          const { el, fill, toolbar, status, message, openLink, money, score, t } = kit;
+          const { el, fill, toolbar, status, message, openLink, money, score, call, remember, t } = kit;
+          const reading = Array.isArray(kit.state.reading) ? kit.state.reading : [];
           const open = async url => {
             if (!(await openLink(url))) status(t.notOpened);
           };
@@ -687,7 +716,7 @@
           // The « Maintenant » card: where the trip is at this hour, what is left to settle first, tonight's and tomorrow's lodgings,
           // the day's programme. Each action is asked in the conversation; the view writes nothing (ADR 171).
           function nowCard(now) {
-            const asks = async text => status((await message(text)) ? t.asked : t.notAsked);
+            const asks = async (text, context) => status((await message(text, context)) ? t.asked : t.notAsked);
             const zone = now.timeZone || 'UTC';
             const clock = (instant, timeZone) => {
               const at = new Date(instant);
@@ -740,21 +769,73 @@
             const problems = Array.isArray(now.problems) ? now.problems : [];
             const item = (text, action, attrs = {}) =>
               el('li', attrs, el('span', { text }), action ? el('button', { type: 'button', onclick: action.run, text: action.label }) : null);
+
+            // A host's messages, read in place (get_conversation through the host, the same caller as the model's): no round trip
+            // through the conversation to read them; answering them is asked there, where the person agrees to what is sent.
+            const unreadItem = conversation => {
+              const id = conversation.conversationId;
+              const title = conversation.listingTitle || '';
+              const thread = el('div', { class: 'thread', 'data-thread': id });
+              const shown = threads.get(id);
+              const draw = found => {
+                const all = Array.isArray(found.messages) ? found.messages : [];
+                const last = all.slice(-5);
+                fill(
+                  thread,
+                  last.length
+                    ? el(
+                        'ol',
+                        { class: 'messages' },
+                        last.map(each =>
+                          el(
+                            'li',
+                            { class: each.senderId === found.hostId ? 'from-host' : 'from-me' },
+                            el('b', { text: `${each.senderId === found.hostId ? t.host : t.you} · ${clock(each.sentAt, zone) || ''}` }),
+                            el('p', { text: String(each.text || '') }),
+                          ),
+                        ),
+                      )
+                    : el('p', { class: 'muted', text: t.noMessages }),
+                  el(
+                    'p',
+                    { class: 'actions' },
+                    el('button', { type: 'button', 'data-reply': id, onclick: () => asks(t.replyAsk(title), { conversationId: id }), text: t.reply }),
+                    el('button', { type: 'button', 'data-hide': id, onclick: () => { threads.delete(id); remember({ reading: [...threads.keys()] }); fill(thread); }, text: t.hide }),
+                  ),
+                );
+              };
+              if (shown) draw(shown);
+              else if (reading.includes(id)) call('get_conversation', { conversationId: id }).then(found => found && (threads.set(id, found), draw(found)));
+              return el(
+                'li',
+                { 'data-unread': id },
+                el('span', { text: t.unread(Number(conversation.unread), title) }),
+                el('button', {
+                  type: 'button',
+                  'data-read': id,
+                  onclick: async () => {
+                    const found = await call('get_conversation', { conversationId: id });
+                    if (!found) return asks(t.readAsk(title), { conversationId: id });
+                    threads.set(id, found);
+                    remember({ reading: [...threads.keys()] });
+                    draw(found);
+                    const first = thread.querySelector('button');
+                    if (first) first.focus({ preventScroll: true });
+                  },
+                  text: t.read,
+                }),
+                thread,
+              );
+            };
             const settle = [
               ...payments.map(payment =>
                 item(
                   t.payDue(payment.listingTitle || '', money(Number(payment.amount), payment.currency), payment.dueBy ? clock(payment.dueBy, zone) : null),
-                  { label: t.pay, run: () => asks(t.payAsk(payment.listingTitle || '', payment.bookingId)) },
+                  { label: t.pay, run: () => asks(t.payAsk(payment.listingTitle || ''), { bookingId: payment.bookingId }) },
                   { 'data-pay': payment.bookingId },
                 ),
               ),
-              ...messages.map(conversation =>
-                item(
-                  t.unread(Number(conversation.unread), conversation.listingTitle || ''),
-                  { label: t.read, run: () => asks(t.readAsk(conversation.listingTitle || '', conversation.conversationId)) },
-                  { 'data-unread': conversation.conversationId },
-                ),
-              ),
+              ...messages.map(conversation => unreadItem(conversation)),
               ...problems.map(problem =>
                 problem.kind === 'visitToBook'
                   ? item(
@@ -776,10 +857,10 @@
                 { class: 'lodging', 'data-stay': stay.bookingId },
                 el('h3', { text: title }),
                 el('p', {}, el('b', { text: stay.listingTitle || '' }), arrives && stay.arrivingToday !== false ? el('span', { class: 'muted', text: ` · ${t.arrivesFrom(arrives)}` }) : null),
-                stay.instructions ? el('details', {}, el('summary', { text: t.instructions }), el('p', { text: stay.instructions })) : null,
-                stay.localTips ? el('details', { 'data-tips': '' }, el('summary', { text: t.tips }), el('p', { text: stay.localTips })) : null,
+                stay.instructions ? el('details', { 'data-keep': `instructions-${stay.bookingId}` }, el('summary', { text: t.instructions }), el('p', { text: stay.instructions })) : null,
+                stay.localTips ? el('details', { 'data-tips': '', 'data-keep': `tips-${stay.bookingId}` }, el('summary', { text: t.tips }), el('p', { text: stay.localTips })) : null,
                 stay.confirmable
-                  ? el('p', { class: 'actions' }, el('button', { type: 'button', 'data-confirm': stay.bookingId, onclick: () => asks(t.confirmAsk(stay.listingTitle || '', stay.bookingId)), text: t.confirm }))
+                  ? el('p', { class: 'actions' }, el('button', { type: 'button', 'data-confirm': stay.bookingId, onclick: () => asks(t.confirmAsk(stay.listingTitle || ''), { bookingId: stay.bookingId }), text: t.confirm }))
                   : null,
               );
             };
@@ -828,7 +909,16 @@
             return el(
               'section',
               { class: 'now-card', 'data-now-card': '', 'aria-label': t.nowTitle },
-              el('h2', {}, t.nowTitle, el('small', { text: t.nowAt(long(now.today), now.localTime) })),
+              el(
+                'h2',
+                {},
+                t.nowTitle,
+                el('small', { text: t.nowAt(long(now.today), now.localTime) }),
+                // Where the host offers it, the card stays on screen beside the conversation (picture in picture).
+                kit.displayModes.includes('pip') && kit.displayMode !== 'pip'
+                  ? el('button', { type: 'button', class: 'pip', 'data-pip': '', onclick: () => kit.fullscreen('pip'), text: t.pip })
+                  : null,
+              ),
               sky,
               strip,
               settle.length ? el('section', { class: 'todo', 'data-settle': '' }, el('h3', { text: t.toSettle }), el('ul', { class: 'items' }, settle)) : null,
@@ -840,7 +930,15 @@
           }
 
           const ask = async (option, stage) =>
-            status((await message(t.ask(option.title, option.id, stage.checkIn, stage.checkOut))) ? t.asked : t.notAsked);
+            status(
+              (await message(t.ask(option.title, long(stage.checkIn), long(stage.checkOut)), {
+                listingId: option.id,
+                checkIn: stage.checkIn,
+                checkOut: stage.checkOut,
+              }))
+                ? t.asked
+                : t.notAsked,
+            );
           const cover = option => {
             const photo = Array.isArray(option.photos) ? option.photos[0] : null;
             if (!photo) return el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover });
@@ -952,6 +1050,22 @@
               : null;
 
           const complete = stages.every(stage => booked(stage) || (Array.isArray(stage.options) && stage.options.length));
+          // In picture in picture, the « Maintenant » card alone; in its place in the conversation, where the host offers the full
+          // screen, the card, the calendar and the way to the rest: the whole trip reads in full screen, not in a long scroll.
+          if (kit.displayMode === 'pip' && trip.now) return fill(document.getElementById('app'), nowCard(trip.now), toolbar());
+          const compact = kit.displayMode === 'inline' && kit.displayModes.includes('fullscreen') && stages.length > 1;
+          if (compact)
+            return fill(
+              document.getElementById('app'),
+              el('h1', { text: trip.trip && trip.trip.name ? trip.trip.name : t.title }),
+              trip.start ? el('p', { class: 'summary', text: t.trip(long(trip.start), long(trip.end), Number(trip.nights), stages.length) }) : null,
+              complete ? null : el('p', { class: 'notice warn', role: 'status', text: t.incomplete }),
+              trip.now ? nowCard(trip.now) : null,
+              nowButton,
+              calendar,
+              el('p', { class: 'all' }, el('button', { type: 'button', 'data-all': '', onclick: () => kit.fullscreen('fullscreen'), text: t.all(stages.length) })),
+              toolbar(),
+            );
           fill(
             document.getElementById('app'),
             el('h1', { text: trip.trip && trip.trip.name ? trip.trip.name : t.title }),

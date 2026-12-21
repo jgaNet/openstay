@@ -139,10 +139,10 @@
             cancel: 'Annuler la réservation',
             seeListing: 'Voir l’annonce',
             ask: {
-              book: id => `Je veux réserver ce séjour (devis ${id}).`,
-              pay: id => `Je veux payer la réservation ${id}.`,
-              cancel: id => `Je veux annuler la réservation ${id}.`,
-              listing: id => `Montre-moi l’aperçu de l’annonce ${id}.`,
+              book: (from, to) => `Je veux réserver ce séjour, du ${from} au ${to}.`,
+              pay: (from, to) => `Je veux payer ma réservation du ${from} au ${to}.`,
+              cancel: (from, to) => `Je veux annuler ma réservation du ${from} au ${to}.`,
+              listing: 'Montre-moi l’aperçu de l’annonce de ce séjour.',
             },
             asked: 'Demande envoyée dans la conversation.',
             notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
@@ -238,10 +238,10 @@
             cancel: 'Cancel the booking',
             seeListing: 'See the listing',
             ask: {
-              book: id => `I want to book this stay (quote ${id}).`,
-              pay: id => `I want to pay the booking ${id}.`,
-              cancel: id => `I want to cancel the booking ${id}.`,
-              listing: id => `Show me the preview of the listing ${id}.`,
+              book: (from, to) => `I want to book this stay, from ${from} to ${to}.`,
+              pay: (from, to) => `I want to pay my booking from ${from} to ${to}.`,
+              cancel: (from, to) => `I want to cancel my booking from ${from} to ${to}.`,
+              listing: 'Show me the preview of this stay’s listing.',
             },
             asked: 'Request sent in the conversation.',
             notAsked: 'The conversation’s host did not pass the request on.',
@@ -270,7 +270,8 @@
           const booking = isBooking(summary);
           const nights = Array.isArray(summary.nightlyPrices) ? summary.nightlyPrices : [];
           const lines = Array.isArray(summary.lines) ? summary.lines : [];
-          const ask = async text => status((await message(text)) ? t.asked : t.notAsked);
+          const ask = async (text, context) => status((await message(text, context)) ? t.asked : t.notAsked);
+          const stay = words => words(day(summary.checkIn), day(summary.checkOut));
           const rules = summary.houseRules;
           const payment = booking ? summary.payment : null;
 
@@ -295,13 +296,13 @@
           const actions = booking
             ? [
                 summary.status === 'confirmed' && payment && payment.status === 'due' && summary.cancellationNow?.by === 'traveller'
-                  ? el('button', { type: 'button', 'data-action': 'pay', onclick: () => ask(t.ask.pay(summary.id)), text: t.pay })
+                  ? el('button', { type: 'button', 'data-action': 'pay', onclick: () => ask(stay(t.ask.pay), { bookingId: summary.id }), text: t.pay })
                   : null,
                 summary.status === 'requested' || summary.status === 'confirmed'
-                  ? el('button', { type: 'button', 'data-action': 'cancel', onclick: () => ask(t.ask.cancel(summary.id)), text: t.cancel })
+                  ? el('button', { type: 'button', 'data-action': 'cancel', onclick: () => ask(stay(t.ask.cancel), { bookingId: summary.id }), text: t.cancel })
                   : null,
               ]
-            : [el('button', { type: 'button', 'data-action': 'book', onclick: () => ask(t.ask.book(summary.id)), text: t.book })];
+            : [el('button', { type: 'button', 'data-action': 'book', onclick: () => ask(stay(t.ask.book), { quoteId: summary.id }), text: t.book })];
 
           fill(
             document.getElementById('app'),
@@ -391,14 +392,14 @@
               ? el('p', { id: 'refund-now', text: t.refundNow(amount(summary.cancellationNow.refundable), summary.cancellationNow.by) })
               : null,
             rules
-              ? el('details', {}, el('summary', { text: t.rules }),
+              ? el('details', { 'data-keep': 'rules' }, el('summary', { text: t.rules }),
                   el('ul', {}, el('li', { text: t.pets(rules.pets) }), el('li', { text: t.smoking(rules.smoking) }), el('li', { text: t.events(rules.events) })))
               : null,
             el(
               'div',
               { class: 'actions' },
               actions,
-              el('button', { type: 'button', 'data-action': 'listing', onclick: () => ask(t.ask.listing(summary.listingId)), text: t.seeListing }),
+              el('button', { type: 'button', 'data-action': 'listing', onclick: () => ask(t.ask.listing, { listingId: summary.listingId }), text: t.seeListing }),
             ),
             actions.some(Boolean) ? el('p', { class: 'muted', text: t.approval }) : null,
             toolbar(),

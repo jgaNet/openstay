@@ -220,6 +220,8 @@ export const VIEWS: View[] = [
       'A trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
     file: join('mcp-apps', 'trip.html'),
     omit: [],
+    // The host's messages, read in place from the « Maintenant » card.
+    calls: ['get_conversation'],
     maps: true,
   },
   {

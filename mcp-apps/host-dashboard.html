@@ -92,9 +92,9 @@
             decline: 'Refuser',
             open: 'Voir',
             ask: {
-              accept: (id, title) => `Je veux accepter la demande de réservation ${id} pour « ${title} ».`,
-              decline: (id, title) => `Je veux refuser la demande de réservation ${id} pour « ${title} ».`,
-              open: id => `Montre-moi la réservation ${id}.`,
+              accept: (title, from, to) => `Je veux accepter la demande de réservation pour « ${title} », du ${from} au ${to}.`,
+              decline: (title, from, to) => `Je veux refuser la demande de réservation pour « ${title} », du ${from} au ${to}.`,
+              open: (title, from, to) => `Montre-moi la réservation de « ${title} », du ${from} au ${to}.`,
             },
             asked: 'Demande envoyée dans la conversation.',
             notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
@@ -148,9 +148,9 @@
             decline: 'Decline',
             open: 'Open',
             ask: {
-              accept: (id, title) => `I want to accept the booking request ${id} for “${title}”.`,
-              decline: (id, title) => `I want to decline the booking request ${id} for “${title}”.`,
-              open: id => `Show me the booking ${id}.`,
+              accept: (title, from, to) => `I want to accept the booking request for “${title}”, from ${from} to ${to}.`,
+              decline: (title, from, to) => `I want to decline the booking request for “${title}”, from ${from} to ${to}.`,
+              open: (title, from, to) => `Show me the booking of “${title}”, from ${from} to ${to}.`,
             },
             asked: 'Request sent in the conversation.',
             notAsked: 'The conversation’s host did not pass the request on.',
@@ -184,7 +184,12 @@
             return Number.isNaN(parsed.getTime()) ? when : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
           };
           const titleOf = id => (listings && listings.get(id) ? listings.get(id).title : t.unnamed(id));
-          const ask = async text => status((await message(text)) ? t.asked : t.notAsked);
+          const ask = async (words, booking) =>
+            status(
+              (await message(words(titleOf(booking.listingId), day(booking.checkIn), day(booking.checkOut)), { bookingId: booking.id }))
+                ? t.asked
+                : t.notAsked,
+            );
           const inRange = date => typeof from === 'string' && date >= from && date < to;
 
           const requests = bookings.filter(booking => booking.status === 'requested');
@@ -222,7 +227,7 @@
                 stay.amount !== null && stay.currency ? el('strong', { text: money(stay.amount, stay.currency) }) : null,
               ),
             );
-          const open = booking => el('button', { type: 'button', 'data-action': 'open', onclick: () => ask(t.ask.open(booking.id)), text: t.open });
+          const open = booking => el('button', { type: 'button', 'data-action': 'open', onclick: () => ask(t.ask.open, booking), text: t.open });
 
           // The listings are shown as soon as either read answers: each row's occupancy once it is read, a dash where it is not.
           function table() {
@@ -298,8 +303,8 @@
               el('h2', { text: t.requests }),
               requests.length
                 ? el('ul', { class: 'bookings', 'aria-label': t.requests }, requests.map(booking => item(booking, [
-                    el('button', { type: 'button', 'data-action': 'accept', onclick: () => ask(t.ask.accept(booking.id, titleOf(booking.listingId))), text: t.accept }),
-                    el('button', { type: 'button', 'data-action': 'decline', onclick: () => ask(t.ask.decline(booking.id, titleOf(booking.listingId))), text: t.decline }),
+                    el('button', { type: 'button', 'data-action': 'accept', onclick: () => ask(t.ask.accept, booking), text: t.accept }),
+                    el('button', { type: 'button', 'data-action': 'decline', onclick: () => ask(t.ask.decline, booking), text: t.decline }),
                     open(booking),
                   ])))
                 : el('p', { class: 'muted', 'data-empty': 'requests', text: t.noRequest }),

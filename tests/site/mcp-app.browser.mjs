@@ -105,6 +105,7 @@ function host({
   tools = {},
   delivery = 'standard',
   silent = [],
+  capabilities = {},
 }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
 <style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
@@ -119,7 +120,7 @@ window.addEventListener('message', event => {
   const message = event.data;
   window.__log.push(message);
   if (message.method === 'ui/initialize')
-    post({ id: message.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: ${inline(context)} } });
+    post({ id: message.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: ${inline(capabilities)}, hostContext: ${inline(context)} } });
   // How the host hands the tool's arguments and answer: in the protocol's order, the answer first, the answer alone, or neither
   // (a host that gives them on window.openai only).
   if (message.method === 'ui/notifications/initialized') {
@@ -141,6 +142,7 @@ window.addEventListener('message', event => {
       : ${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
   if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
   if (message.method === 'ui/open-link') post({ id: message.id, result: {} });
+  if (message.method === 'ui/update-model-context' || message.method === 'ui/set-view-state') post({ id: message.id, result: {} });
 });
 </script></body></html>`;
 }
@@ -193,8 +195,12 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
         if (!location.pathname.startsWith('/views/')) return;
         window.openai = {
           ...globals,
-          sendFollowUpMessage: async ({ prompt }) =>
-            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params: { prompt } }, '*'),
+          sendFollowUpMessage: async params =>
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params }, '*'),
+          setWidgetState: state => {
+            window.openai.widgetState = state;
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/widgetState', params: state }, '*');
+          },
         };
       },
       config.openai === true ? {} : config.openai,
@@ -702,7 +708,7 @@ test('the results ask for a preview by sending the person’s request in the con
   const request = (await sent.page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
   assert.deepEqual(request.params, {
     role: 'user',
-    content: [{ type: 'text', text: 'Montre-moi l’aperçu de l’annonce « Maison face à la mer » (l-1).' }],
+    content: [{ type: 'text', text: 'Montre-moi l’aperçu de l’annonce « Maison face à la mer ».' }],
   });
   // The view calls no tool to open a listing: the model does, on the person's request.
   assert.equal(
@@ -888,7 +894,7 @@ test('the summary of a quote: the stay, each line in words, the total, until whe
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(log.find(message => message.method === 'ui/message').params, {
     role: 'user',
-    content: [{ type: 'text', text: 'Je veux réserver ce séjour (devis quote-1).' }],
+    content: [{ type: 'text', text: 'Je veux réserver ce séjour, du 10 juil. 2027 au 13 juil. 2027.' }],
   });
   // The view books nothing itself: no tool is called to book.
   assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
@@ -914,7 +920,10 @@ test('the summary of a booking: its status, its payment, what cancelling now ref
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(
     log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
-    ['I want to pay the booking booking-1.', 'I want to cancel the booking booking-1.'],
+    [
+      'I want to pay my booking from Jul 10, 2027 to Jul 13, 2027.',
+      'I want to cancel my booking from Jul 10, 2027 to Jul 13, 2027.',
+    ],
   );
   assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
   assert.match(await frame.locator('main').textContent(), /always confirmed on Akoste’s approval page/);
@@ -1077,10 +1086,27 @@ test('the calendar shows a month, each night free, taken or blocked by an outsid
   await shot(page, 'calendar-desktop-light');
   await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
   await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  // The button says the message left, and rests a moment: a second press does not ask twice.
+  const sent = frame.locator('[data-action="quote"]');
+  assert.equal(await sent.textContent(), 'Envoyé ↓');
+  assert.equal(await sent.isDisabled(), true);
   const log = await page.evaluate(() => window.__log);
+  // The message is written for the person, without ids; the ids go to the model beside it, before it.
   assert.deepEqual(log.find(message => message.method === 'ui/message').params.content, [
-    { type: 'text', text: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.' },
+    { type: 'text', text: 'Fais-moi un devis pour cette annonce du 5 juillet 2027 au 9 juillet 2027.' },
   ]);
+  const told = log.findIndex(message => message.method === 'ui/update-model-context');
+  assert.ok(told >= 0 && told < log.findIndex(message => message.method === 'ui/message'));
+  assert.deepEqual(log[told].params.structuredContent, {
+    view: 'akoste-availability-calendar',
+    listingId: 'listing-1',
+    checkIn: '2027-07-05',
+    checkOut: '2027-07-09',
+  });
+  await frame
+    .locator('[data-action="quote"]', { hasText: 'Demander un devis pour ces dates' })
+    .waitFor({ timeout: 8000 });
+  assert.equal(await sent.isDisabled(), false);
   assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
   await context.close();
 });
@@ -1101,10 +1127,71 @@ test('in ChatGPT, picked dates are asked as a quote through its own bridge, as a
   await page.waitForFunction(() => window.__log.some(message => message.method === 'openai/followUp'));
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(log.find(message => message.method === 'openai/followUp').params, {
-    prompt: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.',
+    prompt: 'Fais-moi un devis pour cette annonce du 5 juillet 2027 au 9 juillet 2027.',
+    // ChatGPT scrolls the conversation to the message: said, not left to its default.
+    scrollToBottom: true,
+  });
+  // ChatGPT reads the ids from the widget state's model content.
+  assert.deepEqual(log.find(message => message.method === 'openai/widgetState').params.modelContent, {
+    view: 'akoste-availability-calendar',
+    listingId: 'listing-1',
+    checkIn: '2027-07-05',
+    checkOut: '2027-07-09',
   });
   assert.equal(log.filter(message => message.method === 'ui/message').length, 0);
   await context.close();
+});
+
+test('a view in full screen goes back to its place in the conversation before it asks there, so that the answer is seen', async () => {
+  const { page, frame, context } = await open({
+    view: 'availability-calendar',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      availableDisplayModes: ['inline', 'fullscreen'],
+      displayMode: 'fullscreen',
+    },
+    result: answered(nightsOf('2027-07-01', '2027-08-01')),
+    input: JULY,
+  });
+  await frame.getByRole('button', { name: 'Quitter le plein écran' }).waitFor();
+  await frame.locator('[data-date="2027-07-05"]').click();
+  await frame.locator('[data-date="2027-07-09"]').click();
+  await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  const asked = (await page.evaluate(() => window.__log))
+    .filter(message => ['ui/request-display-mode', 'ui/message'].includes(message.method))
+    .map(message => [message.method, message.params.mode ?? message.params.content[0].text]);
+  assert.deepEqual(asked, [
+    ['ui/request-display-mode', 'inline'],
+    ['ui/message', 'Fais-moi un devis pour cette annonce du 5 juillet 2027 au 9 juillet 2027.'],
+  ]);
+  await frame.getByRole('button', { name: 'Plein écran' }).waitFor();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  await context.close();
+
+  // Inline, nothing is asked of the display.
+  const inline = await open({
+    view: 'availability-calendar',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      availableDisplayModes: ['inline', 'fullscreen'],
+      displayMode: 'inline',
+    },
+    result: answered(nightsOf('2027-07-01', '2027-08-01')),
+    input: JULY,
+  });
+  await inline.frame.locator('[data-date="2027-07-05"]').click();
+  await inline.frame.locator('[data-date="2027-07-09"]').click();
+  await inline.frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
+  await inline.page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  assert.equal(
+    (await inline.page.evaluate(() => window.__log)).filter(message => message.method === 'ui/request-display-mode')
+      .length,
+    0,
+  );
+  await inline.context.close();
 });
 
 test('the calendar says when picked dates include a night that is not free, and offers no quote for them', async () => {
@@ -1265,9 +1352,9 @@ test('the dashboard sends accepting, declining and opening as the person’s req
   assert.deepEqual(
     log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
     [
-      'I want to accept the booking request b-request for “Maison face à la mer”.',
-      'I want to decline the booking request b-request for “Maison face à la mer”.',
-      'Show me the booking b-arrival.',
+      'I want to accept the booking request for “Maison face à la mer”, from Jul 20 to Jul 24.',
+      'I want to decline the booking request for “Maison face à la mer”, from Jul 20 to Jul 24.',
+      'Show me the booking of “Maison face à la mer”, from Jul 6 to Jul 9.',
     ],
   );
   const called = log.filter(message => message.method === 'tools/call').map(message => message.params.name);
@@ -1632,10 +1719,10 @@ test('the trips send paying, confirming, opening and the passport as the person�
   assert.deepEqual(
     log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
     [
-      'I want to pay for the booking t-later at “Maison face à la mer”.',
-      'I want to confirm my arrival for the booking t-now at “Maison face à la mer”.',
-      'Show me the arrival instructions of the booking t-now.',
-      'Show me the listing “Cabane du port” (f-1).',
+      'I want to pay for my booking at “Maison face à la mer”, from Aug 10 to Aug 12.',
+      'I want to confirm my arrival at “Maison face à la mer”.',
+      'Show me the arrival instructions for “Maison face à la mer”.',
+      'Show me the listing “Cabane du port”.',
       'Show me my passport.',
     ],
   );
@@ -1808,7 +1895,7 @@ test('the manager shows a refusal by its rule’s name and keeps the photos it h
   await frame.getByRole('button', { name: 'Add photos' }).click();
   await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
   const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
-  assert.equal(asked.params.content[0].text, 'I want to add photos to my listing “Maison face à la mer” (listing-1).');
+  assert.equal(asked.params.content[0].text, 'I want to add photos to my listing “Maison face à la mer”.');
   await context.close();
 });
 
@@ -1987,7 +2074,7 @@ test('the editor sends nothing for a form whose required field is empty, and ask
   await frame.getByRole('button', { name: 'Ask to publish' }).click();
   await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
   const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
-  assert.equal(asked.params.content[0].text, 'I want to publish my listing “Maison face à la mer” (listing-1).');
+  assert.equal(asked.params.content[0].text, 'I want to publish my listing “Maison face à la mer”.');
   assert.equal((await callsOf(page)).length, 0);
   await context.close();
 });
@@ -2355,7 +2442,7 @@ test('the trip shows its nights as a calendar in each stage’s colour, each sta
   await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
   const request = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
   assert.deepEqual(request.params.content, [
-    { type: 'text', text: 'Fais-moi un devis pour « Chalet du lac » (l-2) du 2027-07-07 au 2027-07-10.' },
+    { type: 'text', text: 'Fais-moi un devis pour « Chalet du lac » du mer. 7 juil. au sam. 10 juil.' },
   ]);
   // A trip planned and not kept yet: keeping it is asked in the conversation, where the person agrees.
   await frame.getByRole('button', { name: 'Garder ce voyage' }).click();
@@ -2956,7 +3043,8 @@ test('the outings of a stage, in English: the visit proposed by a member, passed
   await context.close();
 });
 
-test('a trip under way shows its « Maintenant » card: the weather and the sun, what is left to settle, tonight’s lodging, the day’s plan; each action is asked in the conversation', async () => {
+/** A kept trip under way, as plan_trip answers it with its « now » (ADR 188), and that « now » alone. */
+function underWay() {
   const NOW = {
     trip: { id: 't-1', name: 'Lisbonne en famille', from: '2027-07-13', to: '2027-07-17' },
     today: '2027-07-13',
@@ -3104,6 +3192,11 @@ test('a trip under way shows its « Maintenant » card: the weather and the sun,
     })),
     now: NOW,
   };
+  return { NOW, kept };
+}
+
+test('a trip under way shows its « Maintenant » card: the weather and the sun, what is left to settle, tonight’s lodging, the day’s plan; each action is asked in the conversation', async () => {
+  const { NOW, kept } = underWay();
   const { page, frame, context, view } = await open({
     view: 'trip',
     context: { theme: 'light', locale: 'fr-FR' },
@@ -3142,8 +3235,8 @@ test('a trip under way shows its « Maintenant » card: the weather and the sun,
   assert.deepEqual(
     log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
     [
-      'Je veux payer la réservation de «\u00a0Quinta de Sintra\u00a0» (b-2).',
-      'Je suis arrivé : confirme mon arrivée pour la réservation de «\u00a0Appartement Alfama\u00a0» (b-1).',
+      'Je veux payer la réservation de «\u00a0Quinta de Sintra\u00a0».',
+      'Je suis arrivé : confirme mon arrivée pour la réservation de «\u00a0Appartement Alfama\u00a0».',
     ],
   );
   await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/open-link'));
@@ -3167,4 +3260,224 @@ test('a trip under way shows its « Maintenant » card: the weather and the sun,
   await plain.frame.locator('[data-now]').waitFor();
   assert.equal(await plain.frame.locator('[data-now-card]').count(), 0);
   await plain.context.close();
+});
+
+// ---- The views' ergonomics: what the person did kept, the host's messages read in place, the trip compact in its place. ----
+test('a trip under way reads the host’s messages in place, without asking the conversation, and offers to answer there', async () => {
+  const { kept } = underWay();
+  const conversation = {
+    id: 'c-1',
+    hostId: 'h-1',
+    travellerId: 'me',
+    listingId: 'l-1',
+    messages: [
+      {
+        id: 'm-1',
+        senderId: 'me',
+        text: 'Bonjour, nous arrivons vers 18 h.',
+        sentAt: '2027-07-13T10:00:00.000Z',
+        attachments: [],
+      },
+      {
+        id: 'm-2',
+        senderId: 'h-1',
+        text: 'Parfait, la clé vous attend.',
+        sentAt: '2027-07-13T11:05:00.000Z',
+        attachments: [],
+      },
+    ],
+  };
+  const { page, frame, context } = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+    tools: { get_conversation: answered(conversation) },
+  });
+  const unread = frame.locator('[data-unread="c-1"]');
+  await unread.locator('[data-read="c-1"]').click();
+  await unread.locator('.messages li').nth(1).waitFor();
+  assert.match(await unread.locator('.from-host').textContent(), /L’hôte · 12:05.*la clé vous attend/);
+  assert.match(await unread.locator('.from-me').textContent(), /Vous · 11:00.*vers 18 h/);
+  let log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'tools/call').map(message => message.params),
+    [{ name: 'get_conversation', arguments: { conversationId: 'c-1' } }],
+  );
+  assert.equal(log.filter(message => message.method === 'ui/message').length, 0);
+  await shot(page, 'trip-read-in-place');
+  // Answering is asked in the conversation, where the person agrees to what is sent.
+  await unread.locator('[data-reply="c-1"]').click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  log = await page.evaluate(() => window.__log);
+  assert.equal(
+    log.find(message => message.method === 'ui/message').params.content[0].text,
+    'Aide-moi à répondre à l’hôte de «\u00a0Appartement Alfama\u00a0».',
+  );
+  assert.deepEqual(log.find(message => message.method === 'ui/update-model-context').params.structuredContent, {
+    view: 'akoste-trip',
+    conversationId: 'c-1',
+  });
+  await context.close();
+
+  // A host that does not pass the call on: reading is asked in the conversation instead.
+  const refused = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+    tools: { get_conversation: { isError: true, content: [{ type: 'text', text: '{"error":"Forbidden"}' }] } },
+  });
+  await refused.frame.locator('[data-read="c-1"]').click();
+  await refused.page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  assert.equal(
+    (await refused.page.evaluate(() => window.__log)).find(message => message.method === 'ui/message').params.content[0]
+      .text,
+    'Montre-moi les messages de l’hôte de «\u00a0Appartement Alfama\u00a0».',
+  );
+  await refused.context.close();
+});
+
+test('a view keeps what the person unfolded with the host, and opens again as it was left', async () => {
+  const { kept } = underWay();
+  const { page, frame, context } = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+    capabilities: { viewState: {} },
+  });
+  await frame.locator('[data-keep="tips-b-1"] summary').click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/set-view-state'));
+  assert.deepEqual(
+    (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/set-view-state').at(-1).params,
+    { state: { open: ['tips-b-1'] } },
+  );
+  await context.close();
+
+  // The host gives the state back with the view: the tips are unfolded again, the messages read again in place.
+  const again = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR', viewState: { open: ['tips-b-1'], reading: ['c-1'] } },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+    capabilities: { viewState: {} },
+    tools: {
+      get_conversation: answered({
+        id: 'c-1',
+        hostId: 'h-1',
+        messages: [
+          { id: 'm-2', senderId: 'h-1', text: 'Bienvenue !', sentAt: '2027-07-13T11:05:00.000Z', attachments: [] },
+        ],
+      }),
+    },
+  });
+  await again.frame.locator('[data-thread="c-1"] .from-host').waitFor();
+  assert.equal(await again.frame.locator('[data-keep="tips-b-1"]').evaluate(details => details.open), true);
+  assert.equal(await again.frame.locator('[data-keep="instructions-b-1"]').evaluate(details => details.open), false);
+  await again.context.close();
+
+  // In ChatGPT, the state is the widget state's private part, never shown to the model.
+  const chatgpt = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+    openai: { widgetState: { privateContent: { open: ['instructions-b-1'] } } },
+  });
+  await chatgpt.frame.locator('[data-now-card]').waitFor();
+  assert.equal(await chatgpt.frame.locator('[data-keep="instructions-b-1"]').evaluate(details => details.open), true);
+  await chatgpt.frame.locator('[data-keep="tips-b-1"] summary').click();
+  await chatgpt.page.waitForFunction(() => window.__log.some(message => message.method === 'openai/widgetState'));
+  assert.deepEqual(
+    (await chatgpt.page.evaluate(() => window.__log)).filter(message => message.method === 'openai/widgetState').at(-1)
+      .params,
+    { privateContent: { open: ['instructions-b-1', 'tips-b-1'] } },
+  );
+  await chatgpt.context.close();
+});
+
+test('in its place in the conversation, a trip shows « Maintenant », the calendar and the way to the whole trip, read in full screen', async () => {
+  const { kept } = underWay();
+  const { page, frame, context, view } = await open({
+    view: 'trip',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      displayMode: 'inline',
+      availableDisplayModes: ['inline', 'fullscreen'],
+    },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+  });
+  await frame.locator('[data-now-card]').waitFor();
+  assert.equal(await frame.locator('.calendar').count(), 1);
+  assert.equal(await frame.locator('[data-stage]').count(), 0);
+  const all = frame.locator('[data-all]');
+  assert.equal(await all.textContent(), 'Voir tout le voyage (2 étapes)');
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trip-compact');
+  await all.click();
+  await frame.locator('[data-stage="1"]').waitFor();
+  assert.deepEqual(
+    (await page.evaluate(() => window.__log))
+      .filter(message => message.method === 'ui/request-display-mode')
+      .map(message => message.params),
+    [{ mode: 'fullscreen' }],
+  );
+  assert.equal(await frame.locator('[data-all]').count(), 0);
+  await context.close();
+});
+
+test('where the host offers picture in picture, « Maintenant » stays on screen alone', async () => {
+  const { kept } = underWay();
+  const { page, frame, context } = await open({
+    view: 'trip',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      displayMode: 'inline',
+      availableDisplayModes: ['inline', 'fullscreen', 'pip'],
+    },
+    result: answered(kept),
+    input: { tripId: 't-1' },
+  });
+  await frame.locator('[data-pip]').click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/request-display-mode'));
+  await frame.locator('.calendar').waitFor({ state: 'detached' });
+  assert.equal(await frame.locator('[data-now-card]').count(), 1);
+  assert.equal(await frame.locator('[data-pip]').count(), 0);
+  assert.deepEqual(
+    (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/request-display-mode').params,
+    { mode: 'pip' },
+  );
+  await context.close();
+});
+
+test('on a touch screen every button of a view is at least 44 pixels, and the focus stays on the control the person used', async () => {
+  const { kept } = underWay();
+  const { page, frame, context } = await open(
+    {
+      view: 'trip',
+      context: { theme: 'light', locale: 'fr-FR' },
+      result: answered(kept),
+      input: { tripId: 't-1' },
+    },
+    { device: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+  );
+  await frame.locator('[data-now-card]').waitFor();
+  const small = await frame
+    .locator('button:visible')
+    .evaluateAll(
+      buttons =>
+        buttons.map(button => button.getBoundingClientRect()).filter(box => box.height < 44 || box.width < 44).length,
+    );
+  assert.equal(small, 0);
+  // A refresh draws the view again: the focus is still on the refresh button.
+  await frame.locator('#refresh').focus();
+  await frame.locator('#refresh').press('Enter');
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'tools/call'));
+  await frame.locator('#status', { hasText: /./ }).waitFor();
+  assert.equal(await frame.locator('#refresh').evaluate(button => button === document.activeElement), true);
+  await context.close();
 });

@@ -70,7 +70,7 @@
             noRating: 'Pas encore d’avis',
             refusedStay: name => `Non disponible (${name})`,
             quote: 'Demander un devis',
-            ask: (title, id) => `Fais-moi un devis pour « ${title} » (${id}) aux dates de la comparaison.`,
+            ask: title => `Fais-moi un devis pour « ${title} » aux dates de la comparaison.`,
             asked: 'Demande envoyée.',
             notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
           },
@@ -110,7 +110,7 @@
             noRating: 'No reviews yet',
             refusedStay: name => `Not available (${name})`,
             quote: 'Ask for a quote',
-            ask: (title, id) => `Quote “${title}” (${id}) for the dates of the comparison.`,
+            ask: title => `Quote “${title}” for the dates of the comparison.`,
             asked: 'Request sent.',
             notAsked: 'The request could not be sent in the conversation.',
           },
@@ -146,7 +146,7 @@
             [t.rows.amenities, l => (Array.isArray(l.amenities) && l.amenities.length ? l.amenities.join(', ') : dash)],
           ].filter(Boolean);
           const ask = async listing =>
-            status((await message(t.ask(listing.title, listing.id))) ? t.asked : t.notAsked);
+            status((await message(t.ask(listing.title), { listingId: listing.id })) ? t.asked : t.notAsked);
           const cover = listing => {
             const photo = Array.isArray(listing.photos) ? listing.photos[0] : null;
             if (!photo) return el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover });
