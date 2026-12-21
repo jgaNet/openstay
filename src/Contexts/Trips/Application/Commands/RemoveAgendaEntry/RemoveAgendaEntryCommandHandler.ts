@@ -7,7 +7,7 @@ import { IAgendaRepository } from '@Contexts/Trips/Domain/Agenda/Ports/IAgendaRe
 
 import { RemoveAgendaEntryCommandEvent } from './RemoveAgendaEntryCommandEvent';
 
-/** The owner removes an entry of their own agenda (ADR 192): an entry of anyone else's is not found. */
+/** The owner removes an entry of their own agenda (ADR 193): an entry of anyone else's is not found. */
 export class RemoveAgendaEntryCommandHandler extends CommandHandler<RemoveAgendaEntryCommandEvent> {
   constructor(
     private readonly agendas: IAgendaRepository,

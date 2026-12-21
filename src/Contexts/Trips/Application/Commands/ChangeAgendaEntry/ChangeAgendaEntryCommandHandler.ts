@@ -7,7 +7,7 @@ import { IAgendaRepository } from '@Contexts/Trips/Domain/Agenda/Ports/IAgendaRe
 
 import { ChangeAgendaEntryCommandEvent } from './ChangeAgendaEntryCommandEvent';
 
-/** The owner changes an entry of their own agenda (ADR 192): an entry of anyone else's is not found. Refused InvalidVisit or DuplicateAgendaEntry. */
+/** The owner changes an entry of their own agenda (ADR 193): an entry of anyone else's is not found. Refused InvalidVisit or DuplicateAgendaEntry. */
 export class ChangeAgendaEntryCommandHandler extends CommandHandler<ChangeAgendaEntryCommandEvent> {
   constructor(
     private readonly agendas: IAgendaRepository,

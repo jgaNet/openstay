@@ -349,11 +349,11 @@ const ENTRY_ID = { type: 'object', required: ['entryId'], properties: { entryId:
 const AGENDA = answer(GetAgendaResSchema as unknown as Answers);
 const optionalText = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
-/** The caller's calendar, from a day to another (ADR 192). */
+/** The caller's calendar, from a day to another (ADR 193). */
 const readAgenda = (application: Application, context: ExecutionContext, from?: string, to?: string) =>
   application.getModule('Trips').getQuery(GetMyAgendaQueryHandler).handle({ from, to }, context);
 
-/** A command on the caller's agenda, answered `{ id }` once it is done: a success is said only once it is (ADR 192). */
+/** A command on the caller's agenda, answered `{ id }` once it is done: a success is said only once it is (ADR 193). */
 function onAgenda(name: string, input: JsonSchema, build: Build, id: (input: Input) => string | null): Operation {
   return {
     name,
@@ -373,7 +373,7 @@ function onAgenda(name: string, input: JsonSchema, build: Build, id: (input: Inp
 }
 
 /**
- * A traveller's own agenda over MCP (ADR 192): things to do found without a trip, kept, changed and removed in their calendar,
+ * A traveller's own agenda over MCP (ADR 193): things to do found without a trip, kept, changed and removed in their calendar,
  * attached to a trip and detached back, and its calendar link. The owner is always the person signed in.
  */
 export const agendaOperations: Operation[] = [

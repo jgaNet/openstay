@@ -8,7 +8,7 @@ import { AgendaItemView, AgendaTripView } from './ReadModels';
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /**
- * A person's calendar (ADR 192): their own entries and, read-only, the stages and the visits of their trips, from `from` to `to`
+ * A person's calendar (ADR 193): their own entries and, read-only, the stages and the visits of their trips, from `from` to `to`
  * (null: to the end), by day and time. Two things at a time on the same day overlap when their times cross (an hour when no
  * duration is given); a thing with no time, or a stage, overlaps nothing.
  */
@@ -112,7 +112,7 @@ export function agendaTrips(trips: TripSnapshot[], today: string): AgendaTripVie
   return trips.filter(t => t.to >= today).map(t => ({ id: t.id, name: t.name, from: t.from, to: t.to }));
 }
 
-/** What a person's calendar link shows (ADR 192): their entries, and the stages and visits of their trips, under one name. */
+/** What a person's calendar link shows (ADR 193): their entries, and the stages and visits of their trips, under one name. */
 export function agendaCalendarSource(agenda: AgendaSnapshot, trips: TripSnapshot[]): TripCalendarSource {
   return {
     id: agenda.id,

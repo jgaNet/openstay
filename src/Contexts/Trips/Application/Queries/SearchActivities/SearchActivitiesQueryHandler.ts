@@ -35,7 +35,7 @@ export type SearchActivitiesQuery = {
 export const ACTIVITY_SEARCH_DAYS = 31;
 
 /**
- * Things to do around a point, without a trip (ADR 192): the events within 15 km on the days asked and the places to visit open on
+ * Things to do around a point, without a trip (ADR 193): the events within 15 km on the days asked and the places to visit open on
  * them (sites within 10 km, places to eat within 3 km), from the same sources as a stage's (ADR 189), each with a picture where its
  * source gave none (ADR 190). The days run from `from` (today, from Akoste's one clock, when none is given or one past) to `to` (the
  * same day when none is given), 31 at most. What the caller's calendar already keeps (their entries, their trips' visits) is not

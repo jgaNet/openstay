@@ -1,4 +1,4 @@
-// My calendar (ADR 192): the person's own agenda, without any trip — their entries beside, read-only, the stages and visits of
+// My calendar (ADR 193): the person's own agenda, without any trip — their entries beside, read-only, the stages and visits of
 // the trips they belong to (GET /agenda), by list, week or month; what is booked told apart from what is only planned, what
 // overlaps flagged. Things to do found around a place on a day (GET /activities), added to the calendar (POST /agenda/entries)
 // or attached to a trip covering their day (POST /agenda/entries/{id}/attach); an entry removed, marked booked, a trip's visit

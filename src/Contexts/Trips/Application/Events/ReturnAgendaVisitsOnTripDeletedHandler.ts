@@ -12,7 +12,7 @@ import { TripDeletedEvent } from '@Contexts/Trips/Domain/Trip/TripEvents';
 const CONFLICT_ATTEMPTS = 3;
 
 /**
- * A trip was deleted, and what its members kept for themselves goes back to them (ADR 192): each visit that came from an agenda
+ * A trip was deleted, and what its members kept for themselves goes back to them (ADR 193): each visit that came from an agenda
  * returns to the agenda of the member who attached it, with the same id. A visit already back is not taken twice, so a fact told
  * twice changes nothing; an agenda full keeps the rest out and the trip's visits are gone with it.
  */

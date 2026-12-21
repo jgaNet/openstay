@@ -13,7 +13,7 @@ import { Trip } from '@Contexts/Trips/Domain/Trip/Trip';
 const at = new Date('2027-03-01T10:00:00Z');
 const opened = () => Agenda.open({ ownerId: 'ana', calendarSecret: 's1', at }).data!;
 
-describe('Agenda (ADR 192)', () => {
+describe('Agenda (ADR 193)', () => {
   it('opens empty with the fact, and keeps something to do with an id of its own', () => {
     const agenda = opened();
     expect(agenda.pullDomainEvents().map(e => e.constructor)).toEqual([AgendaOpenedEvent]);
@@ -140,7 +140,7 @@ describe('Agenda (ADR 192)', () => {
   });
 });
 
-describe('A calendar (ADR 192)', () => {
+describe('A calendar (ADR 193)', () => {
   it('shows the entries and the trips, flags what overlaps and tells booked from planned', () => {
     const agenda = opened();
     agenda.keep({ entry: { title: 'Concert', day: '2027-03-06', time: '20:00', duration: 120 }, at });

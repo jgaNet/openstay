@@ -51,7 +51,7 @@ import {
 /** The address a member's trip calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
 export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}.ics`;
 
-/** The address an agenda's calendar is read at (ADR 192), from the server's root. */
+/** The address an agenda's calendar is read at (ADR 193), from the server's root. */
 export const agendaCalendarUrl = (secret: string) => `/v1/agenda-calendars/${secret}.ics`;
 
 type Id = { Params: { id: string } };
@@ -271,7 +271,7 @@ export class FastifyTripsController {
     return reply.header('content-type', 'text/calendar; charset=utf-8').send(result.data);
   }
 
-  /** Keeps something to do in the caller's own agenda (ADR 192); the owner is the caller, never a field of the body. */
+  /** Keeps something to do in the caller's own agenda (ADR 193); the owner is the caller, never a field of the body. */
   async addAgendaEntry(req: FastifyRequest<{ Body: AgendaEntryInput }>, reply: FastifyReply) {
     return reply.acceptCommand(AddAgendaEntryCommandEvent.set({ entry: req.body }));
   }
@@ -311,7 +311,7 @@ export class FastifyTripsController {
     return result.data;
   }
 
-  /** Things to do around a point, without a trip (ADR 192). */
+  /** Things to do around a point, without a trip (ADR 193). */
   async searchActivities(
     req: FastifyRequest<{
       Querystring: { lat: string; lng: string; place?: string; from?: string; to?: string; lang?: string };

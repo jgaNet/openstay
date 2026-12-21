@@ -33,7 +33,7 @@ export type TripRow = {
   })[];
   /** The visits proposed and not yet kept or passed (ADR 189); none in a row saved before visits could be proposed. */
   suggestions?: TripSuggestion[] | null;
-  /** The visits that came from an agenda (ADR 192); none in a row saved before agendas. */
+  /** The visits that came from an agenda (ADR 193); none in a row saved before agendas. */
   from_agendas?: AgendaOrigin[] | null;
   deleted: boolean;
   created_at: string;

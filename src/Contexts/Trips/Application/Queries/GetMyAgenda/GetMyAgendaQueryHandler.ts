@@ -12,7 +12,7 @@ import { isDay } from '@Contexts/Trips/Domain/Trip/TripRules';
 export type GetMyAgendaQuery = { from?: string; to?: string };
 
 /**
- * The caller's calendar (ADR 192): their own entries and, read-only, the stages and visits of the trips they belong to, from `from`
+ * The caller's calendar (ADR 193): their own entries and, read-only, the stages and visits of the trips they belong to, from `from`
  * (today, from Akoste's one clock, when none is given) to `to` (to the end, when none is given), with what overlaps and what is
  * booked, and the trips an entry may be attached to. A caller who kept nothing has an empty calendar, not a refusal.
  */

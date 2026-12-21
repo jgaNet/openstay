@@ -1,4 +1,4 @@
-# 192. A traveller keeps an agenda of their own, beside their trips
+# 193. A traveller keeps an agenda of their own, beside their trips
 
 Date: 2026-12-21. **Accepted**, by the maintainer, after a storm of the personal calendar (« Akoste : calendrier personnel
 indépendant des voyages »): « Dans Trips », « Liées, sans migration », « Tout jusqu'à P2 ».

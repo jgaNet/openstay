@@ -519,7 +519,7 @@ export class Trip extends AggregateRoot {
   }
 
   /**
-   * Takes an entry of a member's agenda as a visit (ADR 192), with the id it had there: on a day of the trip, 300 visits at most. The
+   * Takes an entry of a member's agenda as a visit (ADR 193), with the id it had there: on a day of the trip, 300 visits at most. The
    * trip remembers whose agenda it came from, and where it was found, to give it back.
    */
   takeFromAgenda(input: {
@@ -543,7 +543,7 @@ export class Trip extends AggregateRoot {
   }
 
   /**
-   * Detaches a visit (ADR 192): it leaves the trip and is answered, with where it was found if it came from an agenda, for the
+   * Detaches a visit (ADR 193): it leaves the trip and is answered, with where it was found if it came from an agenda, for the
    * member who detaches it to keep in their own agenda. Any member detaches any visit.
    */
   detachVisit(input: {
@@ -564,7 +564,7 @@ export class Trip extends AggregateRoot {
     return Result.ok({ visit: withoutAuthor(found), source: origin?.source ?? null });
   }
 
-  /** The visits that came from an agenda, each with the member who attached it and where it was found (ADR 192). */
+  /** The visits that came from an agenda, each with the member who attached it and where it was found (ADR 193). */
   visitsFromAgendas(): { accountId: string; visit: Omit<TripVisit, 'addedBy'>; source: EntrySource | null }[] {
     return this.#fromAgendas.flatMap(origin => {
       const found = this.#visits.find(v => v.id === origin.visitId);

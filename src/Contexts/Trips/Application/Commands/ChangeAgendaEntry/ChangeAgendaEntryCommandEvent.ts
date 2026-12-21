@@ -7,5 +7,5 @@ export interface ChangeAgendaEntryPayload {
   changes: Partial<VisitInput>;
 }
 
-/** The owner changes an entry of their agenda (ADR 192). */
+/** The owner changes an entry of their agenda (ADR 193). */
 export class ChangeAgendaEntryCommandEvent extends CommandEvent<ChangeAgendaEntryPayload> {}

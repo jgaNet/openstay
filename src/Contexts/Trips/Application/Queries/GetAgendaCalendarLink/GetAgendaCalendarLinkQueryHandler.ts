@@ -5,7 +5,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { IAgendaQueries } from '@Contexts/Trips/Domain/Agenda/Ports/IAgendaQueries';
 
 /**
- * The secret of the caller's agenda calendar link (ADR 192), or null before their agenda is opened: renewing the link opens it.
+ * The secret of the caller's agenda calendar link (ADR 193), or null before their agenda is opened: renewing the link opens it.
  */
 export class GetAgendaCalendarLinkQueryHandler extends QueryHandler<
   IAgendaQueries,

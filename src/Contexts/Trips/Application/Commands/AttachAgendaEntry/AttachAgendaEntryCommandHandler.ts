@@ -11,7 +11,7 @@ import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripReposito
 import { AttachAgendaEntryCommandEvent } from './AttachAgendaEntryCommandEvent';
 
 /**
- * The owner attaches an entry of their own agenda to a trip they are a member of (ADR 192): it leaves the agenda and becomes a visit
+ * The owner attaches an entry of their own agenda to a trip they are a member of (ADR 193): it leaves the agenda and becomes a visit
  * of the trip with the same id, shared with the group. Both are saved in the one transaction of the command: the thing is in one
  * place at a time. Refused NotATripMember, VisitOutsideTrip or TooManyVisits. The result is `{ id, tripId }`.
  */

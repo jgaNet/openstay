@@ -3057,7 +3057,7 @@ html :where(.fold, .subfold) p {
   }
 }
 
-/* My calendar (ADR 192): the person's own plans beside their trips', by list, week or month; booked told apart from planned. */
+/* My calendar (ADR 193): the person's own plans beside their trips', by list, week or month; booked told apart from planned. */
 .agenda-bar {
   display: flex;
   flex-wrap: wrap;

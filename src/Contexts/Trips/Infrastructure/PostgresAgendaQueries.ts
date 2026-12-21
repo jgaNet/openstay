@@ -8,7 +8,7 @@ import { AGENDAS_SCHEMA } from './TripsSchema';
 import { AgendaRow, agendaSnapshotOf } from './PostgresAgendas';
 import { TripRow, tripSnapshotOf } from './PostgresTrips';
 
-/** An agenda and the trips beside it, as their readers read them (ADR 192). */
+/** An agenda and the trips beside it, as their readers read them (ADR 193). */
 export class PostgresAgendaQueries implements IAgendaQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('trips', AGENDAS_SCHEMA);

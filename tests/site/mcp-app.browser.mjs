@@ -3262,7 +3262,7 @@ test('a trip under way shows its « Maintenant » card: the weather and the sun,
   await plain.context.close();
 });
 
-// ---- The personal calendar, without a trip (ADR 192). ----
+// ---- The personal calendar, without a trip (ADR 193). ----
 const activityAnswer = {
   place: { name: 'La Rochelle', lat: 46.16, lng: -1.15 },
   from: '2027-07-03',
@@ -3629,7 +3629,7 @@ test('a trip under way reads the host’s messages in place, without asking the 
   assert.match(await unread.locator('.from-host').textContent(), /L’hôte · 12:05.*la clé vous attend/);
   assert.match(await unread.locator('.from-me').textContent(), /Vous · 11:00.*vers 18 h/);
   let log = await page.evaluate(() => window.__log);
-  // Beside the person's own calendar on the trip's dates (ADR 192), read once the view is drawn, only the conversation is read.
+  // Beside the person's own calendar on the trip's dates (ADR 193), read once the view is drawn, only the conversation is read.
   assert.deepEqual(
     log
       .filter(message => message.method === 'tools/call' && message.params.name !== 'get_my_calendar')

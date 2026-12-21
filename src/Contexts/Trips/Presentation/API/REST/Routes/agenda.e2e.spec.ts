@@ -5,7 +5,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * A traveller's own agenda over HTTP (ADR 192): things to do found without a trip (here from a fake DATAtourisme), kept, changed and
+ * A traveller's own agenda over HTTP (ADR 193): things to do found without a trip (here from a fake DATAtourisme), kept, changed and
  * removed in the caller's calendar, attached to a trip as a visit with the same id and detached back, given back when the trip is
  * deleted, and read in a calendar application by a secret link.
  */
@@ -117,7 +117,7 @@ const agendaOf = async (token: string, query = '') =>
     entries: number;
   };
 
-describe('Trips: a personal agenda (ADR 192)', () => {
+describe('Trips: a personal agenda (ADR 193)', () => {
   it('finds things to do without a trip, keeps one, and does not propose it again', async () => {
     const token = await account(`agenda-search-${Date.now()}@example.com`);
     const search = `/activities?lat=46.16&lng=-1.15&place=La%20Rochelle&from=${after(2)}&to=${after(2)}`;

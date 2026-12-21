@@ -5,5 +5,5 @@ export interface DetachVisitPayload {
   visitId: string;
 }
 
-/** A member detaches a visit from a trip into their own agenda (ADR 192). */
+/** A member detaches a visit from a trip into their own agenda (ADR 193). */
 export class DetachVisitCommandEvent extends CommandEvent<DetachVisitPayload> {}

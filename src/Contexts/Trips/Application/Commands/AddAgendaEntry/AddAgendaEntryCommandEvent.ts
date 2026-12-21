@@ -6,5 +6,5 @@ export interface AddAgendaEntryPayload {
   entry: AgendaEntryInput;
 }
 
-/** A signed-in account, or the assistant on their word, keeps something to do in their own agenda (ADR 192). */
+/** A signed-in account, or the assistant on their word, keeps something to do in their own agenda (ADR 193). */
 export class AddAgendaEntryCommandEvent extends CommandEvent<AddAgendaEntryPayload> {}

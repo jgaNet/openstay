@@ -1,4 +1,4 @@
-// My calendar (ADR 192), in a real browser (Chromium, through Playwright): the person's own entries beside the stages and visits of
+// My calendar (ADR 193), in a real browser (Chromium, through Playwright): the person's own entries beside the stages and visits of
 // their trips, by list, week and month, booked told apart from planned and overlaps flagged; an entry removed, attached to a trip,
 // a trip's visit detached; things to do found around a place and added, without any trip; something of one's own added by hand;
 // and the one calendar link that gathers it all for a calendar application. Both languages, a phone and a desktop, the light and

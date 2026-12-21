@@ -2,7 +2,7 @@ import { EntrySource, TripPlace, VisitReservation } from '@Contexts/Trips/Domain
 import { StageEventView, StageSightView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 
 /**
- * One thing in a person's calendar (ADR 192): an entry of their own agenda (`entry`), or, read-only there, a visit or a stage of a
+ * One thing in a person's calendar (ADR 193): an entry of their own agenda (`entry`), or, read-only there, a visit or a stage of a
  * trip they belong to (`visit`, `stage`). A stage runs from `day` to `endDay`, its departure; `kind` is a visit's kind, or `stage`.
  * `overlaps` names the other things at the same time that day; `planned` and `booked` tell apart what is only planned from what
  * is booked.
@@ -47,7 +47,7 @@ export interface AgendaView {
 }
 
 /**
- * Things to do found around a point, without a trip (ADR 192): the events on the days asked and the places to visit open on them,
+ * Things to do found around a point, without a trip (ADR 193): the events on the days asked and the places to visit open on them,
  * each as a stage's proposals are (ADR 189), and the source they are read from, to be credited where they are shown.
  */
 export interface ActivitySearchView {

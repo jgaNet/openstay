@@ -2,7 +2,7 @@ import { DomainEvent } from '@Architecture/Domain';
 
 type AgendaFact = { agendaId: string; ownerId: string; at: string };
 
-/** A person's agenda was opened, with the first thing they kept in it (ADR 192). */
+/** A person's agenda was opened, with the first thing they kept in it (ADR 193). */
 export class AgendaOpenedEvent extends DomainEvent<AgendaFact> {}
 /** Something to do was kept in an agenda. */
 export class AgendaEntryAddedEvent extends DomainEvent<AgendaFact & { entryId: string; day: string }> {}

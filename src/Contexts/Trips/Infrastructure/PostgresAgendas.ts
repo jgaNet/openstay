@@ -7,7 +7,7 @@ import { IAgendaRepository } from '@Contexts/Trips/Domain/Agenda/Ports/IAgendaRe
 
 import { AGENDAS_SCHEMA } from './TripsSchema';
 
-/** One agenda row, as the database keeps it (ADR 192). */
+/** One agenda row, as the database keeps it (ADR 193). */
 export type AgendaRow = {
   id: string;
   owner_id: string;

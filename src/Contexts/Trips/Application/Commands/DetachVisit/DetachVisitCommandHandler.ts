@@ -12,7 +12,7 @@ import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripReposito
 import { DetachVisitCommandEvent } from './DetachVisitCommandEvent';
 
 /**
- * A member detaches a visit from a trip (ADR 192): it leaves the trip and comes back into the agenda of the member who detaches it,
+ * A member detaches a visit from a trip (ADR 193): it leaves the trip and comes back into the agenda of the member who detaches it,
  * opened with it if it was not yet, with the same id. Both are saved in the one transaction of the command. Refused NotATripMember
  * or TooManyAgendaEntries. The result is `{ id }`.
  */

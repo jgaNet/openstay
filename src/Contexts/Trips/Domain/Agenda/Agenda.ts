@@ -17,7 +17,7 @@ import {
 import { DuplicateAgendaEntry, TooManyAgendaEntries } from './AgendaExceptions';
 
 /**
- * A person's own agenda (ADR 192): the things to do they keep without a trip, one agenda per account, opened with the first thing
+ * A person's own agenda (ADR 193): the things to do they keep without a trip, one agenda per account, opened with the first thing
  * kept in it. It is the consistency boundary of its entries: each is a valid visit, kept once (the same source's id on the same day,
  * or the same title the same day at the same time, is refused), 500 at most. Two entries at the same time are not refused. An entry
  * leaves for a trip, where it becomes a visit with the same id, and comes back with it. Its id and its entries' ids are born here.
@@ -119,7 +119,7 @@ export class Agenda extends AggregateRoot {
     return Result.ok(input.entryId);
   }
 
-  /** Hands an entry over to a trip (ADR 192): it leaves the agenda and is answered, for the trip to keep as a visit with the same id. */
+  /** Hands an entry over to a trip (ADR 193): it leaves the agenda and is answered, for the trip to keep as a visit with the same id. */
   handOver(input: { entryId: string; tripId: string; at: Date }): IResult<AgendaEntry> {
     const entry = this.#entries.find(e => e.id === input.entryId);
     if (!entry) return Result.fail(entryNotFound());
@@ -137,7 +137,7 @@ export class Agenda extends AggregateRoot {
   }
 
   /**
-   * Takes back a visit from a trip (ADR 192), with the same id: detached by the owner, or its trip deleted. One already there is
+   * Takes back a visit from a trip (ADR 193), with the same id: detached by the owner, or its trip deleted. One already there is
    * not taken twice (answers false); a full agenda refuses it.
    */
   takeBack(input: {
@@ -221,7 +221,7 @@ function sortEntries(entries: AgendaEntry[]): AgendaEntry[] {
   return [...entries].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
-/** An entry as a trip keeps it as a visit, and where it was found (ADR 192). */
+/** An entry as a trip keeps it as a visit, and where it was found (ADR 193). */
 export function visitOfEntry(entry: AgendaEntry): { visit: Omit<TripVisit, 'addedBy'>; source: EntrySource | null } {
   return {
     visit: {

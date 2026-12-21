@@ -21,7 +21,7 @@ export interface AlreadyKept {
 type Point = { lat: number; lng: number };
 
 /**
- * The events to propose around a point from a day to another (ADR 189, ADR 192): those on one of the days, not already kept (the same
+ * The events to propose around a point from a day to another (ADR 189, ADR 193): those on one of the days, not already kept (the same
  * page, or the same title on one of the days), soonest first, each with the kind of visit and the day it would be kept on.
  */
 export function proposeEvents(
@@ -64,7 +64,7 @@ export function proposeEvents(
 }
 
 /**
- * The places to visit to propose around a point on some days (ADR 189, ADR 192): those not already kept (the same page, or the same
+ * The places to visit to propose around a point on some days (ADR 189, ADR 193): those not already kept (the same page, or the same
  * title), open on one of the days at least, nearest first, `most` at most, each proposed on the first open day with nothing planned
  * yet, else the first. `seen` is shared between calls, so that a place found twice is proposed once.
  */

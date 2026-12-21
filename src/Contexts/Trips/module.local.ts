@@ -91,7 +91,7 @@ import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecr
 /**
  * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
  * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), the events and the places to visit around a stage through `events` and `sights` (ADR 189), and
- * follows Booking's published facts. Beside the trips, each account's own agenda (ADR 192): the things to do kept without a trip,
+ * follows Booking's published facts. Beside the trips, each account's own agenda (ADR 193): the things to do kept without a trip,
  * attached to a trip and detached back.
  */
 export function tripsWiring(

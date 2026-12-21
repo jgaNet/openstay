@@ -9,7 +9,7 @@ import { renderTripCalendar } from '@Contexts/Trips/Domain/Trip/TripCalendar';
 export type ExportAgendaCalendarQuery = { secret: string };
 
 /**
- * A person's calendar link read by their calendar application (ADR 192): their entries and the stages and visits of their trips, as
+ * A person's calendar link read by their calendar application (ADR 193): their entries and the stages and visits of their trips, as
  * an iCalendar file. No sign-in is asked, the secret is the proof; a secret renewed reads nothing.
  */
 export class ExportAgendaCalendarQueryHandler extends QueryHandler<

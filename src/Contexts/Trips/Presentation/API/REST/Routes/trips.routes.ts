@@ -180,7 +180,7 @@ export const tripRoutes = function (
     trips.exportCalendar.bind(trips),
   );
 
-  // The caller's own agenda, beside their trips (ADR 192).
+  // The caller's own agenda, beside their trips (ADR 193).
   const agendaTags = ['agenda'];
   fastify.get(
     '/agenda',

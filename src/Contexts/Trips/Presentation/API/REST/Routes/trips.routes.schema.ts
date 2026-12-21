@@ -608,7 +608,7 @@ export const StageSightsResSchema = {
   404: Refused,
 } as const;
 
-/** Where an entry was found (ADR 192): the source that gave it, and its id there. */
+/** Where an entry was found (ADR 193): the source that gave it, and its id there. */
 const SourceSchema = {
   anyOf: [
     {
@@ -626,7 +626,7 @@ export const EntryParamsSchema = {
   properties: { entryId: { type: 'string' } },
 } as const;
 
-/** Something to do kept in the caller's agenda (ADR 192): a visit, and where it was found. The owner is the caller, never given. */
+/** Something to do kept in the caller's agenda (ADR 193): a visit, and where it was found. The owner is the caller, never given. */
 export const AddAgendaEntryBodySchema = {
   type: 'object',
   required: ['title', 'day'],
@@ -670,7 +670,7 @@ const AgendaItemSchema = {
   },
 } as const; // prettier-ignore
 
-/** The caller's calendar (ADR 192): their entries and, read-only, the stages and visits of their trips. */
+/** The caller's calendar (ADR 193): their entries and, read-only, the stages and visits of their trips. */
 export const GetAgendaResSchema = {
   200: {
     type: 'object',
@@ -720,7 +720,7 @@ export const SearchActivitiesQuerySchema = {
   },
 } as const;
 
-/** Things to do found around a point, without a trip (ADR 192). */
+/** Things to do found around a point, without a trip (ADR 193). */
 export const SearchActivitiesResSchema = {
   200: {
     type: 'object',

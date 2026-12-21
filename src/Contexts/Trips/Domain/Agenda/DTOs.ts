@@ -1,10 +1,10 @@
 import { EntrySource, TripVisit, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
 
-/** How much an agenda holds (ADR 192). */
+/** How much an agenda holds (ADR 193). */
 export const AGENDA_LIMITS = { entries: 500 } as const;
 
 /**
- * Something to do kept in a person's agenda (ADR 192): what a visit is, so that it moves into a trip and back unchanged, where it was
+ * Something to do kept in a person's agenda (ADR 193): what a visit is, so that it moves into a trip and back unchanged, where it was
  * found, and when it was kept.
  */
 export interface AgendaEntry extends Omit<TripVisit, 'addedBy'> {

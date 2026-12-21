@@ -10,7 +10,7 @@ import { IAgendaRepository } from '@Contexts/Trips/Domain/Agenda/Ports/IAgendaRe
 import { RenewAgendaCalendarLinkCommandEvent } from './RenewAgendaCalendarLinkCommandEvent';
 
 /**
- * The owner renews their agenda's calendar link (ADR 192), and the old one reads nothing from then on; an agenda not yet opened is
+ * The owner renews their agenda's calendar link (ADR 193), and the old one reads nothing from then on; an agenda not yet opened is
  * opened with its first link. The result is `{ secret }`.
  */
 export class RenewAgendaCalendarLinkCommandHandler extends CommandHandler<RenewAgendaCalendarLinkCommandEvent> {

@@ -10,7 +10,7 @@ import { IAgendaRepository } from '@Contexts/Trips/Domain/Agenda/Ports/IAgendaRe
 import { AddAgendaEntryCommandEvent } from './AddAgendaEntryCommandEvent';
 
 /**
- * A signed-in account keeps something to do in their own agenda (ADR 192), opened with it if it was not yet: never a trip. The
+ * A signed-in account keeps something to do in their own agenda (ADR 193), opened with it if it was not yet: never a trip. The
  * agenda is the caller's, never one named by the client. Refused InvalidVisit, DuplicateAgendaEntry or TooManyAgendaEntries. The
  * result is `{ id }`.
  */

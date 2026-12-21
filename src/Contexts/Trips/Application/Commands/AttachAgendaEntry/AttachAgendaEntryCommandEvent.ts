@@ -5,5 +5,5 @@ export interface AttachAgendaEntryPayload {
   tripId: string;
 }
 
-/** The owner attaches an entry of their agenda to a trip they belong to: it becomes a visit of the trip (ADR 192). */
+/** The owner attaches an entry of their agenda to a trip they belong to: it becomes a visit of the trip (ADR 193). */
 export class AttachAgendaEntryCommandEvent extends CommandEvent<AttachAgendaEntryPayload> {}

@@ -2,7 +2,7 @@ import { IResult } from '@Architecture/Domain';
 
 import { Agenda } from '@Contexts/Trips/Domain/Agenda/Agenda';
 
-/** Loads and saves agendas, one per account (ADR 192). */
+/** Loads and saves agendas, one per account (ADR 193). */
 export interface IAgendaRepository {
   /** The agenda of an account, or null before it kept anything. */
   findByOwner(accountId: string): Promise<Agenda | null>;
