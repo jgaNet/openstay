@@ -1,18 +1,20 @@
 name: ci
 
-# The checks the guide asks before a change is done (CLAUDE.md, "Commands"), as one job, with the PostgreSQL the
-# end-to-end suites create their databases on (src/Architecture/Infrastructure/Postgres/ephemeral.ts reads
-# TEST_DATABASE_URL). The conventions check runs first: testing code the architecture refuses is time on the wrong
-# question.
+# The checks the guide asks before a change is done (CLAUDE.md, "Commands"), in jobs that run side by side (ADR 193): the
+# static checks, the unit tests, the site's tests in a browser, and the end-to-end suites in three shards, each with the
+# PostgreSQL they create their databases on (src/Architecture/Infrastructure/Postgres/ephemeral.ts reads TEST_DATABASE_URL).
+# A lint error is known in a minute or two instead of after the end-to-end suites. The job "checks" waits for all of them and
+# is the one a branch rule requires: it fails when any of them failed.
 
 # On a push to main, once the checks pass, the job "deploy" ships the commit to production (deploy.yml); a pull request
 # is checked and deploys nothing.
 
 # One workflow for every change (ADR 192). GitHub's path filters run a workflow when any changed file matches, never when
-# every one does, so a second workflow for the product page alone ran beside this one for any change that touched both. The
-# job reads the changed files itself: the site's checks and its browser tests always run; the code's checks and suites are
-# skipped when every changed file is the product page's (site/, and the workflow that publishes it), which the code does
-# not read, and such a push to main deploys nothing.
+# every one does, so the job "changes" reads the changed files itself. The static checks, the unit tests and the site's tests
+# always run: the unit tests read the site's pages too (the /connect page's registry, the sign-in page's styles). The types
+# and the end-to-end suites are skipped, and a push to main deploys nothing, when every changed file is the product page's
+# (site/, and the workflow that publishes it) and none of them is one the server or its end-to-end tests read: the ink stamp
+# (site/ink-stamp.js, in the image), the listing pages the indexable pages are written from.
 on:
   push:
     branches:
@@ -28,31 +30,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
+  # Whether the change touches the code: the files between the pull request's base and its head, or those the push to main
+  # brought. When it cannot be told (a first push, a forced one), it does.
+  changes:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.changes.outputs.code }}
-    services:
-      postgres:
-        # Docker Hub's official image, through Google's mirror of it: Docker Hub refuses the runners' anonymous pulls at times
-        # (an authentication error, then 429), which stopped the job before it started.
-        image: mirror.gcr.io/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
-      # Whether the change touches anything but the product page: the files between the pull request's base and its head, or
-      # those the push to main brought. When it cannot be told (a first push, a forced one), the code is checked.
       - name: Changes
         id: changes
         run: |
@@ -65,23 +55,30 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          code=$(git diff --name-only "$base" "${{ github.sha }}" | grep -vE '^(site/|\.github/workflows/pages\.yml$)' || true)
+          # The product page's files, but those the server, its image or its end-to-end tests read.
+          page='^(site/|\.github/workflows/pages\.yml$)'
+          read='^site/(ink-stamp\.js|listing/index\.html|en/listing/index\.html)$'
+          code=$(git diff --name-only "$base" "${{ github.sha }}" | grep -vE "$page" || true)
+          code="$code$(git diff --name-only "$base" "${{ github.sha }}" | grep -E "$read" || true)"
           if [ -n "$code" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
-          echo "Changed outside the product page:"; echo "${code:-  (nothing)}"
+          echo "Changed files the code reads:"; echo "${code:-  (none)}"
+
+  static:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Use Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: yarn
 
-      # The type the welcome stamp of the welcome email is drawn in, as the image installs it (Dockerfile, WelcomeStampImage.ts).
-      - name: Fonts
-        if: steps.changes.outputs.code == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core
-
       - name: Install
         run: yarn install --frozen-lockfile
 
+      # First: testing code the architecture refuses is time on the wrong question.
       - name: Conventions
         run: yarn check:conventions
 
@@ -108,15 +105,48 @@ jobs:
         run: yarn lint
 
       - name: Typecheck
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: yarn typecheck
 
+  units:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Use Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      # The type the welcome stamp of the welcome email is drawn in, as the image installs it (Dockerfile, WelcomeStampImage.ts).
+      - name: Fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core
+
+      - name: Install
+        run: yarn install --frozen-lockfile
+
       - name: Unit tests
-        if: steps.changes.outputs.code == 'true'
         run: yarn test:units
 
-      # Always, whatever changed: the site's pages and the MCP Apps views, in Chromium, as a person and an assistant's host see them (ADR 192). The browser
-      # is the one the pinned Playwright drives, cached by its version.
+  # The site's pages and the MCP Apps views, in Chromium, as a person and an assistant's host see them (ADR 192). The browser
+  # is the one the pinned Playwright drives, cached by the lockfile.
+  site:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Use Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - name: Install
+        run: yarn install --frozen-lockfile
+
       - name: Browser cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -129,14 +159,68 @@ jobs:
       - name: Site tests
         run: yarn test:site
 
-      - name: End-to-end tests
-        if: steps.changes.outputs.code == 'true'
-        run: yarn test:e2e
+  # The end-to-end suites, in three shards that run at once (Jest's --shard), each on a PostgreSQL of its own.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      # One shard failing does not stop the others: the run shows every failure at once.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        # Docker Hub's official image, through Google's mirror of it: Docker Hub refuses the runners' anonymous pulls at times
+        # (an authentication error, then 429), which stopped the job before it started.
+        image: mirror.gcr.io/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Use Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - name: Fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core
+
+      - name: Install
+        run: yarn install --frozen-lockfile
+
+      - name: End-to-end tests (shard ${{ matrix.shard }} of 3)
+        run: yarn test:e2e --shard=${{ matrix.shard }}/3
+
+  # The job a branch rule requires: every job above passed, or was skipped because the change does not reach it.
+  checks:
+    needs: [changes, static, units, site, e2e]
+    if: always() && github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ needs.changes.outputs.code }}
+    steps:
+      - name: Every check passed
+        run: |
+          results='${{ toJSON(needs.*.result) }}'
+          echo "$results"
+          if echo "$results" | grep -qE '"(failure|cancelled)"'; then
+            echo "::error::A check failed or was cancelled."
+            exit 1
+          fi
 
   deploy:
     needs: checks
-    # A push to main that touches only the product page deploys nothing: pages.yml publishes the page.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.checks.outputs.code == 'true'
+    # A push to main that touches only the product page, and no file of it the server reads, deploys nothing: pages.yml
+    # publishes the page.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.checks.result == 'success' && needs.checks.outputs.code == 'true'
     permissions:
       contents: read
       packages: write
