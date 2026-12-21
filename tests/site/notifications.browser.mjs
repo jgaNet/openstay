@@ -254,7 +254,10 @@ test('another page carries the count on the bell, and the app’s icon counts th
   const { page, context, w, errors } = await open('/bookings/', { wait: '.bell-link .count-badge' });
   try {
     assert.equal(await page.locator('.bell-link .count-badge').textContent(), '2');
-    assert.equal(await page.locator('.bell-link').getAttribute('aria-label'), 'Notifications');
+    // The bell is named by its label: the count it shows is said in it, so that what is read out holds what is seen (WCAG 2.5.3).
+    assert.equal(await page.locator('.bell-link').getAttribute('aria-label'), 'Notifications, 2 non lus');
+    assert.equal(await page.locator('.bell-link .count-badge').getAttribute('aria-hidden'), 'true');
+    assert.deepEqual(await axe(page), []);
     await page.waitForFunction(() => window.__badges.at(-1) === 4);
     assert.deepEqual(w.sent, []);
     assert.deepEqual(errors, []);
