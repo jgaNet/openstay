@@ -71,6 +71,12 @@ const FAKE_LEAFLET = `window.L = (() => {
   };
 })();`;
 
+/** A note as long as the descriptions DATAtourisme gives: the page shows its first lines and opens the rest on a gesture. */
+const LONG_NOTE =
+  'Le marché couvert du centre, sous sa halle du XIXe siècle : poissons de la criée, huîtres de l’île de Ré, fromages et ' +
+  'légumes des maraîchers du pays, avec des bancs où l’on goûte sur place. Les étals ouvrent tôt, venez avant dix heures ' +
+  'pour la fraîcheur, et passez par les rues voisines où les terrasses servent le café au soleil.';
+
 const item = overrides => ({
   tripId: null,
   tripName: null,
@@ -131,7 +137,15 @@ function world() {
         booked: true,
         overlaps: ['E1'],
       }),
-      item({ id: 'E2', origin: 'entry', title: 'Marché central', kind: 'shopping', day: '2027-07-04', time: '09:00' }),
+      item({
+        id: 'E2',
+        origin: 'entry',
+        title: 'Marché central',
+        kind: 'shopping',
+        day: '2027-07-04',
+        time: '09:00',
+        note: LONG_NOTE,
+      }),
     ],
     trips: [{ id: 'T1', name: 'Atlantique', from: '2027-07-03', to: '2027-07-05' }],
   };
@@ -383,6 +397,30 @@ test('the calendar from the person’s own today: booked apart from planned, ove
     assert.equal(await page.locator('[data-day]').count(), 7);
     await page.click('[data-nav="next"]');
     await page.waitForSelector('[data-day="2027-07-05"]');
+  } finally {
+    await context.close();
+  }
+});
+
+test('a long note shows its first lines and opens the rest on a gesture, then closes again', async () => {
+  const { page, context } = await open('/calendar/', { wait: '[data-item="E2"]' });
+  try {
+    const note = page.locator('[data-item="E2"] .clamp');
+    const more = page.locator('[data-item="E2"] [data-more]');
+    assert.equal(await note.count(), 1);
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    assert.equal(await more.textContent(), 'Lire la suite');
+    const closed = (await note.boundingBox()).height;
+    await more.click();
+    assert.equal(await more.getAttribute('aria-expanded'), 'true');
+    assert.equal(await more.textContent(), 'Réduire');
+    assert.equal(await page.locator('[data-item="E2"] .clamp').count(), 0);
+    const opened = (await page.locator('[data-item="E2"] p.muted').last().boundingBox()).height;
+    assert.ok(opened > closed, `the whole note (${opened}px) is taller than its first lines (${closed}px)`);
+    await more.click();
+    assert.equal(await page.locator('[data-item="E2"] .clamp').count(), 1);
+    // A short note is shown whole, without a button.
+    assert.equal(await page.locator('[data-item="E1"] [data-more]').count(), 0);
   } finally {
     await context.close();
   }
