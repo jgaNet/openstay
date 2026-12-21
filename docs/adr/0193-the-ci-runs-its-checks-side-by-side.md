@@ -20,7 +20,7 @@ stamp alone deployed nothing.
   - `changes` reads the changed files.
   - `static` runs the conventions first, then the brand, navigation, CSP and typography checks, the format, the lint and
     the types.
-  - `units` runs the unit tests.
+  - `units` runs the unit tests, with a PostgreSQL: the adapters' specs (`Postgres*.spec.ts`) create their databases on it.
   - `site` runs the site's tests in Chromium.
   - `e2e` runs the end-to-end suites in **three shards** (`jest --shard=n/3`), each with a PostgreSQL of its own. A failing
     shard does not stop the others.
