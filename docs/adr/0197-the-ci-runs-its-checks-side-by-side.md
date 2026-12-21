@@ -1,6 +1,8 @@
-# 193. The CI runs its checks side by side, and the end-to-end suites in three shards
+# 197. The CI runs its checks side by side, and the end-to-end suites in three shards
 
 Date: 2026-12-21. **Accepted**, by the maintainer: « Fais les 4 opti », after the optimisations proposed for the CI.
+
+Merged as 193 beside the agenda's ADR 193, which kept the number; renumbered 197, the next free one. ADR 194 builds on it.
 
 ## Context
 
