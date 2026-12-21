@@ -1,6 +1,6 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { PaymentProviderUnavailable } from '@Contexts/Payments/Application/PaymentExceptions';
+import { PaymentProviderUnavailable, ProviderOutcome } from '@Contexts/Payments/Application/PaymentExceptions';
 
 /** A value Stripe's form encoding takes: nested objects and arrays become `key[sub]` and `key[0]`. */
 export type StripeParams = {
@@ -17,7 +17,7 @@ export type StripeObject = Record<string, unknown>;
  */
 export const STRIPE_API_VERSION = '2024-06-20';
 
-/** How many keys a request walks past refusals Stripe replays before it answers the last refusal as it is. */
+/** How many keys a request walks past certain refusals Stripe replays before it answers the last refusal as it is. */
 const MAX_IDEMPOTENT_ATTEMPTS = 10;
 
 /** The fetch this client sends with: the platform's by default, a fake one in the specs. */
@@ -45,12 +45,15 @@ export class StripeApi {
 
   /**
    * A request with an idempotency key that Stripe refused is a refusal Stripe keeps under that key for a day, and answers again,
-   * replayed, to every retry: a payout account refused before the platform was verified would stay refused after. So a refusal
-   * that comes back replayed is asked again under the key's next attempt (`key:2`, `key:3`…), which Stripe never saw or answers
-   * with what it did under it: the walk never makes a second account, transfer or refund, since an attempt that succeeded is
-   * answered again as it succeeded, and it stops at the first answer that is not a replayed refusal.
+   * replayed, to every retry: a payout account refused before the platform was verified would stay refused after. So a certain
+   * refusal (a 4xx: Stripe did nothing) that comes back replayed is asked again under the key's next attempt (`key:2`, `key:3`…),
+   * which Stripe never saw or answers with what it did under it: the walk never makes a second account, transfer or refund, since an
+   * attempt that succeeded is answered again as it succeeded, and it stops at the first answer that is not a replayed refusal.
    * A key Stripe already holds for other parameters (an `idempotency_error`: the account was first asked with other capabilities,
    * ADR 152) is spent the same way, and walked past alike: what Stripe did under it was another request, never this one.
+   * Nothing else is walked past (ADR 198): a 5xx Stripe replays, a 429, no answer or an answer that cannot be read leave unknown, or
+   * undone, what Stripe did under the key, so the request is only ever made again under that same key, which Stripe answers with what
+   * it did; a new key there could refund, pay out or hold a second time.
    */
   async #send(
     method: 'GET' | 'POST',
@@ -71,6 +74,8 @@ export class StripeApi {
     params: StripeParams,
     idempotencyKey?: string,
   ): Promise<{ result: IResult<StripeObject>; replayedRefusal: boolean }> {
+    const fail = (reason: string, outcome: ProviderOutcome) =>
+      Result.fail(new PaymentProviderUnavailable(reason, outcome));
     const form = encode(params);
     const url = `${this.baseUrl}${path}${method === 'GET' && form ? `?${form}` : ''}`;
     const headers: Record<string, string> = {
@@ -90,30 +95,39 @@ export class StripeApi {
       if (!response.ok) {
         const error = (body as { error?: { message?: unknown; type?: unknown } } | null)?.error;
         const message = error?.message;
+        const outcome = outcomeOf(response.status);
         return {
-          result: Result.fail(
-            new PaymentProviderUnavailable(
-              `Stripe answered ${response.status}${typeof message === 'string' ? `: ${message}` : ''}`,
-            ),
+          result: fail(
+            `Stripe answered ${response.status}${typeof message === 'string' ? `: ${message}` : ''}`,
+            outcome,
           ),
           replayedRefusal:
-            response.headers.get('idempotent-replayed') === 'true' || error?.type === 'idempotency_error',
+            outcome === 'refused' &&
+            (response.headers.get('idempotent-replayed') === 'true' || error?.type === 'idempotency_error'),
         };
       }
       if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-        return {
-          result: Result.fail(new PaymentProviderUnavailable('Stripe answered something that is not an object')),
-          replayedRefusal: false,
-        };
+        return { result: fail('Stripe answered something that is not an object', 'ambiguous'), replayedRefusal: false };
       }
       return { result: Result.ok(body as StripeObject), replayedRefusal: false };
     } catch (error) {
       return {
-        result: Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer')),
+        result: fail(error instanceof Error ? error.message : 'no answer', 'ambiguous'),
         replayedRefusal: false,
       };
     }
   }
+}
+
+/**
+ * What an answer that is not a success says Stripe did (ADR 198): a 429 (too many requests) and a 409 (a request under the same key
+ * still in progress) did nothing, and may be asked again under the same key; any other 4xx is a refusal Stripe keeps under the key;
+ * a 5xx leaves unknown what Stripe did.
+ */
+export function outcomeOf(status: number): ProviderOutcome {
+  if (status === 429 || status === 409) return 'unreachable';
+  if (status >= 400 && status < 500) return 'refused';
+  return 'ambiguous';
 }
 
 /** Stripe's form encoding: `a[b][0][c]=v`, keys and values escaped, undefined left out. */

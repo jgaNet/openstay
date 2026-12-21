@@ -527,38 +527,34 @@ describe('accountStatus', () => {
 });
 
 /**
- * Where a request to Stripe may be made twice (finding F09 of the production hardening audit, docs/adr/0197). Each test states what
- * should hold and is marked `failing`, because it does not hold today: Jest passes it while it fails, and fails it the day it holds —
- * the change that classifies Stripe's answers then turns it into an ordinary test.
+ * A request to Stripe is made once (finding F09 of the production hardening audit, ADR 197 and ADR 198): only a refusal Stripe is
+ * certain of is walked past to the key's next attempt; anything that leaves unknown what Stripe did is asked again under the same key.
  */
-describe('A request to Stripe made once (F09, characterization)', () => {
-  it.failing(
-    'never sends a key Stripe never saw after a server error it replays: what Stripe did under the first is unknown',
-    async () => {
-      const answered = new Map<string, number>();
-      const sent: string[] = [];
-      const fetcher = async (_url: string, init: RequestInit) => {
-        const key = (init.headers as Record<string, string>)['idempotency-key'];
-        sent.push(key);
-        if (key !== 'refund:1') return new Response(JSON.stringify({ id: `re_${sent.length}` }), { status: 200 });
-        const times = (answered.get(key) ?? 0) + 1;
-        answered.set(key, times);
-        // Stripe answered 500 under the key, and replays that answer to every retry under it.
-        return new Response(JSON.stringify({ error: { type: 'api_error', message: 'Something went wrong' } }), {
-          status: 500,
-          headers: times > 1 ? { 'idempotent-replayed': 'true' } : {},
-        });
-      };
-      const api = new StripeApi('sk_test_unit', fetcher);
+describe('A request to Stripe made once (F09)', () => {
+  it('never sends a key Stripe never saw after a server error it replays: what Stripe did under the first is unknown', async () => {
+    const answered = new Map<string, number>();
+    const sent: string[] = [];
+    const fetcher = async (_url: string, init: RequestInit) => {
+      const key = (init.headers as Record<string, string>)['idempotency-key'];
+      sent.push(key);
+      if (key !== 'refund:1') return new Response(JSON.stringify({ id: `re_${sent.length}` }), { status: 200 });
+      const times = (answered.get(key) ?? 0) + 1;
+      answered.set(key, times);
+      // Stripe answered 500 under the key, and replays that answer to every retry under it.
+      return new Response(JSON.stringify({ error: { type: 'api_error', message: 'Something went wrong' } }), {
+        status: 500,
+        headers: times > 1 ? { 'idempotent-replayed': 'true' } : {},
+      });
+    };
+    const api = new StripeApi('sk_test_unit', fetcher);
 
-      await api.post('/v1/refunds', { amount: 1 }, 'refund:1');
-      await api.post('/v1/refunds', { amount: 1 }, 'refund:1');
+    await api.post('/v1/refunds', { amount: 1 }, 'refund:1');
+    await api.post('/v1/refunds', { amount: 1 }, 'refund:1');
 
-      expect(sent).toEqual(['refund:1', 'refund:1']);
-    },
-  );
+    expect(sent).toEqual(['refund:1', 'refund:1']);
+  });
 
-  it.failing('asks for one checkout session however often the same payment is asked under its key', async () => {
+  it('asks for one checkout session however often the same payment is asked under its key', async () => {
     let sessions = 0;
     const stripe = fakeStripe(
       {
@@ -595,5 +591,99 @@ describe('A request to Stripe made once (F09, characterization)', () => {
 
     expect(again.data?.id).toBe(first.data?.id);
     expect(sessions).toBe(1);
+  });
+
+  /** A fetcher that answers every request under `key` with `status` (replayed after the first), and anything else with a refund. */
+  const answering = (key: string, status: number | 'no answer') => {
+    const sent: string[] = [];
+    let times = 0;
+    const fetcher = async (_url: string, init: RequestInit) => {
+      const sentKey = (init.headers as Record<string, string>)['idempotency-key'];
+      sent.push(sentKey);
+      if (sentKey !== key) return new Response(JSON.stringify({ id: `re_${sent.length}` }), { status: 200 });
+      times += 1;
+      if (status === 'no answer') throw new Error('The operation was aborted due to timeout');
+      return new Response(JSON.stringify({ error: { message: 'no' } }), {
+        status,
+        headers: times > 1 ? { 'idempotent-replayed': 'true' } : {},
+      });
+    };
+    return { api: new StripeApi('sk_test_unit', fetcher), sent };
+  };
+
+  it.each([
+    [500, 'ambiguous'],
+    [503, 'ambiguous'],
+    [429, 'unreachable'],
+    [409, 'unreachable'],
+    ['no answer', 'ambiguous'],
+  ] as const)(
+    'asks again under the same key after a %s, never a new one, and says it is %s',
+    async (status, outcome) => {
+      const { api, sent } = answering('payout:1', status);
+
+      await api.post('/v1/transfers', { amount: 1 }, 'payout:1');
+      const again = await api.post('/v1/transfers', { amount: 1 }, 'payout:1');
+
+      expect(sent).toEqual(['payout:1', 'payout:1']);
+      expect(again.isFailure() && again.error).toMatchObject({ type: 'PaymentProviderUnavailable', outcome });
+    },
+  );
+
+  it('walks past a refusal Stripe is certain of, and says it was refused', async () => {
+    const { api, sent } = answering('refund:2', 400);
+
+    const first = await api.post('/v1/refunds', { amount: 1 }, 'refund:2');
+    const again = await api.post('/v1/refunds', { amount: 1 }, 'refund:2');
+
+    expect(first.isFailure() && first.error).toMatchObject({ outcome: 'refused' });
+    expect(sent).toEqual(['refund:2', 'refund:2', 'refund:2:2']);
+    expect(again.isSuccess()).toBe(true);
+  });
+
+  it('says an answer that cannot be read leaves unknown what Stripe did', async () => {
+    const api = new StripeApi('sk_test_unit', async () => new Response('[]', { status: 200 }));
+
+    const answered = await api.post('/v1/refunds', { amount: 1 }, 'refund:3');
+
+    expect(answered.isFailure() && answered.error).toMatchObject({ outcome: 'ambiguous' });
+  });
+
+  it('opens a new session once the one asked under the key has expired, nobody being able to pay on it', async () => {
+    let sessions = 0;
+    const stripe = fakeStripe(
+      {
+        'POST /v1/checkout/sessions': () => ({
+          id: `cs_${++sessions}`,
+          status: 'open',
+          url: `https://checkout.stripe.com/c/cs_${sessions}`,
+          amount_total: 1000,
+          currency: 'eur',
+          metadata: { reference: 'bk_2' },
+        }),
+      },
+      { idempotency: true },
+    );
+    let now = Date.parse('2026-12-21T10:00:00Z');
+    const provider = new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), {
+      ...options,
+      machineClock: () => new Date(now),
+    });
+    const ask = () =>
+      provider.createPayment({ amount: 1000, currency: 'EUR', reference: 'bk_2', idempotencyKey: 'pay:2' });
+
+    const first = await ask();
+    now += 30 * 60_000;
+    expect((await ask()).data?.id).toBe(first.data?.id);
+    now += 31 * 60_000;
+    const after = await ask();
+
+    expect(after.data?.id).toBe('cs_2');
+    expect(stripe.sent.map(request => request.params.get('expires_at'))).toEqual([
+      String(Date.parse('2026-12-21T11:00:00Z') / 1000),
+      String(Date.parse('2026-12-21T11:00:00Z') / 1000),
+      String(Date.parse('2026-12-21T12:01:00Z') / 1000),
+      String(Date.parse('2026-12-21T12:01:00Z') / 1000),
+    ]);
   });
 });
