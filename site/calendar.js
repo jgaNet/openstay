@@ -80,6 +80,21 @@
   const on = d => state.data.items.filter(i => (i.endDay ? i.day <= d && d < i.endDay : i.day === d));
   const tripsOn = d => state.data.trips.filter(trip => trip.from <= d && d <= trip.to);
 
+  // A long text (a note, a summary) shows its first three lines, and a button that opens the rest and closes it again.
+  const LONG = 140;
+  function longText(tag, cls, text) {
+    if (text.length <= LONG) return `<${tag}${cls ? ` class="${cls}"` : ''}>${esc(text)}</${tag}>`;
+    return `<${tag} class="${cls ? cls + ' ' : ''}clamp">${esc(text)}</${tag}><button type="button" class="link-btn more" data-more aria-expanded="false">${esc(T.more)}</button>`;
+  }
+  document.addEventListener('click', e => {
+    const button = e.target instanceof Element && e.target.closest('[data-more]');
+    if (!button) return;
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.previousElementSibling.classList.toggle('clamp', !open);
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? T.less : T.more;
+  });
+
   function itemHtml(item) {
     const kind = kindOf(item);
     const overlap = item.overlaps && item.overlaps.length;
@@ -120,7 +135,7 @@
       <p class="agenda-line"><span class="agenda-time">${esc(when)}</span> <strong>${esc(item.title)}</strong></p>
       <p class="agenda-tags">${tags}</p>
       ${item.place && item.place.name && item.origin !== 'stage' ? `<p class="muted">${esc(item.place.name)}</p>` : ''}
-      ${item.note ? `<p class="muted">${esc(item.note)}</p>` : ''}
+      ${item.note ? longText('p', 'muted', item.note) : ''}
       ${url || acts ? `<p class="agenda-acts">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(T.openLink)}</a>` : ''}${acts}</p>` : ''}
     </li>`;
   }
@@ -307,7 +322,7 @@
     return `<li class="agenda-item k-${kind} planned" data-activity="${esc(item.id)}">
       <p class="agenda-line"><strong>${esc(item.title)}</strong></p>
       <p class="muted">${esc(T.kinds[kind])} · ${esc(when)}${item.distanceKm != null ? ` · ${esc(T.away.replace('{km}', item.distanceKm))}` : ''}</p>
-      ${item.summary ? `<p class="muted">${esc(item.summary)}</p>` : ''}
+      ${item.summary ? longText('p', 'muted', item.summary) : ''}
       <p class="agenda-acts">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(T.openLink)}</a>` : ''}
         <button type="button" class="pill-btn primary" data-keep="${esc(item.id)}">${esc(T.addToCalendar)}</button>
         <button type="button" class="pill-btn" data-pass="${esc(item.id)}">${esc(T.pass)}</button></p>

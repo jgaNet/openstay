@@ -217,6 +217,21 @@
     return '';
   }
 
+  // A long text (a note, a summary) shows its first three lines, and a button that opens the rest and closes it again.
+  const LONG = 140;
+  function longText(tag, cls, text) {
+    if (text.length <= LONG) return `<${tag}${cls ? ` class="${cls}"` : ''}>${esc(text)}</${tag}>`;
+    return `<${tag} class="${cls ? cls + ' ' : ''}clamp">${esc(text)}</${tag}><button type="button" class="link-btn more" data-more aria-expanded="false">${esc(T.more)}</button>`;
+  }
+  document.addEventListener('click', e => {
+    const button = e.target instanceof Element && e.target.closest('[data-more]');
+    if (!button) return;
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.previousElementSibling.classList.toggle('clamp', !open);
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? T.less : T.more;
+  });
+
   function visitItem(visit) {
     const url = link(visit.url);
     const kind = kindOf(visit);
@@ -227,7 +242,7 @@
       <div class="trip-visit-text">
         <strong>${esc(visit.title)}</strong>${when ? ` <span class="muted">${esc(when)}</span>` : ''}
         ${visit.place && visit.place.name ? `<div class="muted">${esc(visit.place.name)}</div>` : ''}
-        ${visit.note ? `<div>${esc(visit.note)}</div>` : ''}
+        ${visit.note ? longText('div', '', visit.note) : ''}
         ${reservationLine(visit)}
         ${url ? `<div><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(T.openLink)}</a></div>` : ''}
         ${pointOf(visit.place) ? `<div>${routeLink(directions(null, pointOf(visit.place)), T.route, ` aria-label="${esc(T.routeTo.replace('{place}', visit.place.name))}"`)}</div>` : ''}

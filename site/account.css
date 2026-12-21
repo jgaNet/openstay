@@ -3315,3 +3315,15 @@ html :where(.fold, .subfold) p {
     height: 6px;
   }
 }
+
+/* A long note or summary: its first three lines, the rest behind « Lire la suite ». */
+.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.link-btn.more {
+  min-height: 24px;
+}
