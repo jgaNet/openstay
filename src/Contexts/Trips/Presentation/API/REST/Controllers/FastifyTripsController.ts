@@ -21,6 +21,17 @@ import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
+import { AddAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandEvent';
+import { AttachAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AttachAgendaEntry/AttachAgendaEntryCommandEvent';
+import { ChangeAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeAgendaEntry/ChangeAgendaEntryCommandEvent';
+import { DetachVisitCommandEvent } from '@Contexts/Trips/Application/Commands/DetachVisit/DetachVisitCommandEvent';
+import { RemoveAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveAgendaEntry/RemoveAgendaEntryCommandEvent';
+import { RenewAgendaCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewAgendaCalendarLink/RenewAgendaCalendarLinkCommandEvent';
+import { ExportAgendaCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportAgendaCalendar/ExportAgendaCalendarQueryHandler';
+import { GetAgendaCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetAgendaCalendarLink/GetAgendaCalendarLinkQueryHandler';
+import { GetMyAgendaQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyAgenda/GetMyAgendaQueryHandler';
+import { SearchActivitiesQueryHandler } from '@Contexts/Trips/Application/Queries/SearchActivities/SearchActivitiesQueryHandler';
+import { AgendaEntryInput } from '@Contexts/Trips/Domain/Agenda/DTOs';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
 import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
@@ -39,6 +50,9 @@ import {
 
 /** The address a member's trip calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
 export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}.ics`;
+
+/** The address an agenda's calendar is read at (ADR 193), from the server's root. */
+export const agendaCalendarUrl = (secret: string) => `/v1/agenda-calendars/${secret}.ics`;
 
 type Id = { Params: { id: string } };
 type StageId = { Params: { id: string; stageId: string } };
@@ -252,6 +266,85 @@ export class FastifyTripsController {
   async exportCalendar(req: FastifyRequest<{ Params: { secret: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(ExportTripCalendarQueryHandler)
+      .handle({ secret: req.params.secret }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return reply.header('content-type', 'text/calendar; charset=utf-8').send(result.data);
+  }
+
+  /** Keeps something to do in the caller's own agenda (ADR 193); the owner is the caller, never a field of the body. */
+  async addAgendaEntry(req: FastifyRequest<{ Body: AgendaEntryInput }>, reply: FastifyReply) {
+    return reply.acceptCommand(AddAgendaEntryCommandEvent.set({ entry: req.body }));
+  }
+
+  async changeAgendaEntry(
+    req: FastifyRequest<{ Params: { entryId: string }; Body: Partial<VisitInput> }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ChangeAgendaEntryCommandEvent.set({ entryId: req.params.entryId, changes: req.body ?? {} }),
+    );
+  }
+
+  async removeAgendaEntry(req: FastifyRequest<{ Params: { entryId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(RemoveAgendaEntryCommandEvent.set({ entryId: req.params.entryId }));
+  }
+
+  async attachAgendaEntry(
+    req: FastifyRequest<{ Params: { entryId: string }; Body: { tripId: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      AttachAgendaEntryCommandEvent.set({ entryId: req.params.entryId, tripId: req.body.tripId }),
+    );
+  }
+
+  async detachVisit(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    return reply.acceptCommand(DetachVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }));
+  }
+
+  async getMyAgenda(req: FastifyRequest<{ Querystring: { from?: string; to?: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetMyAgendaQueryHandler)
+      .handle({ from: req.query.from, to: req.query.to }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  /** Things to do around a point, without a trip (ADR 193). */
+  async searchActivities(
+    req: FastifyRequest<{
+      Querystring: { lat: string; lng: string; place?: string; from?: string; to?: string; lang?: string };
+    }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const { lat, lng, ...rest } = req.query;
+    const result = await this.#module
+      .getQuery(SearchActivitiesQueryHandler)
+      .handle({ ...rest, lat: Number(lat), lng: Number(lng) }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async getAgendaCalendarLink(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module.getQuery(GetAgendaCalendarLinkQueryHandler).handle({}, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return { url: result.data.secret ? agendaCalendarUrl(result.data.secret) : null };
+  }
+
+  /** Answered at once with the caller's new agenda calendar address; the old one reads nothing from then on. */
+  async renewAgendaCalendarLink(_req: FastifyRequest, reply: FastifyReply) {
+    return reply.awaitCommand(RenewAgendaCalendarLinkCommandEvent.set({}), {
+      present: result => ({ url: agendaCalendarUrl((result as { secret: string }).secret) }),
+    });
+  }
+
+  /** A person's agenda calendar file, as text; an address that is no agenda's is a 404. No sign-in is asked. */
+  async exportAgendaCalendar(req: FastifyRequest<{ Params: { secret: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(ExportAgendaCalendarQueryHandler)
       .handle({ secret: req.params.secret }, req.executionContext);
     if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
     return reply.header('content-type', 'text/calendar; charset=utf-8').send(result.data);

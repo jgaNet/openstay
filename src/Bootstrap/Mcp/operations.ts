@@ -72,7 +72,7 @@ import { distributionOperations } from './distributionOperations';
 import { hotelOperations } from './hotelOperations';
 import { moderationOperations } from './moderationOperations';
 import { teamOperations } from './teamOperations';
-import { tripOperations } from './tripOperations';
+import { agendaOperations, tripOperations } from './tripOperations';
 import { approvalOperations } from './approvalOperations';
 import { actingOperations } from './actingOperations';
 import { passportOperations } from './passportOperations';
@@ -490,6 +490,7 @@ export const operations: Operation[] = [
   ...moderationOperations,
   ...teamOperations,
   ...tripOperations,
+  ...agendaOperations,
   ...approvalOperations,
   ...actingOperations,
   ...passportOperations,

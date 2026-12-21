@@ -15,13 +15,10 @@ import {
   daysBetween,
   FOOD_AROUND_KM,
   FOOD_PROPOSED,
-  kilometresApart,
-  openingOn,
   SIGHTS_AROUND_KM,
   SIGHTS_PROPOSED,
-  sightKindOf,
-  tidyTitle,
 } from '@Contexts/Trips/Domain/Trip/LocalEvents';
+import { proposeSights } from '@Contexts/Trips/Application/Proposals';
 
 export type GetStageSightsQuery = { id: string; stageId: string; lang?: string };
 
@@ -82,40 +79,9 @@ export class GetStageSightsQueryHandler extends QueryHandler<
     if (sites.isFailure()) return Result.fail(sites.error);
     if (food.isFailure()) return Result.fail(food.error);
 
-    const keptPages = new Set(trip.visits.map(visit => visit.url).filter((url): url is string => url !== null));
-    const keptTitles = new Set(trip.visits.map(visit => visit.title.trim().toLowerCase()));
-    const planned = new Set(trip.visits.map(visit => visit.day));
     const seen = new Set<string>();
     const proposed = (found: TripSight[], most: number): StageSightView[] =>
-      found
-        .filter(sight => !(sight.url && keptPages.has(sight.url)) && !keptTitles.has(sight.title.trim().toLowerCase()))
-        .filter(sight => !seen.has(sight.id) && seen.add(sight.id))
-        .map(sight => {
-          const openings = days.map(day => ({ day, opening: openingOn(sight.hours, day) }));
-          const hoursKnown = openings.some(each => each.opening !== null);
-          const openDays = openings
-            .filter(each => !each.opening || each.opening.open)
-            .map(each => ({ day: each.day, opens: each.opening?.opens ?? null, closes: each.opening?.closes ?? null }));
-          const free = openDays.find(each => !planned.has(each.day)) ?? openDays[0];
-          return {
-            id: sight.id,
-            title: tidyTitle(sight.title),
-            summary: sight.summary,
-            kind: sightKindOf(sight.classes),
-            place: sight.place,
-            distanceKm: kilometresApart(at, sight.place),
-            hoursKnown,
-            openDays,
-            day: free?.day ?? '',
-            imageUrl: sight.imageUrl,
-            imageCredit: null,
-            url: sight.url,
-            publisher: sight.publisher,
-          };
-        })
-        .filter(sight => sight.openDays.length > 0)
-        .sort((a, b) => a.distanceKm - b.distanceKm)
-        .slice(0, most);
+      proposeSights(found, at, days, trip.visits, most, seen);
     const sights = [...proposed(sites.data, SIGHTS_PROPOSED), ...proposed(food.data, FOOD_PROPOSED)].sort(
       (a, b) => a.distanceKm - b.distanceKm,
     );

@@ -1,0 +1,372 @@
+<!doctype html>
+<!--
+  Akoste's personal calendar, an MCP Apps view (ADR 135, ADR 193): what show_my_calendar answers, by list, day, week or month. The
+  person's own entries beside, read-only, the stages and visits of the trips they belong to, each in the colour of its kind; what is
+  booked apart from what is only planned, what overlaps flagged. Today is the person's own day, as their device says it. Moving in
+  time reads the calendar again through the host (get_my_calendar); an entry is removed (remove_calendar_entry) or attached to a trip
+  (attach_calendar_entry_to_trip), a trip's visit detached into the calendar (detach_calendar_entry_from_trip), each on the person's
+  gesture, said done only once Akoste answered. The view builds its elements from text only, never sees a token and fetches nothing
+  itself.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      :root { --kind: #607d8b; --ok: light-dark(#16703a, #7fd39a); --warn: light-dark(#9a4b00, #ffc27a); }
+      main { max-width: 760px; }
+      h1 { font-size: 1.25rem; margin: 0 0 8px; }
+      .k-meal { --kind: #e07a3f; } .k-walk { --kind: #3f9e5a; } .k-culture { --kind: #9466d6; } .k-nature { --kind: #2a9db5; }
+      .k-activity { --kind: #d94f70; } .k-shopping { --kind: #c99a1e; } .k-transport { --kind: #5b7bd5; } .k-other { --kind: #607d8b; }
+      .k-stage { --kind: #1b4a61; }
+      .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+      .modes { display: inline-flex; border: 1px solid var(--os-border); border-radius: 999px; overflow: hidden; }
+      .modes button { border: 0; border-radius: 0; background: var(--os-bg); min-height: 34px; padding: 4px 12px; font-weight: 700; }
+      .modes button[aria-pressed='true'] { background: var(--os-accent); color: light-dark(#fff, #10232c); }
+      .nav { display: inline-flex; gap: 4px; align-items: center; }
+      .nav strong { min-width: 10ch; text-align: center; }
+      .subscribe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; font-size: 0.85rem; }
+      .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; color: var(--os-muted); margin: 0 0 10px; }
+      .legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .swatch { width: 22px; height: 12px; border-radius: 4px; border: 2px solid var(--os-text); }
+      .swatch.planned { border-style: dashed; }
+      .days { display: grid; gap: 14px; }
+      .day h2 { font-size: 0.95rem; margin: 0 0 6px; }
+      .day h2::first-letter, .month .head::first-letter { text-transform: uppercase; }
+      .day.today h2::after { content: attr(data-today); margin-left: 8px; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: var(--os-accent); color: light-dark(#fff, #10232c); text-transform: none; }
+      .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .item { display: grid; grid-template-columns: 6px 1fr; border-radius: 12px; background: var(--os-bg); box-shadow: 0 0 0 1px var(--os-border); overflow: hidden; }
+      .item::before { content: ''; background: var(--kind); }
+      .item.planned { box-shadow: 0 0 0 1.5px var(--os-border); background: repeating-linear-gradient(135deg, var(--os-bg) 0 10px, color-mix(in srgb, var(--kind) 6%, var(--os-bg)) 10px 20px); }
+      .item.overlap { box-shadow: 0 0 0 2px var(--warn); }
+      .body { padding: 8px 10px; display: grid; gap: 4px; min-width: 0; }
+      .line { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+      .line strong { font-size: 1rem; }
+      .time { font-variant-numeric: tabular-nums; font-weight: 700; color: color-mix(in srgb, var(--kind) 70%, var(--os-text)); }
+      .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+      .tag { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--os-bg-2); }
+      .tag.booked { background: color-mix(in srgb, var(--ok) 18%, var(--os-bg)); color: var(--ok); }
+      .tag.overlap { background: color-mix(in srgb, var(--warn) 16%, var(--os-bg)); color: var(--warn); }
+      .tag.trip { background: color-mix(in srgb, var(--kind) 14%, var(--os-bg)); }
+      .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+      .acts a { display: inline-block; min-height: 24px; line-height: 24px; }
+      .acts button { font-size: 0.8rem; min-height: 30px; padding: 3px 10px; }
+      .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+      .week .day { background: var(--os-bg-2); border-radius: 10px; padding: 6px; min-height: 120px; }
+      .week .day h2 { font-size: 0.8rem; }
+      .week .item .body { padding: 4px 6px; }
+      .week .line strong { font-size: 0.82rem; }
+      .week .acts, .week .tags .trip { display: none; }
+      .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+      .month .head { font-size: 0.75rem; font-weight: 700; text-align: center; color: var(--os-muted); }
+      .cell { min-height: 70px; border-radius: 8px; background: var(--os-bg-2); padding: 4px; display: grid; align-content: start; gap: 2px; text-align: left; border: 0; font: inherit; color: inherit; cursor: pointer; }
+      .cell.other { background: transparent; color: var(--os-muted); box-shadow: inset 0 0 0 1px var(--os-border); }
+      .cell.today { box-shadow: 0 0 0 2px var(--os-accent); }
+      .cell .n { font-weight: 700; font-size: 0.8rem; }
+      .cell .dot { display: block; font-size: 0.7rem; line-height: 1.2; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--kind) 22%, var(--os-bg)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .cell .dot.planned { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kind) 60%, var(--os-bg)); }
+      .cell .more { font-size: 0.7rem; color: var(--os-muted); }
+      @media (max-width: 560px) {
+        .week { grid-template-columns: 1fr; }
+        .week .day { min-height: 0; }
+        .week .acts { display: flex; }
+        .cell { min-height: 48px; }
+        .cell .dot { font-size: 0; padding: 0; height: 6px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 260px"></div>
+      <p class="muted">Chargement du calendrier…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement du calendrier…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Calendrier actualisé.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé',
+            failed: 'L’opération n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            title: 'Mon calendrier',
+            modes: { list: 'Liste', day: 'Jour', week: 'Semaine', month: 'Mois' },
+            previous: 'Précédent',
+            next: 'Suivant',
+            today: 'Aujourd’hui',
+            todayTag: 'aujourd’hui',
+            empty: 'Rien de prévu. Demandez à l’assistant des idées de sorties pour l’ajouter ici.',
+            emptyDay: 'Rien ce jour-là.',
+            booked: 'Réservé',
+            planned: 'Prévu',
+            toBook: 'À réserver',
+            overlaps: 'Chevauche',
+            allDay: 'Journée',
+            stay: (a, b) => `Séjour du ${a} au ${b}`,
+            trip: name => `Voyage : ${name}`,
+            mine: 'Personnel',
+            remove: 'Retirer',
+            confirmRemove: 'Confirmer le retrait',
+            removed: title => `Retiré : ${title}.`,
+            attach: name => `Associer à ${name}`,
+            attached: (title, name) => `Associé au voyage ${name} : ${title}.`,
+            detach: 'Détacher du voyage',
+            detached: title => `Revenu dans votre calendrier : ${title}.`,
+            working: 'Enregistrement…',
+            more: n => `+${n}`,
+            legendBooked: 'Réservé',
+            legendPlanned: 'Prévu, pas encore réservé',
+            openLink: 'Ouvrir le lien',
+            subscribe: 'Ajouter à mon agenda (Google, Apple, Outlook)',
+            subscribeAsk: 'Donne-moi le lien pour abonner mon agenda (Google, Apple ou Outlook) à tout mon calendrier Akoste : mes activités et tous mes voyages.',
+            subscribeNote: 'Un seul lien regroupe vos activités et tous vos voyages ; il se met à jour tout seul.',
+            asked: 'Demandé dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+            kinds: { meal: 'Repas', walk: 'Balade', culture: 'Culture', nature: 'Nature', activity: 'Activité', shopping: 'Marché et boutiques', transport: 'Trajet', other: 'Autre', stage: 'Étape' },
+          },
+          en: {
+            loading: 'Loading the calendar…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Calendar refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused',
+            failed: 'The operation did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            title: 'My calendar',
+            modes: { list: 'List', day: 'Day', week: 'Week', month: 'Month' },
+            previous: 'Previous',
+            next: 'Next',
+            today: 'Today',
+            todayTag: 'today',
+            empty: 'Nothing planned. Ask the assistant for ideas of outings to add here.',
+            emptyDay: 'Nothing that day.',
+            booked: 'Booked',
+            planned: 'Planned',
+            toBook: 'To book',
+            overlaps: 'Overlaps',
+            allDay: 'All day',
+            stay: (a, b) => `Stay from ${a} to ${b}`,
+            trip: name => `Trip: ${name}`,
+            mine: 'Personal',
+            remove: 'Remove',
+            confirmRemove: 'Confirm the removal',
+            removed: title => `Removed: ${title}.`,
+            attach: name => `Add to ${name}`,
+            attached: (title, name) => `Added to the trip ${name}: ${title}.`,
+            detach: 'Detach from the trip',
+            detached: title => `Back in your calendar: ${title}.`,
+            working: 'Saving…',
+            more: n => `+${n}`,
+            legendBooked: 'Booked',
+            legendPlanned: 'Planned, not booked yet',
+            openLink: 'Open the link',
+            subscribe: 'Add to my calendar app (Google, Apple, Outlook)',
+            subscribeAsk: 'Give me the link to subscribe my calendar app (Google, Apple or Outlook) to my whole Akoste calendar: my activities and all my trips.',
+            subscribeNote: 'One link gathers your activities and all your trips; it updates by itself.',
+            asked: 'Asked in the conversation.',
+            notAsked: 'The conversation’s host did not pass the request on.',
+            kinds: { meal: 'Meal', walk: 'Walk', culture: 'Culture', nature: 'Nature', activity: 'Activity', shopping: 'Markets and shops', transport: 'Journey', other: 'Other', stage: 'Stage' },
+          },
+        };
+        const KINDS = ['meal', 'walk', 'culture', 'nature', 'activity', 'shopping', 'transport', 'other', 'stage'];
+        const link = url => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
+        const addDays = (iso, n) => {
+          const d = new Date(iso + 'T00:00:00Z');
+          d.setUTCDate(d.getUTCDate() + n);
+          return d.toISOString().slice(0, 10);
+        };
+        /** The person's own today, as their device says it: never the server's day. */
+        const localToday = () => {
+          const now = new Date();
+          return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        };
+        const weekday = iso => (new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7; // Monday 0
+        const monday = iso => addDays(iso, -weekday(iso));
+        const firstOfMonth = iso => `${iso.slice(0, 7)}-01`;
+        const lastOfMonth = iso => {
+          const d = new Date(firstOfMonth(iso) + 'T00:00:00Z');
+          d.setUTCMonth(d.getUTCMonth() + 1);
+          d.setUTCDate(0);
+          return d.toISOString().slice(0, 10);
+        };
+
+        let view = null; // the mode, the day shown and the calendar as last read
+
+        async function render(answer, kit, { refreshed }) {
+          const { el, fill, toolbar, status, command, call, message, t, input } = kit;
+          const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
+          const fmt = (iso, options) => new Date(iso + 'T00:00:00').toLocaleDateString(locale, options);
+          const long = iso => fmt(iso, { weekday: 'long', day: 'numeric', month: 'long' });
+          const today = localToday();
+          if (!view || refreshed) view = { mode: view ? view.mode : 'list', anchor: view ? view.anchor : (input.from || today), data: answer, confirm: null, busy: false };
+          else view.data = answer;
+          draw();
+          if (refreshed) status(t.refreshed);
+
+          function range() {
+            const { mode, anchor } = view;
+            if (mode === 'day') return { from: anchor, to: anchor };
+            if (mode === 'week') return { from: monday(anchor), to: addDays(monday(anchor), 6) };
+            if (mode === 'month') return { from: monday(firstOfMonth(anchor)), to: addDays(monday(lastOfMonth(anchor)), 6) };
+            return { from: anchor, to: null };
+          }
+
+          async function reload() {
+            const { from, to } = range();
+            const read = await call('get_my_calendar', to ? { from, to } : { from });
+            if (read && Array.isArray(read.items)) view.data = read;
+            draw();
+          }
+
+          function move(step) {
+            const { mode, anchor } = view;
+            if (mode === 'day') view.anchor = addDays(anchor, step);
+            else if (mode === 'week' || mode === 'list') view.anchor = addDays(anchor, 7 * step);
+            else {
+              const d = new Date(firstOfMonth(anchor) + 'T00:00:00Z');
+              d.setUTCMonth(d.getUTCMonth() + step);
+              view.anchor = d.toISOString().slice(0, 10);
+            }
+            reload();
+          }
+
+          async function act(item, tool, args, done) {
+            if (view.busy) return;
+            view.busy = true;
+            status(t.working);
+            const outcome = await command(tool, args);
+            view.busy = false;
+            view.confirm = null;
+            if (outcome.refusal) return void status(`${t.refused}${t.colon}${outcome.refusal.error}`);
+            await reload();
+            status(done);
+          }
+
+          const on = day => view.data.items.filter(i => (i.endDay ? i.day <= day && day < i.endDay : i.day === day));
+
+          function itemNode(item, day) {
+            const kind = KINDS.includes(item.kind) ? item.kind : 'other';
+            const overlap = item.overlaps && item.overlaps.length > 0;
+            const url = link(item.url);
+            const trips = (view.data.trips || []).filter(trip => trip.from <= item.day && item.day <= trip.to);
+            const when = item.origin === 'stage'
+              ? (day === item.day ? t.stay(fmt(item.day, { day: 'numeric', month: 'short' }), fmt(item.endDay, { day: 'numeric', month: 'short' })) : t.allDay)
+              : item.time
+                ? `${item.time}${item.duration ? `–${(() => { const m = Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3, 5)) + item.duration; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; })()}` : ''}`
+                : t.allDay;
+            const confirming = view.confirm === item.id;
+            return el('li', { class: `item k-${kind}${item.booked ? '' : ' planned'}${overlap ? ' overlap' : ''}`, 'data-item': item.id, 'data-origin': item.origin },
+              el('div', { class: 'body' },
+                el('p', { class: 'line' },
+                  el('span', { class: 'time', text: when }),
+                  el('strong', { text: item.title })),
+                el('p', { class: 'tags' },
+                  el('span', { class: 'tag', text: t.kinds[kind] }),
+                  el('span', { class: `tag${item.booked ? ' booked' : ''}`, 'data-booked': item.booked ? 'yes' : 'no', text: item.booked ? t.booked : item.reservation === 'needed' ? t.toBook : t.planned }),
+                  overlap ? el('span', { class: 'tag overlap', 'data-overlap': '', text: t.overlaps }) : null,
+                  el('span', { class: 'tag trip', text: item.tripName ? t.trip(item.tripName) : t.mine })),
+                item.place && item.place.name && item.origin !== 'stage' ? el('p', { class: 'muted', text: item.place.name }) : null,
+                el('div', { class: 'acts' },
+                  url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: t.openLink }) : null,
+                  item.origin === 'entry'
+                    ? [
+                        el('button', { type: 'button', 'data-action': 'remove', onclick: () => {
+                          if (!confirming) { view.confirm = item.id; return draw(); }
+                          act(item, 'remove_calendar_entry', { entryId: item.id }, t.removed(item.title));
+                        }, text: confirming ? t.confirmRemove : t.remove }),
+                        ...trips.map(trip => el('button', { type: 'button', 'data-action': 'attach', 'data-trip': trip.id,
+                          onclick: () => act(item, 'attach_calendar_entry_to_trip', { entryId: item.id, tripId: trip.id }, t.attached(item.title, trip.name)), text: t.attach(trip.name) })),
+                      ]
+                    : null,
+                  item.origin === 'visit'
+                    ? el('button', { type: 'button', 'data-action': 'detach', onclick: () => act(item, 'detach_calendar_entry_from_trip', { tripId: item.tripId, visitId: item.id }, t.detached(item.title)), text: t.detach })
+                    : null)));
+          }
+
+          function dayNode(day, items) {
+            return el('section', { class: `day${day === today ? ' today' : ''}`, 'data-day': day, 'data-today': t.todayTag },
+              el('h2', { text: long(day) }),
+              items.length ? el('ul', { class: 'items' }, items.map(i => itemNode(i, day))) : el('p', { class: 'muted', text: t.emptyDay }));
+          }
+
+          function body() {
+            const { mode, anchor, data } = view;
+            if (mode === 'list') {
+              const days = [...new Set(data.items.map(i => (i.day < anchor && i.endDay ? anchor : i.day)))].sort();
+              if (!days.length) return el('p', { 'data-empty': '', text: t.empty });
+              return el('div', { class: 'days' }, days.map(day => dayNode(day, data.items.filter(i => i.day === day || (i.endDay && i.day < anchor && day === anchor)))));
+            }
+            if (mode === 'day') return el('div', { class: 'days' }, dayNode(anchor, on(anchor)));
+            if (mode === 'week') {
+              const start = monday(anchor);
+              return el('div', { class: 'week' }, [0, 1, 2, 3, 4, 5, 6].map(n => dayNode(addDays(start, n), on(addDays(start, n)))));
+            }
+            const { from, to } = range();
+            const cells = [];
+            for (let d = from; d <= to; d = addDays(d, 1)) cells.push(d);
+            return el('div', { class: 'month' },
+              cells.slice(0, 7).map(d => el('span', { class: 'head', text: fmt(d, { weekday: 'short' }) })),
+              cells.map(d => {
+                const items = on(d);
+                return el('button', { type: 'button', class: `cell${d.slice(0, 7) === anchor.slice(0, 7) ? '' : ' other'}${d === today ? ' today' : ''}`, 'data-cell': d, onclick: () => { view.mode = 'day'; view.anchor = d; reload(); } },
+                  el('span', { class: 'n', text: String(Number(d.slice(8))) }),
+                  el('span', { class: 'sr-only', text: long(d) }),
+                  items.slice(0, 3).map(i => el('span', { class: `dot k-${KINDS.includes(i.kind) ? i.kind : 'other'}${i.booked ? '' : ' planned'}`, text: i.title })),
+                  items.length > 3 ? el('span', { class: 'more', text: t.more(items.length - 3) }) : null);
+              }));
+          }
+
+          function heading() {
+            const { mode, anchor } = view;
+            if (mode === 'month') return fmt(anchor, { month: 'long', year: 'numeric' });
+            if (mode === 'week') return `${fmt(monday(anchor), { day: 'numeric', month: 'short' })} – ${fmt(addDays(monday(anchor), 6), { day: 'numeric', month: 'short' })}`;
+            return long(anchor);
+          }
+
+          function draw() {
+            fill(document.getElementById('app'),
+              el('h1', { text: t.title }),
+              el('div', { class: 'bar' },
+                el('div', { class: 'modes', role: 'group' }, ['list', 'day', 'week', 'month'].map(mode =>
+                  el('button', { type: 'button', 'data-mode': mode, 'aria-pressed': view.mode === mode ? 'true' : 'false', onclick: () => { view.mode = mode; reload(); }, text: t.modes[mode] }))),
+                el('div', { class: 'nav' },
+                  el('button', { type: 'button', 'data-nav': 'previous', 'aria-label': t.previous, onclick: () => move(-1), text: '‹' }),
+                  el('strong', { 'data-heading': '', text: heading() }),
+                  el('button', { type: 'button', 'data-nav': 'next', 'aria-label': t.next, onclick: () => move(1), text: '›' })),
+                el('button', { type: 'button', 'data-nav': 'today', onclick: () => { view.anchor = today; reload(); }, text: t.today })),
+              el('p', { class: 'legend' },
+                el('span', {}, el('span', { class: 'swatch' }), t.legendBooked),
+                el('span', {}, el('span', { class: 'swatch planned' }), t.legendPlanned)),
+              body(),
+              el('p', { class: 'subscribe' },
+                el('button', { type: 'button', 'data-subscribe': '', onclick: async () => status((await message(t.subscribeAsk)) ? t.asked : t.notAsked), text: t.subscribe }),
+                el('span', { class: 'muted', text: t.subscribeNote })),
+              toolbar());
+          }
+        }
+
+        akosteView({
+          appName: 'akoste-my-calendar',
+          tool: () => 'show_my_calendar',
+          texts: TEXTS,
+          argsOf: (answer, input) => ({ ...(input.from ? { from: input.from } : {}), ...(input.to ? { to: input.to } : {}) }),
+          isAnswer: data => data && Array.isArray(data.items) && typeof data.today === 'string',
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

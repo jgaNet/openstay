@@ -89,6 +89,22 @@ export interface TripSuggestion {
   assistant: string | null;
 }
 
+/** Where something to do was found (ADR 193): the source that gave it (DATAtourisme, the assistant, the site) and its id there, if any. */
+export interface EntrySource {
+  provider: string;
+  externalId: string | null;
+}
+
+/**
+ * A visit that came from a member's agenda (ADR 193): who attached it, and where it was found. It goes back to that member's agenda
+ * when it is detached by them, or when the trip is deleted.
+ */
+export interface AgendaOrigin {
+  visitId: string;
+  accountId: string;
+  source: EntrySource | null;
+}
+
 /** A trip as it is kept, with the version it was read at; `from` is its first day, `to` its last (the last departure). */
 export interface TripSnapshot {
   id: string;
@@ -102,6 +118,8 @@ export interface TripSnapshot {
   stages: TripStage[];
   visits: TripVisit[];
   suggestions: TripSuggestion[];
+  /** The visits that came from an agenda (ADR 193); none in a trip saved before agendas. */
+  fromAgendas?: AgendaOrigin[];
   deleted: boolean;
   createdAt: string;
 }

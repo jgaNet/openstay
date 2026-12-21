@@ -478,9 +478,10 @@ contexts:
           through OpenStay; its changes of dates and its cancellation are told the same way.
   - id: Trips
     purpose: >-
-      A traveller's trip, kept and shared with their group: its stages (where they sleep, on which nights, with or without an Akoste
-      booking) and its visits (what they see, on which day), added by the members on the site or by the assistant on their word,
-      and followed in each member's own calendar (ADR 179).
+      A traveller's plans: a trip, kept and shared with their group, its stages (where they sleep, on which nights, with or without
+      an Akoste booking) and its visits (what they see, on which day), added by the members on the site or by the assistant on their
+      word, and followed in each member's own calendar (ADR 179); and an agenda of their own, the things to do they keep without a
+      trip, beside the trips they belong to (ADR 193).
     language:
       - term: Trip
         meaning: >-
@@ -504,6 +505,18 @@ contexts:
         meaning: >-
           a member's own secret address of the trip as an iCalendar file (its stages and its visits); it stops answering once the
           member leaves or is removed, and the member renews it.
+      - term: Agenda
+        meaning: >-
+          a person's own calendar, one per account, opened with the first thing they keep in it: its entries, and, read-only, the
+          stages and the visits of the trips they belong to; never a trip, and never shared.
+      - term: Entry
+        meaning: >-
+          something to do kept in an agenda: what a visit is, and where it was found. Attached to a trip, it becomes a visit of the
+          trip with the same id; detached, it comes back to the agenda of the member who detaches it.
+      - term: Activity
+        meaning: >-
+          something to do found around a place, without a trip: an event on its days or a place to visit, from a source of tourism
+          data; kept nowhere until the person keeps it.
 
 relationships:
   - upstream: Booking

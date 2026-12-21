@@ -10,14 +10,8 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { StageEventsView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 import { NotATripMember, StageNotLocated } from '@Contexts/Trips/Domain/Trip/TripExceptions';
-import {
-  EVENTS_AROUND_KM,
-  EVENTS_PROPOSED,
-  kilometresApart,
-  proposedDay,
-  tidyTitle,
-  visitKindOf,
-} from '@Contexts/Trips/Domain/Trip/LocalEvents';
+import { EVENTS_AROUND_KM } from '@Contexts/Trips/Domain/Trip/LocalEvents';
+import { proposeEvents } from '@Contexts/Trips/Application/Proposals';
 
 export type GetStageEventsQuery = { id: string; stageId: string; lang?: string };
 
@@ -77,36 +71,7 @@ export class GetStageEventsQueryHandler extends QueryHandler<
     const found = await this.events.eventsAround(at, EVENTS_AROUND_KM, { from, to }, lang === 'en' ? 'en' : 'fr');
     if (found.isFailure()) return Result.fail(found.error);
 
-    const kept = trip.visits.filter(visit => visit.day >= from && visit.day <= to);
-    const keptPages = new Set(kept.map(visit => visit.url).filter((url): url is string => url !== null));
-    const keptTitles = new Set(kept.map(visit => visit.title.trim().toLowerCase()));
-    const seen = new Set<string>();
-    const events = found.data
-      .filter(event => event.lastDay >= from && event.firstDay <= to)
-      .filter(event => !(event.url && keptPages.has(event.url)) && !keptTitles.has(event.title.trim().toLowerCase()))
-      .filter(event => !seen.has(event.id) && seen.add(event.id))
-      .map(event => ({
-        id: event.id,
-        title: tidyTitle(event.title),
-        summary: event.summary,
-        kind: visitKindOf(event.classes),
-        firstDay: event.firstDay,
-        lastDay: event.lastDay,
-        day: proposedDay(event.firstDay, from),
-        time: event.startTime,
-        endTime: event.endTime,
-        place: event.place,
-        distanceKm: kilometresApart(at, event.place),
-        imageUrl: event.imageUrl,
-        imageCredit: null,
-        url: event.url,
-        publisher: event.publisher,
-      }))
-      .sort(
-        (a, b) =>
-          a.day.localeCompare(b.day) || (a.time ?? '99').localeCompare(b.time ?? '99') || a.distanceKm - b.distanceKm,
-      )
-      .slice(0, EVENTS_PROPOSED);
+    const events = proposeEvents(found.data, at, from, to, trip.visits);
     return Result.ok({ ...answer, events: await withPictures(this.pictures, events, lang === 'en' ? 'en' : 'fr') });
   }
 }

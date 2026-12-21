@@ -5,6 +5,7 @@ mcp:
   description: >-
     The signed-in member's own calendar address of a trip (iCalendar), a path from the server root: added to Google Calendar,
     Apple Calendar or Outlook as a subscription, it shows the trip's stages and visits and follows their changes. Changes nothing.
+    For all their trips and their own entries in one subscription, get_my_calendar_link.
   read_only: true
   risk: L1
   approval: none
