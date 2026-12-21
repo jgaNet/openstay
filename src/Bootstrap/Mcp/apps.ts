@@ -214,13 +214,14 @@ export const VIEWS: View[] = [
   },
   {
     name: 'trip',
-    uri: 'ui://akoste/trip-v3.html',
+    uri: 'ui://akoste/trip-v4.html',
     title: 'Trip',
     description:
       'A trip as a calendar: each night the colour of its stage, then each stage with its dates and the accommodations free on them, each with the full price of the stay',
     file: join('mcp-apps', 'trip.html'),
     omit: [],
     maps: true,
+    calls: ['get_my_calendar', 'attach_calendar_entry_to_trip'],
   },
   {
     name: 'stage-cards',
@@ -232,6 +233,32 @@ export const VIEWS: View[] = [
     omit: [],
     calls: ['get_trip', 'add_trip_visits', 'keep_trip_suggestion', 'pass_trip_suggestion'],
     pictures: true,
+  },
+  {
+    name: 'activity-search',
+    uri: 'ui://akoste/activity-search-v1.html',
+    title: 'Activity search',
+    description:
+      'Things to do around a place on the days asked, without a trip: each passed, added to the personal calendar, detailed, or attached to a trip covering its day',
+    file: join('mcp-apps', 'activity-search.html'),
+    omit: [],
+    calls: ['add_calendar_entry', 'attach_calendar_entry_to_trip', 'get_my_calendar'],
+    pictures: true,
+  },
+  {
+    name: 'my-calendar',
+    uri: 'ui://akoste/my-calendar-v1.html',
+    title: 'My calendar',
+    description:
+      "The person's own calendar by list, day, week or month: their entries beside the stages and visits of their trips, booked apart from planned, overlaps flagged",
+    file: join('mcp-apps', 'my-calendar.html'),
+    omit: [],
+    calls: [
+      'get_my_calendar',
+      'remove_calendar_entry',
+      'attach_calendar_entry_to_trip',
+      'detach_calendar_entry_from_trip',
+    ],
   },
 ];
 

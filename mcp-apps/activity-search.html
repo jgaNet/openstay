@@ -1,0 +1,311 @@
+<!doctype html>
+<!--
+  Akoste's things to do around a place, an MCP Apps view (ADR 135, ADR 192): what show_activity_search answers, with no trip needed.
+  Each card says what it is, when, where and how far, and offers « Passer » (hidden from the list, nothing kept), « Ajouter au
+  calendrier » (add_calendar_entry, in the person's own calendar), « Voir les détails » and, when the person has a trip on that day
+  (read with get_my_calendar), « Associer au voyage » (kept, then attached with attach_calendar_entry_to_trip). A card says it is added
+  only once Akoste answered. Each action is a tool of the server run through the host on the person's gesture: the same caller,
+  scopes and rules as the model's call. The view builds its elements from text only, never sees a token and fetches nothing itself.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      :root { --kind: #3d5562; --ok: light-dark(#16703a, #7fd39a); }
+      main { max-width: 620px; }
+      h1 { font-size: 1.25rem; margin: 0 0 4px; }
+      .lead { margin: 0 0 12px; }
+      .k-meal { --kind: #e07a3f; } .k-walk { --kind: #3f9e5a; } .k-culture { --kind: #9466d6; } .k-nature { --kind: #2a9db5; }
+      .k-activity { --kind: #d94f70; } .k-shopping { --kind: #c99a1e; } .k-transport { --kind: #5b7bd5; } .k-other { --kind: #607d8b; }
+      .tabs { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+      .tabs button { border-radius: 999px; padding: 6px 14px; border: 1.5px solid var(--os-border); background: var(--os-bg); color: var(--os-text); font-weight: 700; cursor: pointer; }
+      .tabs button[aria-pressed='true'] { border-color: var(--os-accent); background: color-mix(in srgb, var(--os-accent) 14%, var(--os-bg)); }
+      .list { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+      .act { display: grid; grid-template-columns: 96px 1fr; gap: 0; border-radius: 18px; overflow: hidden; background: var(--os-bg); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--os-border); }
+      .act.added { box-shadow: 0 0 0 2px var(--ok); }
+      .thumb { position: relative; background: linear-gradient(135deg, color-mix(in srgb, var(--kind) 70%, #fff), var(--kind) 50%, color-mix(in srgb, var(--kind) 55%, #000)); min-height: 120px; }
+      .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .thumb svg { position: absolute; left: 50%; top: 50%; width: 44%; transform: translate(-50%, -50%); fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .info { padding: 10px 12px 12px; display: grid; gap: 6px; min-width: 0; }
+      .info h2 { margin: 0; font-size: 1.05rem; line-height: 1.25; }
+      .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.85rem; color: var(--os-muted); }
+      .meta .kind { color: color-mix(in srgb, var(--kind) 75%, var(--os-text)); font-weight: 700; }
+      .details { font-size: 0.9rem; display: grid; gap: 4px; }
+      .details p { margin: 0; }
+      .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+      .buttons button { font-size: 0.85rem; padding: 6px 10px; }
+      .buttons .primary { background: var(--os-accent); color: light-dark(#fff, #10232c); border-color: transparent; font-weight: 700; }
+      .done { color: var(--ok); font-weight: 700; font-size: 0.9rem; margin: 0; }
+      .foot { font-size: 0.78rem; color: var(--os-muted); }
+      main > .row { margin-top: 14px; }
+      .foot a { color: inherit; }
+      .foot a, .details a { display: inline-block; min-height: 24px; line-height: 24px; }
+      @media (max-width: 420px) { .act { grid-template-columns: 1fr; } .thumb { min-height: 110px; } }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 240px"></div>
+      <p class="muted">Recherche des activités…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Recherche des activités…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Activités actualisées.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé',
+            failed: 'L’opération n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            title: place => (place ? `À faire autour de ${place}` : 'À faire autour de vous'),
+            days: (a, b) => (a === b ? `Le ${a}` : `Du ${a} au ${b}`),
+            all: 'Tout',
+            events: 'Sorties',
+            sights: 'À visiter',
+            pass: 'Passer',
+            passOf: title => `Passer « ${title} »`,
+            add: 'Ajouter au calendrier',
+            addOf: title => `Ajouter « ${title} » à mon calendrier`,
+            details: 'Voir les détails',
+            hide: 'Masquer les détails',
+            attach: name => `Associer au voyage ${name}`,
+            working: 'Enregistrement…',
+            added: (title, day) => `Ajouté à votre calendrier : ${title}, le ${day}.`,
+            attached: (title, name) => `Ajouté au voyage ${name} : ${title}.`,
+            already: 'Déjà dans votre calendrier ce jour-là.',
+            passed: 'Passé.',
+            away: km => `à ${String(km).replace('.', ',')} km`,
+            open: (opens, closes) => `ouvert ${opens}–${closes || ''}`,
+            hoursUnknown: 'Horaires inconnus : vérifiez avant d’y aller.',
+            openLink: 'Ouvrir la page',
+            publisher: name => `Publié par ${name}`,
+            photo: credit => `Photo : ${credit || 'Wikimedia Commons'}`,
+            empty: 'Rien à proposer ces jours-là autour de ce lieu.',
+            allPassed: 'Vous avez tout passé.',
+            credit: (name, licence) => `Source : ${name}, ${licence}`,
+            tell: 'Le dire dans la conversation',
+            told: titles => `J’ai ajouté à mon calendrier : ${titles.join(', ')}.`,
+            toldNone: 'Je n’ai rien ajouté à mon calendrier.',
+            asked: 'Message envoyé dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis le message.',
+            kinds: { meal: 'Repas', walk: 'Balade', culture: 'Culture', nature: 'Nature', activity: 'Activité', shopping: 'Marché et boutiques', transport: 'Trajet', other: 'Autre' },
+          },
+          en: {
+            loading: 'Looking for things to do…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Things to do refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused',
+            failed: 'The operation did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            title: place => (place ? `Things to do around ${place}` : 'Things to do around you'),
+            days: (a, b) => (a === b ? `On ${a}` : `From ${a} to ${b}`),
+            all: 'All',
+            events: 'Outings',
+            sights: 'To visit',
+            pass: 'Pass',
+            passOf: title => `Pass “${title}”`,
+            add: 'Add to my calendar',
+            addOf: title => `Add “${title}” to my calendar`,
+            details: 'See the details',
+            hide: 'Hide the details',
+            attach: name => `Add to the trip ${name}`,
+            working: 'Saving…',
+            added: (title, day) => `Added to your calendar: ${title}, on ${day}.`,
+            attached: (title, name) => `Added to the trip ${name}: ${title}.`,
+            already: 'Already in your calendar that day.',
+            passed: 'Passed.',
+            away: km => `${km} km away`,
+            open: (opens, closes) => `open ${opens}–${closes || ''}`,
+            hoursUnknown: 'Opening hours unknown: check before you go.',
+            openLink: 'Open the page',
+            publisher: name => `Published by ${name}`,
+            photo: credit => `Photo: ${credit || 'Wikimedia Commons'}`,
+            empty: 'Nothing to propose around this place on those days.',
+            allPassed: 'You passed everything.',
+            credit: (name, licence) => `Source: ${name}, ${licence}`,
+            tell: 'Say it in the conversation',
+            told: titles => `I added to my calendar: ${titles.join(', ')}.`,
+            toldNone: 'I added nothing to my calendar.',
+            asked: 'Message sent in the conversation.',
+            notAsked: 'The conversation’s host did not pass the message on.',
+            kinds: { meal: 'Meal', walk: 'Walk', culture: 'Culture', nature: 'Nature', activity: 'Activity', shopping: 'Markets and shops', transport: 'Journey', other: 'Other' },
+          },
+        };
+        const ICONS = {
+          meal: 'M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12',
+          walk: 'M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
+          culture: 'M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z',
+          nature: 'm8 3 4 8 5-5 5 15H2L8 3Z',
+          activity: 'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
+          shopping: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
+          transport: 'M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2',
+          other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+        };
+        const KINDS = Object.keys(ICONS);
+        const link = url => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
+
+        async function render(answer, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, command, call, t } = kit;
+          const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
+          const long = iso => new Date(iso + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+          const cards = [
+            ...answer.events.map(e => ({ ...e, pack: 'events' })),
+            ...answer.sights.map(s => ({ ...s, pack: 'sights', time: null })),
+          ];
+          const state = { filter: 'all', passed: new Set(), added: new Map(), open: new Set(), busy: false, trips: [] };
+          draw();
+          const calendar = await call('get_my_calendar', { from: answer.from, to: answer.to });
+          if (calendar && Array.isArray(calendar.trips)) {
+            state.trips = calendar.trips;
+            draw();
+          }
+          if (refreshed) status(t.refreshed);
+
+          function icon(path) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            shape.setAttribute('d', path);
+            svg.append(shape);
+            return svg;
+          }
+
+          function entryOf(item) {
+            const kind = KINDS.includes(item.kind) ? item.kind : 'activity';
+            return {
+              title: item.title.slice(0, 120),
+              kind,
+              day: item.day,
+              time: item.time || null,
+              place: item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng) ? item.place : null,
+              note: item.summary ? item.summary.slice(0, 2000) : null,
+              url: link(item.url),
+              source: { provider: answer.source ? answer.source.name : 'DATAtourisme', externalId: String(item.id).slice(0, 200) },
+            };
+          }
+
+          async function add(item, trip) {
+            if (state.busy) return;
+            state.busy = true;
+            status(t.working);
+            let id = state.added.get(item.id)?.id;
+            if (!id) {
+              const kept = await command('add_calendar_entry', entryOf(item));
+              if (kept.refusal) {
+                state.busy = false;
+                return void status(kept.refusal.error === 'DuplicateAgendaEntry' ? t.already : `${t.refused}${t.colon}${kept.refusal.error}`);
+              }
+              id = kept.data && kept.data.id;
+              state.added.set(item.id, { id, trip: null });
+            }
+            if (trip && id) {
+              const attached = await command('attach_calendar_entry_to_trip', { entryId: id, tripId: trip.id });
+              state.busy = false;
+              if (attached.refusal) {
+                draw();
+                return void status(`${t.refused}${t.colon}${attached.refusal.error}`);
+              }
+              state.added.set(item.id, { id, trip: trip.name });
+              draw();
+              return void status(t.attached(item.title, trip.name));
+            }
+            state.busy = false;
+            draw();
+            status(t.added(item.title, long(item.day)));
+          }
+
+          function card(item) {
+            const kind = KINDS.includes(item.kind) ? item.kind : 'activity';
+            const image = link(item.imageUrl);
+            const url = link(item.url);
+            const credit = item.imageCredit && link(item.imageCredit.page) ? item.imageCredit : null;
+            const added = state.added.get(item.id);
+            const open = state.open.has(item.id);
+            const trips = state.trips.filter(trip => trip.from <= item.day && item.day <= trip.to);
+            const hours = item.pack === 'sights'
+              ? (item.openDays || []).find(d => d.day === item.day)
+              : null;
+            const when = [long(item.day), item.time ? item.time : null, hours && hours.opens ? t.open(hours.opens, hours.closes) : null].filter(Boolean).join(' · ');
+            return el('li', { class: `act k-${kind}${added ? ' added' : ''}`, 'data-activity': item.id },
+              el('div', { class: 'thumb', 'aria-hidden': 'true' },
+                image ? el('img', { src: image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : icon(ICONS[kind])),
+              el('div', { class: 'info' },
+                el('h2', { text: item.title }),
+                el('p', { class: 'meta' },
+                  el('span', { class: 'kind', text: t.kinds[kind] }),
+                  el('span', { text: when }),
+                  typeof item.distanceKm === 'number' ? el('span', { text: t.away(item.distanceKm) }) : null),
+                open
+                  ? el('div', { class: 'details', 'data-details': '' },
+                      item.place && item.place.name ? el('p', { text: item.place.name }) : null,
+                      item.summary ? el('p', { text: item.summary }) : null,
+                      item.hoursKnown === false ? el('p', { class: 'muted', text: t.hoursUnknown }) : null,
+                      url ? el('p', {}, el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: t.openLink })) : null,
+                      item.publisher || credit
+                        ? el('p', { class: 'foot' },
+                            item.publisher ? el('span', { text: t.publisher(item.publisher) }) : null,
+                            credit ? el('a', { href: link(credit.page), target: '_blank', rel: 'noopener noreferrer', text: ` ${t.photo([credit.author, credit.licence].filter(Boolean).join(', '))}` }) : null)
+                        : null)
+                  : null,
+                added
+                  ? el('p', { class: 'done', 'data-added': '', text: added.trip ? t.attached(item.title, added.trip) : t.added(item.title, long(item.day)) })
+                  : null,
+                el('div', { class: 'buttons' },
+                  added ? null : el('button', { type: 'button', 'data-action': 'pass', 'aria-label': t.passOf(item.title), onclick: () => { state.passed.add(item.id); draw(); status(t.passed); }, text: t.pass }),
+                  added ? null : el('button', { type: 'button', class: 'primary', 'data-action': 'add', 'aria-label': t.addOf(item.title), onclick: () => add(item, null), text: t.add }),
+                  el('button', { type: 'button', 'data-action': 'details', 'aria-expanded': open ? 'true' : 'false', onclick: () => { open ? state.open.delete(item.id) : state.open.add(item.id); draw(); }, text: open ? t.hide : t.details }),
+                  added && added.trip ? null : trips.map(trip => el('button', { type: 'button', 'data-action': 'attach', 'data-trip': trip.id, onclick: () => add(item, trip), text: t.attach(trip.name) })))));
+          }
+
+          function draw() {
+            const shown = cards.filter(c => !state.passed.has(c.id) && (state.filter === 'all' || c.pack === state.filter));
+            const credit = answer.source ? el('p', { class: 'foot' }, el('a', { href: link(answer.source.url) || '#', target: '_blank', rel: 'noopener noreferrer', text: t.credit(answer.source.name, answer.source.licence) })) : null;
+            const tab = (key, label, n) => el('button', { type: 'button', 'aria-pressed': state.filter === key ? 'true' : 'false', 'data-filter': key, onclick: () => { state.filter = key; draw(); }, text: `${label} (${n})` });
+            const titles = cards.filter(c => state.added.has(c.id)).map(c => c.title);
+            fill(document.getElementById('app'),
+              el('h1', { text: t.title(answer.place && answer.place.name) }),
+              el('p', { class: 'muted lead', text: t.days(long(answer.from), long(answer.to)) }),
+              el('div', { class: 'tabs', role: 'group' },
+                tab('all', t.all, cards.length),
+                tab('events', t.events, answer.events.length),
+                tab('sights', t.sights, answer.sights.length)),
+              shown.length
+                ? el('ul', { class: 'list' }, shown.map(card))
+                : el('p', { 'data-empty': '', text: cards.length ? t.allPassed : t.empty }),
+              el('div', { class: 'row' }, el('button', { type: 'button', 'data-action': 'tell',
+                onclick: async () => status((await message(titles.length ? t.told(titles) : t.toldNone)) ? t.asked : t.notAsked), text: t.tell })),
+              credit, toolbar());
+          }
+        }
+
+        akosteView({
+          appName: 'akoste-activity-search',
+          tool: () => 'show_activity_search',
+          texts: TEXTS,
+          argsOf: (answer, input) =>
+            Number.isFinite(input.lat) && Number.isFinite(input.lng)
+              ? { lat: input.lat, lng: input.lng, ...(input.place ? { place: input.place } : {}), ...(input.from ? { from: input.from } : {}), ...(input.to ? { to: input.to } : {}), ...(input.lang ? { lang: input.lang } : {}) }
+              : null,
+          isAnswer: data => data && data.place && Array.isArray(data.events) && Array.isArray(data.sights),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

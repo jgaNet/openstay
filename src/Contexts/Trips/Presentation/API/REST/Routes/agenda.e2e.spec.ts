@@ -264,15 +264,37 @@ describe('Trips: a personal agenda (ADR 192)', () => {
     expect((await agendaOf(ana)).items.map(i => i.id)).toEqual([outside]);
   });
 
-  it('reads the agenda in a calendar application by a secret link, renewed by its owner', async () => {
+  it('reads the whole agenda in a calendar application by one secret link — its entries and every trip of the person — renewed by its owner', async () => {
     const token = await account(`agenda-ics-${Date.now()}@example.com`);
     expect(await (await request('GET', '/agenda/calendar-link', undefined, token)).json()).toEqual({ url: null });
     await command('POST', '/agenda/entries', { title: 'Concert', day: after(2), time: '20:30' }, token);
+    // Two trips of the person, each with its stage and a visit: the one link gathers them all beside the entries.
+    for (const [name, place, visit, from] of [
+      ['Atlantique', 'La Rochelle', 'Aquarium', 5],
+      ['Alpes', 'Annecy', 'Tour du lac', 30],
+    ] as const) {
+      const tripId = (
+        await command(
+          'POST',
+          '/trips',
+          { name, stages: [{ place: { name: place }, checkIn: after(from), checkOut: after(from + 2) }] },
+          token,
+        )
+      ).result!.id;
+      await command(
+        'POST',
+        `/trips/${tripId}/visits`,
+        { visits: [{ title: visit, kind: 'culture', day: after(from) }] },
+        token,
+      );
+    }
     const { url } = (await (await request('GET', '/agenda/calendar-link', undefined, token)).json()) as { url: string };
     expect(url).toMatch(/^\/v1\/agenda-calendars\/.+\.ics$/);
     const ics = await fetch(`${app.address}${url}`);
     expect(ics.headers.get('content-type')).toContain('text/calendar');
-    expect(await ics.text()).toContain('SUMMARY:Concert');
+    const body = await ics.text();
+    for (const summary of ['Concert', 'La Rochelle', 'Aquarium', 'Annecy', 'Tour du lac'])
+      expect(body).toContain(`SUMMARY:${summary}`);
 
     const renewed = await request('POST', '/agenda/calendar-link/renew', undefined, token);
     const next = ((await renewed.json()) as { url: string }).url;

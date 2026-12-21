@@ -186,6 +186,14 @@
             coverOf: 'Photo de couverture',
             title: 'Votre voyage',
             calendar: 'Les nuits du voyage',
+            agenda: 'Mon calendrier sur ces dates',
+            agendaNote: 'Ce que vous avez gardé pour vous, hors de ce voyage : associez-le pour le partager avec le groupe.',
+            agendaEmpty: 'Rien d’autre dans votre calendrier sur ces dates.',
+            agendaAttach: 'Associer au voyage',
+            agendaAttached: title => `Associé au voyage : ${title}. Actualisez pour le voir dans son étape.`,
+            agendaRefused: error => `Akoste a refusé : ${error}`,
+            agendaOtherTrip: name => `Voyage : ${name}`,
+            agendaOverlap: 'Chevauche',
             journey: 'L’itinéraire du voyage',
             journeyRoute: n => `Itinéraire complet · ${n} étapes`,
             journeyMap: names => `Carte du voyage : ${names.join(', ')}`,
@@ -290,6 +298,14 @@
             coverOf: 'Cover photo',
             title: 'Your trip',
             calendar: 'The trip’s nights',
+            agenda: 'My calendar on these dates',
+            agendaNote: 'What you kept for yourself, outside this trip: add it to share it with the group.',
+            agendaEmpty: 'Nothing else in your calendar on these dates.',
+            agendaAttach: 'Add to the trip',
+            agendaAttached: title => `Added to the trip: ${title}. Refresh to see it in its stage.`,
+            agendaRefused: error => `Akoste refused: ${error}`,
+            agendaOtherTrip: name => `Trip: ${name}`,
+            agendaOverlap: 'Overlaps',
             journey: 'The trip’s route',
             journeyRoute: n => `Whole route · ${n} stages`,
             journeyMap: names => `The trip’s map: ${names.join(', ')}`,
@@ -523,7 +539,7 @@
         }
 
         function render(trip, kit, { refreshed }) {
-          const { el, fill, toolbar, status, message, openLink, money, score, t } = kit;
+          const { el, fill, toolbar, status, message, openLink, money, score, t, call, command } = kit;
           const open = async url => {
             if (!(await openLink(url))) status(t.notOpened);
           };
@@ -683,6 +699,66 @@
                   }),
                 )
               : null;
+
+          // The person's own calendar on the trip's dates (ADR 192): their entries, and what other trips of theirs hold then, read
+          // through the host once the view is drawn; an entry of theirs is attached to this trip on their gesture, said done only
+          // once Akoste answered. A trip only planned shows the calendar without the button.
+          const agenda = el('section', { class: 'leg agenda', 'data-agenda': '', hidden: true });
+          async function readAgenda() {
+            if (!trip.start || !trip.end || typeof call !== 'function') return;
+            const read = await call('get_my_calendar', { from: trip.start, to: trip.end });
+            if (!read || !Array.isArray(read.items)) return;
+            const tripId = trip.trip && trip.trip.id;
+            const others = read.items.filter(item => item.origin !== 'stage' && item.tripId !== tripId);
+            const draw = () =>
+              fill(
+                agenda,
+                el('h2', { text: t.agenda }),
+                el('p', { class: 'muted', text: t.agendaNote }),
+                others.length
+                  ? el(
+                      'ul',
+                      { class: 'visits' },
+                      others.map(item =>
+                        el(
+                          'li',
+                          { 'data-entry': item.id, class: `k-${kindOf(item)}` },
+                          el(
+                            'span',
+                            { class: 'visit-open' },
+                            el('span', { class: 'kind', role: 'img', 'aria-label': t.kinds[kindOf(item)] }, kindIcon(kindOf(item))),
+                            el('span', { class: 'when' }, el('b', { text: item.time || t.allDay }), el('small', { text: long(item.day) })),
+                            el(
+                              'span',
+                              { class: 'what' },
+                              el('span', { class: 'title', text: item.title }),
+                              item.tripName ? el('span', { class: 'place', text: t.agendaOtherTrip(item.tripName) }) : null,
+                              item.overlaps && item.overlaps.length ? el('span', { class: 'resa needed', text: t.agendaOverlap }) : null,
+                            ),
+                          ),
+                          item.origin === 'entry' && tripId
+                            ? el('button', {
+                                type: 'button',
+                                class: 'route',
+                                'data-attach': item.id,
+                                onclick: async () => {
+                                  const outcome = await command('attach_calendar_entry_to_trip', { entryId: item.id, tripId });
+                                  if (outcome.refusal) return void status(t.agendaRefused(outcome.refusal.error));
+                                  others.splice(others.indexOf(item), 1);
+                                  draw();
+                                  status(t.agendaAttached(item.title));
+                                },
+                                text: t.agendaAttach,
+                              })
+                            : null,
+                        ),
+                      ),
+                    )
+                  : el('p', { class: 'muted', text: t.agendaEmpty }),
+              );
+            draw();
+            agenda.hidden = false;
+          }
 
           // The « Maintenant » card: where the trip is at this hour, what is left to settle first, tonight's and tomorrow's lodgings,
           // the day's programme. Each action is asked in the conversation; the view writes nothing (ADR 171).
@@ -964,6 +1040,7 @@
             trip.now ? nowCard(trip.now) : null,
             nowButton,
             calendar,
+            agenda,
             journeySection,
             stages.map(section),
             elsewhere.length ? el('section', { class: 'leg' }, el('h2', { text: t.otherVisits }), visitList(elsewhere)) : null,
@@ -978,6 +1055,7 @@
               : null,
             toolbar(),
           );
+          readAgenda();
           if (refreshed) status(t.refreshed);
         }
 

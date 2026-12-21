@@ -1,0 +1,19 @@
+operation: SearchActivities
+context: Trips
+mcp:
+  name: show_activity_search
+  description: >-
+    Shows the person the things to do around a place on chosen days as cards, where the client renders views, with no trip needed:
+    each card says what it is, when, where and how far, and offers « Passer », « Ajouter au calendrier », « Voir les détails » and,
+    when the person has a trip on that day, « Associer au voyage ». A card is said added only once Akoste answered it. Answers what
+    search_activities answers, with the same arguments; a client that renders no view reads it as text. Refused as
+    search_activities is.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: activity-search
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

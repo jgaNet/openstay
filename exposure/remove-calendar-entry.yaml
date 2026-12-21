@@ -1,0 +1,15 @@
+operation: RemoveAgendaEntry
+context: Trips
+mcp:
+  name: remove_calendar_entry
+  description: >-
+    Removes an entry from the person's own calendar (entryId). Ask before removing; an entry that is not the person's is NotFound. A
+    visit of a trip is removed from the trip (remove_trip_visit), or detached into the calendar (detach_calendar_entry_from_trip).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

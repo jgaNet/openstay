@@ -573,6 +573,162 @@
       }
     },
     {
+      "name": "add_calendar_entry",
+      "title": "add calendar entry",
+      "description": "Keeps something to do in the person's own calendar, with no trip (one is never created for it): a title, its kind (meal, walk, culture, nature, activity, shopping, transport or other), a day (YYYY-MM-DD) and, when known, a time (HH:MM, local to the place), a duration in minutes, a place ({ name, lat, lng }), a note, a link (http or https), whether it needs booking (none, needed, booked, with its reference) and where it was found (source: { provider, externalId }, e.g. DATAtourisme and the activity's id from search_activities). The calendar is the signed-in person's: no owner is given. Add once the person agrees, and say it is added only once this answers. Refused InvalidVisit, DuplicateAgendaEntry (already there that day: its id is in the refusal), TooManyAgendaEntries (500 at most).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "title",
+          "day"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "day": {
+            "type": "string"
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservationRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "provider"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "externalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Add calendar entry…",
+        "openai/toolInvocation/invoked": "Add calendar entry: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "AddAgendaEntry",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
+      }
+    },
+    {
       "name": "add_listing_photo",
       "title": "add listing photo",
       "description": "Adds a photo to one of the signed-in host's accommodations, from the public https address of an image (url) or, in a client that passes files (ChatGPT), from a photo the host sent in the conversation (file) — a JPEG, a PNG or a WebP of 10 MB at most, read from its bytes, never from its name. Akoste fetches it itself, from a public host only, and refuses by name an address it may not fetch (PhotoUrlNotAllowed), one it cannot reach (PhotoUnreachable), a file that is not a photo (UnsupportedPhotoType), one too large (InvalidPhotoSize) and the twenty-first photo (TooManyPhotos). The photo goes last; it answers the photo as it is kept, with its public address. The host, or a manager of its organisation, may; anyone else is refused. A photo this tool cannot take (a file in a client that does not pass files, on the host's device, behind a private link) goes through an upload link instead: open_photo_upload_link, whose url the host opens on their device — a PhotoUrlNotAllowed or PhotoUnreachable refusal already carries one, as uploadPage. Afterwards, call show_listing_photos so that the host sees the photos as they are, where the client renders views.",
@@ -3257,6 +3413,474 @@
         "akoste/operation": "AttachBooking",
         "akoste/risk": "L2",
         "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "attach_calendar_entry_to_trip",
+      "title": "attach calendar entry to trip",
+      "description": "Moves an entry of the person's calendar into a trip they belong to (entryId, tripId): it becomes a visit of the trip with the same id, shared with the whole group, and leaves their own calendar; it is never copied. Answers the trip as it now is. Ask first: the group will see it. Refused VisitOutsideTrip (its day is not one of the trip's), TooManyVisits, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entryId",
+          "tripId"
+        ],
+        "properties": {
+          "entryId": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits",
+          "suggestions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "bookedElsewhere",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Attach calendar entry to trip…",
+        "openai/toolInvocation/invoked": "Attach calendar entry to trip: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "AttachAgendaEntry",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
       }
     },
     {
@@ -14630,6 +15254,66 @@
       }
     },
     {
+      "name": "detach_calendar_entry_from_trip",
+      "title": "detach calendar entry from trip",
+      "description": "Takes a visit out of a trip and back into the person's own calendar (tripId, visitId), with the same id: the group no longer sees it. Any member may, and the visit becomes theirs. Refused NotATripMember, TooManyAgendaEntries.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Detach calendar entry from trip…",
+        "openai/toolInvocation/invoked": "Detach calendar entry from trip: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "DetachVisit",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
+      }
+    },
+    {
       "name": "disconnect_establishment",
       "title": "disconnect establishment",
       "description": "Disconnects an establishment from its channel manager: nothing it sends is applied any more, no booking is told to it, and every night it had closed is opened again. The hotel's own blocks stay. Disconnected already, nothing changes. Refused by name to anyone but the owner or a manager of its organisation (NotAnEstablishmentManager).",
@@ -22956,6 +23640,316 @@
       }
     },
     {
+      "name": "get_my_calendar_link",
+      "title": "get my calendar link",
+      "description": "The person's own calendar link (iCalendar), one link for everything in their Google, Apple or Outlook calendar: their own entries and the stages and visits of every trip they belong to, updated by itself. Offer it rather than a trip's link (get_trip_calendar_link) when they want all their plans in one place. A path on Akoste's server, or null before they have one (renew_my_calendar_link makes it, even with no entry yet). It is secret: give it to the person only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get my calendar link…",
+        "openai/toolInvocation/invoked": "Get my calendar link: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "GetAgendaCalendarLink",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "get_my_calendar",
+      "title": "get my calendar",
+      "description": "The person's calendar: what they kept for themselves (origin entry, which they change, remove or attach to a trip) and, read-only, the stages and visits of the trips they belong to (origin stage or visit, with the trip's id and name), by day and time, from `from` (today by default) to `to` (to the end by default). Each says whether it is booked or only planned, and which others it overlaps that day; `trips` are those an entry may be attached to. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day, YYYY-MM-DD (today by default)"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day, YYYY-MM-DD (to the end by default)"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "today",
+          "from",
+          "to",
+          "items",
+          "trips",
+          "entries"
+        ],
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "origin",
+                "tripId",
+                "tripName",
+                "title",
+                "kind",
+                "day",
+                "endDay",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "booked",
+                "source",
+                "overlaps"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string",
+                  "description": "entry (the caller's own), visit or stage (of a trip, read-only here)"
+                },
+                "tripId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tripName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "A visit's kind, or stage"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "endDay": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A stage's departure"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "HH:MM, local to the place"
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "booked": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "provider"
+                      ],
+                      "properties": {
+                        "provider": {
+                          "type": "string"
+                        },
+                        "externalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "overlaps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The ids of the things at the same time that day"
+                }
+              }
+            }
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "entries": {
+            "type": "integer"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get my calendar…",
+        "openai/toolInvocation/invoked": "Get my calendar: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "GetMyAgenda",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
+      }
+    },
+    {
       "name": "get_my_conversations",
       "title": "get my conversations",
       "description": "The conversations the caller takes part in, the most recently active first, each with its listing, its other party and its unread count.",
@@ -27169,7 +28163,7 @@
     {
       "name": "get_trip_calendar_link",
       "title": "get trip calendar link",
-      "description": "The signed-in member's own calendar address of a trip (iCalendar), a path from the server root: added to Google Calendar, Apple Calendar or Outlook as a subscription, it shows the trip's stages and visits and follows their changes. Changes nothing.",
+      "description": "The signed-in member's own calendar address of a trip (iCalendar), a path from the server root: added to Google Calendar, Apple Calendar or Outlook as a subscription, it shows the trip's stages and visits and follows their changes. Changes nothing. For all their trips and their own entries in one subscription, get_my_calendar_link.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -35538,6 +36532,62 @@
       }
     },
     {
+      "name": "remove_calendar_entry",
+      "title": "remove calendar entry",
+      "description": "Removes an entry from the person's own calendar (entryId). Ask before removing; an entry that is not the person's is NotFound. A visit of a trip is removed from the trip (remove_trip_visit), or detached into the calendar (detach_calendar_entry_from_trip).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entryId"
+        ],
+        "properties": {
+          "entryId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Remove calendar entry…",
+        "openai/toolInvocation/invoked": "Remove calendar entry: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "RemoveAgendaEntry",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
+      }
+    },
+    {
       "name": "remove_listing_photo",
       "title": "remove listing photo",
       "description": "Removes one photo, by its id, from one of the signed-in host's accommodations: the accommodation no longer shows it, and its file is removed from the store afterwards. A photo the accommodation does not have is refused by name (PhotoNotFound). It answers the photos left, in order. The host, or a manager of its organisation, may; anyone else is refused. Afterwards, call show_listing_photos so that the host sees the photos as they are, where the client renders views.",
@@ -37787,6 +38837,48 @@
       }
     },
     {
+      "name": "renew_my_calendar_link",
+      "title": "renew my calendar link",
+      "description": "Gives the person a new calendar link; the old one reads nothing from then on. Use it when they think their link was shared, or when they have none yet.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Renew my calendar link…",
+        "openai/toolInvocation/invoked": "Renew my calendar link: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "RenewAgendaCalendarLink",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "renew_trip_calendar_link",
       "title": "renew trip calendar link",
       "description": "Replaces the signed-in member's calendar address of a trip: the old one reads nothing from then on. Answers the new path.",
@@ -39690,6 +40782,423 @@
         "akoste/context": "Booking",
         "akoste/operation": "SearchListings",
         "akoste/risk": "L0",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "search_activities",
+      "title": "search activities",
+      "description": "Things to do around a place on chosen days, without any trip (« Trouve-moi des activités à La Rochelle samedi »): the festivals, concerts, markets and other events DATAtourisme knows within 15 km on those days, and the sites to visit (10 km) and places to eat (3 km) open on them, each with its kind, the day it would be kept on, its time or opening hours, its distance, a summary, a picture and a page when it has them. Give the place's coordinates (lat, lng) and its name, and the days (from, to, YYYY-MM-DD, in the person's own time; 31 days at most; today by default). Changes nothing and creates no trip: propose a few that fit, and keep only those the person chooses with add_calendar_entry. What their calendar already keeps is not proposed again. Credit the source (DATAtourisme, Licence Ouverte 2.0). Refused InvalidActivitySearch; TourismNotConfigured and TourismUnavailable say the source cannot be read.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "description": "The place's latitude"
+          },
+          "lng": {
+            "type": "number",
+            "description": "The place's longitude"
+          },
+          "place": {
+            "type": "string",
+            "description": "The name of the place, as the person said it"
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day, YYYY-MM-DD (today by default)"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day, YYYY-MM-DD (the first by default; 31 days at most)"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "description": "The language of the answers: fr (default) or en"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "place",
+          "from",
+          "to",
+          "days",
+          "events",
+          "sights",
+          "source"
+        ],
+        "properties": {
+          "place": {
+            "type": "object",
+            "required": [
+              "name",
+              "lat",
+              "lng"
+            ],
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              }
+            }
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "summary",
+                "kind",
+                "firstDay",
+                "lastDay",
+                "day",
+                "time",
+                "endTime",
+                "place",
+                "distanceKm",
+                "imageUrl",
+                "imageCredit",
+                "url",
+                "publisher"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of visit it would be kept as"
+                },
+                "firstDay": {
+                  "type": "string"
+                },
+                "lastDay": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day it would be kept on: its first day within the stay, from today on"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "HH:MM, local to the place"
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "distanceKm": {
+                  "type": "number"
+                },
+                "imageUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Who published it in DATAtourisme, to be credited with it"
+                }
+              }
+            }
+          },
+          "sights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "summary",
+                "kind",
+                "place",
+                "distanceKm",
+                "hoursKnown",
+                "openDays",
+                "day",
+                "imageUrl",
+                "imageCredit",
+                "url",
+                "publisher"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of visit it would be kept as"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "distanceKm": {
+                  "type": "number"
+                },
+                "hoursKnown": {
+                  "type": "boolean",
+                  "description": "Whether its opening hours are known; when not, it is proposed every day"
+                },
+                "openDays": {
+                  "type": "array",
+                  "description": "The days of the stay it is open, with its hours those days (HH:MM, null when not known)",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "day",
+                      "opens",
+                      "closes"
+                    ],
+                    "properties": {
+                      "day": {
+                        "type": "string"
+                      },
+                      "opens": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "closes": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day it is proposed on: the first open day with nothing planned yet, else the first"
+                },
+                "imageUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Who published it in DATAtourisme, to be credited with it"
+                }
+              }
+            }
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "name",
+              "licence",
+              "url"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "licence": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Search activities…",
+        "openai/toolInvocation/invoked": "Search activities: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "SearchActivities",
+        "akoste/risk": "L1",
         "akoste/approval": "none"
       }
     },
@@ -53340,6 +54849,432 @@
       }
     },
     {
+      "name": "show_activity_search",
+      "title": "show activity search",
+      "description": "Shows the person the things to do around a place on chosen days as cards, where the client renders views, with no trip needed: each card says what it is, when, where and how far, and offers « Passer », « Ajouter au calendrier », « Voir les détails » and, when the person has a trip on that day, « Associer au voyage ». A card is said added only once Akoste answered it. Answers what search_activities answers, with the same arguments; a client that renders no view reads it as text. Refused as search_activities is.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "description": "The place's latitude"
+          },
+          "lng": {
+            "type": "number",
+            "description": "The place's longitude"
+          },
+          "place": {
+            "type": "string",
+            "description": "The name of the place, as the person said it"
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day, YYYY-MM-DD (today by default)"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day, YYYY-MM-DD (the first by default; 31 days at most)"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "description": "The language of the answers: fr (default) or en"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "place",
+          "from",
+          "to",
+          "days",
+          "events",
+          "sights",
+          "source"
+        ],
+        "properties": {
+          "place": {
+            "type": "object",
+            "required": [
+              "name",
+              "lat",
+              "lng"
+            ],
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              }
+            }
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "summary",
+                "kind",
+                "firstDay",
+                "lastDay",
+                "day",
+                "time",
+                "endTime",
+                "place",
+                "distanceKm",
+                "imageUrl",
+                "imageCredit",
+                "url",
+                "publisher"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of visit it would be kept as"
+                },
+                "firstDay": {
+                  "type": "string"
+                },
+                "lastDay": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day it would be kept on: its first day within the stay, from today on"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "HH:MM, local to the place"
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "distanceKm": {
+                  "type": "number"
+                },
+                "imageUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Who published it in DATAtourisme, to be credited with it"
+                }
+              }
+            }
+          },
+          "sights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "summary",
+                "kind",
+                "place",
+                "distanceKm",
+                "hoursKnown",
+                "openDays",
+                "day",
+                "imageUrl",
+                "imageCredit",
+                "url",
+                "publisher"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of visit it would be kept as"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "distanceKm": {
+                  "type": "number"
+                },
+                "hoursKnown": {
+                  "type": "boolean",
+                  "description": "Whether its opening hours are known; when not, it is proposed every day"
+                },
+                "openDays": {
+                  "type": "array",
+                  "description": "The days of the stay it is open, with its hours those days (HH:MM, null when not known)",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "day",
+                      "opens",
+                      "closes"
+                    ],
+                    "properties": {
+                      "day": {
+                        "type": "string"
+                      },
+                      "opens": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "closes": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day it is proposed on: the first open day with nothing planned yet, else the first"
+                },
+                "imageUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "imageCredit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "author",
+                        "licence",
+                        "page"
+                      ],
+                      "properties": {
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "page": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Who published it in DATAtourisme, to be credited with it"
+                }
+              }
+            }
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "name",
+              "licence",
+              "url"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "licence": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Show activity search…",
+        "openai/toolInvocation/invoked": "Show activity search: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "SearchActivities",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
+        "ui": {
+          "resourceUri": "ui://akoste/activity-search-v1.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://akoste/activity-search-v1.html",
+        "openai/widgetAccessible": true
+      }
+    },
+    {
       "name": "show_availability",
       "title": "show availability",
       "description": "Shows the nights of an accommodation between two dates (from inclusive, to exclusive, YYYY-MM-DD; a month reads best) as a calendar where the client renders views, each night free, taken or blocked by an outside calendar; the person may move from month to month and pick dates, which are sent as their request for a quote. Answers the same nights as check_availability, which a client that renders no view reads as text. A range that makes no sense is refused by name.",
@@ -55129,6 +57064,273 @@
           ]
         },
         "openai/outputTemplate": "ui://akoste/listing-preview-v6.html",
+        "openai/widgetAccessible": true
+      }
+    },
+    {
+      "name": "show_my_calendar",
+      "title": "show my calendar",
+      "description": "Shows the person their calendar, where the client renders views: by list, week or month, each thing in the colour of its kind, what is booked apart from what is only planned, what overlaps flagged, the trips' stages and visits read-only beside their own entries, which they remove or attach to a trip from the view. Answers what get_my_calendar answers, with the same arguments; a client that renders no view reads it as text.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day, YYYY-MM-DD (today by default)"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day, YYYY-MM-DD (to the end by default)"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "today",
+          "from",
+          "to",
+          "items",
+          "trips",
+          "entries"
+        ],
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "origin",
+                "tripId",
+                "tripName",
+                "title",
+                "kind",
+                "day",
+                "endDay",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "booked",
+                "source",
+                "overlaps"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string",
+                  "description": "entry (the caller's own), visit or stage (of a trip, read-only here)"
+                },
+                "tripId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tripName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "A visit's kind, or stage"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "endDay": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A stage's departure"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "HH:MM, local to the place"
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "booked": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "provider"
+                      ],
+                      "properties": {
+                        "provider": {
+                          "type": "string"
+                        },
+                        "externalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "overlaps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The ids of the things at the same time that day"
+                }
+              }
+            }
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "entries": {
+            "type": "integer"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Show my calendar…",
+        "openai/toolInvocation/invoked": "Show my calendar: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "GetMyAgenda",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
+        "ui": {
+          "resourceUri": "ui://akoste/my-calendar-v1.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://akoste/my-calendar-v1.html",
         "openai/widgetAccessible": true
       }
     },
@@ -59519,6 +61721,133 @@
       }
     },
     {
+      "name": "update_calendar_entry",
+      "title": "update calendar entry",
+      "description": "Changes an entry of the person's own calendar (entryId, an id get_my_calendar answers with origin entry): what is given replaces what it was, a null clears what is optional. A stage or a visit of a trip is changed on the trip (change_trip_visit). Refused InvalidVisit, DuplicateAgendaEntry; an entry that is not the person's is NotFound.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entryId"
+        ],
+        "properties": {
+          "entryId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "day": {
+            "type": "string"
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservationRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Update calendar entry…",
+        "openai/toolInvocation/invoked": "Update calendar entry: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "ChangeAgendaEntry",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "uphold_report",
       "title": "uphold report",
       "description": "For an administrator: Upholds an open report: what it is about is acted on (a listing suspended, a review removed, a message hidden), and every open report of the same thing is closed with it, with a note of 1 to 500 characters saying why — the note is sent to the person the decision concerns as its statement of reasons, the reporters are told the outcome without it — on the administrator's approval. Read the report with get_report, ask the approval with request_approval (operation \"UpholdReport\", intentionId the report's id, digest its digest), and call with the approvalId once they granted on Akoste's page. The person concerned may appeal within six months. Answers the report's id and how it is closed. Refused NotAllowed to anyone who is not an administrator, ReportAlreadyClosed for a closed one, ApprovalMismatch when the report changed since.",
@@ -61227,13 +63556,13 @@
         "akoste/risk": "L0",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/trip-v3.html",
+          "resourceUri": "ui://akoste/trip-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/trip-v3.html",
+        "openai/outputTemplate": "ui://akoste/trip-v4.html",
         "openai/widgetAccessible": true
       }
     },

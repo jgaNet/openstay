@@ -20,14 +20,30 @@ import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
+import { AddAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandEvent';
+import { AttachAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AttachAgendaEntry/AttachAgendaEntryCommandEvent';
+import { ChangeAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeAgendaEntry/ChangeAgendaEntryCommandEvent';
+import { DetachVisitCommandEvent } from '@Contexts/Trips/Application/Commands/DetachVisit/DetachVisitCommandEvent';
+import { RemoveAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveAgendaEntry/RemoveAgendaEntryCommandEvent';
+import { RenewAgendaCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewAgendaCalendarLink/RenewAgendaCalendarLinkCommandEvent';
+import { GetAgendaCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetAgendaCalendarLink/GetAgendaCalendarLinkQueryHandler';
+import { GetMyAgendaQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyAgenda/GetMyAgendaQueryHandler';
+import { SearchActivitiesQueryHandler } from '@Contexts/Trips/Application/Queries/SearchActivities/SearchActivitiesQueryHandler';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
 import { GetStageSightsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageSights/GetStageSightsQueryHandler';
 import { GetStageEventsQueryHandler } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
 import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
-import { tripCalendarUrl } from '@Contexts/Trips/Presentation/API/REST/Controllers/FastifyTripsController';
 import {
+  agendaCalendarUrl,
+  tripCalendarUrl,
+} from '@Contexts/Trips/Presentation/API/REST/Controllers/FastifyTripsController';
+import {
+  AddAgendaEntryBodySchema,
+  AgendaCalendarLinkResSchema,
+  GetAgendaResSchema,
+  SearchActivitiesResSchema,
   AddStageBodySchema,
   AddVisitsBodySchema,
   AttachBookingBodySchema,
@@ -325,6 +341,158 @@ export const tripOperations: Operation[] = [
       return outcome.isFailure()
         ? outcome
         : Result.ok({ url: tripCalendarUrl((outcome.data as { secret: string }).secret) });
+    },
+  },
+];
+
+const ENTRY_ID = { type: 'object', required: ['entryId'], properties: { entryId: { type: 'string' } } } as JsonSchema;
+const AGENDA = answer(GetAgendaResSchema as unknown as Answers);
+const optionalText = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+/** The caller's calendar, from a day to another (ADR 192). */
+const readAgenda = (application: Application, context: ExecutionContext, from?: string, to?: string) =>
+  application.getModule('Trips').getQuery(GetMyAgendaQueryHandler).handle({ from, to }, context);
+
+/** A command on the caller's agenda, answered `{ id }` once it is done: a success is said only once it is (ADR 192). */
+function onAgenda(name: string, input: JsonSchema, build: Build, id: (input: Input) => string | null): Operation {
+  return {
+    name,
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: false,
+    input,
+    output: DONE,
+    command: build,
+    async run(given, context) {
+      const outcome = await outcomeOf(build(given), context);
+      if (outcome.isFailure()) return outcome;
+      return Result.ok({ id: id(given) ?? (outcome.data as { id: string }).id });
+    },
+  };
+}
+
+/**
+ * A traveller's own agenda over MCP (ADR 192): things to do found without a trip, kept, changed and removed in their calendar,
+ * attached to a trip and detached back, and its calendar link. The owner is always the person signed in.
+ */
+export const agendaOperations: Operation[] = [
+  {
+    name: 'SearchActivities',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: {
+      type: 'object',
+      required: ['lat', 'lng'],
+      properties: {
+        lat: { type: 'number', description: "The place's latitude" },
+        lng: { type: 'number', description: "The place's longitude" },
+        place: { type: 'string', description: 'The name of the place, as the person said it' },
+        from: { type: 'string', description: 'The first day, YYYY-MM-DD (today by default)' },
+        to: { type: 'string', description: 'The last day, YYYY-MM-DD (the first by default; 31 days at most)' },
+        lang: { type: 'string', enum: ['fr', 'en'], description: 'The language of the answers: fr (default) or en' },
+      },
+    },
+    output: answer(SearchActivitiesResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Trips')
+        .getQuery(SearchActivitiesQueryHandler)
+        .handle(
+          {
+            lat: input.lat as number,
+            lng: input.lng as number,
+            place: optionalText(input.place),
+            from: optionalText(input.from),
+            to: optionalText(input.to),
+            lang: optionalText(input.lang),
+          },
+          context,
+        );
+    },
+  },
+  {
+    name: 'GetMyAgenda',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'The first day, YYYY-MM-DD (today by default)' },
+        to: { type: 'string', description: 'The last day, YYYY-MM-DD (to the end by default)' },
+      },
+    },
+    output: AGENDA,
+    async run(input, context, application) {
+      return readAgenda(application, context, optionalText(input.from), optionalText(input.to));
+    },
+  },
+  onAgenda(
+    'AddAgendaEntry',
+    schema(AddAgendaEntryBodySchema),
+    input => AddAgendaEntryCommandEvent.set({ entry: input as never }),
+    () => null,
+  ),
+  onAgenda(
+    'ChangeAgendaEntry',
+    underPath(['entryId'], schema(ChangeVisitBodySchema)),
+    input => {
+      const { entryId, ...changes } = input;
+      return ChangeAgendaEntryCommandEvent.set({ entryId: String(entryId), changes: changes as never });
+    },
+    input => String(input.entryId),
+  ),
+  onAgenda(
+    'RemoveAgendaEntry',
+    ENTRY_ID,
+    input => RemoveAgendaEntryCommandEvent.set({ entryId: String(input.entryId) }),
+    input => String(input.entryId),
+  ),
+  onTrip('AttachAgendaEntry', underPath(['entryId', 'tripId'], { type: 'object', properties: {} }), input =>
+    AttachAgendaEntryCommandEvent.set({ entryId: String(input.entryId), tripId: tripId(input) }),
+  ),
+  onAgenda(
+    'DetachVisit',
+    underPath(['tripId', 'visitId'], { type: 'object', properties: {} }),
+    input => DetachVisitCommandEvent.set({ tripId: tripId(input), visitId: String(input.visitId) }),
+    input => String(input.visitId),
+  ),
+  {
+    name: 'GetAgendaCalendarLink',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', properties: {} },
+    output: answer(AgendaCalendarLinkResSchema as unknown as Answers),
+    async run(_input, context, application): Promise<IResult<unknown>> {
+      const result = await application
+        .getModule('Trips')
+        .getQuery(GetAgendaCalendarLinkQueryHandler)
+        .handle({}, context);
+      return result.isFailure()
+        ? result
+        : Result.ok({ url: result.data.secret ? agendaCalendarUrl(result.data.secret) : null });
+    },
+  },
+  {
+    name: 'RenewAgendaCalendarLink',
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: false,
+    input: { type: 'object', properties: {} },
+    output: CALENDAR,
+    command: () => RenewAgendaCalendarLinkCommandEvent.set({}),
+    async run(_input, context) {
+      const outcome = await outcomeOf(RenewAgendaCalendarLinkCommandEvent.set({}), context);
+      return outcome.isFailure()
+        ? outcome
+        : Result.ok({ url: agendaCalendarUrl((outcome.data as { secret: string }).secret) });
     },
   },
 ];

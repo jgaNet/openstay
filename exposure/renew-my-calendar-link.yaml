@@ -1,0 +1,15 @@
+operation: RenewAgendaCalendarLink
+context: Trips
+mcp:
+  name: renew_my_calendar_link
+  description: >-
+    Gives the person a new calendar link; the old one reads nothing from then on. Use it when they think their link was shared, or
+    when they have none yet.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

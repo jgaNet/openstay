@@ -11,7 +11,7 @@ import { AGENDA_LIMITS } from './DTOs';
 import { Trip } from '@Contexts/Trips/Domain/Trip/Trip';
 
 const at = new Date('2027-03-01T10:00:00Z');
-const opened = () => Agenda.open({ ownerId: 'ana', calendarSecret: 's1', at }).data;
+const opened = () => Agenda.open({ ownerId: 'ana', calendarSecret: 's1', at }).data!;
 
 describe('Agenda (ADR 192)', () => {
   it('opens empty with the fact, and keeps something to do with an id of its own', () => {
@@ -39,7 +39,7 @@ describe('Agenda (ADR 192)', () => {
   it('refuses DuplicateAgendaEntry: the same source id on the same day, or the same title the same day at the same time', () => {
     const agenda = opened();
     const source = { provider: 'DATAtourisme', externalId: 'concert' };
-    const first = agenda.keep({ entry: { title: 'Concert', day: '2027-03-06', source }, at }).data;
+    const first = agenda.keep({ entry: { title: 'Concert', day: '2027-03-06', source }, at }).data!;
     const again = agenda.keep({ entry: { title: 'Autre titre', day: '2027-03-06', source }, at });
     expect(again.error?.type).toBe('DuplicateAgendaEntry');
     expect(again.error?.context).toEqual({ entryId: first });
@@ -63,7 +63,7 @@ describe('Agenda (ADR 192)', () => {
 
   it('changes and removes an entry; an unknown one is not found', () => {
     const agenda = opened();
-    const id = agenda.keep({ entry: { title: 'Musée', day: '2027-03-06' }, at }).data;
+    const id = agenda.keep({ entry: { title: 'Musée', day: '2027-03-06' }, at }).data!;
     expect(agenda.changeEntry({ entryId: id, changes: { time: '14:00', reservation: 'needed' }, at }).isSuccess()).toBe(
       true,
     );
@@ -76,7 +76,7 @@ describe('Agenda (ADR 192)', () => {
   it('hands an entry over to a trip with the same id, and takes it back once', () => {
     const agenda = opened();
     const source = { provider: 'DATAtourisme', externalId: 'concert' };
-    const id = agenda.keep({ entry: { title: 'Concert', day: '2027-03-06', source }, at }).data;
+    const id = agenda.keep({ entry: { title: 'Concert', day: '2027-03-06', source }, at }).data!;
     agenda.pullDomainEvents();
     const trip = Trip.plan({
       ownerId: 'ana',
@@ -86,18 +86,18 @@ describe('Agenda (ADR 192)', () => {
       invitation: 'i',
       calendarSecret: 'c',
       at,
-    }).data;
+    }).data!;
 
     const entry = agenda.handOver({ entryId: id, tripId: trip.id, at });
-    expect(trip.takeFromAgenda({ by: 'ana', ...visitOfEntry(entry.data), at }).data).toBe(id);
+    expect(trip.takeFromAgenda({ by: 'ana', ...visitOfEntry(entry.data!), at }).data).toBe(id);
     expect(agenda.toSnapshot().entries).toEqual([]);
     expect(trip.toSnapshot().visits.map(v => v.id)).toEqual([id]);
     expect(agenda.pullDomainEvents().map(e => e.constructor)).toEqual([AgendaEntryAttachedEvent]);
 
     const detached = trip.detachVisit({ by: 'ana', visitId: id, at });
-    expect(detached.data.source).toEqual(source);
-    expect(agenda.takeBack({ ...detached.data, tripId: trip.id, at }).data).toBe(true);
-    expect(agenda.takeBack({ ...detached.data, tripId: trip.id, at }).data).toBe(false);
+    expect(detached.data!.source).toEqual(source);
+    expect(agenda.takeBack({ ...detached.data!, tripId: trip.id, at }).data).toBe(true);
+    expect(agenda.takeBack({ ...detached.data!, tripId: trip.id, at }).data).toBe(false);
     expect(agenda.toSnapshot().entries.map(e => [e.id, e.source])).toEqual([[id, source]]);
     expect(agenda.pullDomainEvents().map(e => e.constructor)).toEqual([AgendaEntryReturnedEvent]);
     expect(trip.toSnapshot().visits).toEqual([]);
@@ -112,10 +112,10 @@ describe('Agenda (ADR 192)', () => {
       invitation: 'i',
       calendarSecret: 'c',
       at,
-    }).data;
+    }).data!;
     const agenda = opened();
-    const id = agenda.keep({ entry: { title: 'Plus tard', day: '2027-04-01' }, at }).data;
-    const entry = agenda.handOver({ entryId: id, tripId: trip.id, at }).data;
+    const id = agenda.keep({ entry: { title: 'Plus tard', day: '2027-04-01' }, at }).data!;
+    const entry = agenda.handOver({ entryId: id, tripId: trip.id, at }).data!;
     expect(trip.takeFromAgenda({ by: 'ana', ...visitOfEntry(entry), at }).error?.type).toBe('VisitOutsideTrip');
     expect(trip.takeFromAgenda({ by: 'bob', ...visitOfEntry(entry), at }).error?.type).toBe('NotATripMember');
     const inside = { ...visitOfEntry(entry), visit: { ...visitOfEntry(entry).visit, day: '2027-03-06' } };
@@ -153,7 +153,7 @@ describe('A calendar (ADR 192)', () => {
       invitation: 'i',
       calendarSecret: 'c',
       at,
-    }).data;
+    }).data!;
     trip.addVisits({ by: 'ana', visits: [{ title: 'Aquarium', day: '2027-03-06', time: '22:30' }], at });
 
     const items = agendaItems(agenda.toSnapshot(), [trip.toSnapshot()], '2027-03-01', null);

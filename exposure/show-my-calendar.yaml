@@ -1,0 +1,18 @@
+operation: GetMyAgenda
+context: Trips
+mcp:
+  name: show_my_calendar
+  description: >-
+    Shows the person their calendar, where the client renders views: by list, week or month, each thing in the colour of its kind,
+    what is booked apart from what is only planned, what overlaps flagged, the trips' stages and visits read-only beside their own
+    entries, which they remove or attach to a trip from the view. Answers what get_my_calendar answers, with the same arguments; a
+    client that renders no view reads it as text.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: my-calendar
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

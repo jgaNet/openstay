@@ -1,0 +1,17 @@
+operation: GetAgendaCalendarLink
+context: Trips
+mcp:
+  name: get_my_calendar_link
+  description: >-
+    The person's own calendar link (iCalendar), one link for everything in their Google, Apple or Outlook calendar: their own
+    entries and the stages and visits of every trip they belong to, updated by itself. Offer it rather than a trip's link
+    (get_trip_calendar_link) when they want all their plans in one place. A path on Akoste's server, or null before they have
+    one (renew_my_calendar_link makes it, even with no entry yet). It is secret: give it to the person only.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true
