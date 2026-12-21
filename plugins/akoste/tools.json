@@ -19655,7 +19655,14 @@
         "akoste/context": "Messaging",
         "akoste/operation": "GetConversation",
         "akoste/risk": "L1",
-        "akoste/approval": "none"
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
       }
     },
     {

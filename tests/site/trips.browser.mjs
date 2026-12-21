@@ -674,6 +674,38 @@ test('the calendar link is the member’s own, absolute, with a webcal subscript
       await page.getAttribute('#calendar-link a.pill-btn', 'href'),
       'webcal://api.akoste.exostic.com/v1/trip-calendars/cal-secret.ics',
     );
+    assert.equal(
+      await page.getAttribute('[data-calendar="google"]', 'href'),
+      'https://calendar.google.com/calendar/render?cid=' +
+        encodeURIComponent('webcal://api.akoste.exostic.com/v1/trip-calendars/cal-secret.ics'),
+    );
+    assert.equal(await page.textContent('[data-calendar="google"]'), 'Ajouter à Google Agenda');
+    assert.match(await page.getAttribute('[data-calendar="webcal"]', 'class'), /primary/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('on Android, Google Calendar comes first: its calendar opens no webcal link', async () => {
+  const android = {
+    ...PHONE,
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+  };
+  const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-day', device: android });
+  try {
+    await page.click('[data-action="calendar"]');
+    await page.waitForSelector('#calendar-url');
+    assert.deepEqual(
+      await page.$$eval('#calendar-link .calendar-subscribe a', links =>
+        links.map(a => [a.dataset.calendar, a.classList.contains('primary')]),
+      ),
+      [
+        ['google', true],
+        ['webcal', false],
+      ],
+    );
+    assert.deepEqual(errors, []);
   } finally {
     await context.close();
   }

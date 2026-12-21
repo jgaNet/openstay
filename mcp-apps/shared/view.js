@@ -28,6 +28,13 @@ globalThis.akosteView = function akosteView({
   let inputKnown = false; // the tool's arguments, once a source gave them: the host's notification, ChatGPT's alias or a read
   let displayModes = [];
   let displayMode = 'inline';
+  let hostCapabilities = {};
+  // What the person did in the view (a stage opened, a detail unfolded), kept by the host with this instance of the view so that it
+  // comes back as it was left; and what the conversation should know of the thing a button asks about (its ids), told to the model.
+  let viewState = {};
+  let stateKnown = false;
+  let about = null;
+  let pendingFocus = null; // where the focus was when a read began, given back when it is drawn
   let nextId = 1;
   const pending = new Map();
 
@@ -90,6 +97,7 @@ globalThis.akosteView = function akosteView({
         if (name.startsWith('--') && typeof value === 'string') root.style.setProperty(name, value);
     if (Array.isArray(context.availableDisplayModes)) displayModes = context.availableDisplayModes;
     if (typeof context.displayMode === 'string') displayMode = context.displayMode;
+    if (!stateKnown && context.viewState && typeof context.viewState === 'object') restore(context.viewState);
     if (typeof context.locale === 'string') {
       locale = context.locale;
       root.lang = locale.slice(0, 2);
@@ -120,8 +128,66 @@ globalThis.akosteView = function akosteView({
     const openai = window.openai;
     if (!openai) return;
     if (!inputKnown && openai.toolInput && typeof openai.toolInput === 'object') given(openai.toolInput);
+    if (!stateKnown && openai.widgetState && typeof openai.widgetState === 'object') {
+      const kept = openai.widgetState.privateContent;
+      restore(kept && typeof kept === 'object' ? kept : openai.widgetState);
+    }
     if (!data && openai.toolOutput && typeof openai.toolOutput === 'object')
       receive({ structuredContent: openai.toolOutput });
+  }
+
+  // ---- The view's state, kept by the host: ChatGPT's widget state, or MCP Apps' view state where the host offers it. ----
+  function restore(state) {
+    stateKnown = true;
+    viewState = { ...state };
+    if (data) draw();
+  }
+
+  /**
+   * Keeps what the person did in the view (`patch` merged into the state), so that the view comes back as it was left when the
+   * conversation is opened again. The state is the view's own, never sent anywhere else; a host that keeps none loses it, and the
+   * view then opens as it would the first time.
+   */
+  function remember(patch) {
+    viewState = { ...viewState, ...patch };
+    stateKnown = true;
+    keep();
+  }
+
+  function keep() {
+    const openai = window.openai;
+    if (openai && typeof openai.setWidgetState === 'function') {
+      try {
+        openai.setWidgetState(
+          about ? { modelContent: about, privateContent: viewState } : { privateContent: viewState },
+        );
+      } catch {
+        // The state is not kept: the view opens as new next time.
+      }
+      return;
+    }
+    if (hostCapabilities.viewState) request('ui/set-view-state', { state: viewState }, READ_TIMEOUT).catch(() => {});
+  }
+
+  /**
+   * Tells the model what a message is about (the ids of the booking, the conversation, the listing), beside the message the person
+   * reads: the message says it in words, and the model finds the thing by these ids rather than by its name. ChatGPT reads it from
+   * the widget state's `modelContent`; MCP Apps from `ui/update-model-context`. A host that takes neither still has the words.
+   */
+  async function tell(context) {
+    about = { view: appName, ...context };
+    const openai = window.openai;
+    if (openai && typeof openai.setWidgetState === 'function') return keep();
+    try {
+      await request(
+        'ui/update-model-context',
+        { content: [{ type: 'text', text: JSON.stringify(about) }], structuredContent: about },
+        // A host that does not know the request answers at once that it does not; one that never answers holds the message a moment only.
+        1000,
+      );
+    } catch {
+      // The message says it in words.
+    }
   }
   window.addEventListener('openai:set_globals', fromOpenAi, { passive: true });
 
@@ -157,6 +223,8 @@ globalThis.akosteView = function akosteView({
    */
   async function read(args) {
     if (!args) return;
+    // The control the person used, before a disabled button lets the focus go: the drawing that follows gives it back.
+    pendingFocus = focused();
     const button = document.getElementById('refresh');
     if (button) {
       button.disabled = true;
@@ -207,15 +275,27 @@ globalThis.akosteView = function akosteView({
     }
   }
 
-  async function fullscreen() {
+  /** Full screen, or back from it; with `mode`, that mode (the picture-in-picture a host offers, the full screen asked for). */
+  async function fullscreen(mode) {
     try {
       const answer = await request('ui/request-display-mode', {
-        mode: displayMode === 'fullscreen' ? 'inline' : 'fullscreen',
+        mode: typeof mode === 'string' ? mode : displayMode === 'fullscreen' ? 'inline' : 'fullscreen',
       });
       if (answer && typeof answer.mode === 'string') displayMode = answer.mode;
       if (data) draw();
     } catch {
       // The host keeps the mode it has: nothing to say.
+    }
+  }
+
+  /** Back from the full screen to the view's place in the conversation; a host that refuses keeps the mode it has. */
+  async function inline() {
+    try {
+      const answer = await request('ui/request-display-mode', { mode: 'inline' });
+      if (answer && typeof answer.mode === 'string') displayMode = answer.mode;
+      if (data) draw();
+    } catch {
+      // The message is sent all the same.
     }
   }
 
@@ -298,7 +378,7 @@ globalThis.akosteView = function akosteView({
         ? el('button', {
             type: 'button',
             id: 'fullscreen',
-            onclick: fullscreen,
+            onclick: () => fullscreen(),
             text: displayMode === 'fullscreen' ? t.exitFullscreen : t.fullscreen,
           })
         : null,
@@ -458,12 +538,30 @@ globalThis.akosteView = function akosteView({
    * documents; elsewhere the request is MCP Apps' `ui/message`, whose content is a list of content blocks (`ContentBlock[]`, the
    * extension's types): a host that checks them refuses a lone block, and the button then did nothing. A refusal is either a
    * JSON-RPC error or a result that says `isError`; both are the request not passed on.
+   *
+   * The answer comes in the conversation, which the view cannot scroll: it lives in its own frame. So a view in full screen, which
+   * hides the conversation, first goes back to its place in it; and ChatGPT is asked to scroll to the message (`scrollToBottom`,
+   * which it documents), said rather than left to its default. Elsewhere the host decides where the conversation shows.
+   *
+   * The message is written for the person who reads it, in words, without ids; `context` carries the ids of what it is about, told
+   * to the model beside it. The button the person pressed says the message left and rests a few seconds, so that a second press
+   * does not ask twice while the answer is on its way.
    */
-  async function message(text) {
+  async function message(text, context) {
+    const button = pressed();
+    if (button) button.disabled = true;
+    if (displayMode === 'fullscreen') await inline();
+    if (context && typeof context === 'object') await tell(context);
+    const sent = await post(text);
+    if (button) settle(button, sent);
+    return sent;
+  }
+
+  async function post(text) {
     const openai = window.openai;
     if (openai && typeof openai.sendFollowUpMessage === 'function') {
       try {
-        await openai.sendFollowUpMessage({ prompt: text });
+        await openai.sendFollowUpMessage({ prompt: text, scrollToBottom: true });
         return true;
       } catch {
         return false;
@@ -475,6 +573,40 @@ globalThis.akosteView = function akosteView({
     } catch {
       return false;
     }
+  }
+
+  // ---- The button that asked: pressed a moment ago (Safari does not focus a button on a click, so the click is what says it). ----
+  let lastPress = null;
+  document.addEventListener(
+    'click',
+    event => {
+      const button = event.target instanceof Element ? event.target.closest('button') : null;
+      lastPress = button ? { button, at: Date.now() } : null;
+    },
+    true,
+  );
+  function pressed() {
+    const press = lastPress;
+    lastPress = null;
+    return press && Date.now() - press.at < 1500 && press.button.isConnected ? press.button : null;
+  }
+  const RESTING = 4000;
+  function settle(button, sent) {
+    if (!sent || !button.isConnected) {
+      button.disabled = false;
+      return;
+    }
+    const label = button.textContent;
+    button.textContent = t.sent || (locale.startsWith('en') ? 'Sent ↓' : 'Envoyé ↓');
+    button.dataset.sent = '';
+    setTimeout(() => {
+      if (!button.isConnected) return;
+      button.textContent = label;
+      button.disabled = false;
+      delete button.dataset.sent;
+      // A disabled button lets the focus go: given back to it, unless the person has gone elsewhere meanwhile.
+      if (document.activeElement === document.body) button.focus({ preventScroll: true });
+    }, RESTING);
   }
 
   /**
@@ -600,6 +732,14 @@ globalThis.akosteView = function akosteView({
     command,
     toolbar,
     status,
+    remember,
+    fullscreen,
+    get state() {
+      return viewState;
+    },
+    get displayModes() {
+      return displayModes;
+    },
     get t() {
       return t;
     },
@@ -613,17 +753,54 @@ globalThis.akosteView = function akosteView({
 
   function draw({ before = data, refreshed = false } = {}) {
     app.setAttribute('aria-busy', 'false');
+    const focus = pendingFocus || focused();
+    pendingFocus = null;
     render(data, kit, { before, refreshed });
+    kept();
+    if (focus) {
+      const again = app.querySelector(focus);
+      if (again && again !== document.activeElement) again.focus({ preventScroll: true });
+    }
     resized();
+  }
+
+  /** The details the person unfolded (`data-keep` names each), unfolded again when the view is drawn, and kept as they change. */
+  function kept() {
+    const open = new Set(Array.isArray(viewState.open) ? viewState.open : []);
+    for (const details of app.querySelectorAll('details[data-keep]')) {
+      const key = details.dataset.keep;
+      if (open.has(key)) details.open = true;
+      details.addEventListener('toggle', () => {
+        const now = new Set(Array.isArray(viewState.open) ? viewState.open : []);
+        if (details.open) now.add(key);
+        else now.delete(key);
+        remember({ open: [...now] });
+      });
+    }
+  }
+
+  /**
+   * Where the focus was before the view is drawn again, as a selector the new drawing answers (its id, or its first data attribute):
+   * a keyboard or a screen reader stays on the control it was on, instead of falling back to the top of the page.
+   */
+  function focused() {
+    const active = document.activeElement;
+    if (!active || active === document.body || !app.contains(active)) return null;
+    const tag = active.tagName.toLowerCase();
+    if (active.id) return `#${CSS.escape(active.id)}`;
+    const named = [...active.attributes].find(attribute => attribute.name.startsWith('data-'));
+    return named ? `${tag}[${named.name}="${CSS.escape(named.value)}"]` : null;
   }
 
   // ---- Initialisation: the view says who it is, the host answers its context, then the view is ready. ----
   request('ui/initialize', {
     protocolVersion: PROTOCOL_VERSION,
     appInfo: { name: appName, version: '1.0.0' },
-    appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+    appCapabilities: { availableDisplayModes: ['inline', 'fullscreen', 'pip'] },
   })
     .then(result => {
+      if (result && result.hostCapabilities && typeof result.hostCapabilities === 'object')
+        hostCapabilities = result.hostCapabilities;
       if (result && result.hostContext) applyContext(result.hostContext);
       notify('ui/notifications/initialized');
       fromOpenAi();
