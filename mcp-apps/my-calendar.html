@@ -63,7 +63,7 @@
       .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
       .month .head { font-size: 0.75rem; font-weight: 700; text-align: center; color: var(--os-muted); }
       .cell { min-height: 70px; border-radius: 8px; background: var(--os-bg-2); padding: 4px; display: grid; align-content: start; gap: 2px; text-align: left; border: 0; font: inherit; color: inherit; cursor: pointer; }
-      .cell.other { opacity: 0.45; }
+      .cell.other { background: transparent; color: var(--os-muted); box-shadow: inset 0 0 0 1px var(--os-border); }
       .cell.today { box-shadow: 0 0 0 2px var(--os-accent); }
       .cell .n { font-weight: 700; font-size: 0.8rem; }
       .cell .dot { display: block; font-size: 0.7rem; line-height: 1.2; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--kind) 22%, var(--os-bg)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -321,9 +321,9 @@
               cells.slice(0, 7).map(d => el('span', { class: 'head', text: fmt(d, { weekday: 'short' }) })),
               cells.map(d => {
                 const items = on(d);
-                return el('button', { type: 'button', class: `cell${d.slice(0, 7) === anchor.slice(0, 7) ? '' : ' other'}${d === today ? ' today' : ''}`, 'data-cell': d,
-                  'aria-label': `${long(d)} : ${items.length}`, onclick: () => { view.mode = 'day'; view.anchor = d; reload(); } },
+                return el('button', { type: 'button', class: `cell${d.slice(0, 7) === anchor.slice(0, 7) ? '' : ' other'}${d === today ? ' today' : ''}`, 'data-cell': d, onclick: () => { view.mode = 'day'; view.anchor = d; reload(); } },
                   el('span', { class: 'n', text: String(Number(d.slice(8))) }),
+                  el('span', { class: 'sr-only', text: long(d) }),
                   items.slice(0, 3).map(i => el('span', { class: `dot k-${KINDS.includes(i.kind) ? i.kind : 'other'}${i.booked ? '' : ' planned'}`, text: i.title })),
                   items.length > 3 ? el('span', { class: 'more', text: t.more(items.length - 3) }) : null);
               }));
