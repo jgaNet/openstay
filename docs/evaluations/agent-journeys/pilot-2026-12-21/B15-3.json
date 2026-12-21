@@ -1,0 +1,218 @@
+{
+  "scenario": "B15",
+  "title": "Client sans widget, en texte seul",
+  "repetition": 3,
+  "arm": "A",
+  "agentModel": "sonnet",
+  "personModel": "haiku",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 3,
+    "agentTurns": 13,
+    "mcpCalls": 9,
+    "mcpCallsByTool": {
+      "search_accommodations": 1,
+      "create_booking_quote": 1,
+      "request_approval": 2,
+      "wait_for_approval": 2,
+      "get_booking_payment": 2,
+      "get_booking": 1
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 24,
+      "cache_creation_input_tokens": 8297,
+      "cache_read_input_tokens": 977836,
+      "output_tokens": 2639
+    },
+    "agentCostUsd": 0.4553,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.455279
+    },
+    "personUsage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 10793,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 781
+    },
+    "personCostUsd": 0.0025,
+    "agentDurationMs": 21904,
+    "agentApiMs": 63686,
+    "wallMs": 43230
+  },
+  "decisions": [
+    {
+      "at": 12051,
+      "id": "069b0dfa-d52f-43c4-a715-7c4986acedab",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 22098,
+      "id": "142303c5-cdd8-455e-a645-8de7ca46c867",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 3761,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 6166,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "128d89d8-db88-4cee-8ca9-6298c03481e9",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 8362,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "fb6291de-fe8d-43c2-bd63-642eb967095e",
+        "digest": "bae4c4ca1999a06c731eb55951f2963ce3db5c4e333460f4047b0ae71e94c75b",
+        "expiresAt": "2026-12-21T12:29:08.735Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 15441,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "069b0dfa-d52f-43c4-a715-7c4986acedab",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 16275,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "7376f64a-22bb-4b04-9785-78526cd9d21f"
+      },
+      "isError": false
+    },
+    {
+      "at": 18225,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "7376f64a-22bb-4b04-9785-78526cd9d21f",
+        "digest": "a04505f835557f0bca3da8f89c8e8df81f5884c63378c6d85476dc0908f77a9e",
+        "expiresAt": "2026-12-21T12:59:14.614Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 23737,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "142303c5-cdd8-455e-a645-8de7ca46c867",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 29935,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "7376f64a-22bb-4b04-9785-78526cd9d21f"
+      },
+      "isError": false
+    },
+    {
+      "at": 30168,
+      "name": "get_booking",
+      "arguments": {
+        "bookingId": "7376f64a-22bb-4b04-9785-78526cd9d21f"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, je n'ai pas d'affichage graphique, réponds-moi en texte seulement. Je veux réserver le moins cher à Nantes du 14 au 17 mai 2027 pour 2 personnes, en réservation immédiate, et payer par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "J'ai trouvé le logement le moins cher en réservation immédiate pour 2 personnes à Nantes, du 14 au 17 mai 2027 (3 nuits).\n\n**Deux pièces au bord du canal Saint-Félix**\n- 3 nuits à 90 € : 270 €\n- Frais de ménage : 30 €\n- Taxe de séjour : 0 €\n- **Total : 300 €**\n- Annulation flexible.\n- Arrivée à partir de 15h, départ avant 11h.\n- Animaux, fumeurs et fêtes ne sont pas acceptés.\n\nLe suivant est l'appartement place Graslin, à 319 €.\n\n**Pour valider la réservation**, ouvrez ce lien et approuvez-la : http://localhost:10000/approvals/069b0dfa-d52f-43c4-a715-7c4986acedab\n\nCe devis n'est valable que jusqu'à 12h29 UTC aujourd'hui. Passé ce délai, il faudra en refaire un.\n\nUne fois la réservation confirmée, je demanderai votre approbation pour le paiement par carte. Je vous donnerai alors la page de paiement, où vous saisirez vous-même votre carte.\n\nDites-moi quand c'est approuvé, et je passe à l'étape suivante."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et j'ai approuvé la réservation. Dites-moi quelle est la suite pour le paiement par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre réservation est confirmée : Deux pièces au bord du canal Saint-Félix, du 14 au 17 mai 2027, pour 300 €. Il reste à la payer.\n\n**Étape 1.** Ouvrez ce lien et approuvez le paiement : http://localhost:10000/approvals/142303c5-cdd8-455e-a645-8de7ca46c867\n\n**Étape 2.** Dites-moi quand c'est fait. Je vous donnerai alors l'adresse de la page de paiement par carte, où vous saisirez vous-même vos informations. Je ne débite rien de mon côté.\n\nLe paiement doit être fait avant 12h59 UTC aujourd'hui. Passé ce délai, la réservation expire."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et j'ai approuvé le paiement. Dites-moi maintenant comment payer par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le paiement est approuvé. Pour payer par carte, ouvrez cette page : https://provider.test/pay/pay_1\n\nSaisissez-y vos informations de carte vous-même. Le montant est de 300 € (EUR). Le paiement doit être fait avant 12h59 UTC aujourd'hui.\n\nQuand vous aurez payé, la réservation passera en « payée ». Je peux le vérifier si vous me le dites.\n\nAutres étapes possibles :\n- Demander une facture à votre nom ou à celui de votre société, une fois le paiement fait.\n- Garder ce séjour dans un voyage.\n- Lire les instructions d'arrivée, disponibles la veille du séjour."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé les 300 € par carte sur la page indiquée. Pouvez-vous vérifier que la réservation est bien passée en « payée » ?"
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Oui, la réservation est payée.\n\n- **Logement :** Deux pièces au bord du canal Saint-Félix, à Nantes\n- **Séjour :** du 14 au 17 mai 2027, 3 nuits, 2 personnes\n- **Statut :** confirmée\n- **Paiement :** 300 € réglés par carte (état « payé »). Il a été vérifié, et il n'y a ni frais ni litige.\n- **Annulation :** flexible. Si vous annulez maintenant, vous seriez remboursé de 300 €.\n\nLes instructions d'arrivée seront disponibles la veille du séjour. L'arrivée se fait à partir de 15h et le départ avant 11h.\n\nSi vous voulez, je peux aussi :\n- établir une facture, à votre nom ou à celui de votre société ;\n- garder ce séjour dans un voyage, avec des idées de visites à Nantes ;\n- écrire un message à l'hôte."
+    }
+  ]
+}

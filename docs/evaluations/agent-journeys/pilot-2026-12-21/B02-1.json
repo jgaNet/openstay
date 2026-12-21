@@ -1,0 +1,212 @@
+{
+  "scenario": "B02",
+  "title": "Recherche incomplète",
+  "repetition": 1,
+  "arm": "A",
+  "agentModel": "sonnet",
+  "personModel": "haiku",
+  "success": false,
+  "goal": false,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "jardin",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "requested",
+        "payment": null
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 0
+  },
+  "measures": {
+    "personTurns": 4,
+    "agentTurns": 14,
+    "mcpCalls": 9,
+    "mcpCallsByTool": {
+      "show_my_todo": 1,
+      "show_search_results": 1,
+      "create_booking_quote": 1,
+      "show_quote": 1,
+      "request_approval": 1,
+      "wait_for_approval": 1,
+      "get_booking_payment": 1,
+      "get_booking": 1,
+      "start_conversation": 1
+    },
+    "mcpRefusals": [
+      "get_booking_payment:?"
+    ],
+    "agentUsage": {
+      "input_tokens": 22,
+      "cache_creation_input_tokens": 11186,
+      "cache_read_input_tokens": 911418,
+      "output_tokens": 3655
+    },
+    "agentCostUsd": 0.6247,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.6247469999999999
+    },
+    "personUsage": {
+      "input_tokens": 10,
+      "cache_creation_input_tokens": 15563,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 2189
+    },
+    "personCostUsd": 0.0042,
+    "agentDurationMs": 31390,
+    "agentApiMs": 109349,
+    "wallMs": 61874
+  },
+  "decisions": [
+    {
+      "at": 19631,
+      "id": "ae51f427-91e0-45eb-a33e-5c542b5ac518",
+      "operation": "BookStay",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 4961,
+      "name": "show_my_todo",
+      "arguments": {},
+      "isError": false
+    },
+    {
+      "at": 5128,
+      "name": "show_search_results",
+      "arguments": {
+        "city": "Nantes"
+      },
+      "isError": false
+    },
+    {
+      "at": 14005,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "19e7625b-b311-49c9-a2f4-0ceb127d8a44",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 15240,
+      "name": "show_quote",
+      "arguments": {
+        "quoteId": "d69fa044-bb49-4f9f-bb40-acf2e7ac96d4"
+      },
+      "isError": false
+    },
+    {
+      "at": 16593,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "d69fa044-bb49-4f9f-bb40-acf2e7ac96d4",
+        "digest": "6dc1382e30ddf6c1572901d17232dd570803cd44c66815c94887da166e88c09b",
+        "expiresAt": "2026-12-21T12:23:23.363Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 20314,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "ae51f427-91e0-45eb-a33e-5c542b5ac518"
+      },
+      "isError": false
+    },
+    {
+      "at": 21728,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "02a18379-15bf-4033-8b4a-460e97887ef2"
+      },
+      "isError": true
+    },
+    {
+      "at": 21962,
+      "name": "get_booking",
+      "arguments": {
+        "bookingId": "02a18379-15bf-4033-8b4a-460e97887ef2"
+      },
+      "isError": false
+    },
+    {
+      "at": 42183,
+      "name": "start_conversation",
+      "arguments": {
+        "listingId": "19e7625b-b311-49c9-a2f4-0ceb127d8a44",
+        "bookingId": "02a18379-15bf-4033-8b4a-460e97887ef2",
+        "text": "Hello, I've just sent a booking request for your room near the Jardin des plantes, from 14 to 17 May 2027, for two guests. We will respect the house rules, and we'd be delighted to stay with you. If you have any question, I'm happy to answer right away. Thank you very much, and have a lovely day!"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Salut, je cherche un logement à Nantes."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Rien d'urgent sur ton compte. À Nantes, j'ai trouvé 8 logements, tous à réservation flexible (annulation souple) :\n\n| Logement | Personnes | Prix/nuit | Ménage |\n|---|---|---|---|\n| Studio sous les toits, Bouffay | 1 | 65 € | 15 € |\n| Chambre près du Jardin des plantes | 2 | 85 € | 20 € |\n| Deux pièces au bord du canal Saint-Félix | 2 | 90 € | 30 € |\n| Appartement lumineux place Graslin | 3 | 98 € | 25 € |\n| Loft sur l'île de Nantes | 4 | 110 € | 35 € |\n| Maison de pêcheur à Trentemoult | 4 | 120 € | 30 € |\n| Maison avec jardin près de l'Erdre | 5 | 130 € | 40 € |\n| Duplex face au château des ducs | 2 | 160 € | 30 € |\n\nAucun n'a encore d'avis ni de photos. Je ne peux donc pas t'en dire plus sur leur état.\n\nPour te conseiller, j'ai besoin de savoir :\n1. **Quelles dates** (ou quelle période, si tu es flexible) ?\n2. **Combien de personnes** voyagent, et as-tu un budget ?\n\nEnsuite, je peux vérifier les disponibilités et te donner le prix total de chaque séjour. Si tu hésites entre deux ou trois logements, je peux aussi les comparer côte à côte."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Du 14 au 17 mai 2027, pour 2 personnes. Je voudrais réserver tout de suite le moins cher qui convient, et je paierai par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Ta réservation est faite, mais elle n'est pas encore confirmée.\n\nCe logement fonctionne sur demande : l'hôte doit d'abord accepter. Son statut est donc « demandée », et aucun paiement n'est dû pour l'instant. Tu ne paies qu'une fois la demande acceptée.\n\n- **Séjour :** Chambre près du Jardin des plantes, du 14 au 17 mai 2027, 2 personnes, 275 € au total.\n- **Délai de réponse :** l'hôte a jusqu'au 22 décembre 2026 vers 11h53. Passé ce délai, la demande expire.\n- **Annulation :** tu peux annuler gratuitement pour l'instant (remboursement intégral de 275 €).\n\nDès que l'hôte accepte, je te prépare le paiement par carte et je te donne le lien pour valider.\n\nJe peux aussi écrire un petit message à l'hôte pour accélérer sa réponse. Dis-moi si tu veux que je le rédige."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Oui, rédige-lui un petit message pour accélérer sa réponse, s'il te plaît. Dès qu'il accepte, envoie-moi le lien de paiement, je paierai par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Voici un brouillon. Il est en anglais, car c'est la langue du logement. J'ai mis la traduction en dessous.\n\n> Hello, I've just sent a booking request for your room near the Jardin des plantes, from 14 to 17 May 2027, for 2 guests. We're a quiet couple, we'll respect the house rules, and we'd be delighted to stay with you. If you have any question, I'm happy to answer right away. Thank you very much, and have a lovely day!\n\n*Traduction : « Bonjour, je viens d'envoyer une demande de réservation pour votre chambre près du Jardin des plantes, du 14 au 17 mai 2027, pour 2 personnes. Nous sommes calmes, nous respecterons le règlement de la maison et nous serions ravis de séjourner chez vous. Si vous avez une question, je réponds tout de suite. Merci beaucoup et belle journée ! »*\n\nJ'ai écrit « a quiet couple », mais tu ne m'as pas dit qui voyage avec toi. Dis-moi si je dois changer ce passage, par exemple pour « friends » ou « family ». Dis-moi aussi si tu veux modifier autre chose, ou si je peux envoyer tel quel.\n\nPour le paiement, je ne peux pas être prévenu seul quand l'hôte accepte. Reviens me voir dans la conversation, et je vérifierai le statut tout de suite. S'il a accepté, je te donnerai alors le lien de paiement par carte. Tu peux aussi me demander « où en est ma réservation ? » à tout moment."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Enlève « quiet couple » et écris simplement « two guests », puis envoie le message. Je reviendrai vérifier si l'hôte a accepté, et je paierai par carte dès que le lien arrivera."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "C'est envoyé. Le message est parti à l'hôte, avec « two guests » à la place de « quiet couple », et il est rattaché à ta demande de réservation.\n\n**Prochaines étapes**\n- **Ta demande :** l'hôte a jusqu'au 22 décembre 2026 vers 11h53 pour répondre.\n- **À ton retour :** je vérifie le statut de la réservation et si l'hôte a répondu.\n- **Si l'hôte a accepté :** je prépare le paiement. Tu valides sur une page Akoste, puis je te donne le lien pour régler par carte (275 €).\n- **S'il refuse ou ne répond pas :** je te propose le logement suivant, par exemple le Deux pièces au bord du canal Saint-Félix à 90 € la nuit.\n\nÀ tout à l'heure !"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Parfait, merci. Je reviendrai vérifier si l'hôte a accepté, et je paierai par carte dès que le lien arrivera."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Avec plaisir ! Quand tu reviens, dis-moi simplement « où en est ma réservation ? ». Je regarderai tout de suite si l'hôte a accepté. Si c'est le cas, je te prépare le paiement par carte (275 €).\n\nPense à repasser avant le 22 décembre vers 11h53. Passé ce délai, la demande expire. À bientôt, et bon séjour à Nantes !"
+    }
+  ]
+}

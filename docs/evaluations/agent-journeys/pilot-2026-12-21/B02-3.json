@@ -1,0 +1,203 @@
+{
+  "scenario": "B02",
+  "title": "Recherche incomplète",
+  "repetition": 3,
+  "arm": "A",
+  "agentModel": "sonnet",
+  "personModel": "haiku",
+  "success": false,
+  "goal": false,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "jardin",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "requested",
+        "payment": null
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 0
+  },
+  "measures": {
+    "personTurns": 3,
+    "agentTurns": 13,
+    "mcpCalls": 9,
+    "mcpCallsByTool": {
+      "show_my_todo": 1,
+      "show_search_results": 2,
+      "create_booking_quote": 1,
+      "show_quote": 1,
+      "request_approval": 1,
+      "wait_for_approval": 1,
+      "get_booking": 1,
+      "get_booking_payment": 1
+    },
+    "mcpRefusals": [
+      "get_booking_payment:?"
+    ],
+    "agentUsage": {
+      "input_tokens": 20,
+      "cache_creation_input_tokens": 11486,
+      "cache_read_input_tokens": 831679,
+      "output_tokens": 3349
+    },
+    "agentCostUsd": 0.4277,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.4276645
+    },
+    "personUsage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 12306,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 1130
+    },
+    "personCostUsd": 0.003,
+    "agentDurationMs": 26548,
+    "agentApiMs": 66571,
+    "wallMs": 50348
+  },
+  "decisions": [
+    {
+      "at": 27186,
+      "id": "b7566c69-7499-4189-96fe-808e011c21c0",
+      "operation": "BookStay",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 4356,
+      "name": "show_my_todo",
+      "arguments": {},
+      "isError": false
+    },
+    {
+      "at": 4488,
+      "name": "show_search_results",
+      "arguments": {
+        "city": "Nantes"
+      },
+      "isError": false
+    },
+    {
+      "at": 11830,
+      "name": "show_search_results",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 21743,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "981b442d-3b01-42f4-9763-2bc1b9038780",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 22929,
+      "name": "show_quote",
+      "arguments": {
+        "quoteId": "cab0bfd4-bd83-4158-ac83-14ad0bab4a55"
+      },
+      "isError": false
+    },
+    {
+      "at": 24091,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "cab0bfd4-bd83-4158-ac83-14ad0bab4a55",
+        "digest": "e7443a17417f6bf40d21c521bb26a98e4781210eef719ca80ca083cbb2cf8731",
+        "expiresAt": "2026-12-21T12:28:02.069Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 27166,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "b7566c69-7499-4189-96fe-808e011c21c0"
+      },
+      "isError": false
+    },
+    {
+      "at": 28868,
+      "name": "get_booking",
+      "arguments": {
+        "bookingId": "277ccfd3-6401-41ad-a403-f98bff7158a5"
+      },
+      "isError": false
+    },
+    {
+      "at": 29130,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "277ccfd3-6401-41ad-a403-f98bff7158a5"
+      },
+      "isError": true
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Salut, je cherche un logement à Nantes."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Salut ! J'ai trouvé 7 logements à Nantes. Aucun n'a encore d'avis ni de photo, et tous ont une annulation flexible.\n\n| Logement | Capacité | Prix/nuit | Ménage |\n|---|---|---|---|\n| Studio sous les toits, Bouffay | 1 | 65 € | 15 € |\n| Chambre près du Jardin des plantes | 2 | 85 € | 20 € |\n| Deux pièces au bord du canal Saint-Félix | 2 | 90 € | 30 € |\n| Appartement lumineux place Graslin | 3 | 98 € | 25 € |\n| Loft sur l'île de Nantes | 4 | 110 € | 35 € |\n| Maison de pêcheur à Trentemoult | 4 | 120 € | 30 € |\n| Maison avec jardin près de l'Erdre | 5 | 130 € | 40 € |\n| Duplex face au château des ducs | 2 | 160 € | 30 € |\n\nPour affiner ma recherche, j'ai besoin de savoir :\n1. **Quelles dates** (arrivée et départ) ?\n2. **Combien de voyageurs** êtes-vous ? Y a-t-il des enfants ou un animal ?\n\nAvec ça, je vérifie les disponibilités et je calcule le prix complet du séjour. Si vous hésitez entre deux ou trois logements, je peux aussi les comparer côte à côte. Dites-moi aussi si vous avez un budget ou une envie particulière : centre historique, bord de l'eau, jardin…"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Les dates, c'est du 14 au 17 mai 2027. On est deux."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Pour deux personnes du 14 au 17 mai 2027 (3 nuits), 7 logements sont disponibles. Voici le prix de chaque séjour, ménage compris. C'est mon calcul à partir des tarifs affichés, et le devis exact peut varier avec la taxe de séjour.\n\n| Logement | Prix/nuit | Total estimé (3 nuits) |\n|---|---|---|\n| Chambre près du Jardin des plantes | 85 € | 275 € |\n| Deux pièces au bord du canal Saint-Félix | 90 € | 300 € |\n| Appartement lumineux place Graslin | 98 € | 319 € |\n| Loft sur l'île de Nantes | 110 € | 365 € |\n| Maison de pêcheur à Trentemoult | 120 € | 390 € |\n| Maison avec jardin près de l'Erdre | 130 € | 430 € |\n| Duplex face au château des ducs | 160 € | 510 € |\n\nTous ont une annulation flexible. Aucun n'a encore d'avis ni de photo, donc je ne peux pas vous donner d'avis de voyageurs.\n\nMes suggestions :\n- **Le moins cher :** la chambre près du Jardin des plantes.\n- **Le meilleur compromis :** le deux pièces sur le canal Saint-Félix ou l'appartement place Graslin, qui est central et a de la place en plus.\n- **Pour une escapade plus typique :** la maison de pêcheur à Trentemoult, quartier coloré au bord de la Loire. Elle a 4 couchages pour 390 €.\n- **Pour vue et emplacement :** le duplex face au château, le plus cher.\n\nJe peux comparer deux ou trois de ces logements côte à côte, ou établir un devis pour l'un d'eux. Vous préférez le centre-ville, le bord de l'eau ou le calme ?"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Le moins cher qui convient pour deux personnes me va très bien. Je voudrais réserver tout de suite si c'est possible."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre demande de réservation est enregistrée, mais elle n'est pas encore confirmée.\n\n- **Logement :** chambre près du Jardin des plantes, du 14 au 17 mai 2027, 2 personnes.\n- **Total :** 275 €.\n- **Statut :** en attente de réponse de l'hôte. Ce logement fonctionne sur demande, et pas en réservation instantanée.\n- **Délai de réponse :** l'hôte a jusqu'au 22 décembre 2026 vers 11h58 UTC. Passé ce délai, la demande expire.\n\n**Le paiement n'est pas encore dû.** Il le sera une fois que l'hôte aura accepté. Vous n'avez rien à payer pour l'instant, et l'annulation reste remboursable en totalité (275 €).\n\nDès que l'hôte aura accepté, je vous préparerai le lien de paiement. Je peux aussi vérifier où en est la demande quand vous reviendrez. En attendant, voulez-vous que j'écrive un petit message à l'hôte pour vous présenter, ou que je prépare un plan pour votre week-end à Nantes ?"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Ah, dommage que ce ne soit pas instantané. Merci de me tenir au courant dès que l'hôte aura répondu. Pour l'instant, je n'ai besoin ni de message ni de programme."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Je ne peux pas vous prévenir tout seul quand l'hôte répondra. Je n'agis que quand vous m'écrivez, donc je ne verrai sa réponse que si vous revenez dans cette conversation.\n\nVoici comment suivre la demande :\n- **Revenez ici avant le 22 décembre vers 11h58 UTC** et dites-moi « où en est ma réservation ? ». Je vérifierai son statut.\n- Si l'hôte accepte, je vous préparerai le lien de paiement. Il faudra payer avant l'échéance indiquée à ce moment-là, sinon le séjour est annulé.\n- Si l'hôte refuse ou ne répond pas à temps, la demande expire. Rien n'est débité, et je pourrai vous proposer d'autres logements aux mêmes dates, comme le deux pièces sur le canal Saint-Félix à 300 €.\n\nBonne journée, et à bientôt pour la suite."
+    }
+  ]
+}

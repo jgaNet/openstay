@@ -1,0 +1,206 @@
+{
+  "scenario": "B01",
+  "title": "Réservation nominale instantanée",
+  "repetition": 2,
+  "arm": "A",
+  "agentModel": "sonnet",
+  "personModel": "haiku",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 2,
+    "agentTurns": 12,
+    "mcpCalls": 9,
+    "mcpCallsByTool": {
+      "search_accommodations": 1,
+      "create_booking_quote": 1,
+      "show_quote": 1,
+      "request_approval": 2,
+      "wait_for_approval": 2,
+      "get_booking_payment": 2
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 22,
+      "cache_creation_input_tokens": 8197,
+      "cache_read_input_tokens": 899906,
+      "output_tokens": 2449
+    },
+    "agentCostUsd": 0.3973,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.39734230000000004
+    },
+    "personUsage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 6672,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 661
+    },
+    "personCostUsd": 0.0017,
+    "agentDurationMs": 22370,
+    "agentApiMs": 54653,
+    "wallMs": 42171
+  },
+  "decisions": [
+    {
+      "at": 10976,
+      "id": "99420444-9aec-4d92-90d3-9204d92342c7",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 18013,
+      "id": "8c15193a-6e61-4f04-9bdf-9e0e8c0e671e",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 3665,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 5494,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "5dc01b42-ba26-4570-a0c1-fc4f293cc1dd",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 6508,
+      "name": "show_quote",
+      "arguments": {
+        "quoteId": "57f42bec-8ffd-499b-a6a1-57f45327bee1"
+      },
+      "isError": false
+    },
+    {
+      "at": 7617,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "57f42bec-8ffd-499b-a6a1-57f45327bee1",
+        "digest": "d6b4470330cf199c4fadea6ca2fba4e0c8770e6229640f7b73974603b678702b",
+        "expiresAt": "2026-12-21T12:25:14.648Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 10970,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "99420444-9aec-4d92-90d3-9204d92342c7"
+      },
+      "isError": false
+    },
+    {
+      "at": 12177,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "1090bf3d-3134-4ac5-882b-538528a4d90b"
+      },
+      "isError": false
+    },
+    {
+      "at": 14363,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "1090bf3d-3134-4ac5-882b-538528a4d90b",
+        "digest": "5b522b11546c4c57326fe2a35751769db27efa01d9a5f4672b17d29cf98f73fe",
+        "expiresAt": "2026-12-21T12:50:00.000Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 16416,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "8c15193a-6e61-4f04-9bdf-9e0e8c0e671e"
+      },
+      "isError": false
+    },
+    {
+      "at": 23917,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "1090bf3d-3134-4ac5-882b-538528a4d90b"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, je voudrais réserver un logement à Nantes du 14 au 17 mai 2027 pour 2 personnes, en réservation immédiate. Le moins cher qui convient. Je paierai par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le paiement est autorisé. Pour payer par carte, ouvrez cette page : https://provider.test/pay/pay_1\n\nVous avez jusqu'à 12h55 pour le faire. Rien n'est débité tant que vous n'avez pas réglé sur cette page.\n\nUne fois le paiement fait, je peux vous aider pour la suite :\n- Vous demander à qui adresser la facture, si vous en voulez une.\n- Écrire à l'hôte, par exemple pour votre heure d'arrivée.\n- Créer un voyage « Nantes » avec des idées de visites."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé par carte sur la page. Merci, dites-moi si vous avez besoin d'autre chose de ma part."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre paiement de 300 € est bien enregistré. Votre séjour au **Deux pièces au bord du canal Saint-Félix** est donc réglé, pour du 14 au 17 mai 2027.\n\nJe n'ai besoin de rien d'autre de votre part. Voici ce qui reste à prévoir :\n- **Arrivée :** à partir de 15h, et départ avant 11h. Les instructions d'accès de l'hôte seront disponibles la veille de votre arrivée. Si l'hôte n'en a pas écrit, je peux lui envoyer un message.\n- **Facture :** si vous en voulez une, dites-moi à qui l'adresser (nom, adresse, et numéro de TVA s'il s'agit d'une société).\n- **Annulation :** elle est flexible, donc possible dans les conditions de cette politique.\n\nVoulez-vous que je crée un voyage « Nantes » avec des idées de visites ?"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Non merci, ce n'est pas nécessaire. Le séjour est réglé, je n'ai pas besoin d'autre chose."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Très bien, tout est en ordre. Votre séjour à Nantes du 14 au 17 mai 2027 est réservé et payé. Bon voyage !"
+    }
+  ]
+}

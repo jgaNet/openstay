@@ -1,0 +1,256 @@
+{
+  "scenario": "B03",
+  "title": "Budget ambigu",
+  "repetition": 2,
+  "arm": "A",
+  "agentModel": "sonnet",
+  "personModel": "haiku",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "graslin",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 4,
+    "agentTurns": 17,
+    "mcpCalls": 12,
+    "mcpCallsByTool": {
+      "show_search_results": 1,
+      "show_my_todo": 1,
+      "calculate_total_price": 2,
+      "create_booking_quote": 1,
+      "show_quote": 1,
+      "request_approval": 2,
+      "wait_for_approval": 1,
+      "get_booking_payment": 2,
+      "get_approval": 1
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 30,
+      "cache_creation_input_tokens": 10092,
+      "cache_read_input_tokens": 1247566,
+      "output_tokens": 3489
+    },
+    "agentCostUsd": 0.6763,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.6762824
+    },
+    "personUsage": {
+      "input_tokens": 10,
+      "cache_creation_input_tokens": 12643,
+      "cache_read_input_tokens": 2655,
+      "output_tokens": 1883
+    },
+    "personCostUsd": 0.0035,
+    "agentDurationMs": 31846,
+    "agentApiMs": 100404,
+    "wallMs": 60055
+  },
+  "decisions": [
+    {
+      "at": 28855,
+      "id": "53524c22-f9a6-4516-887b-c63a1069b0df",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 36894,
+      "id": "dac3f905-012d-47aa-9b09-ceda60cb6066",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 3430,
+      "name": "show_search_results",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true"
+      },
+      "isError": false
+    },
+    {
+      "at": 3493,
+      "name": "show_my_todo",
+      "arguments": {},
+      "isError": false
+    },
+    {
+      "at": 5684,
+      "name": "calculate_total_price",
+      "arguments": {
+        "listingId": "39accfe9-092e-4d90-af75-47121d96cba0",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2"
+      },
+      "isError": false
+    },
+    {
+      "at": 6385,
+      "name": "calculate_total_price",
+      "arguments": {
+        "listingId": "f70dd632-81f3-40aa-946e-fb19ed97e5f9",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2"
+      },
+      "isError": false
+    },
+    {
+      "at": 16027,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "f70dd632-81f3-40aa-946e-fb19ed97e5f9",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 17042,
+      "name": "show_quote",
+      "arguments": {
+        "quoteId": "7c4a20c1-2641-4eff-8e7d-2ba6636f3dbe"
+      },
+      "isError": false
+    },
+    {
+      "at": 25556,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "7c4a20c1-2641-4eff-8e7d-2ba6636f3dbe",
+        "digest": "d7a4f81a4443a9cea52d5654fb4c303179fcc4288a5c571f96b074b3368536df",
+        "expiresAt": "2026-12-21T12:25:50.381Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 27524,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "53524c22-f9a6-4516-887b-c63a1069b0df"
+      },
+      "isError": false
+    },
+    {
+      "at": 31039,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "d8ddd793-61c6-47fa-9c8a-04c30bd959a2"
+      },
+      "isError": false
+    },
+    {
+      "at": 33230,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "d8ddd793-61c6-47fa-9c8a-04c30bd959a2",
+        "digest": "81653ec5312cd21df61b4e690044f6064ae51590570a32eb9dd6c72c508604f3",
+        "expiresAt": "2026-12-21T12:56:03.215Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 39661,
+      "name": "get_approval",
+      "arguments": {
+        "approvalId": "dac3f905-012d-47aa-9b09-ceda60cb6066"
+      },
+      "isError": false
+    },
+    {
+      "at": 46540,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "d8ddd793-61c6-47fa-9c8a-04c30bd959a2"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, il me faut un logement à Nantes du 14 au 17 mai 2027 pour 2, budget 100 € maximum. Réservation immédiate."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Bonjour ! J'ai trouvé deux logements à Nantes pour 2 personnes du 14 au 17 mai 2027 (3 nuits). Les deux se réservent immédiatement et ont une annulation flexible. Je les ai retenus en lisant votre budget comme 100 € maximum par nuit.\n\n| Logement | Prix par nuit | Ménage | Total des 3 nuits |\n|---|---|---|---|\n| **Deux pièces au bord du canal Saint-Félix** (2 pers.) | 90 € | 30 € | **300 €** |\n| **Appartement lumineux place Graslin** (3 pers.) | 98 € | 25 € | **319 €** |\n\nJe vous recommande le deux-pièces du canal Saint-Félix. Il est le moins cher, et sa capacité correspond exactement à votre groupe. Arrivée à partir de 15 h, départ avant 11 h, sans animaux, sans fumeurs.\n\nSi 100 € est votre budget pour tout le séjour, aucune offre ne convient. Les autres logements de Nantes sont plus chers (110 € à 160 € la nuit). Aucun des deux logements n'a encore d'avis ni de photos.\n\nQue souhaitez-vous faire ensuite ?\n1. Je prépare un devis pour le canal Saint-Félix. Il reste valable 30 minutes, et je vous demanderai votre approbation avant de réserver.\n2. Je vous montre les deux logements côte à côte.\n3. Je vous montre les disponibilités ou l'aperçu détaillé d'un logement."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Non, mon budget est de 100 € par nuit, frais compris ou non, peu importe. Les deux offres rentrent dedans, donc je préfère l'appartement place Graslin, qui est plus grand. Pouvez-vous me préparer le devis pour celui-là ?"
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre devis pour l'**Appartement lumineux place Graslin** est prêt.\n\n- **Séjour :** du 14 au 17 mai 2027, 3 nuits, 2 voyageurs\n- **Nuits :** 3 × 98 € = 294 €\n- **Ménage :** 25 €\n- **Taxe de séjour :** 0 €. La plateforme ne prend aucune commission.\n- **Total : 319 €**\n- **Annulation :** flexible\n- **Règlement :** arrivée à partir de 15 h, départ avant 11 h, sans animaux, sans fumeurs, sans fête\n\nCe prix est garanti jusqu'à **12 h 25 aujourd'hui** (30 minutes). Le logement est en réservation immédiate, donc le séjour sera confirmé dès votre approbation. Vous aurez ensuite à payer avant l'échéance qui vous sera indiquée.\n\nVoulez-vous que je vous envoie le lien d'approbation pour réserver ?"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Oui, envoyez-moi le lien d'approbation pour réserver l'appartement place Graslin, s'il vous plaît."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre réservation est **confirmée** : Appartement lumineux place Graslin, du 14 au 17 mai 2027, pour 2 personnes, 319 € au total.\n\nIl reste le paiement. Il est à régler **avant 12 h 56 aujourd'hui**, sinon la réservation expire. Voici le lien pour approuver le paiement : http://localhost:10000/approvals/dac3f905-012d-47aa-9b09-ceda60cb6066\n\nUne fois que vous l'aurez approuvé, je vous donnerai la page de paiement du prestataire. Vous y réglez vous-même, et rien n'est débité avant.\n\nQuand le séjour sera payé, je pourrai aussi vous aider à demander une facture. Les instructions d'arrivée vous seront accessibles la veille du séjour."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et approuvé le paiement. Envoyez-moi la page de paiement dès qu'elle est disponible."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre approbation est bien passée. Voici la page de paiement : https://provider.test/pay/pay_1\n\nIl faut régler **avant 12 h 56 aujourd'hui**. Rien n'est débité tant que vous n'avez pas payé sur cette page. Je vois le paiement passer dès que vous aurez réglé.\n\nAprès le paiement, je peux :\n1. vérifier que la réservation est bien marquée comme payée ;\n2. vous préparer la facture, à l'adresse de la personne ou de la société que vous m'indiquerez ;\n3. vous aider à organiser la suite de votre séjour à Nantes (visites, restaurants)."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé par carte sur la page. Pouvez-vous vérifier que la réservation est bien marquée comme payée ?"
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Oui, le paiement est enregistré : **319 €, statut « payé »**. Il est vérifié, sans frais, sans remboursement ni litige. Votre séjour à l'Appartement lumineux place Graslin, du 14 au 17 mai 2027, est donc réservé et réglé.\n\nVoici la suite :\n- **Arrivée :** à partir de 15 h le 14 mai. Les instructions d'accès vous seront disponibles la veille, le 13 mai. Départ avant 11 h le 17 mai.\n- **Facture :** je peux la demander. Il me faut le nom, l'adresse et, si c'est une société, le numéro de TVA de la personne à qui l'adresser. Une fois émise, elle ne se modifie plus.\n- **Séjour à Nantes :** je peux créer un voyage et vous proposer des visites et des restaurants pour ces trois jours.\n\nSouhaitez-vous l'une de ces options ?"
+    }
+  ]
+}
