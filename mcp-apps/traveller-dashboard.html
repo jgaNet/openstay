@@ -86,12 +86,12 @@
             write: 'Écrire à l’hôte',
             passport: 'Voir mon passeport',
             ask: {
-              open: id => `Montre-moi la réservation ${id}.`,
-              pay: (id, title) => `Je veux payer la réservation ${id} pour « ${title} ».`,
-              confirm: (id, title) => `Je veux confirmer mon arrivée pour la réservation ${id} à « ${title} ».`,
-              instructions: id => `Montre-moi les instructions d’arrivée de la réservation ${id}.`,
-              write: (id, title) => `Je veux écrire à l’hôte de la réservation ${id} à « ${title} ».`,
-              listing: (id, title) => `Montre-moi l’annonce « ${title} » (${id}).`,
+              open: (title, from, to) => `Montre-moi ma réservation à « ${title} », du ${from} au ${to}.`,
+              pay: (title, from, to) => `Je veux payer ma réservation à « ${title} », du ${from} au ${to}.`,
+              confirm: title => `Je veux confirmer mon arrivée à « ${title} ».`,
+              instructions: title => `Montre-moi les instructions d’arrivée à « ${title} ».`,
+              write: title => `Je veux écrire à l’hôte de « ${title} ».`,
+              listing: title => `Montre-moi l’annonce « ${title} ».`,
               passport: 'Montre-moi mon passeport.',
             },
             asked: 'Demande envoyée dans la conversation.',
@@ -142,12 +142,12 @@
             write: 'Write to the host',
             passport: 'See my passport',
             ask: {
-              open: id => `Show me the booking ${id}.`,
-              pay: (id, title) => `I want to pay for the booking ${id} at “${title}”.`,
-              confirm: (id, title) => `I want to confirm my arrival for the booking ${id} at “${title}”.`,
-              instructions: id => `Show me the arrival instructions of the booking ${id}.`,
-              write: (id, title) => `I want to write to the host of the booking ${id} at “${title}”.`,
-              listing: (id, title) => `Show me the listing “${title}” (${id}).`,
+              open: (title, from, to) => `Show me my booking at “${title}”, from ${from} to ${to}.`,
+              pay: (title, from, to) => `I want to pay for my booking at “${title}”, from ${from} to ${to}.`,
+              confirm: title => `I want to confirm my arrival at “${title}”.`,
+              instructions: title => `Show me the arrival instructions for “${title}”.`,
+              write: title => `I want to write to the host of “${title}”.`,
+              listing: title => `Show me the listing “${title}”.`,
               passport: 'Show me my passport.',
             },
             asked: 'Request sent in the conversation.',
@@ -176,7 +176,8 @@
             const parsed = new Date(when);
             return Number.isNaN(parsed.getTime()) ? when : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
           };
-          const ask = async text => status((await message(text)) ? t.asked : t.notAsked);
+          const ask = async (text, context) => status((await message(text, context)) ? t.asked : t.notAsked);
+          const about = (words, b) => ask(words(titleOf(b.listingId), day(b.checkIn), day(b.checkOut)), { bookingId: b.id });
           const titleOf = id => (places.get(id) ? places.get(id).title : t.place(id));
 
           // Where each stay stands is the server's word (stay); the view only sorts by it.
@@ -201,11 +202,11 @@
               todos.push({
                 booking: b,
                 text: payment.status === 'requires_action' ? t.payAction : payment.dueBy ? t.payBy(instant(payment.dueBy)) : t.payNow,
-                actions: [button('pay', t.pay, () => ask(t.ask.pay(b.id, title)))],
+                actions: [button('pay', t.pay, () => about(t.ask.pay, b))],
               });
             const arrival = arrivals.get(b.id);
             if (arrival && arrival.confirmable && !arrival.arrival)
-              todos.push({ booking: b, text: t.arrival, actions: [button('confirm', t.confirm, () => ask(t.ask.confirm(b.id, title)))] });
+              todos.push({ booking: b, text: t.arrival, actions: [button('confirm', t.confirm, () => about(t.ask.confirm, b))] });
           }
           return todos;
           };
@@ -235,15 +236,15 @@
               extra.note ? el('p', { text: extra.note }) : null,
               actions.length ? el('div', { class: 'row' }, actions) : null,
             );
-          const open = b => button('open', t.open, () => ask(t.ask.open(b.id)));
+          const open = b => button('open', t.open, () => about(t.ask.open, b));
 
           function draw() {
             const todos = toDo();
             const nextActions = next
               ? [
                   open(next),
-                  next.status === 'confirmed' ? button('instructions', t.instructions, () => ask(t.ask.instructions(next.id))) : null,
-                  next.status === 'confirmed' ? button('write', t.write, () => ask(t.ask.write(next.id, titleOf(next.listingId)))) : null,
+                  next.status === 'confirmed' ? button('instructions', t.instructions, () => about(t.ask.instructions, next)) : null,
+                  next.status === 'confirmed' ? button('write', t.write, () => about(t.ask.write, next)) : null,
                 ].filter(Boolean)
               : [];
             fill(
@@ -276,7 +277,7 @@
                         el('h3', { text: listing.title || t.place(listing.id) }),
                         listing.city ? el('p', { class: 'muted', text: listing.city }) : null,
                         typeof listing.nightlyPrice === 'number' && listing.currency ? el('p', { text: t.perNight(money(listing.nightlyPrice, listing.currency)) }) : null,
-                        el('div', { class: 'row' }, button('listing', t.open, () => ask(t.ask.listing(listing.id, listing.title || listing.id)))))))
+                        el('div', { class: 'row' }, button('listing', t.open, () => ask(t.ask.listing(listing.title || ''), { listingId: listing.id }))))))
                   : el('p', { class: 'muted', text: favourites === null ? t.noFavourites : t.noFavourite }),
               el('h2', { text: t.past }),
               past.length

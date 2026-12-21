@@ -75,7 +75,7 @@
             removed: 'Photo retirée.',
             working: 'Enregistrement…',
             add: 'Ajouter des photos',
-            ask: (title, id) => `Je veux ajouter des photos à mon annonce « ${title} » (${id}).`,
+            ask: title => `Je veux ajouter des photos à mon annonce « ${title} ».`,
             asked: 'Demande envoyée dans la conversation.',
             notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
             stale: 'Actualisez pour voir les photos telles qu’elles sont.',
@@ -114,7 +114,7 @@
             removed: 'Photo removed.',
             working: 'Saving…',
             add: 'Add photos',
-            ask: (title, id) => `I want to add photos to my listing “${title}” (${id}).`,
+            ask: title => `I want to add photos to my listing “${title}”.`,
             asked: 'Request sent in the conversation.',
             notAsked: 'The conversation’s host did not pass the request on.',
             stale: 'Refresh to see the photos as they are.',
@@ -216,7 +216,7 @@
                 : el('p', { class: 'notice warn', role: 'status', text: t.none }),
               el('div', { class: 'row', style: 'margin-top: 12px' },
                 el('button', { type: 'button', 'data-action': 'add', disabled: busy,
-                  onclick: async () => status((await message(t.ask(listing.title, listing.id))) ? t.asked : t.notAsked), text: t.add })),
+                  onclick: async () => status((await message(t.ask(listing.title), { listingId: listing.id })) ? t.asked : t.notAsked), text: t.add })),
               toolbar(),
             );
           }

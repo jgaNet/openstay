@@ -76,7 +76,7 @@
             blocked: 'Ces dates comprennent une nuit qui n’est pas libre.',
             ask: 'Demander un devis pour ces dates',
             clear: 'Effacer',
-            request: (listingId, from, to) => `Fais-moi un devis pour l’annonce ${listingId} du ${from} au ${to}.`,
+            request: (name, from, to) => `Fais-moi un devis ${name ? `pour « ${name} » ` : 'pour cette annonce '}du ${from} au ${to}.`,
             asked: 'Demande envoyée dans la conversation.',
             notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
             note: 'Le devis dit si le séjour peut être réservé, et à quel prix.',
@@ -111,7 +111,7 @@
             blocked: 'These dates include a night that is not free.',
             ask: 'Ask for a quote for these dates',
             clear: 'Clear',
-            request: (listingId, from, to) => `Give me a quote for the listing ${listingId} from ${from} to ${to}.`,
+            request: (name, from, to) => `Give me a quote ${name ? `for “${name}” ` : 'for this listing '}from ${from} to ${to}.`,
             asked: 'Request sent in the conversation.',
             notAsked: 'The conversation’s host did not pass the request on.',
             note: 'The quote says whether the stay can be booked, and at what price.',
@@ -210,7 +210,12 @@
           const firsts = [];
           if (nights.length) for (let first = firstOf(nights[0].date); first <= nights[nights.length - 1].date; first = firstOf(first, 1)) firsts.push(first);
           const free = nights.filter(night => night.available).length;
-          const ask = async () => status((await message(t.request(listingId, checkIn, checkOut))) ? t.asked : t.notAsked);
+          const ask = async () =>
+            status(
+              (await message(t.request(typeof answer.title === 'string' ? answer.title : null, long(checkIn), long(checkOut)), { listingId, checkIn, checkOut }))
+                ? t.asked
+                : t.notAsked,
+            );
           const go = months => () => {
             const first = firstOf(months < 0 ? nights[0].date : nights[nights.length - 1].date, months);
             read({ ...kit.input, from: first, to: firstOf(first, 1) });

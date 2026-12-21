@@ -114,6 +114,19 @@ button[disabled] {
   opacity: 0.6;
   cursor: progress;
 }
+/* A message the button asked has left: it rests a few seconds, said rather than greyed. */
+button[data-sent] {
+  opacity: 1;
+  cursor: default;
+  border-color: var(--os-accent);
+}
+/* On a touch screen, every button is at least a finger's size (44 px, as the platforms' guidelines ask). */
+@media (pointer: coarse) {
+  button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 /* The gallery: the photo shown, the counter, the thumbnails in the host's order, the first the cover. */
 .gallery {
   position: relative;
