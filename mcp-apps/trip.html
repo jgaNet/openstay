@@ -38,6 +38,8 @@
       .visits .what .resa { align-self: flex-start; font-size: 0.78rem; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; color: var(--os-accent); }
       .visits .what .resa.needed { background: var(--os-warn-bg); color: var(--os-warn-text); border-color: transparent; }
       .leg h3 { font-size: 0.95rem; margin: 12px 0 0; }
+      .agenda { border-top: 1px solid var(--os-border); padding-top: 12px; margin-top: 16px; }
+      .agenda h2 { font-size: 1.05rem; margin: 0 0 4px; }
       .keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 0; }
       .visit-day h4 { font-size: 1rem; margin: 18px 0 8px; }
       .visit-day h4::first-letter { text-transform: uppercase; }
@@ -703,7 +705,7 @@
           // The person's own calendar on the trip's dates (ADR 192): their entries, and what other trips of theirs hold then, read
           // through the host once the view is drawn; an entry of theirs is attached to this trip on their gesture, said done only
           // once Akoste answered. A trip only planned shows the calendar without the button.
-          const agenda = el('section', { class: 'leg agenda', 'data-agenda': '', hidden: true });
+          const agenda = el('section', { class: 'agenda', 'data-agenda': '', hidden: true });
           async function readAgenda() {
             if (!trip.start || !trip.end || typeof call !== 'function') return;
             const read = await call('get_my_calendar', { from: trip.start, to: trip.end });

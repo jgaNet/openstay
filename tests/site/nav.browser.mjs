@@ -96,8 +96,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Mes réservations', 'Mes voyages', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
-  en: ['My account', 'My bookings', 'My trips', 'Messages', 'Notifications', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
+  en: ['My account', 'My bookings', 'My trips', 'My calendar', 'Messages', 'Notifications', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -154,7 +154,7 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Mes voyages', 'Messages', 'Notifications', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Messages', 'Notifications', 'Mon passeport', 'Mes dons']); // prettier-ignore
     // What was learnt is kept for the next page, which draws its header in its final state at once.
     const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('akoste.nav')));
     assert.equal(kept.host, false);
