@@ -774,8 +774,15 @@
         );
     if (!answer) return void (renew || show('error', esc(T.network)));
     const url = new URL(answer.result.url, new URL(S.api).origin).href;
+    const webcal = url.replace(/^https?:/, 'webcal:');
+    // Google Calendar takes a calendar to follow from its own page, which asks once and adds it to every device of the account;
+    // it is the way on Android, whose calendar opens no webcal link. Apple's, Outlook and the others take the webcal link.
+    const google = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`;
+    const android = /Android/i.test(navigator.userAgent);
+    const subscribe = `<a class="pill-btn${android ? '' : ' primary'}" data-calendar="webcal" href="${esc(webcal)}">${esc(T.subscribe)}</a>`;
+    const toGoogle = `<a class="pill-btn${android ? ' primary' : ''}" data-calendar="google" href="${esc(google)}" target="_blank" rel="noopener">${esc(T.googleCalendar)}</a>`;
     box.innerHTML = `<div class="trip-copy"><input type="text" id="calendar-url" readonly aria-label="${esc(T.calendar)}" value="${esc(url)}" /><button type="button" class="pill-btn" data-action="copy" data-target="calendar-url">${esc(T.copy)}</button></div>
-      <p><a class="pill-btn primary" href="${esc(url.replace(/^https?:/, 'webcal:'))}">${esc(T.subscribe)}</a>
+      <p class="calendar-subscribe">${android ? toGoogle + ' ' + subscribe : subscribe + ' ' + toGoogle}
       <button type="button" class="link-btn" data-action="renew-calendar">${esc(T.renewCalendar)}</button></p>
       <p class="hint">${esc(T.calendarPrivate)}</p>`;
     if (renew) show('ok', esc(T.calendarRenewed));
