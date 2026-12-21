@@ -164,7 +164,7 @@ subdomains:
     why: >-
       Keeping what a person set out to do on Akoste (book a place, first) and where it stands, so that any assistant, in any
       conversation or client, picks it up where it was left instead of rebuilding it from the conversation. It decides no stay,
-      no price and no payment, and has no rule worth competing on (ADR 194).
+      no price and no payment, and has no rule worth competing on (ADR 195).
     contexts:
       - Journeys
 contexts:
@@ -531,7 +531,7 @@ contexts:
     purpose: >-
       A person's goal on Akoste, kept until it is reached or given up: the constraints they gave, the choices they made and the
       references the owning contexts answered, with where it stands and the next step it allows, read from those contexts at each
-      reading. It guides and remembers; it books, pays and approves nothing (ADR 194).
+      reading. It guides and remembers; it books, pays and approves nothing (ADR 195).
     language:
       - term: Journey
         meaning: >-
@@ -1446,7 +1446,7 @@ relationships:
     why: >-
       A journey shows its quote and its booking as Booking has them: Journeys asks, through the port JourneyStays it owns, for a quote
       of the caller by its id (its listing, dates, guests, total, validUntil) and for the caller's booking by its idempotency key,
-      answered from Booking's read model (ADR 194).
+      answered from Booking's read model (ADR 195).
   - upstream: Listings
     downstream: Journeys
     patterns: [customer-supplier, anti-corruption-layer]
@@ -1454,7 +1454,7 @@ relationships:
     planned: true
     why: >-
       A listing chosen must be one that can be booked: Journeys asks, through the port JourneyListings it owns, for its title, its
-      capacity and whether it is published (ADR 194).
+      capacity and whether it is published (ADR 195).
   - upstream: Accounts
     downstream: Journeys
     patterns: [customer-supplier, anti-corruption-layer]
@@ -1462,7 +1462,7 @@ relationships:
     planned: true
     why: >-
       A journey shows the approval it asked as Accounts has it: Journeys asks, through the port JourneyApprovals it owns, for an approval
-      of the caller by its id — its operation, its intention, its status and, once executed, its result (ADR 194).
+      of the caller by its id — its operation, its intention, its status and, once executed, its result (ADR 195).
   - upstream: Payments
     downstream: Journeys
     patterns: [customer-supplier, anti-corruption-layer]
@@ -1470,4 +1470,4 @@ relationships:
     planned: true
     why: >-
       A journey is done only once nothing is left to pay by card: Journeys asks, through the port JourneyPayments it owns, for the
-      payment of its booking — due, pending, requires action, paid or declared (ADR 194).
+      payment of its booking — due, pending, requires action, paid or declared (ADR 195).

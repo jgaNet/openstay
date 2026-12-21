@@ -1,4 +1,4 @@
-# 194. A person's goal is kept in a Journeys context, which guides and books nothing
+# 195. A person's goal is kept in a Journeys context, which guides and books nothing
 
 Date: 2026-12-21. **Accepted**, by the maintainer, on the proposal for persistent intentions: « Je valide Journeys et guider sans
 exécuter », then, for the points left open, « Oui, pars sur tes propositions ». Amends ADR 105 (what a journey needs across requests)
@@ -72,7 +72,7 @@ The one durable link a retry has today is BookStay's idempotency key, looked up 
 - **Its tools need the scopes of what they lead to.** Reading a journey needs `booking:read`; starting, changing, choosing, noting and
   abandoning need `booking:write`. There is no `journey:*` scope: a journey reaches nothing that a delegation to book does not already
   reach (ADR 104).
-- **Its tools are offered behind a switch** until the benchmark decides (ADR 195).
+- **Its tools are offered behind a switch** until the benchmark decides (ADR 196).
 
 ## Consequences
 

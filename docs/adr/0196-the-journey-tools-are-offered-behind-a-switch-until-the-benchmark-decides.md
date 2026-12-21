@@ -1,10 +1,10 @@
-# 195. The journey tools are offered behind a switch until the benchmark decides
+# 196. The journey tools are offered behind a switch until the benchmark decides
 
-Date: 2026-12-21. **Accepted**, by the maintainer, with ADR 194: « Oui, pars sur tes propositions ».
+Date: 2026-12-21. **Accepted**, by the maintainer, with ADR 195: « Oui, pars sur tes propositions ».
 
 ## Context
 
-ADR 194 adds tools to a catalogue of 268, which already costs a client about 47 000 tokens of descriptions and input schemas before a
+ADR 195 adds tools to a catalogue of 268, which already costs a client about 47 000 tokens of descriptions and input schemas before a
 word is said. The baseline benchmark measured about 72 000 tokens read for each of the model's calls. Whether the journey helps an
 assistant finish a booking more often, with fewer calls and fewer tokens, is a hypothesis, not a result.
 
