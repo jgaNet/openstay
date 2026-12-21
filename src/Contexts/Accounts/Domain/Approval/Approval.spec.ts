@@ -401,3 +401,30 @@ describe('Approval', () => {
     expect(approval.status(afterExpiry)).toBe('expired');
   });
 });
+
+/**
+ * An approval whose operation never ran (finding F06 of the production hardening audit, docs/adr/0197): the process stopped after
+ * `use()` was committed and before the operation's command was, so nothing settles the approval and nothing gives it back. Each test
+ * states what should hold and is marked `failing`, because it does not hold today: Jest passes it while it fails, and fails it the day
+ * it holds — the change that recovers such an approval then turns it into an ordinary test. A second use while the first may still be
+ * running stays refused, and is held by the tests above.
+ */
+describe('An approval whose operation stopped before it ran (F06, characterization)', () => {
+  const used = () => {
+    const { approval, accountId } = requested();
+    approval.grant({ by: accountId, at });
+    expect(approval.use({ by: accountId, ...intention, arguments: {}, at }).isSuccess()).toBe(true);
+    approval.pullDomainEvents();
+    // The process stops here: neither settled nor given back.
+    return { approval, accountId };
+  };
+
+  it.failing('is used again once the person tries again, before it expires', () => {
+    const { approval, accountId } = used();
+
+    expect(approval.retry({ by: accountId, at: later }).isSuccess()).toBe(true);
+    const again = approval.use({ by: accountId, ...intention, arguments: {}, at: later });
+
+    expect(again.isSuccess()).toBe(true);
+  });
+});

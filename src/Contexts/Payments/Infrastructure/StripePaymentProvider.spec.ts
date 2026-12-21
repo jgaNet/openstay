@@ -525,3 +525,75 @@ describe('accountStatus', () => {
     expect(accountStatus(cardsPending)).toBe('enabled');
   });
 });
+
+/**
+ * Where a request to Stripe may be made twice (finding F09 of the production hardening audit, docs/adr/0197). Each test states what
+ * should hold and is marked `failing`, because it does not hold today: Jest passes it while it fails, and fails it the day it holds —
+ * the change that classifies Stripe's answers then turns it into an ordinary test.
+ */
+describe('A request to Stripe made once (F09, characterization)', () => {
+  it.failing(
+    'never sends a key Stripe never saw after a server error it replays: what Stripe did under the first is unknown',
+    async () => {
+      const answered = new Map<string, number>();
+      const sent: string[] = [];
+      const fetcher = async (_url: string, init: RequestInit) => {
+        const key = (init.headers as Record<string, string>)['idempotency-key'];
+        sent.push(key);
+        if (key !== 'refund:1') return new Response(JSON.stringify({ id: `re_${sent.length}` }), { status: 200 });
+        const times = (answered.get(key) ?? 0) + 1;
+        answered.set(key, times);
+        // Stripe answered 500 under the key, and replays that answer to every retry under it.
+        return new Response(JSON.stringify({ error: { type: 'api_error', message: 'Something went wrong' } }), {
+          status: 500,
+          headers: times > 1 ? { 'idempotent-replayed': 'true' } : {},
+        });
+      };
+      const api = new StripeApi('sk_test_unit', fetcher);
+
+      await api.post('/v1/refunds', { amount: 1 }, 'refund:1');
+      await api.post('/v1/refunds', { amount: 1 }, 'refund:1');
+
+      expect(sent).toEqual(['refund:1', 'refund:1']);
+    },
+  );
+
+  it.failing('asks for one checkout session however often the same payment is asked under its key', async () => {
+    let sessions = 0;
+    const stripe = fakeStripe(
+      {
+        'POST /v1/checkout/sessions': () => ({
+          id: `cs_${++sessions}`,
+          status: 'open',
+          url: `https://checkout.stripe.com/c/cs_${sessions}`,
+          amount_total: 1000,
+          currency: 'eur',
+          metadata: { reference: 'bk_1' },
+        }),
+      },
+      { idempotency: true },
+    );
+    let now = Date.parse('2026-12-21T10:00:00Z');
+    const provider = new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), {
+      ...options,
+      // The machine's time moves between the first request and its retry, as it does.
+      machineClock: () => new Date((now += 1000)),
+    });
+
+    const first = await provider.createPayment({
+      amount: 1000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      idempotencyKey: 'pay:1',
+    });
+    const again = await provider.createPayment({
+      amount: 1000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      idempotencyKey: 'pay:1',
+    });
+
+    expect(again.data?.id).toBe(first.data?.id);
+    expect(sessions).toBe(1);
+  });
+});
