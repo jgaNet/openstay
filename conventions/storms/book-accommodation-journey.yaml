@@ -1,0 +1,130 @@
+# A traveller's goal of booking a place, kept by Akoste so that any assistant, in any conversation, picks it up where it was left
+# (ADR 195). Every hot spot below was decided by the maintainer: the context and « guide, never run » first, the rest on the
+# proposals as written. Its tools are behind the JOURNEYS switch until the benchmark decides (ADR 196).
+schemaVersion: 1
+feature: book-accommodation-journey
+intent: >-
+  A signed-in traveller states what they want to book (where, when, for how many, within what budget) and Akoste keeps it as a journey:
+  the choices made so far (the constraints, the listing chosen, the quote, the approval asked) and, read from Booking, Accounts and
+  Payments at each reading, where the journey stands and the one next step it allows, named as the existing operation and its
+  arguments. The journey guides and remembers; it never books, never pays and never approves: each of those stays the owning context's
+  operation, under its own approval, as today.
+done: false
+hotSpots:
+- question: What is the context called, and its aggregate? « Intention » collides with ApprovalIntention (the shared kernel's object of an approval).
+  decision: >-
+    A context Journeys in a new supporting subdomain « guidance », its aggregate Journey of the kind BookAccommodation; never « Intent »
+    or « Intention » (the maintainer: « Je valide Journeys et guider sans exécuter »; ADR 195).
+- question: Does the journey run the owning contexts' commands (a coordinator, an effect journal), or only record what the assistant did through them?
+  decision: >-
+    Only record (the maintainer: « guider sans exécuter »; ADR 195). A context talks to another through integration events and ports over read models (CTX-CONTRACTS);
+    a coordinator that commands Booking or Payments from outside them would be the saga CLAUDE.md lists among things to avoid, and the
+    composed tools write nothing (ADR 171). The journey's answer names the next operation with its arguments filled in; the assistant
+    calls it as today; the journey notes the reference it answered, checked against its owner. There is then no effect of the journey's
+    own to lose in a crash: the owners already hold the idempotency (BookStay's key, an approval used once, a quote never changed, a
+    provider event applied once).
+- question: Where is the journey's phase kept?
+  decision: >-
+    derived at each reading from the references noted and the owners' facts, read through ports Journeys owns, never
+    stored beside them: no second truth to contradict a booking, an approval or a payment.
+- question: How is a booking found again after a crash, when the assistant never noted it? A booking does not keep its quote, and no published fact names a quote, an approval or a journey.
+  decision: >-
+    through what exists. The journey proposes BookStay's idempotency key (derived from the journey and its revision) in
+    the approval's arguments; the booking is then found by its traveller and that key (Booking's own lookup); failing that, from the
+    approval's result, once it says executed. No guess from dates, listing or names.
+- question: Who may start, read and change a journey?
+  decision: >-
+    a signed-in account, on its own journeys only; no sharing in V1. Each reference noted is checked against its
+    owner as that account (a quote of another traveller is refused). The scopes are the existing ones: booking:read to read,
+    booking:write to change — no new scope.
+- question: What does the journey keep about the person?
+  decision: >-
+    the constraints given or confirmed (a place by its label and optional coordinates, the dates, the party, a budget
+    with its basis per night or total, its currency and whether fees are included), and references (listing, quote, approval, booking
+    key). Never the conversation's text, a token, a card, a passport.
+- question: Does a change of constraints touch what was already done?
+  decision: >-
+    a change raises the journey's revision; a quote or an approval noted under an earlier revision is shown as
+    earlier, never as current, and a new quote is the next step. A booking already made is untouched: changing it is ChangeBookingDates
+    or CancelBooking, each under its own approval. An approval already granted cannot be withdrawn today (only refused before it is
+    granted): the journey says so and shows what it ran.
+- question: When is a journey done, abandoned or expired?
+  decision: >-
+    done when Booking says its booking is confirmed and Payments that nothing is due by card (paid, declared paid, or
+    no payment); abandoned on the person's word, which cancels nothing; expired after 7 days without a change and without a booking
+    (a parameter, not a rule), which cancels nothing either. Kept 90 days after it ends, then erased (ADR 195).
+- question: Is the budget a rule?
+  decision: >-
+    a constraint the journey shows against each listing and the quote (above, within), never a refusal: the person
+    may choose above it, said plainly; never chosen silently above it. It is kept with what it bounds (a night or the whole stay) only
+    once the person said which; until then the next step is to ask them, and no price is compared with it (ADR 195).
+- question: Are the journey's tools always offered?
+  decision: >-
+    behind a switch until the benchmark decides (ADR 196): off, the tools are not listed and the routes answer
+    404; every existing tool and route answers as today either way.
+contexts:
+- id: Journeys
+  commands:
+  - name: StartBookingJourney
+    actor: a signed-in account
+    route: POST /journeys
+    aggregate: Journey
+    events: [JourneyStarted]
+  - name: ChangeJourneyConstraints
+    actor: a signed-in account
+    route: PATCH /journeys/{id}/constraints
+    aggregate: Journey
+    events: [JourneyConstraintsChanged]
+  - name: ChooseJourneyListing
+    actor: a signed-in account
+    route: POST /journeys/{id}/choose
+    aggregate: Journey
+    events: [JourneyListingChosen]
+  - name: NoteJourneyQuote
+    actor: a signed-in account
+    route: POST /journeys/{id}/note-quote
+    aggregate: Journey
+    events: [JourneyQuoteNoted]
+  - name: NoteJourneyApproval
+    actor: a signed-in account
+    route: POST /journeys/{id}/note-approval
+    aggregate: Journey
+    events: [JourneyApprovalNoted]
+  - name: AbandonJourney
+    actor: a signed-in account
+    route: POST /journeys/{id}/abandon
+    aggregate: Journey
+    events: [JourneyAbandoned]
+  queries:
+  - name: GetJourney
+    actor: a signed-in account
+    route: GET /journeys/{id}
+  - name: GetMyJourneys
+    actor: a signed-in account
+    route: GET /journeys/mine
+  events:
+  - JourneyStarted
+  - JourneyConstraintsChanged
+  - JourneyListingChosen
+  - JourneyQuoteNoted
+  - JourneyApprovalNoted
+  - JourneyAbandoned
+  - JourneyExpired
+  policies: []
+links:
+- mechanism: owned-port
+  upstream: Booking
+  downstream: Journeys
+  contracts: [JourneyStays]
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Journeys
+  contracts: [JourneyListings]
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Journeys
+  contracts: [JourneyApprovals]
+- mechanism: owned-port
+  upstream: Payments
+  downstream: Journeys
+  contracts: [JourneyPayments]

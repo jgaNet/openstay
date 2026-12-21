@@ -34,6 +34,7 @@ contexts:
   - Hotels
   - Distribution
   - Trips
+  - Journeys
 contexts_tree:
   alias: '@Contexts'
   path: src/Contexts

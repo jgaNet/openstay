@@ -158,6 +158,15 @@ subdomains:
     contexts:
       - Trips
 
+  - id: guidance
+    name: Guidance
+    kind: supporting
+    why: >-
+      Keeping what a person set out to do on Akoste (book a place, first) and where it stands, so that any assistant, in any
+      conversation or client, picks it up where it was left instead of rebuilding it from the conversation. It decides no stay,
+      no price and no payment, and has no rule worth competing on (ADR 195).
+    contexts:
+      - Journeys
 contexts:
   - id: Tracker
     purpose: >-
@@ -518,6 +527,26 @@ contexts:
           something to do found around a place, without a trip: an event on its days or a place to visit, from a source of tourism
           data; kept nowhere until the person keeps it.
 
+  - id: Journeys
+    purpose: >-
+      A person's goal on Akoste, kept until it is reached or given up: the constraints they gave, the choices they made and the
+      references the owning contexts answered, with where it stands and the next step it allows, read from those contexts at each
+      reading. It guides and remembers; it books, pays and approves nothing (ADR 195).
+    language:
+      - term: Journey
+        meaning: >-
+          a person's goal of one kind (BookAccommodation first), its constraints, its choices and its references, at a revision;
+          never a conversation, a prompt, a command or a mandate to act.
+      - term: Revision
+        meaning: >-
+          the version of what the person asked for: raised when a constraint changes; a choice or a reference belongs to the revision it
+          was made under, and one of an earlier revision is shown as earlier, never as current.
+      - term: Next step
+        meaning: >-
+          the one operation of an owning context the journey allows now, by its public name and with its arguments filled in; a
+          suggestion, never an authorisation: the operation holds its own rules and its own approval.
+      - term: Reference
+        meaning: a quote, an approval or a booking key the journey noted, checked against the context that owns it.
 relationships:
   - upstream: Booking
     downstream: Reviews
@@ -887,7 +916,9 @@ relationships:
     mechanism: integration-event
     why: >-
       A closed account's listings are archived and its favourites forgotten; Accounts says the account closed,
-      in its public words (feature 50).
+      in its public words (feature 50). A listing published, archived or verified on a
+      person's approval, or a setting proposal accepted on one, is Listings' operation: when the person grants the approval, Accounts
+      says so (ApprovalGranted), and Listings runs the operation with it, settling the approval through the port it owns (ADR 119).
   - upstream: Accounts
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]
@@ -896,7 +927,9 @@ relationships:
       A closed account's holds are released and its contact never shown again; Accounts says the account closed
       (feature 50). A suspended host's stays to come are cancelled by the platform and its listings kept out of search, and a
       reinstated one's listings come back; Accounts says it suspended or reinstated the account, in the same public words, and
-      Booking acts on its own part of it (feature 66, ADR 68).
+      Booking acts on its own part of it (feature 66, ADR 68). A stay booked, cancelled, moved, accepted or arrived
+      at on a person's approval is Booking's operation: when the person grants the approval, Accounts says so (ApprovalGranted), and
+      Booking runs the operation with it, settling the approval through the port it owns (ADR 119).
   - upstream: Listings
     downstream: Messaging
     patterns: [customer-supplier, anti-corruption-layer]
@@ -1294,7 +1327,6 @@ relationships:
       - published-language
       - anti-corruption-layer
     mechanism: integration-event
-    planned: true
     why: >-
       An approval is Accounts' fact, a payment, a refund, a declaration or a bank details proposal is Payments' operation: when the
       person grants an approval, Accounts says so (ApprovalGranted), and Payments runs its own operation with it, settling the
@@ -1305,7 +1337,6 @@ relationships:
       - published-language
       - anti-corruption-layer
     mechanism: integration-event
-    planned: true
     why: >-
       An administrator's approval is Accounts' fact, dismissing or upholding a report is Moderation's decision: when the
       administrator grants it, Accounts says so (ApprovalGranted), and Moderation decides with it, settling the approval through
@@ -1316,7 +1347,6 @@ relationships:
       - published-language
       - anti-corruption-layer
     mechanism: integration-event
-    planned: true
     why: >-
       An administrator's approval is Accounts' fact, a message to a group of accounts is Messaging's decision: when the
       administrator grants it, Accounts says so (ApprovalGranted), and Messaging sends the message with it, settling the approval
@@ -1408,3 +1438,36 @@ relationships:
     why: >-
       A stage shows the place its booking is at: Trips reads the booked listing's title through the same port it owns for the booking
       (ADR 179).
+  - upstream: Booking
+    downstream: Journeys
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A journey shows its quote and its booking as Booking has them: Journeys asks, through the port JourneyStays it owns, for a quote
+      of the caller by its id (its listing, dates, guests, total, validUntil) and for the caller's booking by its idempotency key,
+      answered from Booking's read model (ADR 195).
+  - upstream: Listings
+    downstream: Journeys
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A listing chosen must be one that can be booked: Journeys asks, through the port JourneyListings it owns, for its title, its
+      capacity and whether it is published (ADR 195).
+  - upstream: Accounts
+    downstream: Journeys
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A journey shows the approval it asked as Accounts has it: Journeys asks, through the port JourneyApprovals it owns, for an approval
+      of the caller by its id — its operation, its intention, its status and, once executed, its result (ADR 195).
+  - upstream: Payments
+    downstream: Journeys
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A journey is done only once nothing is left to pay by card: Journeys asks, through the port JourneyPayments it owns, for the
+      payment of its booking — due, pending, requires action, paid or declared (ADR 195).
