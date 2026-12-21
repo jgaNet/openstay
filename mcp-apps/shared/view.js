@@ -219,6 +219,17 @@ globalThis.akosteView = function akosteView({
     }
   }
 
+  /** Back from the full screen to the view's place in the conversation; a host that refuses keeps the mode it has. */
+  async function inline() {
+    try {
+      const answer = await request('ui/request-display-mode', { mode: 'inline' });
+      if (answer && typeof answer.mode === 'string') displayMode = answer.mode;
+      if (data) draw();
+    } catch {
+      // The message is sent all the same.
+    }
+  }
+
   // ---- Elements built from text, never from markup in the answer. ----
   const el = (tag, attributes = {}, ...children) => {
     const node = document.createElement(tag);
@@ -458,12 +469,17 @@ globalThis.akosteView = function akosteView({
    * documents; elsewhere the request is MCP Apps' `ui/message`, whose content is a list of content blocks (`ContentBlock[]`, the
    * extension's types): a host that checks them refuses a lone block, and the button then did nothing. A refusal is either a
    * JSON-RPC error or a result that says `isError`; both are the request not passed on.
+   *
+   * The answer comes in the conversation, which the view cannot scroll: it lives in its own frame. So a view in full screen, which
+   * hides the conversation, first goes back to its place in it; and ChatGPT is asked to scroll to the message (`scrollToBottom`,
+   * which it documents), said rather than left to its default. Elsewhere the host decides where the conversation shows.
    */
   async function message(text) {
+    if (displayMode === 'fullscreen') await inline();
     const openai = window.openai;
     if (openai && typeof openai.sendFollowUpMessage === 'function') {
       try {
-        await openai.sendFollowUpMessage({ prompt: text });
+        await openai.sendFollowUpMessage({ prompt: text, scrollToBottom: true });
         return true;
       } catch {
         return false;

@@ -193,8 +193,8 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
         if (!location.pathname.startsWith('/views/')) return;
         window.openai = {
           ...globals,
-          sendFollowUpMessage: async ({ prompt }) =>
-            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params: { prompt } }, '*'),
+          sendFollowUpMessage: async params =>
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params }, '*'),
         };
       },
       config.openai === true ? {} : config.openai,
@@ -1102,9 +1102,63 @@ test('in ChatGPT, picked dates are asked as a quote through its own bridge, as a
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(log.find(message => message.method === 'openai/followUp').params, {
     prompt: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.',
+    // ChatGPT scrolls the conversation to the message: said, not left to its default.
+    scrollToBottom: true,
   });
   assert.equal(log.filter(message => message.method === 'ui/message').length, 0);
   await context.close();
+});
+
+test('a view in full screen goes back to its place in the conversation before it asks there, so that the answer is seen', async () => {
+  const { page, frame, context } = await open({
+    view: 'availability-calendar',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      availableDisplayModes: ['inline', 'fullscreen'],
+      displayMode: 'fullscreen',
+    },
+    result: answered(nightsOf('2027-07-01', '2027-08-01')),
+    input: JULY,
+  });
+  await frame.getByRole('button', { name: 'Quitter le plein écran' }).waitFor();
+  await frame.locator('[data-date="2027-07-05"]').click();
+  await frame.locator('[data-date="2027-07-09"]').click();
+  await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  const asked = (await page.evaluate(() => window.__log))
+    .filter(message => ['ui/request-display-mode', 'ui/message'].includes(message.method))
+    .map(message => [message.method, message.params.mode ?? message.params.content[0].text]);
+  assert.deepEqual(asked, [
+    ['ui/request-display-mode', 'inline'],
+    ['ui/message', 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.'],
+  ]);
+  await frame.getByRole('button', { name: 'Plein écran' }).waitFor();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  await context.close();
+
+  // Inline, nothing is asked of the display.
+  const inline = await open({
+    view: 'availability-calendar',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      availableDisplayModes: ['inline', 'fullscreen'],
+      displayMode: 'inline',
+    },
+    result: answered(nightsOf('2027-07-01', '2027-08-01')),
+    input: JULY,
+  });
+  await inline.frame.locator('[data-date="2027-07-05"]').click();
+  await inline.frame.locator('[data-date="2027-07-09"]').click();
+  await inline.frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
+  await inline.page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  assert.equal(
+    (await inline.page.evaluate(() => window.__log)).filter(message => message.method === 'ui/request-display-mode')
+      .length,
+    0,
+  );
+  await inline.context.close();
 });
 
 test('the calendar says when picked dates include a night that is not free, and offers no quote for them', async () => {
