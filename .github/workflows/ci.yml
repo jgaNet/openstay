@@ -225,7 +225,7 @@ jobs:
             exit 0
           fi
           # A shard that the split leaves empty passes: a small selection may not fill three.
-          xargs -d '\n' yarn test --passWithNoTests --shard=${{ matrix.shard }}/3 --runTestsByPath < "$RUNNER_TEMP/tests.txt"
+          xargs -d '\n' yarn test:e2e --shard=${{ matrix.shard }}/3 --runTestsByPath < "$RUNNER_TEMP/tests.txt"
 
   # The job a branch rule requires: every job above passed, or was skipped because the change does not reach it.
   checks:
