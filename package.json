@@ -25,7 +25,7 @@
     "site:pages": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Site/writeIndexablePages.ts",
     "plugin:views": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/views.ts",
     "plugin:zip": "cd plugins && rm -f akoste.zip && zip -qr akoste.zip akoste -x '*.DS_Store' && echo plugins/akoste.zip",
-    "test:site": "node --test --test-concurrency=1 tests/site/understand.test.mjs tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/notifications.browser.mjs tests/site/listing-history.browser.mjs tests/site/team-messages.browser.mjs tests/site/install.browser.mjs tests/site/offline.browser.mjs tests/site/mcp-app.browser.mjs tests/site/donate.browser.mjs tests/site/free-hosting.browser.mjs tests/site/host-place.browser.mjs tests/site/direct-channel.browser.mjs tests/site/host-bookings.browser.mjs tests/site/passport.browser.mjs tests/site/passport-photo.browser.mjs tests/site/payouts.browser.mjs tests/site/login.browser.mjs tests/site/invoices.browser.mjs tests/site/assistant.browser.mjs tests/site/search.browser.mjs tests/site/home.browser.mjs tests/site/nav.browser.mjs tests/site/security.browser.mjs tests/site/approvals.browser.mjs tests/site/hotel-channel.browser.mjs tests/site/terms.browser.mjs tests/site/appeal.browser.mjs tests/site/trader-mediator.browser.mjs tests/site/admin-terms.browser.mjs tests/site/bookings-list.browser.mjs tests/site/trips.browser.mjs tests/site/typo.test.mjs",
+    "test:site": "node --test --test-concurrency=1 \"tests/site/*.test.mjs\" \"tests/site/*.browser.mjs\"",
     "brand:apply": "node brand/brand.mjs apply",
     "brand:check": "node brand/brand.mjs check",
     "nav:apply": "node nav/nav.mjs apply",
