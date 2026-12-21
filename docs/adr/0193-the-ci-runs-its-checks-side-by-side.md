@@ -43,5 +43,5 @@ stamp alone deployed nothing.
 
 ## When to revisit
 
-When `clean-ddd affected` (clean-ddd ADR 49) reaches the vendored package, a pull request runs the end-to-end tests its
-change reaches instead of the three shards, and main keeps the whole suite.
+ADR 194 makes a pull request's shards run only the end-to-end tests its change reaches (`clean-ddd affected`); main keeps
+the whole suite.

@@ -170,7 +170,8 @@ jobs:
       - name: Site tests
         run: yarn test:site
 
-  # The end-to-end suites, in three shards that run at once (Jest's --shard), each on a PostgreSQL of its own.
+  # The end-to-end suites, in three shards that run at once (Jest's --shard), each on a PostgreSQL of its own. On a pull request,
+  # only the tests its change reaches (clean-ddd affected, ADR 194), split the same way; on main, every one of them.
   e2e:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -195,6 +196,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - name: Use Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -208,7 +211,21 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: End-to-end tests (shard ${{ matrix.shard }} of 3)
-        run: yarn test:e2e --shard=${{ matrix.shard }}/3
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            yarn test:e2e --shard=${{ matrix.shard }}/3
+            exit 0
+          fi
+          # The tests the change reaches, by context and the context map; everything when it touches what every context reads.
+          yarn -s architecture affected --base ${{ github.event.pull_request.base.sha }}
+          yarn -s architecture affected --base ${{ github.event.pull_request.base.sha }} --json > "$RUNNER_TEMP/affected.json"
+          node -e 'for (const test of require(process.argv[1]).tests) console.log(test)' "$RUNNER_TEMP/affected.json" > "$RUNNER_TEMP/tests.txt"
+          if [ ! -s "$RUNNER_TEMP/tests.txt" ]; then
+            echo "The change reaches no end-to-end test."
+            exit 0
+          fi
+          # A shard that the split leaves empty passes: a small selection may not fill three.
+          xargs -d '\n' yarn test --passWithNoTests --shard=${{ matrix.shard }}/3 --runTestsByPath < "$RUNNER_TEMP/tests.txt"
 
   # The job a branch rule requires: every job above passed, or was skipped because the change does not reach it.
   checks:
