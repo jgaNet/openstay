@@ -3262,6 +3262,335 @@ test('a trip under way shows its « Maintenant » card: the weather and the sun,
   await plain.context.close();
 });
 
+// ---- The personal calendar, without a trip (ADR 193). ----
+const activityAnswer = {
+  place: { name: 'La Rochelle', lat: 46.16, lng: -1.15 },
+  from: '2027-07-03',
+  to: '2027-07-03',
+  days: ['2027-07-03'],
+  source: SOURCE,
+  events: [
+    {
+      id: 'EV1',
+      title: 'Les Francofolies <b>live</b>',
+      summary: 'Concerts sur l’esplanade.',
+      kind: 'activity',
+      place: { name: 'Esplanade Saint-Jean-d’Acre', lat: 46.153, lng: -1.155 },
+      distanceKm: 1.2,
+      day: '2027-07-03',
+      time: '20:30',
+      imageUrl: null,
+      url: 'https://francofolies.example/',
+      publisher: 'Office de tourisme',
+    },
+  ],
+  sights: [
+    {
+      id: 'SI1',
+      title: 'Aquarium',
+      summary: 'Les mondes marins.',
+      kind: 'culture',
+      place: { name: 'La Rochelle', lat: 46.153, lng: -1.15 },
+      distanceKm: 0.8,
+      hoursKnown: true,
+      openDays: [{ day: '2027-07-03', opens: '09:00', closes: '20:00' }],
+      day: '2027-07-03',
+      imageUrl: 'javascript:alert(1)',
+      url: 'javascript:alert(1)',
+      publisher: null,
+    },
+  ],
+};
+const AGENDA_TRIP = { id: 'T1', name: 'Atlantique', from: '2027-07-03', to: '2027-07-05' };
+const agendaItem = overrides => ({
+  tripId: null,
+  tripName: null,
+  kind: 'activity',
+  endDay: null,
+  time: null,
+  duration: null,
+  place: null,
+  note: null,
+  url: null,
+  reservation: 'none',
+  reservationRef: null,
+  booked: false,
+  source: null,
+  overlaps: [],
+  ...overrides,
+});
+const agendaAnswer = {
+  today: '2027-07-01',
+  from: '2027-07-03',
+  to: null,
+  entries: 2,
+  trips: [AGENDA_TRIP],
+  items: [
+    agendaItem({
+      id: 'S1',
+      origin: 'stage',
+      title: 'La Rochelle',
+      kind: 'stage',
+      day: '2027-07-03',
+      endDay: '2027-07-05',
+      tripId: 'T1',
+      tripName: 'Atlantique',
+      place: { name: 'La Rochelle', lat: null, lng: null },
+    }),
+    agendaItem({
+      id: 'E1',
+      origin: 'entry',
+      title: 'Les Francofolies',
+      day: '2027-07-03',
+      time: '20:30',
+      duration: 120,
+      reservation: 'needed',
+      overlaps: ['V1'],
+      url: 'javascript:alert(1)',
+    }),
+    agendaItem({
+      id: 'V1',
+      origin: 'visit',
+      title: 'Dîner au port',
+      kind: 'meal',
+      day: '2027-07-03',
+      time: '21:00',
+      duration: 90,
+      tripId: 'T1',
+      tripName: 'Atlantique',
+      reservation: 'booked',
+      booked: true,
+      overlaps: ['E1'],
+    }),
+    agendaItem({
+      id: 'E2',
+      origin: 'entry',
+      title: 'Marché central',
+      kind: 'shopping',
+      day: '2027-07-04',
+      time: '09:00',
+    }),
+  ],
+};
+
+test('activities without a trip: passed, added to the calendar, attached to a trip covering the day, a duplicate said so', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'activity-search',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(activityAnswer),
+    input: { lat: 46.16, lng: -1.15, name: 'La Rochelle', from: '2027-07-03' },
+    tools: {
+      get_my_calendar: answered({ ...agendaAnswer, items: [] }),
+      add_calendar_entry: answered({ id: 'E9' }),
+      attach_calendar_entry_to_trip: answered({ id: 'T1' }),
+    },
+  });
+  await frame.locator('[data-activity="EV1"]').waitFor();
+  assert.match(await frame.locator('h1').textContent(), /La Rochelle/);
+  // Text only: a title's markup is shown as text; a link that is not http(s) is neither a picture nor a page.
+  assert.equal(await frame.locator('[data-activity="EV1"] b').count(), 0);
+  assert.equal(await frame.locator('[data-activity="SI1"] img').count(), 0);
+  assert.equal(await frame.locator('a[href^="javascript"]').count(), 0);
+  // The trips covering the day are read through the host, and offered.
+  await frame.locator('[data-activity="EV1"] [data-action="attach"][data-trip="T1"]').waitFor();
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'activity-search-fr');
+
+  // The details open and close.
+  const details = frame.locator('[data-activity="EV1"] [data-action="details"]');
+  await details.click();
+  assert.equal(await details.getAttribute('aria-expanded'), 'true');
+  await frame.locator('[data-activity="EV1"] [data-details]').waitFor();
+
+  // Added: kept with its source, said added only once Akoste answered; then attached to the trip covering its day.
+  await frame.locator('[data-activity="EV1"] [data-action="add"]').click();
+  await frame.locator('[data-activity="EV1"] [data-added]').waitFor();
+  const calls = () =>
+    page.evaluate(() => window.__log.filter(message => message.method === 'tools/call').map(m => m.params));
+  const added = (await calls()).find(call => call.name === 'add_calendar_entry');
+  assert.deepEqual(added.arguments, {
+    title: 'Les Francofolies <b>live</b>',
+    kind: 'activity',
+    day: '2027-07-03',
+    time: '20:30',
+    place: { name: 'Esplanade Saint-Jean-d’Acre', lat: 46.153, lng: -1.155 },
+    note: 'Concerts sur l’esplanade.',
+    url: 'https://francofolies.example/',
+    source: { provider: 'DATAtourisme', externalId: 'EV1' },
+  });
+  assert.equal((await calls()).filter(call => call.name === 'create_trip').length, 0);
+  await frame.locator('[data-activity="EV1"] [data-action="attach"]').click();
+  await page.waitForFunction(() =>
+    window.__log.some(message => message.params?.name === 'attach_calendar_entry_to_trip'),
+  );
+  assert.deepEqual((await calls()).find(call => call.name === 'attach_calendar_entry_to_trip').arguments, {
+    entryId: 'E9',
+    tripId: 'T1',
+  });
+  await frame.locator('[data-activity="EV1"] [data-added]').filter({ hasText: 'Atlantique' }).waitFor();
+
+  // Passed: gone from the list.
+  await frame.locator('[data-activity="SI1"] [data-action="pass"]').click();
+  assert.equal(await frame.locator('[data-activity="SI1"]').count(), 0);
+  await shot(page, 'activity-search-added-fr');
+  await context.close();
+
+  // A duplicate: the refusal is said by its meaning, and nothing is said added.
+  const twice = await open(
+    {
+      view: 'activity-search',
+      context: { theme: 'dark', locale: 'fr-FR' },
+      result: answered(activityAnswer),
+      input: {},
+      tools: {
+        get_my_calendar: answered({ ...agendaAnswer, items: [], trips: [] }),
+        add_calendar_entry: {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: 'DuplicateAgendaEntry', status: 409 }) }],
+        },
+      },
+    },
+    { colorScheme: 'dark' },
+  );
+  await twice.frame.locator('[data-activity="EV1"] [data-action="add"]').click();
+  await twice.frame.locator('#status').filter({ hasText: 'Déjà dans votre calendrier' }).waitFor({ state: 'attached' });
+  assert.equal(await twice.frame.locator('[data-added]').count(), 0);
+  await shot(twice.page, 'activity-search-dark');
+  await twice.context.close();
+});
+
+test('my calendar: a list by day, booked apart from planned, overlaps flagged; removed, attached and detached through the host', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'my-calendar',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(agendaAnswer),
+    input: { from: '2027-07-03' },
+    tools: {
+      get_my_calendar: answered(agendaAnswer),
+      remove_calendar_entry: answered({ id: 'E1' }),
+      attach_calendar_entry_to_trip: answered({ id: 'T1' }),
+      detach_calendar_entry_from_trip: answered({ id: 'V1' }),
+    },
+  });
+  await frame.locator('[data-item="E1"]').waitFor();
+  assert.equal(await frame.locator('[data-day]').count(), 2);
+  // What is booked and what is planned are told apart; the two things at the same time are flagged.
+  assert.equal(await frame.locator('[data-item="V1"] [data-booked="yes"]').count(), 1);
+  assert.equal(await frame.locator('[data-item="E1"] [data-booked="no"]').count(), 1);
+  assert.equal(await frame.locator('[data-item="E1"] [data-overlap]').count(), 1);
+  assert.equal(await frame.locator('[data-item="V1"] [data-overlap]').count(), 1);
+  assert.equal(await frame.locator('[data-item="E2"] [data-overlap]').count(), 0);
+  assert.match(await frame.locator('[data-item="E1"] .time').textContent(), /20:30–22:30/);
+  // A trip's stage and visits are read-only: no removal there; a link that is not http(s) is not one.
+  assert.equal(await frame.locator('[data-item="S1"] button').count(), 0);
+  assert.equal(await frame.locator('[data-item="V1"] [data-action="remove"]').count(), 0);
+  assert.equal(await frame.locator('a[href^="javascript"]').count(), 0);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'my-calendar-list-fr');
+
+  const calls = () =>
+    page.evaluate(() => window.__log.filter(message => message.method === 'tools/call').map(m => m.params));
+  // Removed on a second, confirming gesture.
+  const remove = frame.locator('[data-item="E1"] [data-action="remove"]');
+  await remove.click();
+  assert.equal(await remove.textContent(), 'Confirmer le retrait');
+  assert.equal((await calls()).filter(call => call.name === 'remove_calendar_entry').length, 0);
+  await remove.click();
+  await frame.locator('#status').filter({ hasText: 'Retiré : Les Francofolies.' }).waitFor({ state: 'attached' });
+  assert.deepEqual((await calls()).find(call => call.name === 'remove_calendar_entry').arguments, { entryId: 'E1' });
+  // Attached to the trip covering its day; a trip's visit detached back into the calendar.
+  await frame.locator('[data-item="E2"] [data-action="attach"][data-trip="T1"]').click();
+  await frame.locator('#status').filter({ hasText: 'Associé au voyage Atlantique' }).waitFor({ state: 'attached' });
+  assert.deepEqual((await calls()).find(call => call.name === 'attach_calendar_entry_to_trip').arguments, {
+    entryId: 'E2',
+    tripId: 'T1',
+  });
+  await frame.locator('[data-item="V1"] [data-action="detach"]').click();
+  await frame.locator('#status').filter({ hasText: 'Revenu dans votre calendrier' }).waitFor({ state: 'attached' });
+  assert.deepEqual((await calls()).find(call => call.name === 'detach_calendar_entry_from_trip').arguments, {
+    tripId: 'T1',
+    visitId: 'V1',
+  });
+
+  // The week, then the month: a day of the month opens it.
+  await frame.locator('[data-mode="week"]').click();
+  await frame.locator('.week [data-day="2027-06-28"]').waitFor();
+  assert.equal(await frame.locator('.week [data-day]').count(), 7);
+  assert.deepEqual((await calls()).at(-1), {
+    name: 'get_my_calendar',
+    arguments: { from: '2027-06-28', to: '2027-07-04' },
+  });
+  await shot(page, 'my-calendar-week-fr');
+  await frame.locator('[data-mode="month"]').click();
+  await frame.locator('[data-cell="2027-07-03"]').waitFor();
+  assert.equal(await frame.locator('[data-cell="2027-07-03"] .dot').count(), 3);
+  assert.equal(await frame.locator('[data-cell="2027-07-04"] .dot').count(), 2);
+  await shot(page, 'my-calendar-month-fr');
+  await frame.locator('[data-nav="next"]').click();
+  await frame.locator('[data-heading]').filter({ hasText: 'août 2027' }).waitFor();
+  await frame.locator('[data-nav="previous"]').click();
+  await frame.locator('[data-cell="2027-07-04"]').click();
+  await frame.locator('[data-mode="day"][aria-pressed="true"]').waitFor();
+  await frame.locator('[data-day="2027-07-04"] [data-item="E2"]').waitFor();
+  // One link for the calendar application, asked in the conversation: the activities and every trip.
+  await frame.locator('[data-subscribe]').click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.match(asked.params.content[0].text, /abonner mon agenda .* tout mon calendrier Akoste/);
+  await context.close();
+
+  // Empty, on a phone, in the dark.
+  const empty = await open(
+    {
+      view: 'my-calendar',
+      context: { theme: 'dark', locale: 'fr-FR' },
+      result: answered({ ...agendaAnswer, items: [], trips: [], entries: 0 }),
+      input: {},
+    },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  await empty.frame.locator('[data-empty]').waitFor();
+  await shot(empty.page, 'my-calendar-empty-phone-dark');
+  await empty.context.close();
+});
+
+test('the trip view shows the person’s own calendar on the trip’s dates, an entry attached to the trip from there', async () => {
+  const { page, frame, context } = await open({
+    view: 'trip',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({
+      trip: { id: 'T1', name: 'Atlantique' },
+      start: '2027-07-03',
+      end: '2027-07-05',
+      nights: 2,
+      complete: true,
+      today: '2027-06-01',
+      stages: [{ label: 'La Rochelle', checkIn: '2027-07-03', checkOut: '2027-07-05', nights: 2, results: [] }],
+      visits: [{ id: 'V1', title: 'Dîner au port', kind: 'meal', day: '2027-07-03', time: '21:00' }],
+    }),
+    input: { tripId: 'T1' },
+    tools: {
+      get_my_calendar: answered(agendaAnswer),
+      attach_calendar_entry_to_trip: answered({ id: 'T1' }),
+    },
+  });
+  await frame.locator('[data-agenda] [data-entry="E1"]').waitFor();
+  // The trip's own things are not repeated there: only what is outside it.
+  assert.equal(await frame.locator('[data-agenda] [data-entry="V1"]').count(), 0);
+  assert.equal(await frame.locator('[data-agenda] [data-entry="S1"]').count(), 0);
+  await frame.locator('[data-agenda] [data-attach="E1"]').click();
+  await page.waitForFunction(() =>
+    window.__log.some(message => message.params?.name === 'attach_calendar_entry_to_trip'),
+  );
+  await frame.locator('[data-agenda] [data-entry="E1"]').waitFor({ state: 'detached' });
+  const call = (await page.evaluate(() => window.__log)).find(
+    message => message.params?.name === 'attach_calendar_entry_to_trip',
+  );
+  assert.deepEqual(call.params.arguments, { entryId: 'E1', tripId: 'T1' });
+  await shot(page, 'trip-with-my-calendar');
+  await context.close();
+});
+
 // ---- The views' ergonomics: what the person did kept, the host's messages read in place, the trip compact in its place. ----
 test('a trip under way reads the host’s messages in place, without asking the conversation, and offers to answer there', async () => {
   const { kept } = underWay();
@@ -3300,8 +3629,11 @@ test('a trip under way reads the host’s messages in place, without asking the 
   assert.match(await unread.locator('.from-host').textContent(), /L’hôte · 12:05.*la clé vous attend/);
   assert.match(await unread.locator('.from-me').textContent(), /Vous · 11:00.*vers 18 h/);
   let log = await page.evaluate(() => window.__log);
+  // Beside the person's own calendar on the trip's dates (ADR 193), read once the view is drawn, only the conversation is read.
   assert.deepEqual(
-    log.filter(message => message.method === 'tools/call').map(message => message.params),
+    log
+      .filter(message => message.method === 'tools/call' && message.params.name !== 'get_my_calendar')
+      .map(message => message.params),
     [{ name: 'get_conversation', arguments: { conversationId: 'c-1' } }],
   );
   assert.equal(log.filter(message => message.method === 'ui/message').length, 0);

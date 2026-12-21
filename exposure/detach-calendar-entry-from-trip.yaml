@@ -1,0 +1,15 @@
+operation: DetachVisit
+context: Trips
+mcp:
+  name: detach_calendar_entry_from_trip
+  description: >-
+    Takes a visit out of a trip and back into the person's own calendar (tripId, visitId), with the same id: the group no longer
+    sees it. Any member may, and the visit becomes theirs. Refused NotATripMember, TooManyAgendaEntries.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

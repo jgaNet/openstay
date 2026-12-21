@@ -1,0 +1,16 @@
+operation: ChangeAgendaEntry
+context: Trips
+mcp:
+  name: update_calendar_entry
+  description: >-
+    Changes an entry of the person's own calendar (entryId, an id get_my_calendar answers with origin entry): what is given replaces
+    what it was, a null clears what is optional. A stage or a visit of a trip is changed on the trip (change_trip_visit). Refused
+    InvalidVisit, DuplicateAgendaEntry; an entry that is not the person's is NotFound.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

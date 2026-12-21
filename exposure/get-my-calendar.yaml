@@ -1,0 +1,17 @@
+operation: GetMyAgenda
+context: Trips
+mcp:
+  name: get_my_calendar
+  description: >-
+    The person's calendar: what they kept for themselves (origin entry, which they change, remove or attach to a trip) and,
+    read-only, the stages and visits of the trips they belong to (origin stage or visit, with the trip's id and name), by day and
+    time, from `from` (today by default) to `to` (to the end by default). Each says whether it is booked or only planned, and which
+    others it overlaps that day; `trips` are those an entry may be attached to. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

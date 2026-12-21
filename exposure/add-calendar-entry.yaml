@@ -1,0 +1,20 @@
+operation: AddAgendaEntry
+context: Trips
+mcp:
+  name: add_calendar_entry
+  description: >-
+    Keeps something to do in the person's own calendar, with no trip (one is never created for it): a title, its kind (meal, walk,
+    culture, nature, activity, shopping, transport or other), a day (YYYY-MM-DD) and, when known, a time (HH:MM, local to the
+    place), a duration in minutes, a place ({ name, lat, lng }), a note, a link (http or https), whether it needs booking (none,
+    needed, booked, with its reference) and where it was found (source: { provider, externalId }, e.g. DATAtourisme and the
+    activity's id from search_activities). The calendar is the signed-in person's: no owner is given. Add once the person agrees,
+    and say it is added only once this answers. Refused InvalidVisit, DuplicateAgendaEntry (already there that day: its id is in
+    the refusal), TooManyAgendaEntries (500 at most).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

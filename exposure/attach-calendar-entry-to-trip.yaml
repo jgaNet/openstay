@@ -1,0 +1,16 @@
+operation: AttachAgendaEntry
+context: Trips
+mcp:
+  name: attach_calendar_entry_to_trip
+  description: >-
+    Moves an entry of the person's calendar into a trip they belong to (entryId, tripId): it becomes a visit of the trip with the
+    same id, shared with the whole group, and leaves their own calendar; it is never copied. Answers the trip as it now is. Ask first:
+    the group will see it. Refused VisitOutsideTrip (its day is not one of the trip's), TooManyVisits, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

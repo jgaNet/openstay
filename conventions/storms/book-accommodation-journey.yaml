@@ -1,6 +1,6 @@
 # A traveller's goal of booking a place, kept by Akoste so that any assistant, in any conversation, picks it up where it was left
-# (ADR 193). Every hot spot below was decided by the maintainer: the context and « guide, never run » first, the rest on the
-# proposals as written. Its tools are behind the JOURNEYS switch until the benchmark decides (ADR 194).
+# (ADR 194). Every hot spot below was decided by the maintainer: the context and « guide, never run » first, the rest on the
+# proposals as written. Its tools are behind the JOURNEYS switch until the benchmark decides (ADR 195).
 schemaVersion: 1
 feature: book-accommodation-journey
 intent: >-
@@ -14,10 +14,10 @@ hotSpots:
 - question: What is the context called, and its aggregate? « Intention » collides with ApprovalIntention (the shared kernel's object of an approval).
   decision: >-
     A context Journeys in a new supporting subdomain « guidance », its aggregate Journey of the kind BookAccommodation; never « Intent »
-    or « Intention » (the maintainer: « Je valide Journeys et guider sans exécuter »; ADR 193).
+    or « Intention » (the maintainer: « Je valide Journeys et guider sans exécuter »; ADR 194).
 - question: Does the journey run the owning contexts' commands (a coordinator, an effect journal), or only record what the assistant did through them?
   decision: >-
-    Only record (the maintainer: « guider sans exécuter »; ADR 193). A context talks to another through integration events and ports over read models (CTX-CONTRACTS);
+    Only record (the maintainer: « guider sans exécuter »; ADR 194). A context talks to another through integration events and ports over read models (CTX-CONTRACTS);
     a coordinator that commands Booking or Payments from outside them would be the saga CLAUDE.md lists among things to avoid, and the
     composed tools write nothing (ADR 171). The journey's answer names the next operation with its arguments filled in; the assistant
     calls it as today; the journey notes the reference it answered, checked against its owner. There is then no effect of the journey's
@@ -52,15 +52,15 @@ hotSpots:
   decision: >-
     done when Booking says its booking is confirmed and Payments that nothing is due by card (paid, declared paid, or
     no payment); abandoned on the person's word, which cancels nothing; expired after 7 days without a change and without a booking
-    (a parameter, not a rule), which cancels nothing either. Kept 90 days after it ends, then erased (ADR 193).
+    (a parameter, not a rule), which cancels nothing either. Kept 90 days after it ends, then erased (ADR 194).
 - question: Is the budget a rule?
   decision: >-
     a constraint the journey shows against each listing and the quote (above, within), never a refusal: the person
     may choose above it, said plainly; never chosen silently above it. It is kept with what it bounds (a night or the whole stay) only
-    once the person said which; until then the next step is to ask them, and no price is compared with it (ADR 193).
+    once the person said which; until then the next step is to ask them, and no price is compared with it (ADR 194).
 - question: Are the journey's tools always offered?
   decision: >-
-    behind a switch until the benchmark decides (ADR 194): off, the tools are not listed and the routes answer
+    behind a switch until the benchmark decides (ADR 195): off, the tools are not listed and the routes answer
     404; every existing tool and route answers as today either way.
 contexts:
 - id: Journeys

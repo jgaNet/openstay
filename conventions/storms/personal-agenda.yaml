@@ -1,0 +1,126 @@
+# Akoste: a traveller's own agenda, kept without a trip, as the maintainer's storm of 21 December 2026 decided it (ADR 193).
+schemaVersion: 1
+feature: personal-agenda
+intent: >-
+  A traveller finds things to do around a place and on days of their choosing, without any trip, keeps those they like in a calendar
+  of their own, and changes or removes them there; the calendar also shows, read-only, the stages and visits of the trips they belong
+  to. An entry may later be attached to a trip, where it becomes a visit shared with the group, and detached again. On the site, by
+  the assistant and in the person's own calendar application alike.
+done: true
+hotSpots:
+- question: Where does a personal agenda live? A trip is shared with a group, an agenda belongs to one person.
+  decision: >-
+    In Trips (the maintainer, 21 December 2026, « Dans Trips »): the context becomes a traveller's plans, a trip shared with a group
+    and an agenda of one's own, and reuses its outside ports (the events and the places to visit, the pictures) with no new
+    relationship. The agenda is an aggregate of its own, one per account, opened with the first thing kept in it; a trip and an
+    agenda are two aggregates that never hold one another.
+- question: What becomes of a trip's visits? Do they move into the agenda?
+  decision: >-
+    No (the maintainer, 21 December 2026, « Liées, sans migration »). A trip keeps its visits, and nothing existing changes. The
+    agenda shows its own entries and, read-only, the stages and the visits of the trips its owner is a member of. Attaching an entry
+    to a trip moves it there: it becomes a visit of the trip with the same id, shared with the group, and leaves the agenda; detaching
+    a visit brings it back to the agenda of the member who detaches it, with the same id. A thing is in one place at a time: never
+    twice, never copied.
+- question: What does the agenda hold, and what does it refuse?
+  decision: >-
+    An entry is what a visit is (a title, a kind, a day, an optional time and duration, a place, a note, a link, whether it needs
+    booking), and where it was found (its source and the source's id), so that it moves into a trip and back unchanged. It refuses
+    what a visit refuses (InvalidVisit), an entry already there (DuplicateAgendaEntry: the same source's id on the same day, or the
+    same title on the same day at the same time), and a 501st entry (TooManyAgendaEntries). Two entries at the same time are not
+    refused: the calendar shows them as overlapping.
+- question: Is a trip ever created for an entry?
+  decision: >-
+    Never. Keeping something to do opens the person's agenda, never a trip; a trip is created only by CreateTrip.
+- question: What becomes of an attached entry when its trip is deleted, or its member leaves?
+  decision: >-
+    Deleting a trip keeps what its members kept for themselves: the visits that came from an agenda return to the agenda of the
+    member who attached them, with the same id (a reaction of the agenda to TripDeleted). A member who leaves, or is removed, leaves
+    the visits they attached to the group.
+- question: Who searches for things to do without a trip, and where?
+  decision: >-
+    A signed-in account, around a point (the assistant gives the coordinates of the place it names; the site's places know theirs)
+    and on the days asked, from today on: the same events and places to visit as a stage's, from the same sources, with the same
+    refusals when no source is configured or one fails (TourismNotConfigured, TourismUnavailable). An activity already in the
+    person's calendar is not proposed again. Nothing is kept by searching.
+- question: Is the personal calendar available in a calendar application?
+  decision: >-
+    Yes: one secret link per agenda, as an iCalendar file of the entries and of the stages and visits of the person's trips; the
+    person renews it, and the old one answers no more. A trip's own calendar links stay as they are.
+- question: Does the assistant need an approval page to keep or change an entry?
+  decision: >-
+    No, as for a trip's visits: nothing moves money or commits anyone else. The assistant shows a success only once the API answered
+    it.
+contexts:
+- id: Trips
+  commands:
+  - name: AddAgendaEntry
+    actor: a signed-in account
+    route: POST /agenda/entries
+    aggregate: Agenda
+    events:
+    - AgendaOpened
+    - AgendaEntryAdded
+  - name: ChangeAgendaEntry
+    actor: a signed-in account
+    route: PATCH /agenda/entries/{param}
+    aggregate: Agenda
+    events:
+    - AgendaEntryChanged
+  - name: RemoveAgendaEntry
+    actor: a signed-in account
+    route: DELETE /agenda/entries/{param}
+    aggregate: Agenda
+    events:
+    - AgendaEntryRemoved
+  - name: AttachAgendaEntry
+    actor: a signed-in account
+    route: POST /agenda/entries/{param}/attach
+    aggregate: Agenda
+    events:
+    - AgendaEntryAttached
+    - VisitsAdded
+  - name: DetachVisit
+    actor: a signed-in account
+    route: POST /trips/{param}/visits/{param}/detach
+    aggregate: Agenda
+    events:
+    - VisitDetached
+    - AgendaOpened
+    - AgendaEntryReturned
+  - name: RenewAgendaCalendarLink
+    actor: a signed-in account
+    route: POST /agenda/calendar-link/renew
+    aggregate: Agenda
+    events:
+    - AgendaOpened
+    - AgendaCalendarLinkRenewed
+  queries:
+  - name: GetMyAgenda
+    actor: a signed-in account
+    route: GET /agenda
+  - name: SearchActivities
+    actor: a signed-in account
+    route: GET /activities
+  - name: GetAgendaCalendarLink
+    actor: a signed-in account
+    route: GET /agenda/calendar-link
+  - name: ExportAgendaCalendar
+    actor: anyone
+    route: GET /agenda-calendars/{param}.ics
+  events:
+  - AgendaOpened
+  - AgendaEntryAdded
+  - AgendaEntryChanged
+  - AgendaEntryRemoved
+  - AgendaEntryAttached
+  - AgendaEntryReturned
+  - AgendaCalendarLinkRenewed
+  - VisitDetached
+  policies:
+  - 'on': TripDeleted
+    kind: domain-event
+    publishes: []
+    events:
+    - AgendaOpened
+    - AgendaEntryReturned
+links: []
