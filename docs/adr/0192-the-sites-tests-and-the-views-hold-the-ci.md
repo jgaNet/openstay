@@ -13,16 +13,24 @@ None of these tests ran in the CI:
   `yarn test:site`; nothing installed a browser.
 - A change to `site/` alone ran `ci-site-only.yml`, which only printed a line so that the required job "checks" was met: such a
   change was green with no test and no check at all, the site's own (brand, navigation, CSP, typography) included.
+- And the two workflows were meant never to run together, yet GitHub runs a workflow filtered on `paths` when **any** changed file
+  matches, not when every one does: a pull request touching the site and anything else (#211, #212) ran both, and the empty one
+  reported a green "checks" beside the real one.
+- A pull request's run went on after the pull request was merged, checking a state nobody would merge any more.
 - `test:site` named its files one by one, and a file added beside them and not to the list (`account-security.browser.mjs`) ran
   nowhere.
 
 ## Decision
 
-- **`ci.yml` runs `yarn test:site`** after the unit tests, in the Chromium the pinned Playwright drives
-  (`yarn playwright install --with-deps chromium`, cached by the lockfile).
-- **`ci-site-only.yml` checks the page**: the site's checks (brand, navigation, CSP, French typography) and `yarn test:site`,
-  without the code's suites, which do not read the page. It keeps the workflow's name and the job's id, so the required check is
-  met by one or the other and by neither without the site's tests.
+- **One workflow, `ci.yml`, for every change**, with no path filter; `ci-site-only.yml` is removed. Its job "checks" reads the
+  changed files itself (between the pull request's base and its head, or what the push to main brought): the site's checks,
+  the format, the lint, the conventions and **`yarn test:site`** always run, in the Chromium the pinned Playwright drives
+  (`yarn playwright install --with-deps chromium`, cached by the lockfile); the fonts, the types, the unit and the end-to-end
+  suites are skipped when every changed file is the product page's (`site/`, `pages.yml`), and such a push to main deploys
+  nothing. When the changed files cannot be told, everything runs.
+- **A pull request has one run at a time**: a new push to its branch, or its merge or closing, cancels the run still going
+  (`concurrency`, and the `closed` event, which starts a run that only does that). A run on main is never cancelled: its deploy
+  must not stop mid-rollout (deploy.yml keeps its own order).
 - **`test:site` runs every `tests/site/*.test.mjs` and `tests/site/*.browser.mjs`**, by pattern: a test added to the folder runs.
 
 ## Consequences

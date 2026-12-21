@@ -75,7 +75,7 @@ jobs:
 
       # Two pushes close together run two pipelines, and the older one's deploy can start after the newer one's has
       # finished: it would put the older image back. A deploy goes on while its commit is still main's head, or while
-      # every commit since touches only the product page (the paths ci-site-only.yml answers for): such a push runs no
+      # every commit since touches only the product page (the paths ci.yml deploys nothing for): such a push runs no
       # deploy of its own, so the code it carries is this one's, and standing down would leave it undeployed.
       - name: Still main's head
         id: latest
@@ -88,7 +88,7 @@ jobs:
             exit 0
           fi
           code=$(git diff --name-only "$sha" "$head" \
-            | grep -vE '^(site/|\.github/workflows/(pages|ci-site-only)\.yml$)' || true)
+            | grep -vE '^(site/|\.github/workflows/pages\.yml$)' || true)
           if [ -z "$code" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Deployed although main's head is $head: every commit since $sha touches only the product page."

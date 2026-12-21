@@ -8,26 +8,31 @@ name: ci
 # On a push to main, once the checks pass, the job "deploy" ships the commit to production (deploy.yml); a pull request
 # is checked and deploys nothing.
 
-# A change to the product page alone (site/, and the workflow that publishes it) runs ci-site-only.yml instead: the site's
-# own checks and its tests in a browser, without the code's suites, which do not read the page. Both answer for the same job,
-# so that a required check is met either way, and neither is met without the site's tests (ADR 192).
+# One workflow for every change (ADR 192). GitHub's path filters run a workflow when any changed file matches, never when
+# every one does, so a second workflow for the product page alone ran beside this one for any change that touched both. The
+# job reads the changed files itself: the site's checks and its browser tests always run; the code's checks and suites are
+# skipped when every changed file is the product page's (site/, and the workflow that publishes it), which the code does
+# not read, and such a push to main deploys nothing.
 on:
   push:
     branches:
       - main
-    paths-ignore:
-      - 'site/**'
-      - '.github/workflows/pages.yml'
-      - '.github/workflows/ci-site-only.yml'
   pull_request:
-    paths-ignore:
-      - 'site/**'
-      - '.github/workflows/pages.yml'
-      - '.github/workflows/ci-site-only.yml'
+    # "closed" is here only to stop the pull request's run when it is merged or closed (the concurrency below).
+    types: [opened, synchronize, reopened, closed]
+
+# One run per pull request: a new push to its branch, or its merge into main, cancels the run still going, which checks a
+# state nobody will merge. A run on main is never cancelled: its job "deploy" must not stop mid-rollout.
+concurrency:
+  group: ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
     services:
       postgres:
         # Docker Hub's official image, through Google's mirror of it: Docker Hub refuses the runners' anonymous pulls at times
@@ -43,6 +48,26 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      # Whether the change touches anything but the product page: the files between the pull request's base and its head, or
+      # those the push to main brought. When it cannot be told (a first push, a forced one), the code is checked.
+      - name: Changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base=${{ github.event.pull_request.base.sha }}
+          else
+            base=${{ github.event.before }}
+          fi
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code=$(git diff --name-only "$base" "${{ github.sha }}" | grep -vE '^(site/|\.github/workflows/pages\.yml$)' || true)
+          if [ -n "$code" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Changed outside the product page:"; echo "${code:-  (nothing)}"
       - name: Use Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -51,6 +76,7 @@ jobs:
 
       # The type the welcome stamp of the welcome email is drawn in, as the image installs it (Dockerfile, WelcomeStampImage.ts).
       - name: Fonts
+        if: steps.changes.outputs.code == 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core
 
       - name: Install
@@ -82,12 +108,14 @@ jobs:
         run: yarn lint
 
       - name: Typecheck
+        if: steps.changes.outputs.code == 'true'
         run: yarn typecheck
 
       - name: Unit tests
+        if: steps.changes.outputs.code == 'true'
         run: yarn test:units
 
-      # The site's pages and the MCP Apps views, in Chromium, as a person and an assistant's host see them (ADR 192). The browser
+      # Always, whatever changed: the site's pages and the MCP Apps views, in Chromium, as a person and an assistant's host see them (ADR 192). The browser
       # is the one the pinned Playwright drives, cached by its version.
       - name: Browser cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -102,11 +130,13 @@ jobs:
         run: yarn test:site
 
       - name: End-to-end tests
+        if: steps.changes.outputs.code == 'true'
         run: yarn test:e2e
 
   deploy:
     needs: checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # A push to main that touches only the product page deploys nothing: pages.yml publishes the page.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.checks.outputs.code == 'true'
     permissions:
       contents: read
       packages: write
