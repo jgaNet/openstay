@@ -8,8 +8,9 @@ name: ci
 # On a push to main, once the checks pass, the job "deploy" ships the commit to production (deploy.yml); a pull request
 # is checked and deploys nothing.
 
-# A change to the product page alone (site/, and the workflow that publishes it) runs none of this: the page is static
-# files the code does not read. ci-site-only.yml answers for the same job then, so that a required check is still met.
+# A change to the product page alone (site/, and the workflow that publishes it) runs ci-site-only.yml instead: the site's
+# own checks and its tests in a browser, without the code's suites, which do not read the page. Both answer for the same job,
+# so that a required check is met either way, and neither is met without the site's tests (ADR 192).
 on:
   push:
     branches:
@@ -85,6 +86,20 @@ jobs:
 
       - name: Unit tests
         run: yarn test:units
+
+      # The site's pages and the MCP Apps views, in Chromium, as a person and an assistant's host see them (ADR 192). The browser
+      # is the one the pinned Playwright drives, cached by its version.
+      - name: Browser cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+
+      - name: Browser
+        run: yarn playwright install --with-deps chromium
+
+      - name: Site tests
+        run: yarn test:site
 
       - name: End-to-end tests
         run: yarn test:e2e
