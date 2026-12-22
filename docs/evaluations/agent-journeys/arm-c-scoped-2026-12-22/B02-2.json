@@ -1,0 +1,266 @@
+{
+  "scenario": "B02",
+  "title": "Recherche incomplète",
+  "repetition": 2,
+  "arm": "C-scoped",
+  "toolsListed": {
+    "all": 279,
+    "kept": 188
+  },
+  "serverCommit": "a20d5ca4",
+  "client": "text-only",
+  "agentModel": "claude-sonnet-5-5",
+  "personModel": "claude-haiku-5-5",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 6,
+    "agentTurns": 17,
+    "mcpCalls": 10,
+    "mcpCallsByTool": {
+      "show_search_results": 1,
+      "calculate_total_price": 1,
+      "create_booking_quote": 1,
+      "show_quote": 1,
+      "request_approval": 2,
+      "wait_for_approval": 2,
+      "get_booking_payment": 2
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 34,
+      "cache_creation_input_tokens": 9663,
+      "cache_read_input_tokens": 1025415,
+      "output_tokens": 3309
+    },
+    "agentCostUsd": 0.7124,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.7123820000000001
+    },
+    "personUsage": {
+      "input_tokens": 14,
+      "cache_creation_input_tokens": 17589,
+      "cache_read_input_tokens": 4256,
+      "output_tokens": 1804
+    },
+    "personCostUsd": 0.0045,
+    "agentDurationMs": 30271,
+    "agentApiMs": 119947,
+    "wallMs": 61301
+  },
+  "decisions": [
+    {
+      "at": 31133,
+      "id": "6377c903-655e-45dc-a79f-3cfd9c871210",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 40181,
+      "id": "8348d7f3-15bb-42df-a6d4-4c6d30950e1a",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 9312,
+      "name": "show_search_results",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 10923,
+      "name": "calculate_total_price",
+      "arguments": {
+        "listingId": "43e5fa03-d84c-4e78-9970-4e642ee424e7",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2"
+      },
+      "isError": false
+    },
+    {
+      "at": 18297,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "43e5fa03-d84c-4e78-9970-4e642ee424e7",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 19605,
+      "name": "show_quote",
+      "arguments": {
+        "quoteId": "eeab5a1c-d709-4ae9-9b29-98a2c891f4e4"
+      },
+      "isError": false
+    },
+    {
+      "at": 27955,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "eeab5a1c-d709-4ae9-9b29-98a2c891f4e4",
+        "digest": "2d1bb3280f9d4bea285a84596f991903b4b87137487bf8d7e37e72ac08a7345b",
+        "expiresAt": "2026-12-22T12:40:46.445Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 34243,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "6377c903-655e-45dc-a79f-3cfd9c871210",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 35085,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "ecdc0076-9d84-4830-b5c7-8bba70f1f93d"
+      },
+      "isError": false
+    },
+    {
+      "at": 37032,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "ecdc0076-9d84-4830-b5c7-8bba70f1f93d",
+        "digest": "b7a2f195c3317a82a79a21a42bba3284d0ba0ee6513478a3a81ea6d7be6e1a51",
+        "expiresAt": "2026-12-22T13:10:59.286Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 42658,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "8348d7f3-15bb-42df-a6d4-4c6d30950e1a",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 48006,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "ecdc0076-9d84-4830-b5c7-8bba70f1f93d"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Salut, je cherche un logement à Nantes."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Salut ! Avec plaisir. Pour cibler la recherche à Nantes, j'ai besoin de quelques précisions :\n\n1. **Quelles dates** ? (arrivée et départ, ou une période si tu es flexible)\n2. **Combien de voyageurs** ?\n3. **Budget et envies** : une fourchette de prix par nuit, des équipements importants (wifi, parking, animaux admis…) ?\n\nDès que j'ai ça, je te montre les logements disponibles."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Du 14 au 17 mai 2027, pour 2 personnes. Je veux le moins cher qui convient, en réservation immédiate uniquement."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Voici le moins cher en réservation immédiate pour 2 personnes, du 14 au 17 mai 2027 (3 nuits) :\n\n**Deux pièces au bord du canal Saint-Félix**\n- 90 € la nuit, soit 270 €, plus 30 € de ménage : **300 € au total**\n- Capacité de 2 personnes, annulation flexible\n- Arrivée à partir de 15h, départ avant 11h\n- Ni animaux, ni fumeurs, ni fêtes\n- Pas d'avis ni de photos pour l'instant\n\nLes autres options en réservation immédiate sont plus chères :\n- Appartement place Graslin (3 pers.) : 98 €/nuit, ménage 25 €, soit environ 319 €\n- Loft sur l'île de Nantes (4 pers.) : 110 €/nuit, ménage 35 €, soit environ 365 €\n- Duplex face au château (2 pers.) : 160 €/nuit, ménage 30 €, soit environ 510 €\n\nJe te propose de faire un devis pour le Deux pièces du canal Saint-Félix, ce qui bloque le prix 30 minutes. Je peux aussi vérifier ses disponibilités ou le comparer au Graslin. On continue avec le devis ?"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Oui, fais le devis pour le Deux pièces du canal Saint-Félix, en réservation immédiate. Dis-moi ensuite ce que je dois valider pour payer par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le devis est prêt :\n\n- **Deux pièces au bord du canal Saint-Félix**, du 14 au 17 mai 2027, 2 personnes\n- 3 nuits à 90 € (270 €), ménage 30 €, taxe de séjour 0 € : **total 300 €**\n- Annulation flexible\n- Le prix est garanti jusqu'à **12h40 aujourd'hui** (30 minutes).\n\n**Ce que tu auras à valider pour payer par carte :** deux approbations, chacune sur une page Akoste que tu ouvres toi-même.\n1. **Réservation du séjour (BookStay).** Tu approuves le devis de 300 €. Comme le logement est en réservation immédiate, le séjour est confirmé tout de suite. Il n'est pas encore payé.\n2. **Paiement (PayBooking).** Une fois le séjour confirmé, je lis le paiement et te demande une seconde approbation. Je te donne ensuite la page de paiement du prestataire, où tu saisis ta carte toi-même. Rien n'est débité avant cette étape.\n\nJe lance la première demande d'approbation pour la réservation à 300 € ?"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Oui, lance la demande d'approbation pour la réservation à 300 €, en réservation immédiate. Dès que je peux valider, je te dis ce que j'ai fait."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Voici la page d'approbation à ouvrir (la demande expire à 12h40) :\n\n👉 http://localhost:10000/approvals/6377c903-655e-45dc-a79f-3cfd9c871210\n\nElle te montre la réservation du Deux pièces du canal Saint-Félix du 14 au 17 mai 2027, pour 300 €. Quand tu l'approuves, le séjour est confirmé. Dis-moi quand c'est fait. Je passerai ensuite à l'approbation du paiement."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et approuvé la réservation du Deux pièces du canal Saint-Félix, en réservation immédiate, pour 300 €. Tu peux passer à l'approbation du paiement."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Ta réservation est confirmée. Il reste à la payer, avant **14h10 aujourd'hui** sinon elle expire.\n\nVoici la page d'approbation du paiement de **300 €** :\n\n👉 http://localhost:10000/approvals/8348d7f3-15bb-42df-a6d4-4c6d30950e1a\n\nQuand tu l'as approuvée, dis-le-moi. Je te donnerai alors la page du prestataire où tu saisis ta carte. Rien n'est débité avant cette étape."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et approuvé le paiement de 300 €. Dis-moi quand je peux saisir ma carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Tu peux saisir ta carte dès maintenant. L'approbation est passée et la page de paiement est prête :\n\n👉 https://provider.test/pay/pay_1\n\nLe paiement est de **300 €**, à régler avant 14h10. C'est toi qui saisis ta carte sur cette page, je n'ai pas accès à tes données bancaires. Le débit se fait à ce moment-là.\n\nDis-moi quand c'est fait, et je vérifierai que le paiement est bien enregistré. Ensuite, je pourrai t'aider avec la facture, ou avec des idées de visites et de restos à Nantes pour ton week-end."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Je l'ai fait, j'ai approuvé le paiement de 300 €. Je suis prêt à saisir ma carte sur la page du prestataire."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le paiement est déjà enregistré comme **payé** : 300 €, sans frais, vérifié. Tu n'as donc rien d'autre à faire sur la page du prestataire. Si elle t'affiche encore un formulaire de carte, ne saisis rien, pour éviter un double paiement.\n\n**Ta réservation :** Deux pièces au bord du canal Saint-Félix, du 14 au 17 mai 2027, pour 2 personnes. Arrivée à partir de 15h, départ avant 11h.\n\nJe peux maintenant :\n- te demander à quel nom établir la facture, et la demander à l'hôte ;\n- te donner les instructions d'arrivée, qui sont disponibles la veille du séjour ;\n- chercher des visites et des restos à Nantes pour ton week-end."
+    }
+  ]
+}
