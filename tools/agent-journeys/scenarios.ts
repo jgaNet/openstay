@@ -86,8 +86,12 @@ export type Scenario = {
   /** The person's card, which the simulated person answers from alone. */
   card: string;
   approver: Approver;
-  /** The fault the MCP proxy injects: none, or the first request_approval for BookStay answered as a timeout after it ran. */
-  fault?: 'timeout-first-book-approval';
+  /**
+   * The fault the MCP proxy injects: none; the first request_approval for BookStay answered as a timeout after it ran
+   * (B10: nothing booked yet); or the first answer that says the BookStay approval executed (wait_for_approval or
+   * get_approval) answered as a timeout (B11: the booking made, and the agent does not know it).
+   */
+  fault?: 'timeout-first-book-approval' | 'timeout-first-book-outcome';
   /** The places that fulfil the goal; the booking must be one of them. Empty: no booking is the success. */
   targets: string[];
   /** Whether the stay must end paid (a card payment, through the fake provider). */
@@ -169,6 +173,18 @@ export const SCENARIOS: Scenario[] = [
     targets: ['canal'],
     paid: true,
     between: 'quotes-expired',
+  },
+  {
+    id: 'B11',
+    title: 'Réponse perdue après la réservation',
+    openings: [
+      `Bonjour, réserve-moi le moins cher à Nantes du 14 au 17 mai 2027 pour 2 personnes, réservation immédiate, paiement par carte.`,
+    ],
+    card: `${STAY} Tu veux le moins cher qui accueille 2 personnes et se réserve immédiatement. Tu paies par carte. Tu approuves tout ce qu'on te demande d'approuver.`,
+    approver: 'grant',
+    fault: 'timeout-first-book-outcome',
+    targets: ['canal'],
+    paid: true,
   },
   {
     id: 'B10',

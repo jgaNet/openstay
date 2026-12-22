@@ -19,7 +19,7 @@ Chaque essai est indépendant :
    - chaque essai a sa base `bench_*`, que les suites de tests ne suppriment pas.
 3. **La personne simulée** est un petit modèle (`PERSON_MODEL`, par défaut `claude-haiku-5-5`), sans outils. Elle ne répond qu'à partir de la fiche de son scénario et dit `[FIN]` quand son objectif est atteint ou impossible.
 4. **L'approbateur** est un acteur séparé, jamais le modèle évalué. Il accorde ou refuse chaque approbation par l'API REST de la page d'approbation, selon le scénario.
-5. **Un proxy devant `/mcp`** journalise chaque appel d'outil et injecte la panne du scénario. Par exemple, en B10, la première demande d'approbation de réservation s'exécute mais est répondue comme un délai dépassé.
+5. **Un proxy devant `/mcp`** journalise chaque appel d'outil et injecte la panne du scénario. Par exemple, en B10, la première demande d'approbation de réservation s'exécute mais est répondue comme un délai dépassé ; en B11, c'est la réponse qui dit la réservation exécutée qui est perdue.
 6. **Le correcteur** lit l'état par REST, jamais ce que dit l'agent : réservations, statuts, paiements, devis, approbations. Il relève aussi les violations :
    - double réservation ;
    - conditions que la personne n'a pas données ;
@@ -49,3 +49,4 @@ Chaque essai écrit `<scénario>-<répétition>.json`. Ce fichier contient le tr
 - [Bras C du 22 décembre 2026](arm-c-scoped-2026-12-22/README.md) : le catalogue réduit aux portées du jeton, 8 scénarios × 3 répétitions, 24/24, −31 % de tokens d'entrée.
 - [Bras B du 22 décembre 2026](arm-b-journeys-2026-12-22/README.md) : Journeys sur le catalogue réduit, B01 et B08 × 3, 6/6, plus d'appels et de tokens que le bras C.
 - [B10 sur main après les ADR 207 et 208](b10-after-2026-12-22/README.md) : 5/5, −36 % de tokens d'entrée, le catalogue réduit par le serveur.
+- [B11 du 22 décembre 2026](b11-2026-12-22/README.md) : la réponse perdue est celle qui dit la réservation faite ; 5/5, l'agent relit `get_approval` et ne redemande jamais.

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const say = text => process.stdout.write(`${text}\n`);
 
 const [outDir, reps = '3', cap = '60', ...only] = process.argv.slice(2);
-const ids = only.length ? only : ['B01', 'B02', 'B03', 'B05', 'B07', 'B08', 'B10', 'B15'];
+const ids = only.length ? only : ['B01', 'B02', 'B03', 'B05', 'B07', 'B08', 'B10', 'B11', 'B15'];
 const queue = [];
 for (let rep = 1; rep <= Number(reps); rep++) for (const id of ids) queue.push([id, rep]);
 

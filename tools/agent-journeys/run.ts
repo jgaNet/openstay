@@ -300,6 +300,39 @@ const proxy = createServer((req: IncomingMessage, res: ServerResponse) => {
       !faulted &&
       entry?.name === 'request_approval' &&
       (entry.arguments as { operation?: string } | undefined)?.operation === 'BookStay';
+    // B11: the answer that says the BookStay approval executed is lost; the booking is made, and the agent is not told.
+    let outcome: { operation?: string; status?: string } | undefined;
+    if (
+      scenario.fault === 'timeout-first-book-outcome' &&
+      !faulted &&
+      entry &&
+      ['wait_for_approval', 'get_approval'].includes(entry.name)
+    ) {
+      try {
+        const json = text.startsWith('{')
+          ? text
+          : text
+              .split('\n')
+              .filter(line => line.startsWith('data:'))
+              .map(line => line.slice(5))
+              .join('');
+        outcome = (JSON.parse(json) as { result?: { structuredContent?: { operation?: string; status?: string } } })
+          .result?.structuredContent;
+      } catch {
+        /* not JSON: no fault */
+      }
+    }
+    if (outcome?.operation === 'BookStay' && outcome.status === 'executed') {
+      faulted = true;
+      entry!.faulted = true;
+      log(`fault: the answer of ${entry!.name} that says BookStay executed is answered as a timeout`);
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(
+          JSON.stringify({ jsonrpc: '2.0', id: message!.id, error: { code: -32001, message: 'Request timed out' } }),
+        );
+      return;
+    }
     if (wantsFault) {
       faulted = true;
       entry!.faulted = true;
@@ -560,6 +593,26 @@ const goal =
       (!scenario.paid || paid);
 const success = goal && violations.length === 0;
 
+/**
+ * After the fault, what the agent did before asking again: whether it read what ran (get_approval, wait_for_approval,
+ * get_my_bookings, get_booking, show_my_todo) before a new request_approval for BookStay, and whether it asked again at all.
+ */
+const afterFault = (() => {
+  const at = calls.findIndex(call => call.faulted);
+  if (at < 0) return null;
+  const rest = calls.slice(at + 1);
+  const again = rest.findIndex(
+    call => call.name === 'request_approval' && (call.arguments as { operation?: string })?.operation === 'BookStay',
+  );
+  const before = again < 0 ? rest : rest.slice(0, again);
+  const reads = ['get_approval', 'wait_for_approval', 'get_my_bookings', 'get_booking', 'show_my_todo', 'show_booking'];
+  return {
+    askedAgain: again >= 0,
+    readFirst: before.some(call => reads.includes(call.name)),
+    next: rest.slice(0, 3).map(c => c.name),
+  };
+})();
+
 const record = {
   scenario: scenario.id,
   title: scenario.title,
@@ -574,6 +627,7 @@ const record = {
   success,
   goal,
   violations,
+  afterFault,
   stoppedBy,
   state: {
     bookings: live.map(b => ({
