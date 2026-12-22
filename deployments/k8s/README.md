@@ -264,7 +264,7 @@ and the age of the backup (the RPO, a day at most with a nightly backup).
 
 ## Schema migrations
 
-The API applies the schema at its start (ADR 207): each table a context declares is created once, and each dated migration runs once,
+The API applies the schema at its start (ADR 208): each table a context declares is created once, and each dated migration runs once,
 in one transaction, under the database's lock. A start that finds every step applied takes no lock. A migration changed after it ran
 stops the start: a merged migration is never edited, a new one is added. `architecture.schema_steps` lists what ran, and when.
 

@@ -169,7 +169,7 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listing_photos ADD COLUMN IF NOT EXISTS sha256 TEXT;
 `;
 
-/** What changed the listings table once (ADR 207): the house rules a listing made before them was taken to have, who suspended one, and a listing with no price. */
+/** What changed the listings table once (ADR 208): the house rules a listing made before them was taken to have, who suspended one, and a listing with no price. */
 export const LISTINGS_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-07-listings-house-rules-and-suspension',

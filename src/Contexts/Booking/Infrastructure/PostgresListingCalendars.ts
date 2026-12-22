@@ -157,7 +157,7 @@ const HTTPS = `'https://' || substr(n.url, 8)`;
  * address is rewritten wherever the calendar's rows name it — its events, its imported nights, its conflicts, the conflicts announced —
  * so that what was read and announced under the old address stays the same calendar's. A listing that already follows the https
  * address keeps the http one as it was, read as `unreachable`, and so does a row whose https twin is already there. It is a
- * migration (ADR 207): it runs once. A link the https address does not answer stays `unreachable`, as
+ * migration (ADR 208): it runs once. A link the https address does not answer stays `unreachable`, as
  * before, until its host gives another.
  */
 const HTTPS_OUTSIDE_CALENDARS = [

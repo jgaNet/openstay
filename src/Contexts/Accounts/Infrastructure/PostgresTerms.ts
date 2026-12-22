@@ -26,7 +26,7 @@ export const TERMS_SCHEMA = `
   ALTER TABLE terms_versions ADD COLUMN IF NOT EXISTS effective_at TEXT;
 `;
 
-/** What changed the terms table once (ADR 207): a version stored before the date was kept took effect at its publication. */
+/** What changed the terms table once (ADR 208): a version stored before the date was kept took effect at its publication. */
 export const TERMS_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-16-terms-effective-at',

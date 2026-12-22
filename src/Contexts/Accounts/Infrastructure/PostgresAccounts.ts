@@ -44,7 +44,7 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS proof_attempts_json TEXT;
 `;
 
-/** What changed the accounts table once (ADR 207): a closed account keeps its row with no email and no password (ADR 52). */
+/** What changed the accounts table once (ADR 208): a closed account keeps its row with no email and no password (ADR 52). */
 export const ACCOUNTS_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-07-accounts-closable',

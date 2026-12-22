@@ -226,6 +226,15 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     const writer = `delegated:auth0|reader:${email}:assistant-w:booking:read,booking:write`;
 
     const limited = await connect({ authorization: `Bearer ${reader}` });
+    // The catalogue it lists is the tools its scopes let it call (ADR 207): reading, and what anyone may call.
+    const listedByReader = (await limited.client.listTools()).tools.map(tool => tool.name);
+    expect(listedByReader).toEqual(
+      expect.arrayContaining(['get_my_bookings', 'get_exchange_rates', 'get_akoste_guide']),
+    );
+    expect(listedByReader).not.toContain('create_booking_quote');
+    expect(listedByReader).not.toContain('request_approval');
+    expect(listedByReader).not.toContain('publish_listing');
+    // A tool it does not list is still answered: refused by the scope it lacks, with the step-up.
     const refused = await limited.client.callTool({
       name: 'create_booking_quote',
       arguments: { listingId, checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2 },
@@ -240,6 +249,17 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     await limited.close();
 
     const allowed = await connect({ authorization: `Bearer ${writer}`, 'x-trace-id': 'trace-from-the-client' });
+    // booking:write lists the tools that write a booking, and request_approval, which can ask for BookStay's approval;
+    // a host's tools stay out, and anonymous sessions still list the whole catalogue.
+    const listedByWriter = (await allowed.client.listTools()).tools.map(tool => tool.name);
+    expect(listedByWriter).toEqual(
+      expect.arrayContaining(['create_booking_quote', 'request_approval', 'get_my_bookings']),
+    );
+    expect(listedByWriter).not.toContain('publish_listing');
+    const anonymous = await connect({});
+    expect((await anonymous.client.listTools()).tools.length).toBeGreaterThan(listedByWriter.length);
+    expect((await anonymous.client.listTools()).tools.map(tool => tool.name)).toContain('publish_listing');
+    await anonymous.close();
     const quoted = await allowed.client.callTool({
       name: 'create_booking_quote',
       arguments: { listingId, checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2 },

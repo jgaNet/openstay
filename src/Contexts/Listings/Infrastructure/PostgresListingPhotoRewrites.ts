@@ -10,7 +10,7 @@ import {
  * The photos owed their rewrite (ADR 160), in the `listings` schema: one row per object kept before ADR 157, its outcome NULL until
  * the backfill records one. The table is made once, and filled in the same statement with every photo the listings held then: a
  * database made after it, or a photo kept since, owes nothing — those were normalised when they came in. It is a migration
- * (ADR 207): it runs once, and does nothing where the table is there already.
+ * (ADR 208): it runs once, and does nothing where the table is there already.
  */
 export const LISTING_PHOTO_REWRITES_SCHEMA = `
   DO $$

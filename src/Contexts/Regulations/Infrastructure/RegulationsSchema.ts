@@ -33,7 +33,7 @@ export const REGULATIONS_SCHEMA = `
   );
 `;
 
-/** What changed the regulations tables once (ADR 207): the tourist tax rules kept in `city_rules` before feature 92 are moved. */
+/** What changed the regulations tables once (ADR 208): the tourist tax rules kept in `city_rules` before feature 92 are moved. */
 export const REGULATIONS_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-07-city-tourist-tax-rules',

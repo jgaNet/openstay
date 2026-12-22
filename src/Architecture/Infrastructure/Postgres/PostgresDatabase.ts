@@ -26,7 +26,7 @@ const BEGIN_WITH_WRITE_LOCK = `BEGIN; SELECT pg_advisory_xact_lock(${WRITE_LOCK}
 
 const ARCHITECTURE_SCHEMA = 'architecture';
 
-/** What was applied to the schema, and when (ADR 207): one row per declaration, by its schema and checksum, and per migration. */
+/** What was applied to the schema, and when (ADR 208): one row per declaration, by its schema and checksum, and per migration. */
 const SCHEMA_STEPS_DDL = `
   CREATE SCHEMA IF NOT EXISTS ${ARCHITECTURE_SCHEMA};
   CREATE TABLE IF NOT EXISTS ${ARCHITECTURE_SCHEMA}.schema_steps (
@@ -38,7 +38,7 @@ const SCHEMA_STEPS_DDL = `
   );
 `;
 
-/** What `migrate()` did: the steps it applied, and the destructive migrations it withheld (ADR 207). */
+/** What `migrate()` did: the steps it applied, and the destructive migrations it withheld (ADR 208). */
 export interface MigrationReport {
   applied: string[];
   withheld: string[];
@@ -208,7 +208,7 @@ export class PostgresDatabase {
   }
 
   /**
-   * Keeps `ddl` to run in `schema` when the database is migrated: what must exist, and only adds (ADR 207). An adapter declares its
+   * Keeps `ddl` to run in `schema` when the database is migrated: what must exist, and only adds (ADR 208). An adapter declares its
    * tables in its constructor, so the same DDL may be declared twice (two adapters over one table): it is kept once. A declaration
    * that changes or removes what exists is refused here, at the start: it is a migration.
    */
@@ -217,7 +217,7 @@ export class PostgresDatabase {
   }
 
   /**
-   * Keeps the migration `id` of `schema` (ADR 207): `sql` runs once, in the order the steps were kept, and is never changed once
+   * Keeps the migration `id` of `schema` (ADR 208): `sql` runs once, in the order the steps were kept, and is never changed once
    * merged. One that loses data says it is `destructive`, and runs only where `migrate()` is allowed to run one.
    */
   migration(id: string, schema: string, sql: string, { destructive = false }: { destructive?: boolean } = {}): void {
@@ -237,7 +237,7 @@ export class PostgresDatabase {
 
   /**
    * Applies the steps not applied yet, in the order they were kept, in one transaction under the advisory lock, so that two
-   * processes starting together apply each once (ADR 207). When every step was applied already, nothing runs and no lock is taken:
+   * processes starting together apply each once (ADR 208). When every step was applied already, nothing runs and no lock is taken:
    * a process starting beside another that is serving holds no lock its writes wait for. A migration changed after it was applied is
    * refused, and the process with it. A destructive migration runs only when `allowDestructive`; otherwise it is withheld, and
    * reported. Then every connection's search path holds every declared schema.
@@ -308,7 +308,7 @@ export class PostgresDatabase {
       const checksum = applied.get(step.id);
       if (step.kind === 'migration' && checksum !== undefined && checksum !== step.checksum) {
         throw new Error(
-          `The migration ${step.id} was changed after it was applied: a merged migration is never changed (ADR 207)`,
+          `The migration ${step.id} was changed after it was applied: a merged migration is never changed (ADR 208)`,
         );
       }
     }

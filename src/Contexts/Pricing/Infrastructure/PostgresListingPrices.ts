@@ -31,7 +31,7 @@ export const PRICING_SCHEMA = `
   );
 `;
 
-/** What changed the pricing tables once (ADR 207): the discounts and seasonal prices the listings held before Pricing kept them are copied. */
+/** What changed the pricing tables once (ADR 208): the discounts and seasonal prices the listings held before Pricing kept them are copied. */
 export const PRICING_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-07-listing-prices-from-listings',
