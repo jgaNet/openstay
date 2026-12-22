@@ -134,6 +134,7 @@ import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCou
 import { ListingsVerification } from '@Contexts/Payments/Infrastructure/ListingsVerification';
 import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payments/Infrastructure/PricingExchangeRates';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
+import { AccountsTestHosts } from '@Contexts/Payments/Infrastructure/AccountsTestHosts';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
 import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
 import { PostgresProviderRequests } from '@Contexts/Payments/Infrastructure/PostgresProviderRequests';
@@ -290,6 +291,7 @@ import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Account
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
 import { RecoverStalledApprovalsCommandEvent } from '@Contexts/Accounts/Application/Commands/RecoverStalledApprovals/RecoverStalledApprovalsCommandEvent';
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
+import { MarkTesterAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkTesterAccounts/MarkTesterAccountsCommandEvent';
 import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
 import { RemindPaymentsCommandEvent } from '@Contexts/Booking/Application/Commands/RemindPayments/RemindPaymentsCommandEvent';
@@ -340,6 +342,8 @@ export function trustProxyOf(value: string | undefined): number | string | undef
  * relayed, Accounts marks each one that is a host and not a demo account yet, so every listing of the host is an example. An account
  * that signs up afterwards is marked at the next start; an email removed from the list does not unmark its account (an administrator
  * does); an email that names no account, or an account closed or no host's, is skipped with a log line and never stops the start.
+ * TESTER_EMAILS names the test accounts (ADR 212) the same way, a traveller's or a host's: a test host's listings are found, read and
+ * booked by test accounts only, a test account books nothing else, and no card pays a test listing.
  * The payment provider is Stripe Connect when `STRIPE_SECRET_KEY` is set (docs/brief.md §4.7, ADR 31): its webhooks are signed with
  * `STRIPE_WEBHOOK_SECRET` (the platform endpoint's and the Connect endpoint's secrets, comma-separated), Checkout sends the
  * traveller back to `STRIPE_CHECKOUT_RETURN_URL` (`<first web origin>/bookings/{reference}` when not set) and onboarding a host to
@@ -424,6 +428,7 @@ export async function createApplication({
   stripeFeeFixed = Number(process.env.STRIPE_FEE_FIXED || 25),
   adminEmails = process.env.ADMIN_EMAILS || '',
   demoEmails = process.env.DEMO_EMAILS || '',
+  testerEmails = process.env.TESTER_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
   allowDestructiveMigrations = process.env.ALLOW_DESTRUCTIVE_MIGRATIONS === 'true',
   metricsPort = process.env.METRICS_PORT ? Number(process.env.METRICS_PORT) : undefined,
@@ -519,6 +524,8 @@ export async function createApplication({
   stripeFeeFixed?: number;
   adminEmails?: string;
   demoEmails?: string;
+  /** The test accounts' emails, comma-separated (ADR 212). */
+  testerEmails?: string;
   clockOffsetDays?: number;
   /**
    * Whether a destructive migration (a table, a column or a schema dropped, a rename, a truncation, a deletion, a type changed) may run
@@ -1010,6 +1017,8 @@ export async function createApplication({
     // A payment is asked of the provider at the total Booking states now, read from Booking's read model through a port Payments owns,
     // so that a move Payments has not heard yet is never paid at the old total (ADR 156).
     new BookingTotals(new PostgresBookingQueries(database, clock)),
+    // A test host's listing is never paid by card (ADR 212): Payments asks whether the host is a test account, which Accounts marks.
+    new AccountsTestHosts(accounts.accountQueries),
   );
   // Sustainability asks Booking whether a booking named with a donation is the donor's, and Payments whether a provider is configured and
   // the provider's page of a donation: each through its own port (feature 80, ADR 82).
@@ -1424,6 +1433,21 @@ export async function createApplication({
     if (marking.status === OperationStatus.SUCCESS)
       logger.info('DEMO_EMAILS marked', marking.result?.data as Record<string, unknown>);
     else logger.error('DEMO_EMAILS could not be marked', marking.result?.error);
+  }
+  // The test accounts the configuration names (ADR 212), the same way.
+  const testers = testerEmails
+    .split(',')
+    .map(email => email.trim())
+    .filter(Boolean);
+  if (testers.length) {
+    const marking = await awaitOperation(
+      app
+        .getEventBus()
+        .publish(MarkTesterAccountsCommandEvent.set({ emails: testers }), app.executionContext('startup')),
+    );
+    if (marking.status === OperationStatus.SUCCESS)
+      logger.info('TESTER_EMAILS marked', marking.result?.data as Record<string, unknown>);
+    else logger.error('TESTER_EMAILS could not be marked', marking.result?.error);
   }
   // The accounts made before the welcome stamp are given it now, dated today, as a real stamp is (ADR 145). Nothing in it stops the start.
   const welcoming = await awaitOperation(

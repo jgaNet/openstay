@@ -69,6 +69,7 @@ function handler(bookingMode: 'instant' | 'request' = 'instant', keyed = false) 
     { of: async () => ({ current: null, accepted: null }) } as never,
     {} as never,
     { hasVerifiedCard: async () => false } as never,
+    { testersAmong: async () => new Set() } as never,
   );
   return { instance, saved };
 }

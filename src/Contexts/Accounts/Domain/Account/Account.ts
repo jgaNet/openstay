@@ -3,6 +3,12 @@ import { Email } from '@SharedKernel/Domain';
 
 import { AccountClosedEvent } from './AccountClosed';
 import { AccountIsDemo, AccountMarkedAsDemoEvent, AccountNotDemo, AccountUnmarkedAsDemoEvent } from './AccountDemo';
+import {
+  AccountIsTester,
+  AccountMarkedAsTesterEvent,
+  AccountNotTester,
+  AccountUnmarkedAsTesterEvent,
+} from './AccountTester';
 import { AccountIsClosed, StayToCome } from './AccountClosureExceptions';
 import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
@@ -123,6 +129,8 @@ export interface AccountSnapshot {
   termsAccepted: string | null;
   /** Whether an administrator marked it as a demo account: every listing of the host is an example, booked by nobody. */
   demo: boolean;
+  /** Whether it is a test account (ADR 212): it finds and books the test listings only, and its own listings are test listings. */
+  tester: boolean;
   /** The link asked for to set a new password, null (or absent, before ADR 128) when none is waiting. */
   passwordReset?: PendingPasswordReset | null;
   /** The day its welcome stamp was stamped (ADR 145), `YYYY-MM-DD`; null (or absent) for an account made before the stamp, until it is stamped. */
@@ -165,6 +173,7 @@ export class Account extends AggregateRoot {
   #language: AccountLanguage;
   #termsAccepted: string | null;
   #demo = false;
+  #tester = false;
   #passwordReset: PendingPasswordReset | null = null;
   #welcomedOn: string | null = null;
   #emailCodeTally: EmailCodeTally | null = null;
@@ -287,6 +296,8 @@ export class Account extends AggregateRoot {
     }
     if (typeof snapshot.demo !== 'boolean')
       throw new Error(`Account ${snapshot.id} holds no word on being a demo account`);
+    if (typeof snapshot.tester !== 'boolean')
+      throw new Error(`Account ${snapshot.id} holds no word on being a test account`);
     const welcomedOn = snapshot.welcomedOn ?? null;
     if (welcomedOn !== null && !isDay(welcomedOn))
       throw new Error(`Account ${snapshot.id} holds an invalid welcome stamp`);
@@ -314,6 +325,7 @@ export class Account extends AggregateRoot {
       snapshot.version,
     );
     account.#demo = snapshot.demo;
+    account.#tester = snapshot.tester;
     account.#passwordReset = passwordReset;
     account.#welcomedOn = welcomedOn;
     account.#emailCodeTally = emailCodeTally === null ? null : { ...emailCodeTally };
@@ -462,6 +474,33 @@ export class Account extends AggregateRoot {
   /** Whether an administrator marked the account as a demo account. */
   get isDemo(): boolean {
     return this.#demo;
+  }
+
+  /**
+   * The account becomes a test account (ADR 212), by an administrator or by the configuration: any open account, a traveller's or a
+   * host's. Refused when the account is closed or is a test account already.
+   */
+  markAsTester({ by, at }: { by: string; at: Date }): IResult<undefined> {
+    if (this.isClosed) return Result.fail(new AccountIsClosed());
+    if (this.#tester) return Result.fail(new AccountIsTester());
+
+    this.#tester = true;
+    this.record(AccountMarkedAsTesterEvent.set({ accountId: this._id.value, by, at: at.toISOString() }));
+    return Result.ok();
+  }
+
+  /** The test mark is removed: the account is an ordinary one again. Refused when it has none. */
+  unmarkAsTester({ by, at }: { by: string; at: Date }): IResult<undefined> {
+    if (!this.#tester) return Result.fail(new AccountNotTester());
+
+    this.#tester = false;
+    this.record(AccountUnmarkedAsTesterEvent.set({ accountId: this._id.value, by, at: at.toISOString() }));
+    return Result.ok();
+  }
+
+  /** Whether the account is a test account. */
+  get isTester(): boolean {
+    return this.#tester;
   }
 
   /**
@@ -954,6 +993,7 @@ export class Account extends AggregateRoot {
       language: this.#language.value,
       termsAccepted: this.#termsAccepted,
       demo: this.#demo,
+      tester: this.#tester,
       passwordReset: this.#passwordReset === null ? null : { ...this.#passwordReset },
       welcomedOn: this.#welcomedOn,
       emailCodeTally: this.#emailCodeTally === null ? null : { ...this.#emailCodeTally },

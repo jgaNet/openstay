@@ -12,6 +12,8 @@ import { PayBookingCommandEvent } from './PayBookingCommandEvent';
 import { PayBookingCommandHandler } from './PayBookingCommandHandler';
 
 const NOW = new Date('2027-03-01T10:00:00.000Z');
+/** No host is a test account (ADR 212). */
+const noTesters = { isTester: async () => false };
 
 const context = {
   auth: { subjectId: 'traveller-1', role: Role.USER },
@@ -19,11 +21,12 @@ const context = {
   eventBus: { publish: () => undefined },
 } as unknown as ExecutionContext;
 
-function ports(total: number | null) {
+function ports(total: number | null, hostId: string | null = null) {
   const payment = Payment.due({
     bookingId: 'booking-1',
     travellerId: 'traveller-1',
     listingId: 'listing-1',
+    hostId,
     amount: 12000,
     dueBy: '2027-03-02T10:00:00.000Z',
   }).data as Payment;
@@ -52,7 +55,7 @@ function ports(total: number | null) {
 describe('PayBookingCommandHandler: the total Booking states now (ADR 156)', () => {
   it('asks the provider for the payment while its amount is the booking’s total', async () => {
     const { asked, payments, provider, approvals, totals } = ports(12000);
-    const handler = new PayBookingCommandHandler(payments, provider, approvals, () => NOW, totals);
+    const handler = new PayBookingCommandHandler(payments, provider, approvals, () => NOW, totals, noTesters);
     const result = await handler.execute(PayBookingCommandEvent.set({ bookingId: 'booking-1' }), context);
     expect(result.isSuccess()).toBe(true);
     expect(asked).toEqual([12000]);
@@ -60,9 +63,20 @@ describe('PayBookingCommandHandler: the total Booking states now (ADR 156)', () 
 
   it('refuses PaymentTotalChanged, and asks the provider for nothing, when a move left the payment behind', async () => {
     const { asked, payments, provider, approvals, totals } = ports(15000);
-    const handler = new PayBookingCommandHandler(payments, provider, approvals, () => NOW, totals);
+    const handler = new PayBookingCommandHandler(payments, provider, approvals, () => NOW, totals, noTesters);
     const result = await handler.execute(PayBookingCommandEvent.set({ bookingId: 'booking-1' }), context);
     expect((result.error as { type?: string }).type).toBe('PaymentTotalChanged');
+    expect(asked).toEqual([]);
+  });
+});
+
+describe('PayBookingCommandHandler: a test listing (ADR 212)', () => {
+  it('refuses PaymentOfATestListing, and asks the provider for nothing, when the host is a test account', async () => {
+    const { asked, payments, provider, approvals, totals } = ports(12000, 'test-host');
+    const testers = { isTester: async (id: string) => id === 'test-host' };
+    const handler = new PayBookingCommandHandler(payments, provider, approvals, () => NOW, totals, testers);
+    const result = await handler.execute(PayBookingCommandEvent.set({ bookingId: 'booking-1' }), context);
+    expect((result.error as { type?: string }).type).toBe('PaymentOfATestListing');
     expect(asked).toEqual([]);
   });
 });
@@ -109,7 +123,14 @@ describe('PayBookingCommandHandler: the provider asked outside the transaction (
       }
     })([]);
     const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => NOW });
-    const handler = new PayBookingCommandHandler(payments, provider, wiring.approvals, () => NOW, wiring.totals);
+    const handler = new PayBookingCommandHandler(
+      payments,
+      provider,
+      wiring.approvals,
+      () => NOW,
+      wiring.totals,
+      noTesters,
+    );
     const pay = () =>
       handler.handle(
         bus.publish(

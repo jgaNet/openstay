@@ -211,6 +211,7 @@ import { GetHostsReportQueryHandler } from '@Contexts/Payments/Application/Queri
 import { PostgresHostsReportQueries } from '@Contexts/Payments/Infrastructure/PostgresHostsReportQueries';
 import { IStayNights } from '@Contexts/Payments/Application/Ports/IStayNights';
 import { IBookingTotals } from '@Contexts/Payments/Application/Ports/IBookingTotals';
+import { ITestHosts } from '@Contexts/Payments/Application/Ports/ITestHosts';
 import { IListingCountries } from '@Contexts/Payments/Application/Ports/IListingCountries';
 import { IExchangeRates } from '@Contexts/Payments/Application/Ports/IExchangeRates';
 import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
@@ -243,6 +244,7 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
  * the booking's listing is, and whether a host has one, from Listings' read model (feature trusted-direct-transfer).
  * A monthly donation pledged in Sustainability opens a subscription at the provider; its stop and its new amount are asked of the
  * provider in turn, and the provider's months taken and its give-up are said back to Sustainability (ADR 139).
+ * `testHosts` answers whether a host is a test account, whose listings are never paid by card (ADR 212).
  */
 export function paymentsWiring(
   database: PostgresDatabase,
@@ -261,6 +263,7 @@ export function paymentsWiring(
   approvals: IApprovals,
   passwords: IPasswordConfirmations,
   bookingTotals: IBookingTotals,
+  testHosts: ITestHosts,
 ): { module: Module; webhooks: IProviderWebhooks; providerFeeQueries: IProviderFeeQueries } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
@@ -420,7 +423,7 @@ export function paymentsWiring(
       },
       {
         event: PayBookingCommandEvent,
-        handlers: [new PayBookingCommandHandler(payments, provider, approvals, clock, bookingTotals)],
+        handlers: [new PayBookingCommandHandler(payments, provider, approvals, clock, bookingTotals, testHosts)],
       },
       {
         event: DeclarePaidDirectlyCommandEvent,

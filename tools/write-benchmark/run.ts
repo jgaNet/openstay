@@ -1,5 +1,5 @@
 /**
- * The write benchmark (ADR 212): what the one write lock (7101, ADR 44) costs, measured before anything replaces it, and measured
+ * The write benchmark (ADR 214): what the one write lock (7101, ADR 44) costs, measured before anything replaces it, and measured
  * again after with the same command. It starts Akoste on a database of its own, with its metrics on, seeds hosts, listings and
  * travellers over HTTP, and runs two loads, each as clients asking at the same time:
  * - apart: each client books nights of its own listing, so no two of them need the same aggregate: what a lock per resource

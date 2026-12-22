@@ -17,6 +17,8 @@ import { EndSessionsCommandEvent } from '@Contexts/Accounts/Application/Commands
 import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
 import { MarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandEvent';
 import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandEvent';
+import { MarkAccountAsTesterCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkAccountAsTester/MarkAccountAsTesterCommandEvent';
+import { UnmarkAccountAsTesterCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsTester/UnmarkAccountAsTesterCommandEvent';
 import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandEvent';
 import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
 import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
@@ -241,6 +243,20 @@ export class FastifyAccountController {
     const refused = await this.#refusedAtOnce(req, req.params.id);
     if (refused) return reply.code(refused.status).send({ message: refused.message });
     return reply.acceptCommand(UnmarkAccountAsDemoCommandEvent.set({ accountId: req.params.id }));
+  }
+
+  /** Accepted at once: an administrator marks an account as a test account (ADR 212); anyone else is refused at once, as a 403. */
+  async markAsTester(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const refused = await this.#refusedAtOnce(req, req.params.id);
+    if (refused) return reply.code(refused.status).send({ message: refused.message });
+    return reply.acceptCommand(MarkAccountAsTesterCommandEvent.set({ accountId: req.params.id }));
+  }
+
+  /** Accepted at once: an administrator removes an account's test mark; anyone else is refused at once, as a 403. */
+  async unmarkAsTester(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const refused = await this.#refusedAtOnce(req, req.params.id);
+    if (refused) return reply.code(refused.status).send({ message: refused.message });
+    return reply.acceptCommand(UnmarkAccountAsTesterCommandEvent.set({ accountId: req.params.id }));
   }
 
   /**

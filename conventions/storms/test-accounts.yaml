@@ -1,0 +1,88 @@
+# Test accounts in production: an account marked by an administrator, or listed in TESTER_EMAILS, sees and books the listings of
+# a test host, which no one else sees. Decided by the maintainer, who asked for a test traveller who sees every test listing and a
+# test host who creates many of them, and answered: in production, visible to testers (« Prod, visibles des testeurs »), no
+# payment (« Sans paiement »), about a thousand listings (« 1000 environ »), test only (« Non, test seulement »), prices shown and
+# card payment refused (« Prix affichés, paiement refusé »), created by a script over the public API (« Script par l'API
+# publique »); ADR 212.
+schemaVersion: 1
+feature: test-accounts
+intent: >-
+  An administrator marks an account, a host's or a traveller's, as a test account, and removes the mark; the accounts that
+  TESTER_EMAILS lists are marked at startup. A test host's listings exist for test accounts only: anyone else neither finds them in
+  a search nor reads their page nor quotes, holds or books them. A test account finds every listing, and quotes, holds and books the
+  test ones only. A test listing is never paid by card: its host declares the booking paid directly. A script signs in as the test
+  host and creates about a thousand listings across France through the public API.
+done: true
+hotSpots:
+- question: Where do the test listings live?
+  decision: >-
+    In production, beside the real ones, seen by test accounts only (the maintainer: « Prod, visibles des testeurs »). A staging
+    server would not test what travellers see; a demo mark shows its listings to everyone as examples, which is not what is wanted.
+- question: May a test account book a real listing, or a real traveller a test one?
+  decision: >-
+    Neither (the maintainer: « Non, test seulement »). A real caller is answered as if the listing did not exist (NotFound, a page
+    answered 404, nothing found by a search); a test account is refused a real listing by its own name, NotATestListing, and still
+    finds it in a search, so that the search is tested on the real catalogue too.
+- question: Is a test booking paid?
+  decision: >-
+    No (the maintainer: « Prix affichés, paiement refusé »). The listing shows its prices, and a payment by card is refused
+    (PaymentOfATestListing) before the provider is asked; the test host declares the booking paid directly, which already exists.
+- question: Who may be marked?
+  decision: >-
+    Any open account, a traveller's as well as a host's, unlike the demo mark, which is a host's: the test traveller is the point.
+    A closed account is refused (AccountIsClosed), a repeat by AccountIsTester, an unmark of none by AccountNotTester.
+- question: How are the thousand listings made?
+  decision: >-
+    By a script over the public API, signed in as the test host, throttled under the rate limits, re-runnable, that leaves a listing
+    it already made as it is (the maintainer: « Script par l'API publique »): no seed in the database, no route of its own.
+contexts:
+- id: Accounts
+  # MarkTesterAccounts is sent at startup with TESTER_EMAILS, by no client, as MarkDemoAccounts is.
+  commands:
+  - name: MarkAccountAsTester
+    actor: a signed-in account
+    route: POST /admin/accounts/{id}/mark-as-tester
+    aggregate: Account
+    events:
+    - AccountMarkedAsTester
+  - name: UnmarkAccountAsTester
+    actor: a signed-in account
+    route: POST /admin/accounts/{id}/unmark-as-tester
+    aggregate: Account
+    events:
+    - AccountUnmarkedAsTester
+  queries: []
+  events:
+  - AccountMarkedAsTester
+  - AccountUnmarkedAsTester
+  policies:
+  - 'on': AccountMarkedAsTester
+    kind: domain-event
+    publishes:
+    - AccountMarkedAsTester
+    events: []
+  - 'on': AccountUnmarkedAsTester
+    kind: domain-event
+    publishes:
+    - AccountUnmarkedAsTester
+    events: []
+- id: Booking
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': AccountMarkedAsTester
+    kind: integration-event
+    publishes: []
+    events: []
+  - 'on': AccountUnmarkedAsTester
+    kind: integration-event
+    publishes: []
+    events: []
+links:
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Booking
+  contracts:
+  - AccountMarkedAsTester
+  - AccountUnmarkedAsTester

@@ -16,6 +16,8 @@ import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRep
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
+import { ITesters } from '@Contexts/Booking/Application/Ports/ITesters';
+import { testMarkRefusal } from '@Contexts/Booking/Application/TestListings';
 import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
@@ -73,6 +75,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly termsAcceptances: ITermsAcceptances,
     private readonly approvals: IApprovals,
     private readonly cards: ITravellerCards,
+    private readonly testers: ITesters,
   ) {
     super();
   }
@@ -220,6 +223,8 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
     if (await this.demoHosts.isDemo(listing.hostId)) return Result.fail(new ExampleListing());
+    const testMark = await testMarkRefusal(this.testers, listing.hostId, by.data.value);
+    if (testMark) return Result.fail(testMark);
 
     // The traveller accepted the terms in force, and the booking keeps the version it was made under (request 98).
     const terms = termsOfBooking(await this.termsAcceptances.of(by.data.value));
