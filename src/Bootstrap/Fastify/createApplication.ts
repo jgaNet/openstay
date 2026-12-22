@@ -181,6 +181,8 @@ import { DataTourismeFiles } from '@Contexts/Trips/Infrastructure/DataTourismeFi
 import { BookingTripBookings } from '@Contexts/Trips/Infrastructure/BookingTripBookings';
 import { AccountsTripMembers } from '@Contexts/Trips/Infrastructure/AccountsTripMembers';
 import { tripRoutes } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes';
+import { journeysWiring } from '@Contexts/Journeys/module.local';
+import { journeyRoutes } from '@Contexts/Journeys/Presentation/API/REST/Routes/journeys.routes';
 import { AccountsEstablishmentActors as DistributionAccountsActors } from '@Contexts/Distribution/Infrastructure/AccountsEstablishmentActors';
 import { ChannexChannelManager } from '@Contexts/Distribution/Infrastructure/ChannexChannelManager';
 import { ChannexChannelUpdates } from '@Contexts/Distribution/Infrastructure/ChannexChannelUpdates';
@@ -445,6 +447,7 @@ export async function createApplication({
   dataTourismeUrl = process.env.DATATOURISME_URL || undefined,
   dataTourismeFilesUrl = process.env.DATATOURISME_FILES_URL || undefined,
   wikipediaApiUrl = process.env.WIKIPEDIA_API_URL || undefined,
+  journeys: journeysOn = ['on', 'true'].includes(process.env.JOURNEYS ?? ''),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -572,6 +575,11 @@ export async function createApplication({
    * `{lang}` for the language (`WIKIPEDIA_API_URL`, `https://{lang}.wikipedia.org/w/api.php`). None, and they are proposed without.
    */
   wikipediaApiUrl?: string;
+  /**
+   * Whether the Journeys context is offered (ADR 196; `JOURNEYS`, on when `on` or `true`): off, the default, its module is not
+   * registered and its routes answer 404 as any unknown route; nothing else changes either way.
+   */
+  journeys?: boolean;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -873,6 +881,8 @@ export async function createApplication({
       : (tourismFiles ?? new NoTripSights()),
     wikipediaApiUrl ? new WikipediaTripPictures(wikipediaApiUrl) : new NoTripPictures(),
   );
+  // Journeys keeps a person's goal and guides without booking anything (ADR 195); it is built only behind the JOURNEYS switch (ADR 196).
+  const journeys = journeysOn ? journeysWiring(database, clock) : null;
   const distribution = distributionWiring(
     database,
     new DistributionAccountsActors(accounts.organisationQueries),
@@ -1217,6 +1227,10 @@ export async function createApplication({
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhooks: payments.webhooks, clock: systemClock });
+  // The journeys, only when the switch is on (ADR 196): off, their routes answer 404 as any unknown route.
+  if (journeys) {
+    app.registerModule(journeys.module).registerRoutes('/', journeyRoutes, { journeysModule: journeys.module });
+  }
   // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
   if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
 
