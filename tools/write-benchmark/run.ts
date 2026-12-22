@@ -10,7 +10,7 @@
  * transaction waited for the lock and held it (from the API's metrics, ADR 211), the write transactions per operation and the
  * share of the time the lock was held, the rows the database wrote per operation (pg_stat_database), and the outcomes by name.
  *
- * Usage: yarn bench:writes [clients=16] [stays per client=8] [out.json]
+ * Usage: yarn bench:writes [clients=16] [stays per client=8] [out.json] [nights blocked per calendar=0]
  * The database server is TEST_DATABASE_URL's (or DATABASE_URL's); the database it makes is dropped at the end.
  */
 import { writeFileSync } from 'node:fs';
@@ -20,9 +20,11 @@ import pg from 'pg';
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
-const [clientsArg = '16', staysArg = '8', out] = process.argv.slice(2);
+const [clientsArg = '16', staysArg = '8', out, blockedArg = '0'] = process.argv.slice(2);
 const CLIENTS = Number(clientsArg);
 const STAYS = Number(staysArg);
+/** The nights each listing's host blocks first, after the stays: how full a calendar is when it is written (F03). */
+const BLOCKED = Number(blockedArg);
 
 type Settled = { status: string; result?: { id: string }; error?: string };
 
@@ -220,6 +222,20 @@ try {
     Array.from({ length: CLIENTS }, (_, i) => account(`host${i}@bench.example`, ['host'])),
   );
   const listings = await Promise.all(hosts.map((token, i) => listing(token, i)));
+  if (BLOCKED > 0) {
+    const from = STAYS * 6 + 7;
+    await Promise.all(
+      listings.map(async (id, i) => {
+        const blocked = await command(
+          'POST',
+          `/listings/${id}/block`,
+          { from: day(from), to: day(from + BLOCKED) },
+          hosts[i],
+        );
+        if (blocked.status !== 'SUCCESS') throw new Error(`The nights were not blocked: ${blocked.error}`);
+      }),
+    );
+  }
   const travellers = await Promise.all(
     Array.from({ length: CLIENTS }, (_, i) => account(`traveller${i}@bench.example`, ['traveller'])),
   );
@@ -253,7 +269,13 @@ try {
     return runs;
   });
 
-  const report = { at: new Date().toISOString(), clients: CLIENTS, stays: STAYS, loads: [apart, together] };
+  const report = {
+    at: new Date().toISOString(),
+    clients: CLIENTS,
+    stays: STAYS,
+    blocked: BLOCKED,
+    loads: [apart, together],
+  };
   const json = JSON.stringify(report, null, 2);
   if (out) writeFileSync(out, json + '\n');
   process.stdout.write(`${json}\n`);
