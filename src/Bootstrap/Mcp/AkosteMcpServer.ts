@@ -160,7 +160,7 @@ const refusalStatus = (type: string, kind: 'query' | 'command'): number =>
 export const RESOURCE_SCHEME = 'akoste://';
 
 /**
- * The server's instructions (ADR 170, ADR 206): what an assistant must know before any tool, in 4000 characters at most, since a
+ * The server's instructions (ADR 170, ADR 208): what an assistant must know before any tool, in 4000 characters at most, since a
  * client may keep only the first few thousand (Claude Code cut them near 4100 in the booking benchmark). How Akoste works in
  * detail is the guide's (get_akoste_guide, by topic), which the instructions point to.
  */

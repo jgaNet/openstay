@@ -23,6 +23,11 @@
  * `publishIntegrationEvent()` for a fact it tells other contexts, and returns a failed Result
  * to undo all of it. It is not made idempotent by hand: all or nothing, one id per fact, and
  * the bus's inbox hand a fact to a reaction once.
+ *
+ * What a handler asks another system — a channel manager, a geocoder, an address someone else serves — it asks in `ask()`,
+ * before its transaction opens, and reads the answer in `execute()` with `answerOf()` (ADR 205): the transaction, and the write
+ * lock it holds, never waits on a system the application does not control. `execute()` decides again on what it reads in its
+ * transaction, and may refuse what was asked; the answer is asked once, and a conflict's retry reads it again.
  */
 
 import { Event, IResult, Result } from '@Architecture/Domain';
@@ -30,11 +35,16 @@ import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { IOperation } from '@Architecture/Application/Operation';
 
 export abstract class EventHandler<T extends Event<unknown>> {
+  /** The answers `ask()` gave, by the message they were asked for, until its handling ends. */
+  readonly #answers = new WeakMap<object, IResult<unknown>>();
+
   async handle(operation: IOperation<T>): Promise<IOperation<T>> {
     const { event } = operation;
     const context = operation.context.forReaction();
     try {
-      const result = await context.withTransaction(() => this.deliver(operation, context));
+      const result = await this.askedOutside(event, context, () =>
+        context.withTransaction(() => this.deliver(operation, context)),
+      );
       if (result.isFailure()) {
         context.logger?.warn(`${this.constructor.name} failed on ${event.name}: ${result.error.message}`, {
           traceId: context.traceId,
@@ -61,6 +71,43 @@ export abstract class EventHandler<T extends Event<unknown>> {
       return Result.ok();
     }
     return this.execute(operation.event, context);
+  }
+
+  /**
+   * What the handler asks another system for this message, before its transaction opens (ADR 205): it reads what it needs to know
+   * whether to ask, and asks; the answer, a refusal included, is what `answerOf()` gives `execute()`. Nothing by default. It writes
+   * nothing the transaction would have to undo: a record kept beside it (`autonomous()`) at most.
+   */
+  protected async ask(_event: T, _context: ExecutionContext): Promise<IResult<unknown>> {
+    return Result.ok(undefined);
+  }
+
+  /**
+   * The answer `ask()` gave for this message before the transaction opened; asked now, when `execute()` is called on its own, as a
+   * test calls it.
+   */
+  protected async answerOf<A>(event: T, context: ExecutionContext): Promise<IResult<A>> {
+    const answer = this.#answers.get(event) ?? (await this.ask(event, context));
+    return answer as IResult<A>;
+  }
+
+  /** Asks, outside any transaction, then runs `work` with the answer kept for `execute()`; forgets it once the work ends. */
+  protected async askedOutside<R>(event: T, context: ExecutionContext, work: () => Promise<R>): Promise<R> {
+    let answer: IResult<unknown>;
+    try {
+      answer = await this.ask(event, context);
+    } catch (error) {
+      context.logger?.error(`Unexpected error while ${this.constructor.name} asked for ${event.name}`, error, {
+        traceId: context.traceId,
+      });
+      answer = Result.fail(error);
+    }
+    this.#answers.set(event, answer);
+    try {
+      return await work();
+    } finally {
+      this.#answers.delete(event);
+    }
   }
 
   /** The reaction. Implement it in each concrete handler. */

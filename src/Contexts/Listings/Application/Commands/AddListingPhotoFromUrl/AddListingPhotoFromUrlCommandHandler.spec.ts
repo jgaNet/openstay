@@ -1,4 +1,9 @@
+import { EventEmitter } from 'events';
+
 import { ExecutionContext } from '@Architecture/Application';
+import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
+import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
+import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 import { Id, Result } from '@Architecture/Domain';
 import { Role } from '@SharedKernel/Domain';
 
@@ -32,7 +37,7 @@ function draft(): Listing {
   return listing;
 }
 
-function handler(listing: Listing | null, holds: Record<string, Uint8Array>) {
+function handler(listing: Listing | null, holds: Record<string, Uint8Array>, onFetch: () => void = () => undefined) {
   const kept: string[] = [];
   const fetched: string[] = [];
   const normalised: Uint8Array[] = [];
@@ -46,6 +51,7 @@ function handler(listing: Listing | null, holds: Record<string, Uint8Array>) {
     },
     {
       fetch: async (url: string) => {
+        onFetch();
         fetched.push(url);
         return holds[url]
           ? Result.ok({ bytes: holds[url], name: url.split('/').pop()! })
@@ -135,5 +141,27 @@ describe('AddListingPhotoFromUrlCommandHandler (feature listing-photos)', () => 
       'TooManyPhotos',
     );
     expect(full.fetched).toEqual([]);
+  });
+
+  it('fetches the address before the command’s transaction opens, never inside it (ADR 205)', async () => {
+    const unitOfWork = new InMemoryUnitOfWork([], new InMemoryOutbox());
+    const during: boolean[] = [];
+    const listing = draft();
+    const { instance } = handler(listing, { 'https://img.example/room.png': PNG }, () =>
+      during.push(unitOfWork.hasActiveTransaction()),
+    );
+    const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => NOW });
+    const signedIn = new ExecutionContext({
+      traceId: 'trace',
+      auth: { subjectId: 'host-1', role: Role.USER },
+      eventBus: bus,
+      unitOfWork,
+    });
+
+    const operation = await instance.handle(bus.publish(fromUrl('https://img.example/room.png'), signedIn));
+
+    expect(operation.status).toBe('SUCCESS');
+    expect(during).toEqual([false]);
+    expect(listing.photos).toHaveLength(1);
   });
 });

@@ -1,4 +1,4 @@
-# 206. The instructions hold in 4000 characters and point to the guide
+# 208. The instructions hold in 4000 characters and point to the guide
 
 Date: 2026-12-22. **Accepted**, by the maintainer, who read the benchmark's finding and asked for it: « Oui, raccourcis les
 instructions MCP ». Amends ADR 170 (the instructions and the guide).
