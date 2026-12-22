@@ -1,0 +1,54 @@
+# Says, every morning, whether the database was backed up in the last 26 hours (ADR 201): the CronJob postgres-backup's last success,
+# as the cluster reads it, with the deployer's credentials. Once the backups are on (the repository variable BACKUPS is `on`), a
+# backup missing, late or failing fails this workflow, and GitHub tells the repository's owner by email; until then it only warns
+# that there is no backup.
+name: backup-check
+
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The deployer's kubeconfig is a secret of the environment "production", as for deploy.yml.
+    environment: production
+    steps:
+      - name: Without backups
+        if: vars.BACKUPS != 'on'
+        run: |
+          echo "::warning::The database is not backed up: the backups are not on (deployments/k8s/README.md, Backups)."
+
+      - name: Set up kubectl
+        if: vars.BACKUPS == 'on'
+        uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
+      - name: Kubeconfig
+        if: vars.BACKUPS == 'on'
+        run: |
+          mkdir -p "$HOME/.kube"
+          printf '%s' "$OVH_KUBECONFIG" > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+        env:
+          OVH_KUBECONFIG: ${{ secrets.OVH_KUBECONFIG }}
+
+      - name: The last backup
+        if: vars.BACKUPS == 'on'
+        run: |
+          last=$(kubectl -n akoste get cronjob postgres-backup -o jsonpath='{.status.lastSuccessfulTime}')
+          if [ -z "$last" ]; then
+            echo "::error::The backup has never succeeded."
+            kubectl -n akoste get jobs -l app.kubernetes.io/name=postgres-backup || true
+            exit 1
+          fi
+          age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+          echo "Last backup: $last ($(( age / 3600 )) h ago)"
+          if [ "$age" -gt $(( 26 * 3600 )) ]; then
+            echo "::error::The last backup succeeded $(( age / 3600 )) hours ago: more than 26."
+            kubectl -n akoste get jobs -l app.kubernetes.io/name=postgres-backup || true
+            exit 1
+          fi

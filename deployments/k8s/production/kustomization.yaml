@@ -11,6 +11,11 @@ resources:
   - ../base
   - ingress.yaml
 
+# The nightly backup (ADR 201), taken once its Secret akoste-backup exists and an administrator has applied the access and this
+# overlay once with it (README.md, "Backups"):
+# components:
+#   - ../components/backup
+
 images:
   - name: ghcr.io/jganet/akoste
     newTag: latest
