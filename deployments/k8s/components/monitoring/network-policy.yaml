@@ -1,0 +1,74 @@
+# Who reaches the monitoring, and what it reaches (ADR 158, ADR 211): Prometheus reaches the API's metrics port and the
+# Alertmanager, and nothing else; the API's metrics port is reached by Prometheus alone (network policies add up: its HTTP port
+# stays the ingress's); the Alertmanager is reached by Prometheus and reaches the SMTP server on 465 or 587, never an address of a
+# private range. Nothing reaches Prometheus: it is read through kubectl port-forward.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: akoste-api
+      ports:
+        - { protocol: TCP, port: 9464 }
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+      ports:
+        - { protocol: TCP, port: 9093 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: akoste-api-from-prometheus
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: akoste-api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - { protocol: TCP, port: 9464 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alertmanager
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - { protocol: TCP, port: 9093 }
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+      ports:
+        - { protocol: TCP, port: 465 }
+        - { protocol: TCP, port: 587 }

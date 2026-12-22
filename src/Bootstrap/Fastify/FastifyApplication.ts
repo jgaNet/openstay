@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { AddressInfo } from 'net';
+import { Server } from 'node:http';
 
 import Fastify, {
   FastifyError,
@@ -24,6 +25,7 @@ import {
   awaitOperation,
 } from '@Architecture/Application';
 import type { AwaitCommandOptions } from '@Bootstrap/Fastify/fastify';
+import { addressOf, METRICS_PATH, Metrics } from '@Bootstrap/Fastify/metrics';
 import { formatOf } from '@Architecture/Presentation/Format';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 import { UnitOfWork } from '@Architecture/Application';
@@ -191,6 +193,8 @@ export interface FastifyApplicationOptions {
   trustProxy?: number | string;
   /** The limits requests are held to (ADR 158); none: nothing is limited. */
   rateLimits?: RateLimits;
+  /** What the operators watch (ADR 211), served on its own port while the API listens; none: nothing is measured nor served. */
+  metrics?: { metrics: Metrics; port: number };
 }
 
 /**
@@ -206,6 +210,8 @@ export class FastifyApplication extends Application {
   readonly port: number;
   readonly host: string;
   readonly #unitOfWork: () => UnitOfWork;
+  readonly #metrics: { metrics: Metrics; port: number } | undefined;
+  #metricsServer: Server | undefined;
 
   constructor({
     logger,
@@ -218,8 +224,10 @@ export class FastifyApplication extends Application {
     unitOfWork = () => new InMemoryUnitOfWork(),
     trustProxy,
     rateLimits,
+    metrics,
   }: FastifyApplicationOptions) {
     super();
+    this.#metrics = metrics;
     this.logger = logger;
     this.apiPrefix = apiPrefix;
     this.port = port;
@@ -239,6 +247,8 @@ export class FastifyApplication extends Application {
         : {}),
     });
 
+    // Every request is timed by its route's template and status, before any route is registered (ADR 211).
+    metrics?.metrics.observeRequests(this.fastify);
     // The security headers and the trace, on every answer, set first: a refusal of a hook below carries them too.
     this.fastify.addHook('onRequest', async (request, reply) => {
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.raw.setHeader(name, value);
@@ -504,10 +514,23 @@ export class FastifyApplication extends Application {
     await this.fastify.listen({ port, host: this.host });
     await this.fastify.ready();
     this.logger.info(`Listening on ${this.address}`);
+    if (this.#metrics) {
+      this.#metricsServer = await this.#metrics.metrics.serve(this.#metrics.port, this.host);
+      this.logger.info(`Metrics at ${this.metricsAddress}${METRICS_PATH}`);
+    }
   }
 
   async stop(): Promise<void> {
+    const metrics = this.#metricsServer;
+    this.#metricsServer = undefined;
+    // Prometheus keeps its connection open between scrapes: it is closed, not waited for.
+    if (metrics) await new Promise(resolve => (metrics.close(resolve), metrics.closeAllConnections()));
     await this.fastify.close();
+  }
+
+  /** Where the metrics are served while the API listens (ADR 211); none when it measures nothing. */
+  get metricsAddress(): string | undefined {
+    return this.#metricsServer ? addressOf(this.#metricsServer) : undefined;
   }
 
   #stopping = false;

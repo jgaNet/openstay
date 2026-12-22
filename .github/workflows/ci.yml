@@ -108,6 +108,18 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: yarn typecheck
 
+      # The alerts (ADR 211): Prometheus's configuration and its rules are valid, and each alert fires on the series its tests give,
+      # and only then. promtool comes from Prometheus's release, checked against its checksum.
+      - name: Alerts
+        working-directory: deployments/k8s/components/monitoring
+        run: |
+          curl -sSLo /tmp/prometheus.tgz https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz
+          echo '9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427  /tmp/prometheus.tgz' | sha256sum -c
+          tar xzf /tmp/prometheus.tgz -C /tmp prometheus-3.17.0.linux-amd64/promtool
+          sed 's|/etc/prometheus/rules.yml|rules.yml|' prometheus.yml > /tmp/prometheus.yml && cp rules.yml /tmp/
+          /tmp/prometheus-3.17.0.linux-amd64/promtool check config /tmp/prometheus.yml
+          /tmp/prometheus-3.17.0.linux-amd64/promtool test rules rules.test.yml
+
   units:
     needs: changes
     runs-on: ubuntu-latest

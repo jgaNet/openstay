@@ -1,0 +1,27 @@
+# What the operators watch (ADR 211): a Prometheus that scrapes the API's metrics every 30 seconds and keeps them 15 days, its alert
+# rules (the objectives: 99.5 % of requests answered without a server error, p95 under 500 ms), and an Alertmanager that emails the
+# alerts through the SMTP server the API already sends with. A component, not part of the base: production takes it once
+# ALERT_EMAIL is set and an administrator has applied the access and this overlay once with it (../../README.md, "Monitoring");
+# until then nothing of it is applied, and a deploy never fails for it.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - prometheus.yaml
+  - alertmanager.yaml
+  - network-policy.yaml
+
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - prometheus.yml
+      - rules.yml
+  - name: alertmanager-scripts
+    files:
+      - alertmanager.sh
+
+images:
+  - name: prom/prometheus
+    newTag: v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+  - name: prom/alertmanager
+    newTag: v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
