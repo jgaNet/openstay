@@ -27,5 +27,7 @@ already said.
 - The 279 tools' descriptions go from 121 800 characters to 91 328 (−25 %); a traveller's 188 from 81 411 to 60 041 (−26 %), and
   with their input schemas from 129 044 to 106 464 (−17 %).
 - A rule that no longer fits in 500 characters belongs to the guide, with the description pointing at its topic.
-- Arm D of the booking benchmark (`docs/evaluations/agent-journeys/arm-d-short-2026-12-22`) measures the change on arm C's eight
-  scenarios.
+- Arm D of the booking benchmark (`docs/evaluations/agent-journeys/arm-d-short-2026-12-22`), on arm C's eight scenarios with the
+  instructions of ADR 208: 24/24, no violation, 45 000 tokens read per model call instead of 54 000, 639 000 per trial instead of
+  762 000, and 0.39 $ a trial instead of 0.51 $. The agent calls show_my_todo at the start of nearly every conversation, as the
+  instructions ask.
