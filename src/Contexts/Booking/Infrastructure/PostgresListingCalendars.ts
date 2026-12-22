@@ -236,6 +236,9 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
   }
 
   async findByListing(listingId: string): Promise<ListingCalendar | null> {
+    // Within a transaction, the calendar is the listing's until the commit (ADR 216): who books, holds or blocks its nights waits
+    // for the one who read it first, and reads what that one wrote.
+    await this.database.lock(`calendar:${listingId}`);
     const row = await this.database.get<Row>('SELECT * FROM listing_calendars WHERE listing_id = ?', listingId);
     if (!row) return null;
 

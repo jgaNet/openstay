@@ -30,7 +30,8 @@
  * transaction, and may refuse what was asked; the answer is asked once, and a conflict's retry reads it again.
  */
 
-import { Event, IResult, Result } from '@Architecture/Domain';
+import { ConcurrencyConflictException, Event, IResult, Result } from '@Architecture/Domain';
+import { CommandHandler } from '@Architecture/Application/CommandHandler';
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { IOperation } from '@Architecture/Application/Operation';
 
@@ -42,9 +43,7 @@ export abstract class EventHandler<T extends Event<unknown>> {
     const { event } = operation;
     const context = operation.context.forReaction();
     try {
-      const result = await this.askedOutside(event, context, () =>
-        context.withTransaction(() => this.deliver(operation, context)),
-      );
+      const result = await this.askedOutside(event, context, () => this.deliverUntilUncontended(operation, context));
       if (result.isFailure()) {
         context.logger?.warn(`${this.constructor.name} failed on ${event.name}: ${result.error.message}`, {
           traceId: context.traceId,
@@ -57,6 +56,31 @@ export abstract class EventHandler<T extends Event<unknown>> {
         traceId: context.traceId,
       });
       return operation.failed(error);
+    }
+  }
+
+  /**
+   * The reaction in its transaction; again, from a fresh read, when it lost a race to another transaction (ADR 216), as many times
+   * as a command (ADR 25): its transaction rolled back, so nothing is applied twice.
+   */
+  private async deliverUntilUncontended(
+    operation: IOperation<T>,
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
+    for (let attempt = 1; ; attempt++) {
+      const result = await context.withTransaction(async () => {
+        try {
+          return await this.deliver(operation, context);
+        } catch (error) {
+          if (error instanceof ConcurrencyConflictException) return Result.fail(error);
+          throw error;
+        }
+      });
+      const conflict = result.isFailure() && result.error instanceof ConcurrencyConflictException;
+      if (!conflict || attempt >= CommandHandler.CONFLICT_ATTEMPTS) return result;
+      context.logger?.info(`${this.constructor.name} lost a race on ${operation.event.name}; reading again`, {
+        traceId: context.traceId,
+      });
     }
   }
 

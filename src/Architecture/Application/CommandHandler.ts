@@ -129,6 +129,8 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
     try {
       return await this.execute(event, context);
     } catch (error) {
+      // A transaction that lost a race to another one (ADR 216) is a conflict, run again; anything else is unexpected.
+      if (error instanceof ConcurrencyConflictException) return Result.fail(error);
       context.logger?.error(`Unexpected error in ${event.name}`, error, { traceId: context.traceId });
       return Result.fail(error);
     }

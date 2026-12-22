@@ -54,6 +54,9 @@ export class PostgresHolds implements IHoldRepository {
 
   /** A stay is a group, or a hold on its own: the holds of a group share its id, and a hold on its own is counted by its own. */
   async countRunningStaysByTraveller(travellerId: string, at: Date): Promise<number> {
+    // The count is a rule's (the stays a traveller may hold at once): within a transaction, a second hold of the same traveller
+    // waits until the first one is saved, and counts it (ADR 216).
+    await this.database.lock(`stays-of:${travellerId}`);
     const row = await this.database.get<{ count: number }>(
       "SELECT COUNT(DISTINCT COALESCE(group_id, 'hold:' || id)) AS count FROM holds WHERE traveller_id = ? AND status = 'held' AND expires_at > ?",
       travellerId,

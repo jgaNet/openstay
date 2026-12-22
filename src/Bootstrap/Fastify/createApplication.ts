@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { awaitOperation, Logger, OperationStatus, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
-import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { PostgresDatabase, WriteLocks } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { PostgresOutbox } from '@Architecture/Infrastructure/Postgres/PostgresOutbox';
 import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
@@ -432,6 +432,7 @@ export async function createApplication({
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
   allowDestructiveMigrations = process.env.ALLOW_DESTRUCTIVE_MIGRATIONS === 'true',
   metricsPort = process.env.METRICS_PORT ? Number(process.env.METRICS_PORT) : undefined,
+  writeLocks = writeLocksOf(process.env),
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
   emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
   emailVerificationCodes = new RandomEmailVerificationCodes(),
@@ -537,6 +538,12 @@ export async function createApplication({
    * measured nor served. Port 0 asks the OS for a free one (tests); `metricsAddress` then says which.
    */
   metricsPort?: number;
+  /**
+   * How write transactions keep out of each other's way (ADR 216): `global` (the default) or `resources`, `WRITE_LOCKS`. Until every
+   * rule the global lock alone holds is held another way (ADR 214), `resources` is taken from the environment only for a trial,
+   * with `WRITE_LOCKS_TRIAL=true`; a test or the benchmark passes it here.
+   */
+  writeLocks?: WriteLocks;
   transferConfirmDays?: number;
   emailCodeTtlSeconds?: number;
   emailVerificationCodes?: IEmailVerificationCodes;
@@ -644,7 +651,9 @@ export async function createApplication({
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
-  const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()));
+  const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()), { writeLocks });
+  if (writeLocks === 'resources')
+    logger.warn('Write transactions lock the resources they touch, not the whole database (ADR 216)');
   // Akoste's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = akosteClock(clockOffsetDays, systemClock);
@@ -1466,4 +1475,18 @@ const WRITE_DRAIN_MS = 10_000;
 /** The roads' service for driving, cycling and walking, the timetables' for public transport (ADR 176, ADR 177). */
 function travelTimesOf(roads: ITravelTimes, timetables: ITravelTimes): ITravelTimes {
   return new TravelTimesByMode({ driving: roads, cycling: roads, walking: roads, transit: timetables });
+}
+
+/**
+ * The write locks the environment asks for (ADR 216): `global` unless `WRITE_LOCKS=resources`, which is refused, at the start,
+ * without `WRITE_LOCKS_TRIAL=true` while some rules are held by the global lock alone (ADR 214, section A).
+ */
+export function writeLocksOf(env: Record<string, string | undefined>): WriteLocks {
+  const asked = env.WRITE_LOCKS ?? 'global';
+  if (asked !== 'global' && asked !== 'resources') throw new Error(`WRITE_LOCKS is global or resources, not ${asked}`);
+  if (asked === 'resources' && env.WRITE_LOCKS_TRIAL !== 'true')
+    throw new Error(
+      'WRITE_LOCKS=resources is a trial until every rule of ADR 214, section A, is held another way: set WRITE_LOCKS_TRIAL=true',
+    );
+  return asked;
 }
