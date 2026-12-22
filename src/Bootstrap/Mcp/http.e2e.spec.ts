@@ -281,7 +281,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     });
   });
 
-  it('lists a view’s second tool only to a client that renders views, or that has not said (ADR 213)', async () => {
+  it('lists a view’s second tool only to a client that renders views, or that has not said (ADR 216)', async () => {
     const email = `http-views-${Date.now()}@example.com`;
     await account(email, ['traveller'], { verified: true });
     const token = (client: string) => `delegated:auth0|views:${email}:${client}:booking:read,booking:write`;

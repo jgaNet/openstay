@@ -232,7 +232,7 @@ describe('the plugin package', () => {
   });
 });
 
-describe('the length of what a model rereads at each call (ADR 212)', () => {
+describe('the length of what a model rereads at each call (ADR 213)', () => {
   const tools = publishedContract(exposures, operations).tools as Tool[];
 
   it('keeps every tool description within 500 characters', () => {

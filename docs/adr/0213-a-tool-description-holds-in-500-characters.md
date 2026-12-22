@@ -1,4 +1,4 @@
-# 212. A tool description holds in 500 characters
+# 213. A tool description holds in 500 characters
 
 Date: 2026-12-22. **Accepted**, by the maintainer: « Oui, raccourcis les descriptions d'outils ».
 

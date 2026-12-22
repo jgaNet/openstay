@@ -144,7 +144,7 @@ describe('the MCP channel', () => {
     const first = await mcp();
     const second = await mcp();
     const tools = (await first.client.listTools()).tools;
-    // The suite's client declares no view (ADR 213): a view's second tool, whose operation another tool reads, is not listed.
+    // The suite's client declares no view (ADR 216): a view's second tool, whose operation another tool reads, is not listed.
     const read = new Set(exposures.filter(exposure => !exposure.mcp.ui).map(exposure => exposure.operation));
     expect(tools.map(tool => tool.name).sort()).toEqual(
       [

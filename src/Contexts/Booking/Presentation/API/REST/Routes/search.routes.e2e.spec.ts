@@ -191,6 +191,7 @@ describe('GET /listings', () => {
     const found = (await (await search('?city=Lisbon')).json()) as Record<string, unknown>[];
     expect(Object.keys(found[0]).sort()).toEqual(
       [
+        'bookingMode',
         'cancellationPolicy',
         'capacity',
         'city',
@@ -335,6 +336,10 @@ describe('GET /listings with filters', () => {
     const instant = (await (await search('?city=Madrid&instant=true')).json()) as { id: string }[];
     expect(instant.map(each => each.id)).not.toContain(midWithPets);
     expect(instant.map(each => each.id)).toContain(cheapWithPets);
+    // Every listing found says how it is booked, so a traveller who wants it at once is not sent a request.
+    const modes = (await (await search('?city=Madrid')).json()) as { id: string; bookingMode: string }[];
+    expect(modes.find(each => each.id === midWithPets)?.bookingMode).toBe('request');
+    expect(modes.find(each => each.id === cheapWithPets)?.bookingMode).toBe('instant');
     const flexible = (await (await search('?city=Madrid&cancellation=flexible')).json()) as {
       id: string;
       cancellationPolicy: string;

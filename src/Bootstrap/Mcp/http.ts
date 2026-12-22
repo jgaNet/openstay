@@ -49,7 +49,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
   // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101). The
   // validators, the projectors and the views' HTML are built here, once (H2): a request builds only what is bound to its caller.
   const catalogue = new McpCatalogue({ exposures, operations, apps });
-  // What each agent client said of the views at its last initialisation, for the requests after it (ADR 213).
+  // What each agent client said of the views at its last initialisation, for the requests after it (ADR 216).
   const clientViews = new McpClientViews();
 
   const metadataUrl = (): string | undefined =>
@@ -97,7 +97,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
-    // The request that initialises is the only one that says what the client is and whether it renders views (ADR 213).
+    // The request that initialises is the only one that says what the client is and whether it renders views (ADR 216).
     const message = request.body as { method?: string; params?: InitializeRequest['params'] } | undefined;
     if (message?.method === 'initialize' && message.params?.capabilities)
       server.introduced(message.params.capabilities, message.params.clientInfo);

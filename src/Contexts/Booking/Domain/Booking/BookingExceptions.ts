@@ -81,6 +81,17 @@ export class HostSuspended extends Exception {
  * A listing an administrator marked as an example shows Akoste and is booked by nobody: it is not quoted, held or booked. It is
  * still found in search, and the price of a stay at it is still read.
  */
+/** A test account books test listings only (ADR 212): a real host's listing is never asked by one. */
+export class NotATestListing extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotATestListing',
+      message: 'A test account quotes, holds and books test listings only',
+    });
+  }
+}
+
 export class ExampleListing extends Exception {
   constructor() {
     super({

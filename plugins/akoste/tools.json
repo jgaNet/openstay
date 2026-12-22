@@ -40494,6 +40494,7 @@
                 "currency",
                 "cleaningFee",
                 "cancellationPolicy",
+                "bookingMode",
                 "status",
                 "verified",
                 "verifiedAt",
@@ -40591,6 +40592,14 @@
                     "moderate",
                     "strict"
                   ]
+                },
+                "bookingMode": {
+                  "type": "string",
+                  "enum": [
+                    "instant",
+                    "request"
+                  ],
+                  "description": "instant: booked at once; request: its host accepts or declines the booking first"
                 },
                 "status": {
                   "type": "string",
@@ -57934,6 +57943,7 @@
                 "currency",
                 "cleaningFee",
                 "cancellationPolicy",
+                "bookingMode",
                 "status",
                 "verified",
                 "verifiedAt",
@@ -58031,6 +58041,14 @@
                     "moderate",
                     "strict"
                   ]
+                },
+                "bookingMode": {
+                  "type": "string",
+                  "enum": [
+                    "instant",
+                    "request"
+                  ],
+                  "description": "instant: booked at once; request: its host accepts or declines the booking first"
                 },
                 "status": {
                   "type": "string",

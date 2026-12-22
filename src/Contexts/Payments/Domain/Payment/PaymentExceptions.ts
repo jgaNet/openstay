@@ -37,6 +37,17 @@ export class PaymentAlreadyPaid extends Exception {
   }
 }
 
+/** A test host's listing is never paid by card (ADR 212): its host declares it paid directly, and the stay goes on. */
+export class PaymentOfATestListing extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'PaymentOfATestListing',
+      message: 'A test listing is not paid by card: its host declares the booking paid directly',
+    });
+  }
+}
+
 /** The host declared the booking paid directly: the provider is not asked for a payment of it, and it is not paid through Akoste (ADR 40). */
 export class PaymentDeclaredDirectly extends Exception {
   constructor() {

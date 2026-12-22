@@ -9,7 +9,7 @@ import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 /**
  * A closed account keeps its row with no email and no password (ADR 52): a UNIQUE column takes any number of NULLs, so the
  * email is free again. The ALTERs bring a database created before closing, and before suspending (ADR 68), to the same shape;
- * an account made before demo accounts is none, `0`, until an administrator marks it as one; an account made before the welcome
+ * an account made before demo accounts is none, `0`, until an administrator marks it as one, and the same holds of test accounts (ADR 212); an account made before the welcome
  * stamp has none, NULL, until it is stamped at the next start once its email is verified (ADR 145).
  */
 export const ACCOUNTS_SCHEMA = `
@@ -39,6 +39,7 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS demo INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS tester INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS password_reset_json TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS welcomed_on TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS proof_attempts_json TEXT;
@@ -56,7 +57,7 @@ export const ACCOUNTS_MIGRATIONS: [id: string, sql: string][] = [
 ];
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, password_reset_json, welcomed_on, proof_attempts_json, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, tester, password_reset_json, welcomed_on, proof_attempts_json, version';
 
 type Row = {
   id: string;
@@ -65,6 +66,7 @@ type Row = {
   roles: string;
   suspended: number;
   demo: number;
+  tester: number;
   session_epoch: number;
   email_verified: number;
   email_code_id: string | null;
@@ -121,7 +123,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, password_reset_json, welcomed_on, proof_attempts_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, tester, password_reset_json, welcomed_on, proof_attempts_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -135,6 +137,7 @@ export class PostgresAccounts implements IAccounts {
         snapshot.language,
         snapshot.termsAccepted,
         flag(snapshot.demo),
+        flag(snapshot.tester),
         resetColumn(snapshot),
         snapshot.welcomedOn ?? null,
         proofAttemptsColumn(snapshot),
@@ -144,7 +147,7 @@ export class PostgresAccounts implements IAccounts {
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, trader_mediator_name = ?, trader_mediator_website = ?, language = ?, terms_accepted = ?, demo = ?, password_reset_json = ?, welcomed_on = ?, proof_attempts_json = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, trader_mediator_name = ?, trader_mediator_website = ?, language = ?, terms_accepted = ?, demo = ?, tester = ?, password_reset_json = ?, welcomed_on = ?, proof_attempts_json = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -157,6 +160,7 @@ export class PostgresAccounts implements IAccounts {
       snapshot.language,
       snapshot.termsAccepted,
       flag(snapshot.demo),
+      flag(snapshot.tester),
       resetColumn(snapshot),
       snapshot.welcomedOn ?? null,
       proofAttemptsColumn(snapshot),
@@ -257,6 +261,7 @@ function toSnapshot(row: Row): AccountSnapshot {
     roles: JSON.parse(row.roles),
     suspended: row.suspended === 1,
     demo: row.demo === 1,
+    tester: row.tester === 1,
     passwordReset: storedReset(row.password_reset_json),
     welcomedOn: row.welcomed_on,
     ...proofAttempts(row.proof_attempts_json),
