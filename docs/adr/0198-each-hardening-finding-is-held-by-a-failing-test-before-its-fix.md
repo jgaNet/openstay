@@ -52,4 +52,5 @@ A fix written before a test that shows the defect cannot show that it fixed it.
   changed) keeps the invariant it states.
 - The fake provider and the fake Stripe stay the only providers the tests talk to: no request reaches Stripe.
 - F07 (an approval used by another client of the same account): the maintainer answered that `use()` checks the client, fixed with
-  its test in ADR 203; F02, F03, F04, F05 and F10 to F13 are a measure or a configuration, not a behaviour a unit test shows.
+  its test in ADR 203; F02, F03, F04, F05 and F10 to F12 are a measure or a configuration, not a behaviour a unit test shows. F13
+  (the DDL run at every start) is fixed by ADR 209, with its tests in `migrations.spec.ts`.

@@ -31,10 +31,19 @@ export const REGULATIONS_SCHEMA = `
     children_under INTEGER,
     PRIMARY KEY (city, from_date)
   );
+`;
+
+/** What changed the regulations tables once (ADR 209): the tourist tax rules kept in `city_rules` before feature 92 are moved. */
+export const REGULATIONS_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-07-city-tourist-tax-rules',
+    `
   INSERT INTO city_tourist_tax_rules (city, from_date, kind, amount, percent, cap_per_guest_night, children_under)
     SELECT city, CURRENT_DATE::text, tourist_tax_kind, tourist_tax_amount, tourist_tax_percent, tourist_tax_cap, children_under
     FROM city_rules WHERE tourist_tax_kind IS NOT NULL
     ON CONFLICT (city, from_date) DO NOTHING;
   UPDATE city_rules SET tourist_tax_kind = NULL, tourist_tax_amount = NULL, tourist_tax_percent = NULL, tourist_tax_cap = NULL,
     children_under = NULL WHERE tourist_tax_kind IS NOT NULL;
-`;
+`,
+  ],
+];

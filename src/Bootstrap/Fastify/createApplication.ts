@@ -424,6 +424,7 @@ export async function createApplication({
   adminEmails = process.env.ADMIN_EMAILS || '',
   demoEmails = process.env.DEMO_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
+  allowDestructiveMigrations = process.env.ALLOW_DESTRUCTIVE_MIGRATIONS === 'true',
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
   emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
   emailVerificationCodes = new RandomEmailVerificationCodes(),
@@ -517,6 +518,11 @@ export async function createApplication({
   adminEmails?: string;
   demoEmails?: string;
   clockOffsetDays?: number;
+  /**
+   * Whether a destructive migration (a table, a column or a schema dropped, a rename, a truncation, a deletion, a type changed) may run
+   * at this start (ADR 209): `ALLOW_DESTRUCTIVE_MIGRATIONS=true`, set for the one deployment that follows a backup, and only then.
+   */
+  allowDestructiveMigrations?: boolean;
   transferConfirmDays?: number;
   emailCodeTtlSeconds?: number;
   emailVerificationCodes?: IEmailVerificationCodes;
@@ -1310,8 +1316,17 @@ export async function createApplication({
   if (reactions && delivery) app.registerModule(reactions);
 
   // A process that does no background work (the STDIO entry) migrates nothing either: it finds the tables the server made.
-  if (background) await database.migrate();
-  else await database.attach();
+  // Each step of the schema is applied once, and none is when every one was already (ADR 209); a destructive migration only where
+  // the deployment allows it, otherwise withheld and said.
+  if (background) {
+    const { applied, withheld } = await database.migrate({ allowDestructive: allowDestructiveMigrations });
+    if (applied.length) logger.info(`The schema took ${applied.length} step(s): ${applied.join(', ')}`);
+    for (const id of withheld) {
+      logger.warn(
+        `The destructive migration ${id} is withheld: it runs at a start with ALLOW_DESTRUCTIVE_MIGRATIONS=true (ADR 209)`,
+      );
+    }
+  } else await database.attach();
   // The key the authorization server's cookies and forms are signed with, kept by the database across restarts and instances.
   if (oauthStore) oauthCookieKey = await database.setting('oauth.cookie-key', () => randomBytes(32).toString('hex'));
   await app.startModules();

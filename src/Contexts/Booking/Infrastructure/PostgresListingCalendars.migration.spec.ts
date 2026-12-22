@@ -1,6 +1,6 @@
 import { Id } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
-import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
+import { migrateAsAnEarlierVersion, openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { OutsideCalendarUrls } from '@Contexts/Booking/Domain/Calendar/OutsideCalendar';
@@ -23,7 +23,7 @@ afterEach(async () => {
 /** A calendar that follows `urls`, saved as today's code saves it, then its addresses written back as `http://`, as before ADR 157. */
 async function linkedBefore(listingId: string, urls: string[], keepHttps: string[] = []): Promise<void> {
   const calendars = new PostgresListingCalendars(database);
-  await database.migrate();
+  await migrateAsAnEarlierVersion(database);
   const calendar = ListingCalendar.create({ listingId, hostId: host.id });
   calendar.linkOutsideCalendars(host, OutsideCalendarUrls.create(urls).data as OutsideCalendarUrls, at);
   await calendars.save(calendar);
@@ -60,7 +60,7 @@ describe('PostgresListingCalendars migration: the http outside calendars (ADR 16
 
     // The next start runs the declared statements again: the links are rewritten there.
     new PostgresListingCalendars(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     expect(await links('listing-1')).toEqual([
       { url: 'https://www.airbnb.test/calendar/ical/1.ics' },
       { url: 'https://vrbo.test/2.ics' },
@@ -79,7 +79,7 @@ describe('PostgresListingCalendars migration: the http outside calendars (ADR 16
     ]);
 
     // A third start changes nothing.
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     expect(await links('listing-1')).toEqual([
       { url: 'https://www.airbnb.test/calendar/ical/1.ics' },
       { url: 'https://vrbo.test/2.ics' },
@@ -89,7 +89,7 @@ describe('PostgresListingCalendars migration: the http outside calendars (ADR 16
 
   it('keeps an http link as it was when its listing already follows the same address over https', async () => {
     const calendars = new PostgresListingCalendars(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     const calendar = ListingCalendar.create({ listingId: 'listing-2', hostId: host.id });
     calendar.linkOutsideCalendars(
       host,
@@ -105,14 +105,14 @@ describe('PostgresListingCalendars migration: the http outside calendars (ADR 16
     );
 
     new PostgresListingCalendars(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     expect(await links('listing-2')).toEqual([{ url: 'https://a.test/x.ics' }, { url: 'http://a.test/x.ics' }]);
   });
 
   it('rewrites nothing on a database with no http link', async () => {
     await linkedBefore('listing-3', ['https://c.test/c.ics'], ['https://c.test/c.ics']);
     new PostgresListingCalendars(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     expect(await links('listing-3')).toEqual([{ url: 'https://c.test/c.ics' }]);
   });
 });

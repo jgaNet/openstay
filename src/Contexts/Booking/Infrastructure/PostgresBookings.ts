@@ -309,11 +309,11 @@ export class PostgresBookings implements IBookingRepository {
         DUE_INDEX,
         HOST_INDEX,
         HISTORY_SCHEMA,
-        HISTORY_BACKFILL,
         CONDITIONS_SCHEMA,
-        CONDITIONS_BACKFILL,
       ].join('\n'),
     );
+    database.migration('2026-12-07-booking-history-backfill', 'booking', HISTORY_BACKFILL);
+    database.migration('2026-12-07-booking-conditions-backfill', 'booking', CONDITIONS_BACKFILL);
   }
 
   async findById(id: string): Promise<Booking | null> {

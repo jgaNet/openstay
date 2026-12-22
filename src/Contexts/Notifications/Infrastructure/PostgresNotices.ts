@@ -52,9 +52,6 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS conversation_id TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS email TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS code TEXT;
-  ALTER TABLE notices ALTER COLUMN host_id DROP NOT NULL;
-  ALTER TABLE notices ALTER COLUMN booking_id DROP NOT NULL;
-  ALTER TABLE notices DROP CONSTRAINT IF EXISTS notices_booking_id_key;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS listing_id TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS calendar_url TEXT;
@@ -69,9 +66,21 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS released_by TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS reason TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS body_json TEXT;
-  DROP INDEX IF EXISTS notices_kind_booking_id;
   CREATE UNIQUE INDEX IF NOT EXISTS notices_once_per_booking ON notices (kind, booking_id) WHERE kind <> 'calendar-conflict';
 `;
+
+/** What changed the notices table once (ADR 209): it takes the notices of every kind, not only the booking ones. */
+export const NOTICES_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-07-notices-of-every-kind',
+    `
+  ALTER TABLE notices ALTER COLUMN host_id DROP NOT NULL;
+  ALTER TABLE notices ALTER COLUMN booking_id DROP NOT NULL;
+  ALTER TABLE notices DROP CONSTRAINT IF EXISTS notices_booking_id_key;
+  DROP INDEX IF EXISTS notices_kind_booking_id;
+`,
+  ],
+];
 
 export type NoticeRow = {
   id: string;
@@ -107,6 +116,7 @@ export type NoticeRow = {
 export class PostgresNotices implements INoticeRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('notifications', NOTICES_SCHEMA);
+    for (const [id, sql] of NOTICES_MIGRATIONS) database.migration(id, 'notifications', sql);
   }
 
   async findById(id: string): Promise<Notice | null> {

@@ -24,9 +24,6 @@ export const DISTRIBUTION_SCHEMA = `
     version INTEGER NOT NULL
   );
   ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS hotel_code TEXT;
-  UPDATE channel_connections SET hotel_code = property_id WHERE hotel_code IS NULL;
-  DROP INDEX IF EXISTS channel_connections_one_live_per_property;
-  DROP INDEX IF EXISTS channel_connections_by_property;
   CREATE INDEX IF NOT EXISTS channel_connections_by_hotel_code ON channel_connections (channel, hotel_code);
   CREATE UNIQUE INDEX IF NOT EXISTS channel_connections_one_live_per_hotel_code
     ON channel_connections (channel, hotel_code) WHERE status <> 'disconnected';
@@ -44,3 +41,20 @@ export const DISTRIBUTION_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS channel_reservations_by_connection ON channel_reservations (connection_id, seq);
 `;
+
+/** What changed the Distribution tables once (ADR 209): a connection kept before the hotel codes takes its property's id as its code, and the property's id reserves nothing any more. */
+export const DISTRIBUTION_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-15-channel-connections-by-hotel-code',
+    `
+  UPDATE channel_connections SET hotel_code = property_id WHERE hotel_code IS NULL;
+  DROP INDEX IF EXISTS channel_connections_one_live_per_property;
+`,
+  ],
+  [
+    '2026-12-16-channel-connections-not-by-property',
+    `
+  DROP INDEX IF EXISTS channel_connections_by_property;
+`,
+  ],
+];

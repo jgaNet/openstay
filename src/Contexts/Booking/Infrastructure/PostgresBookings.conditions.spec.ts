@@ -1,4 +1,4 @@
-import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
+import { migrateAsAnEarlierVersion, openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { conditionsOf, PostgresBookings } from './PostgresBookings';
@@ -47,13 +47,13 @@ describe('The conditions of bookings made before them', () => {
   it('gives each one version: the conditions it stands on, from when it was made, by its traveller', async () => {
     const database = await openEphemeralDatabase();
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     await database.exec('DROP TABLE booking_conditions');
 
     await insertBooking(database, bookingRow('plain'));
 
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
 
     expect(await conditionsOf(database, 'plain')).toEqual([
       {
@@ -76,7 +76,7 @@ describe('The conditions of bookings made before them', () => {
   it('of a booking changed before them: the version it stands on, from its last change, by whoever changed it', async () => {
     const database = await openEphemeralDatabase();
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     await database.exec('DROP TABLE booking_conditions');
     await insertBooking(
       database,
@@ -94,7 +94,7 @@ describe('The conditions of bookings made before them', () => {
     );
 
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
 
     expect((await conditionsOf(database, 'moved')).map(v => [v.version, v.since, v.by, v.checkIn])).toEqual([
       [1, changed, 'traveller-1', '2027-03-10'],
@@ -105,14 +105,14 @@ describe('The conditions of bookings made before them', () => {
   it('are given once: opening the database again adds none', async () => {
     const database = await openEphemeralDatabase();
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     await database.exec('DROP TABLE booking_conditions');
     await insertBooking(database, bookingRow('once', { made_at: made }));
 
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
 
     expect(await conditionsOf(database, 'once')).toHaveLength(1);
     await database.close();

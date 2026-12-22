@@ -29,9 +29,6 @@ export const MODERATION_SCHEMA = `
   ALTER TABLE reports ADD COLUMN IF NOT EXISTS review_kind TEXT;
   ALTER TABLE reports ADD COLUMN IF NOT EXISTS booking_id TEXT;
   ALTER TABLE reports ADD COLUMN IF NOT EXISTS review_author_id TEXT;
-  ALTER TABLE reports ALTER COLUMN message_id DROP NOT NULL;
-  ALTER TABLE reports ALTER COLUMN conversation_id DROP NOT NULL;
-  ALTER TABLE reports ALTER COLUMN sender_id DROP NOT NULL;
   CREATE TABLE IF NOT EXISTS moderation_cases (
     seq SERIAL PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
@@ -85,21 +82,6 @@ export const MODERATION_SCHEMA = `
   ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_answered_by TEXT;
   ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_answered_at TEXT;
   CREATE INDEX IF NOT EXISTS moderation_case_reports_appeals ON moderation_case_reports (appeal_status, appeal_made_at);
-  INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, version)
-    SELECT id, 'listing', listing_id, version FROM moderation_cases
-    ON CONFLICT DO NOTHING;
-  INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, version)
-    SELECT DISTINCT 'earlier:' || kind || ':' || subject, kind, subject, 1
-    FROM (SELECT kind, CASE WHEN kind = 'review' THEN review_id ELSE message_id END AS subject FROM reports) AS earlier
-    ON CONFLICT DO NOTHING;
-  INSERT INTO moderation_case_reports (id, case_id, subject_kind, subject_id, reporter_id, reason, details, reported_at, status)
-    SELECT r.id, c.id, 'listing', r.listing_id, r.reporter_id, r.reason, r.details, r.reported_at, r.status
-    FROM moderation_listing_reports AS r JOIN moderation_cases AS c ON c.id = r.case_id
-    ON CONFLICT DO NOTHING;
-  INSERT INTO moderation_case_reports (id, case_id, subject_kind, subject_id, reporter_id, reason, details, reported_at, status)
-    SELECT id, 'earlier:' || kind || ':' || subject, kind, subject, reporter_id, reason, NULL, reported_at, status
-    FROM (SELECT *, CASE WHEN kind = 'review' THEN review_id ELSE message_id END AS subject FROM reports) AS earlier
-    ON CONFLICT DO NOTHING;
   CREATE TABLE IF NOT EXISTS moderation_account_watches (
     seq SERIAL PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
@@ -120,3 +102,35 @@ export const MODERATION_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS moderation_account_flags_newest ON moderation_account_flags (at DESC, seq DESC);
 `;
+
+/** What changed the moderation tables once (ADR 209): a report may be of a review, and the earlier cases and reports are copied into the cases by subject. */
+export const MODERATION_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-07-reports-of-reviews',
+    `
+  ALTER TABLE reports ALTER COLUMN message_id DROP NOT NULL;
+  ALTER TABLE reports ALTER COLUMN conversation_id DROP NOT NULL;
+  ALTER TABLE reports ALTER COLUMN sender_id DROP NOT NULL;
+`,
+  ],
+  [
+    '2026-12-07-moderation-cases-by-subject',
+    `
+  INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, version)
+    SELECT id, 'listing', listing_id, version FROM moderation_cases
+    ON CONFLICT DO NOTHING;
+  INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, version)
+    SELECT DISTINCT 'earlier:' || kind || ':' || subject, kind, subject, 1
+    FROM (SELECT kind, CASE WHEN kind = 'review' THEN review_id ELSE message_id END AS subject FROM reports) AS earlier
+    ON CONFLICT DO NOTHING;
+  INSERT INTO moderation_case_reports (id, case_id, subject_kind, subject_id, reporter_id, reason, details, reported_at, status)
+    SELECT r.id, c.id, 'listing', r.listing_id, r.reporter_id, r.reason, r.details, r.reported_at, r.status
+    FROM moderation_listing_reports AS r JOIN moderation_cases AS c ON c.id = r.case_id
+    ON CONFLICT DO NOTHING;
+  INSERT INTO moderation_case_reports (id, case_id, subject_kind, subject_id, reporter_id, reason, details, reported_at, status)
+    SELECT id, 'earlier:' || kind || ':' || subject, kind, subject, reporter_id, reason, NULL, reported_at, status
+    FROM (SELECT *, CASE WHEN kind = 'review' THEN review_id ELSE message_id END AS subject FROM reports) AS earlier
+    ON CONFLICT DO NOTHING;
+`,
+  ],
+];

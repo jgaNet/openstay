@@ -156,8 +156,8 @@ const HTTPS = `'https://' || substr(n.url, 8)`;
  * providers hosts link (Airbnb, Booking.com, VRBO, Google) serve the same path over https, and the sweep fetches https only. The
  * address is rewritten wherever the calendar's rows name it — its events, its imported nights, its conflicts, the conflicts announced —
  * so that what was read and announced under the old address stays the same calendar's. A listing that already follows the https
- * address keeps the http one as it was, read as `unreachable`, and so does a row whose https twin is already there: the statements
- * are run on every start, and change nothing the second time. A link the https address does not answer stays `unreachable`, as
+ * address keeps the http one as it was, read as `unreachable`, and so does a row whose https twin is already there. It is a
+ * migration (ADR 209): it runs once. A link the https address does not answer stays `unreachable`, as
  * before, until its host gives another.
  */
 const HTTPS_OUTSIDE_CALENDARS = [
@@ -196,9 +196,9 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         OUTSIDE_CALENDAR_HEALTH_COLUMNS,
         ELSEWHERE_NIGHTS_SCHEMA,
         CHANNEL_SCHEMA,
-        HTTPS_OUTSIDE_CALENDARS,
       ].join('\n'),
     );
+    database.migration('2026-12-16-outside-calendars-https', 'booking', HTTPS_OUTSIDE_CALENDARS);
   }
 
   async findByListing(listingId: string): Promise<ListingCalendar | null> {

@@ -1,4 +1,4 @@
-import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
+import { migrateAsAnEarlierVersion, openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { PostgresBookingQueries } from './PostgresBookingQueries';
@@ -47,7 +47,7 @@ describe('A booking history of bookings made before it', () => {
   it('gives each one entry, the state it was in, and the history is not written again on the next open', async () => {
     const database = await openEphemeralDatabase();
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     await database.exec('DROP TABLE booking_history');
 
     const rows = [
@@ -60,7 +60,7 @@ describe('A booking history of bookings made before it', () => {
     for (const row of rows) await insertBooking(database, row);
 
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     const queries = new PostgresBookingQueries(database, () => new Date());
     const history = async (id: string) => (await queries.findHistory(id))?.entries;
 
@@ -71,7 +71,7 @@ describe('A booking history of bookings made before it', () => {
     expect(await history('cancelled')).toEqual([{ status: 'cancelled', by: 'host-1', at: later }]);
 
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     expect(await history('confirmed')).toHaveLength(1);
     await database.close();
   });
@@ -79,7 +79,7 @@ describe('A booking history of bookings made before it', () => {
   it('shows a request past its time as expired, from its expiry, before the sweep has recorded it', async () => {
     const database = await openEphemeralDatabase();
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     await database.exec('DROP TABLE booking_history');
     await insertBooking(
       database,
@@ -91,7 +91,7 @@ describe('A booking history of bookings made before it', () => {
     );
 
     new PostgresBookings(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     const entries = (await new PostgresBookingQueries(database, () => new Date()).findHistory('stale'))?.entries;
     expect(entries).toEqual([
       { status: 'requested', by: 'traveller-1', at: '2020-01-01T00:00:00.000Z' },

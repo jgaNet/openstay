@@ -9,8 +9,8 @@ import {
 /**
  * The photos owed their rewrite (ADR 160), in the `listings` schema: one row per object kept before ADR 157, its outcome NULL until
  * the backfill records one. The table is made once, and filled in the same statement with every photo the listings held then: a
- * database made after it, or a photo kept since, owes nothing — those were normalised when they came in. The statements run on every
- * start and do nothing once the table is there.
+ * database made after it, or a photo kept since, owes nothing — those were normalised when they came in. It is a migration
+ * (ADR 209): it runs once, and does nothing where the table is there already.
  */
 export const LISTING_PHOTO_REWRITES_SCHEMA = `
   DO $$
@@ -37,7 +37,7 @@ export const NOT_REFUSED = `NOT EXISTS (SELECT 1 FROM listing_photo_rewrites r W
 
 export class PostgresListingPhotoRewrites implements IListingPhotoRewrites {
   constructor(private readonly database: PostgresDatabase) {
-    database.declare('listings', LISTING_PHOTO_REWRITES_SCHEMA);
+    database.migration('2026-12-16-listing-photo-rewrites', 'listings', LISTING_PHOTO_REWRITES_SCHEMA);
   }
 
   async owed(limit: number): Promise<PhotoOwedRewrite[]> {

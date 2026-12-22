@@ -20,8 +20,6 @@ export const ACCOUNTS_SCHEMA = `
     roles TEXT NOT NULL,
     version INTEGER NOT NULL
   );
-  ALTER TABLE accounts ALTER COLUMN email DROP NOT NULL;
-  ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS session_epoch INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0;
@@ -45,6 +43,17 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS welcomed_on TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS proof_attempts_json TEXT;
 `;
+
+/** What changed the accounts table once (ADR 209): a closed account keeps its row with no email and no password (ADR 52). */
+export const ACCOUNTS_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-07-accounts-closable',
+    `
+  ALTER TABLE accounts ALTER COLUMN email DROP NOT NULL;
+  ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
+`,
+  ],
+];
 
 const COLUMNS =
   'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, password_reset_json, welcomed_on, proof_attempts_json, version';
@@ -86,6 +95,7 @@ type Row = {
 export class PostgresAccounts implements IAccounts {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('accounts', ACCOUNTS_SCHEMA);
+    for (const [id, sql] of ACCOUNTS_MIGRATIONS) database.migration(id, 'accounts', sql);
   }
 
   async findByEmail(email: Email): Promise<Account | null> {
