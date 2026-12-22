@@ -14,6 +14,9 @@ import { PostgresApprovals } from './PostgresApprovals';
 /** The attempts a use gets when another writer took the approval first: the last conflict is the refusal (ADR 25). */
 const CONFLICT_ATTEMPTS = 3;
 
+/** A transaction that lost a race and runs again, read afresh. */
+const RETRY = Symbol('retry');
+
 /**
  * Uses, gives back and settles an approval, each in a transaction of Accounts' own (ADR 100, ADR 119, after ADR 47): the
  * operation's handler calls it before its own transaction begins and after it ended, since that one holds the write turn. The approval is read at its version and written at the
@@ -69,33 +72,38 @@ export class PostgresApprovalUses implements IApprovalUses {
     for (let attempt = 1; ; attempt++) {
       const unitOfWork = new PostgresUnitOfWork(this.database);
       await unitOfWork.beginTransaction();
-      try {
-        const approval = await this.approvals.findById(approvalId);
-        if (!approval) {
-          await unitOfWork.rollbackTransaction();
-          return Result.fail(new NotFoundException('Accounts', 'No such approval', { approvalId }));
-        }
+      // The statements run in the transaction, on its connection (ADR 204).
+      const outcome = await unitOfWork.within(async (): Promise<IResult<undefined> | typeof RETRY> => {
+        try {
+          const approval = await this.approvals.findById(approvalId);
+          if (!approval) {
+            await unitOfWork.rollbackTransaction();
+            return Result.fail(new NotFoundException('Accounts', 'No such approval', { approvalId }));
+          }
 
-        const decided = decide(approval);
-        if (decided.isFailure()) {
-          await unitOfWork.rollbackTransaction();
-          return decided;
-        }
+          const decided = decide(approval);
+          if (decided.isFailure()) {
+            await unitOfWork.rollbackTransaction();
+            return decided;
+          }
 
-        const saved = await this.approvals.save(approval);
-        if (saved.isFailure()) {
-          await unitOfWork.rollbackTransaction();
-          if (saved.error instanceof ConcurrencyConflictException && attempt < CONFLICT_ATTEMPTS) continue;
-          return saved;
-        }
+          const saved = await this.approvals.save(approval);
+          if (saved.isFailure()) {
+            await unitOfWork.rollbackTransaction();
+            if (saved.error instanceof ConcurrencyConflictException && attempt < CONFLICT_ATTEMPTS) return RETRY;
+            return saved;
+          }
 
-        await unitOfWork.outbox.append(approval.pullDomainEvents());
-        await unitOfWork.commitTransaction();
-        return Result.ok();
-      } catch (error) {
-        if (unitOfWork.hasActiveTransaction()) await unitOfWork.rollbackTransaction();
-        throw error;
-      }
+          await unitOfWork.outbox.append(approval.pullDomainEvents());
+          await unitOfWork.commitTransaction();
+          return Result.ok();
+        } catch (error) {
+          if (unitOfWork.hasActiveTransaction()) await unitOfWork.rollbackTransaction();
+          throw error;
+        }
+      });
+      if (outcome === RETRY) continue;
+      return outcome;
     }
   }
 }
