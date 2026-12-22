@@ -1281,12 +1281,16 @@ export async function createApplication({
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());
   // Fastify runs the close's hooks last added first: this one runs after the timers and the leadership are stopped, and before the
-  // database is closed. It waits for the write transactions under way, and the ones queued behind them, to end (ADR 200), for
-  // WRITE_DRAIN_MS at most: a stop never cuts one in the middle while it can end.
+  // database is closed. It waits for the commands and reactions under way — one waiting for the provider outside its transaction
+  // included (ADR 202) — and for the write transactions under way and queued, to end (ADR 200), for WRITE_DRAIN_MS at most: a stop
+  // never cuts one in the middle while it can end.
   app.fastify.addHook('onClose', async () => {
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([
-      database.exclusive(async () => undefined).catch(() => undefined),
+      (async () => {
+        await tracker.eventBus.idle();
+        await database.exclusive(async () => undefined);
+      })().catch(() => undefined),
       new Promise(resolve => (timer = setTimeout(resolve, WRITE_DRAIN_MS))),
     ]);
     clearTimeout(timer);

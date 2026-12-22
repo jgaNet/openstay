@@ -38,7 +38,7 @@ A fix written before a test that shows the defect cannot show that it fixed it.
 | F01 | `isolation.spec.ts`: runs a transaction and the reads beside it on two connections | the same `pg_backend_pid` | B, a connection per unit of work |
 | F01 | `isolation.spec.ts`: never shows a read beside a transaction what it has not committed | the read counts 1 row, not 0 | B |
 | F01 | `isolation.spec.ts`: keeps what a transaction commits when a statement beside it fails | the commit fails: "current transaction is aborted" | B |
-| F08 | `provider-under-lock.e2e.spec.ts`: answers the command about the other listing without waiting for the provider | 2041 ms, for a provider answering in 2000 ms (bound: 500 ms) | C2, the provider asked outside the transaction |
+| F08 | `provider-under-lock.e2e.spec.ts`: answers the command about the other listing without waiting for the provider | 2041 ms, for a provider answering in 2000 ms (bound: 500 ms) | C2, the provider asked outside the transaction: **fixed for PayBooking, ADR 202** |
 | F09 | `StripePaymentProvider.spec.ts`: never sends a key Stripe never saw after a server error it replays | `refund:1:2` is sent | C1, Stripe's answers classified: **fixed, ADR 199** |
 | F09 | `StripePaymentProvider.spec.ts`: asks for one checkout session however often the same payment is asked under its key | a second session, `cs_2` | C1, one `expires_at` per key: **fixed, ADR 199** |
 | F06 | `Approval.spec.ts`: is used again once the person tries again, before it expires | `ApprovalAlreadyUsed` | D, approvals recovered |
