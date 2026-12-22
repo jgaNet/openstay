@@ -858,7 +858,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the name and description are written in, a tag such as fr or en-GB; each unit takes it. Left out, the adding account’s."
+            "description": "The language of the name and description (fr, en-GB…), for each unit; by default the adding account’s"
           }
         }
       },
@@ -2335,7 +2335,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -4876,7 +4876,7 @@
           },
           "approvalId": {
             "type": "string",
-            "description": "The person’s approval of this change (ADR 100), which a channel that requires one sends; whether it holds is the domain’s"
+            "description": "The person’s approval of this change, which a channel that requires one sends"
           }
         }
       },
@@ -6988,7 +6988,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -7937,11 +7937,11 @@
           },
           "approvalId": {
             "type": "string",
-            "description": "The person’s approval of this quote (ADR 100), which a channel that requires one sends; whether it holds is the domain’s"
+            "description": "The person’s approval of this quote, which a channel that requires one sends"
           },
           "introduction": {
             "type": "string",
-            "description": "What the traveller writes to introduce themselves to the host: asked for a free stay and for an event venue, at most 2000 characters"
+            "description": "The traveller’s introduction to the host, asked for a free stay or an event venue; at most 2000 characters"
           },
           "eventType": {
             "type": "string",
@@ -7949,11 +7949,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Where the booking came from, for the host’s figures: hostPage, widget, search or link (none is a link); any other value is refused (UnknownBookingSource). A booking through an assistant counts as the assistant’s."
+            "description": "Where the booking came from: hostPage, widget, search or link (the default); through an assistant, the assistant"
           },
           "idempotencyKey": {
             "type": "string",
-            "description": "A key of the client’s own: the same key books once, and answers the same booking again. Without one, a quote books once: asking again for it answers the booking it made"
+            "description": "A key of your own: the same key books once and answers the same booking again; without one, a quote books once"
           }
         }
       },
@@ -10410,7 +10410,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -11067,7 +11067,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -11996,7 +11996,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -12630,7 +12630,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -13920,7 +13920,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -15485,7 +15485,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -16115,7 +16115,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -16458,7 +16458,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -19787,7 +19787,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -20000,7 +20000,7 @@
         "properties": {
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -22861,7 +22861,7 @@
         "properties": {
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -27044,7 +27044,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -31261,7 +31261,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -31891,7 +31891,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -32363,7 +32363,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -34699,7 +34699,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -35334,7 +35334,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -36178,7 +36178,7 @@
           },
           "approvalId": {
             "type": "string",
-            "description": "The person’s approval of this refund (ADR 100), which a channel that requires one sends; whether it holds is the domain’s"
+            "description": "The person’s approval of this refund, which a channel that requires one sends"
           }
         }
       },
@@ -40370,7 +40370,7 @@
           },
           "region": {
             "type": "string",
-            "description": "A region or a département of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-971…; FR-29, FR-74, FR-2A): the listings whose address's postal code starts with one of its départements' numbers"
+            "description": "A French region or département by its ISO 3166-2 code (FR-BRE, FR-29): the listings whose postal code is in it"
           },
           "checkIn": {
             "type": "string"
@@ -40395,7 +40395,7 @@
           },
           "settings": {
             "type": "string",
-            "description": "Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city, sea-view, cabin…; ADR 122)."
+            "description": "Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city…)"
           },
           "pets": {
             "type": "string"
@@ -40418,7 +40418,7 @@
           },
           "cancellation": {
             "type": "string",
-            "description": "The strictest cancellation policy kept: `flexible` keeps the flexible listings, `moderate` the flexible and the moderate ones."
+            "description": "The strictest cancellation policy kept: `flexible`, or `moderate` for flexible or moderate"
           },
           "verified": {
             "type": "string",
@@ -40426,23 +40426,23 @@
           },
           "minRating": {
             "type": "string",
-            "description": "The lowest overall rating kept, from 1 to 5 (4.5 keeps the listings rated 4.5 or more); a listing with no review yet is left out."
+            "description": "The lowest overall rating kept, 1 to 5; an unrated listing is left out"
           },
           "deals": {
             "type": "string",
-            "description": "Set to `true` to find only the listings whose price for the stay has a discount (a weekly, monthly or last-minute one): a search with dates only."
+            "description": "`true` with dates: only the listings whose stay has a weekly, monthly or last-minute discount"
           },
           "writtenIn": {
             "type": "string",
-            "description": "A language's ISO 639-1 code (en, fr, de…): only the listings written in it, their own text or a translation their host gave; each is answered in it."
+            "description": "A language's ISO 639-1 code (en, fr…): only the listings written or translated in it, each answered in it"
           },
           "sort": {
             "type": "string",
-            "description": "default, rating (best first), price (lowest first: the stay's price with dates, the night's without) or distance (nearest or quickest first; needs an area or a journey)."
+            "description": "default, rating (best first), price (lowest first) or distance (nearest or quickest; needs an area or a journey)"
           },
           "travelFrom": {
             "type": "string",
-            "description": "The point a journey starts from, `latitude,longitude` in degrees: with travelMinutes, only the listings that journey reaches in time are found, each with its travelMinutes. Without an area, the search looks as far as the journey could go."
+            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings it reaches in time"
           },
           "travelMinutes": {
             "type": "string",
@@ -40450,15 +40450,15 @@
           },
           "travelMode": {
             "type": "string",
-            "description": "How the journey is made: driving (the default), cycling, walking, or transit (SNCF trains and coaches, by their timetable, leaving the morning of the arrival). A server with no travel-time service for the mode refuses it (TravelTimesNotConfigured)."
+            "description": "driving (the default), cycling, walking, or transit (SNCF trains and coaches, leaving the morning of the arrival)"
           },
           "example": {
             "type": "string",
-            "description": "Set to `only` to see only example listings: listings that show what Akoste looks like and cannot be booked. Without it, example listings are left out."
+            "description": "`only`: only the example listings, which show Akoste and cannot be booked; left out otherwise"
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -41242,7 +41242,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -41532,7 +41532,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -42167,7 +42167,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -42878,7 +42878,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -43516,7 +43516,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -44232,7 +44232,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -44886,7 +44886,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -45524,7 +45524,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -46168,7 +46168,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -46806,7 +46806,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -47440,7 +47440,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -48074,7 +48074,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -49339,7 +49339,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -49973,7 +49973,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -50604,11 +50604,11 @@
           },
           "tips": {
             "type": "string",
-            "description": "The host’s local tips: restaurants, transport, what to see nearby, practical advice. Private to the host side and the paid stays"
+            "description": "The host’s local tips (restaurants, transport, sights, advice); shown only to the host side and paid stays"
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -51376,7 +51376,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -52572,7 +52572,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -53342,7 +53342,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -53980,7 +53980,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -56370,7 +56370,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -56474,7 +56474,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -57810,7 +57810,7 @@
           },
           "region": {
             "type": "string",
-            "description": "A region or a département of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-971…; FR-29, FR-74, FR-2A): the listings whose address's postal code starts with one of its départements' numbers"
+            "description": "A French region or département by its ISO 3166-2 code (FR-BRE, FR-29): the listings whose postal code is in it"
           },
           "checkIn": {
             "type": "string"
@@ -57835,7 +57835,7 @@
           },
           "settings": {
             "type": "string",
-            "description": "Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city, sea-view, cabin…; ADR 122)."
+            "description": "Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city…)"
           },
           "pets": {
             "type": "string"
@@ -57858,7 +57858,7 @@
           },
           "cancellation": {
             "type": "string",
-            "description": "The strictest cancellation policy kept: `flexible` keeps the flexible listings, `moderate` the flexible and the moderate ones."
+            "description": "The strictest cancellation policy kept: `flexible`, or `moderate` for flexible or moderate"
           },
           "verified": {
             "type": "string",
@@ -57866,23 +57866,23 @@
           },
           "minRating": {
             "type": "string",
-            "description": "The lowest overall rating kept, from 1 to 5 (4.5 keeps the listings rated 4.5 or more); a listing with no review yet is left out."
+            "description": "The lowest overall rating kept, 1 to 5; an unrated listing is left out"
           },
           "deals": {
             "type": "string",
-            "description": "Set to `true` to find only the listings whose price for the stay has a discount (a weekly, monthly or last-minute one): a search with dates only."
+            "description": "`true` with dates: only the listings whose stay has a weekly, monthly or last-minute discount"
           },
           "writtenIn": {
             "type": "string",
-            "description": "A language's ISO 639-1 code (en, fr, de…): only the listings written in it, their own text or a translation their host gave; each is answered in it."
+            "description": "A language's ISO 639-1 code (en, fr…): only the listings written or translated in it, each answered in it"
           },
           "sort": {
             "type": "string",
-            "description": "default, rating (best first), price (lowest first: the stay's price with dates, the night's without) or distance (nearest or quickest first; needs an area or a journey)."
+            "description": "default, rating (best first), price (lowest first) or distance (nearest or quickest; needs an area or a journey)"
           },
           "travelFrom": {
             "type": "string",
-            "description": "The point a journey starts from, `latitude,longitude` in degrees: with travelMinutes, only the listings that journey reaches in time are found, each with its travelMinutes. Without an area, the search looks as far as the journey could go."
+            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings it reaches in time"
           },
           "travelMinutes": {
             "type": "string",
@@ -57890,15 +57890,15 @@
           },
           "travelMode": {
             "type": "string",
-            "description": "How the journey is made: driving (the default), cycling, walking, or transit (SNCF trains and coaches, by their timetable, leaving the morning of the arrival). A server with no travel-time service for the mode refuses it (TravelTimesNotConfigured)."
+            "description": "driving (the default), cycling, walking, or transit (SNCF trains and coaches, leaving the morning of the arrival)"
           },
           "example": {
             "type": "string",
-            "description": "Set to `only` to see only example listings: listings that show what Akoste looks like and cannot be booked. Without it, example listings are left out."
+            "description": "`only`: only the example listings, which show Akoste and cannot be booked; left out otherwise"
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -60165,7 +60165,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language the texts are wanted in (an Accept-Language value)"
+            "description": "The language wanted (an Accept-Language value)"
           }
         }
       },
@@ -62771,7 +62771,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "One place: a city; a French region or département by its ISO 3166-2 code (FR-BRE, FR-29); a point (latitude, longitude) with radiusKm (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
+              "description": "A city, a French region or département (FR-BRE, FR-29), a point with radiusKm (default 30) or an area; label names it",
               "properties": {
                 "label": {
                   "type": "string"
@@ -62843,7 +62843,7 @@
           },
           "settings": {
             "type": "string",
-            "description": "Comma-separated settings every listing has from get_listing_settings (seaside, countryside, mountains, sea-view, beach-nearby…)"
+            "description": "Comma-separated settings every listing has, from get_listing_settings (seaside, mountains, sea-view…)"
           },
           "pets": {
             "type": "string"
@@ -62881,7 +62881,7 @@
           },
           "travelFrom": {
             "type": "string",
-            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)"
+            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings it reaches in time"
           },
           "travelMinutes": {
             "type": "string",
@@ -62895,7 +62895,7 @@
               "walking",
               "transit"
             ],
-            "description": "How the journey is made: driving (the default), cycling, walking, or transit (SNCF trains and coaches, by their timetable, leaving the morning of the arrival)"
+            "description": "driving by default; transit is SNCF trains and coaches, leaving the morning of the arrival"
           },
           "sort": {
             "type": "string",
@@ -62994,7 +62994,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "One place: a city; a French region or département by its ISO 3166-2 code (FR-BRE, FR-29); a point (latitude, longitude) with radiusKm (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
+              "description": "A city, a French region or département (FR-BRE, FR-29), a point with radiusKm (default 30) or an area; label names it",
               "properties": {
                 "label": {
                   "type": "string"
@@ -63112,7 +63112,7 @@
           },
           "travelFrom": {
             "type": "string",
-            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)"
+            "description": "Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings it reaches in time"
           },
           "travelMinutes": {
             "type": "string",
@@ -63126,7 +63126,7 @@
               "walking",
               "transit"
             ],
-            "description": "How the journey is made: driving (the default), cycling, walking, or transit (SNCF trains and coaches, by their timetable, leaving the morning of the arrival)"
+            "description": "driving by default; transit is SNCF trains and coaches, leaving the morning of the arrival"
           },
           "sort": {
             "type": "string"
@@ -63364,7 +63364,7 @@
             "maxItems": 8,
             "items": {
               "type": "object",
-              "description": "One place: a city; a French region or département by its ISO 3166-2 code (FR-BRE, FR-29); a point (latitude, longitude) with radiusKm (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.",
+              "description": "A city, a French region or département (FR-BRE, FR-29), a point with radiusKm (default 30) or an area; label names it",
               "properties": {
                 "label": {
                   "type": "string"
@@ -63441,7 +63441,7 @@
           },
           "settings": {
             "type": "string",
-            "description": "Comma-separated settings every listing has from get_listing_settings (seaside, countryside, mountains, sea-view, beach-nearby…)"
+            "description": "Comma-separated settings every listing has, from get_listing_settings (seaside, mountains, sea-view…)"
           },
           "pets": {
             "type": "string"

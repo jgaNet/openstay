@@ -16,7 +16,7 @@ export const SearchQuerySchema = {
     region: {
       type: 'string',
       description:
-        "A region or a département of France by its ISO 3166-2 code (FR-BRE, FR-NOR, FR-971…; FR-29, FR-74, FR-2A): the listings whose address's postal code starts with one of its départements' numbers",
+        'A French region or département by its ISO 3166-2 code (FR-BRE, FR-29): the listings whose postal code is in it',
     },
     checkIn: { type: 'string' },
     checkOut: { type: 'string' },
@@ -28,7 +28,7 @@ export const SearchQuerySchema = {
     settings: {
       type: 'string',
       description:
-        'Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city, sea-view, cabin…; ADR 122).',
+        'Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city…)',
     },
     pets: { type: 'string' },
     free: {
@@ -50,8 +50,7 @@ export const SearchQuerySchema = {
     },
     cancellation: {
       type: 'string',
-      description:
-        'The strictest cancellation policy kept: `flexible` keeps the flexible listings, `moderate` the flexible and the moderate ones.',
+      description: 'The strictest cancellation policy kept: `flexible`, or `moderate` for flexible or moderate',
     },
     verified: {
       type: 'string',
@@ -59,28 +58,26 @@ export const SearchQuerySchema = {
     },
     minRating: {
       type: 'string',
-      description:
-        'The lowest overall rating kept, from 1 to 5 (4.5 keeps the listings rated 4.5 or more); a listing with no review yet is left out.',
+      description: 'The lowest overall rating kept, 1 to 5; an unrated listing is left out',
     },
     deals: {
       type: 'string',
-      description:
-        'Set to `true` to find only the listings whose price for the stay has a discount (a weekly, monthly or last-minute one): a search with dates only.',
+      description: '`true` with dates: only the listings whose stay has a weekly, monthly or last-minute discount',
     },
     writtenIn: {
       type: 'string',
       description:
-        "A language's ISO 639-1 code (en, fr, de…): only the listings written in it, their own text or a translation their host gave; each is answered in it.",
+        "A language's ISO 639-1 code (en, fr…): only the listings written or translated in it, each answered in it",
     },
     sort: {
       type: 'string',
       description:
-        "default, rating (best first), price (lowest first: the stay's price with dates, the night's without) or distance (nearest or quickest first; needs an area or a journey).",
+        'default, rating (best first), price (lowest first) or distance (nearest or quickest; needs an area or a journey)',
     },
     travelFrom: {
       type: 'string',
       description:
-        'The point a journey starts from, `latitude,longitude` in degrees: with travelMinutes, only the listings that journey reaches in time are found, each with its travelMinutes. Without an area, the search looks as far as the journey could go.',
+        'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings it reaches in time',
     },
     travelMinutes: {
       type: 'string',
@@ -89,12 +86,11 @@ export const SearchQuerySchema = {
     travelMode: {
       type: 'string',
       description:
-        'How the journey is made: driving (the default), cycling, walking, or transit (SNCF trains and coaches, by their timetable, leaving the morning of the arrival). A server with no travel-time service for the mode refuses it (TravelTimesNotConfigured).',
+        'driving (the default), cycling, walking, or transit (SNCF trains and coaches, leaving the morning of the arrival)',
     },
     example: {
       type: 'string',
-      description:
-        'Set to `only` to see only example listings: listings that show what Akoste looks like and cannot be booked. Without it, example listings are left out.',
+      description: '`only`: only the example listings, which show Akoste and cannot be booked; left out otherwise',
     },
   },
 } as const;

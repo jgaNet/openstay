@@ -12,7 +12,7 @@ already said.
 
 ## Decision
 
-- **A tool's description is at most 500 characters, and a description inside its input schema at most 250.** A test of the
+- **A tool's description is at most 500 characters, and a description inside its input schema at most 120.** A test of the
   published catalogue (`plugin.spec.ts`) holds both, for every tool, whether its text is a fragment under `exposure/` or written in
   code.
 - **A description says** what the tool does and when to use it rather than its sibling, what it answers by its key fields, for an

@@ -8,13 +8,12 @@ export const BookStayBodySchema = {
     quoteId: { type: 'string' },
     approvalId: {
       type: 'string',
-      description:
-        'The person’s approval of this quote (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+      description: 'The person’s approval of this quote, which a channel that requires one sends',
     },
     introduction: {
       type: 'string',
       description:
-        'What the traveller writes to introduce themselves to the host: asked for a free stay and for an event venue, at most 2000 characters',
+        'The traveller’s introduction to the host, asked for a free stay or an event venue; at most 2000 characters',
     },
     eventType: {
       type: 'string',
@@ -23,7 +22,7 @@ export const BookStayBodySchema = {
     source: {
       type: 'string',
       description:
-        'Where the booking came from, for the host’s figures: hostPage, widget, search or link (none is a link); any other value is refused (UnknownBookingSource). A booking through an assistant counts as the assistant’s.',
+        'Where the booking came from: hostPage, widget, search or link (the default); through an assistant, the assistant',
     },
   },
 } as const;
@@ -63,8 +62,7 @@ export const ChangeBookingDatesBodySchema = {
     checkOut: { type: 'string' },
     approvalId: {
       type: 'string',
-      description:
-        'The person’s approval of this change (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+      description: 'The person’s approval of this change, which a channel that requires one sends',
     },
   },
 } as const;

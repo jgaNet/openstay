@@ -400,7 +400,7 @@ export interface Place {
 const PLACE_SCHEMA = {
   type: 'object',
   description:
-    'One place: a city; a French region or département by its ISO 3166-2 code (FR-BRE, FR-29); a point (latitude, longitude) with radiusKm (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.',
+    'A city, a French region or département (FR-BRE, FR-29), a point with radiusKm (default 30) or an area; label names it',
   properties: {
     label: { type: 'string' },
     city: { type: 'string' },
@@ -584,7 +584,7 @@ const SEARCH_CRITERIA = {
   settings: {
     type: 'string',
     description:
-      'Comma-separated settings every listing has from get_listing_settings (seaside, countryside, mountains, sea-view, beach-nearby…)',
+      'Comma-separated settings every listing has, from get_listing_settings (seaside, mountains, sea-view…)',
   },
   pets: { type: 'string' },
   free: { type: 'string' },
@@ -607,14 +607,13 @@ const SEARCH_CRITERIA = {
   travelFrom: {
     type: 'string',
     description:
-      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)',
+      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings it reaches in time',
   },
   travelMinutes: { type: 'string', description: 'The longest journey, 1 to 240 minutes, with travelFrom' },
   travelMode: {
     type: 'string',
     enum: ['driving', 'cycling', 'walking', 'transit'],
-    description:
-      'How the journey is made: driving (the default), cycling, walking, or transit (SNCF trains and coaches, by their timetable, leaving the morning of the arrival)',
+    description: 'driving by default; transit is SNCF trains and coaches, leaving the morning of the arrival',
   },
   sort: { type: 'string', enum: ['default', 'rating', 'price', 'distance'] },
   language: { type: 'string' },

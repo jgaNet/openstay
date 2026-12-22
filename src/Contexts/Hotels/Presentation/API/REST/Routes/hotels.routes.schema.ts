@@ -96,7 +96,7 @@ export const AddRoomTypeBodySchema = {
     language: {
       type: 'string',
       description:
-        'The language the name and description are written in, a tag such as fr or en-GB; each unit takes it. Left out, the adding account’s.',
+        'The language of the name and description (fr, en-GB…), for each unit; by default the adding account’s',
     },
   },
 } as const;
