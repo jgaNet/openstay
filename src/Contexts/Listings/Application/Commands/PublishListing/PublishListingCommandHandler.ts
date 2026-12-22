@@ -45,6 +45,7 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'PublishListing',
       { id: payload.listingId, arguments: {} },
       digest,
@@ -55,6 +56,11 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     const published = await super.handle(operation);
     await settleApproval(this.approvals, payload.approvalId, accountId, published, this.clock());
     return published;
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: PublishListingCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute({ payload }: PublishListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

@@ -36,6 +36,9 @@ function approvalsInMemory(): IApprovals & { all: Approval[] } {
       if (!all.includes(approval)) all.push(approval);
       return Result.ok();
     },
+    async findStalled() {
+      return [];
+    },
   };
 }
 
@@ -205,6 +208,7 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
     const approval = approvals.all[1];
     approval.use({
       by: new Id(ana),
+      client: null,
       operation: 'BookStay',
       intentionId: 'quote-1',
       arguments: {},

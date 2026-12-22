@@ -285,6 +285,7 @@ import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+import { RecoverStalledApprovalsCommandEvent } from '@Contexts/Accounts/Application/Commands/RecoverStalledApprovals/RecoverStalledApprovalsCommandEvent';
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
 import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
@@ -1341,6 +1342,7 @@ export async function createApplication({
       HoldDepositsCommandEvent.set({}),
       ReleaseDepositsCommandEvent.set({}),
       RewriteListingPhotosCommandEvent.set({}),
+      RecoverStalledApprovalsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

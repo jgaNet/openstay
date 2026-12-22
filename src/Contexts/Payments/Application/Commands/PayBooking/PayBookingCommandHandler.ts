@@ -76,6 +76,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'PayBooking',
       { id: payload.bookingId, arguments: {} },
       digest,
@@ -102,6 +103,11 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     } finally {
       this.#asked.delete(event);
     }
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: PayBookingCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute(event: PayBookingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

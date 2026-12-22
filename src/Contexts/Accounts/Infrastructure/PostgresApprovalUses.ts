@@ -30,6 +30,7 @@ export class PostgresApprovalUses implements IApprovalUses {
   use(
     approvalId: string,
     accountId: string,
+    clientId: string | null,
     operation: string,
     intention: ApprovalIntention,
     digest: string,
@@ -38,6 +39,7 @@ export class PostgresApprovalUses implements IApprovalUses {
     return this.#inOwnTransaction(approvalId, approval =>
       approval.use({
         by: new Id(accountId),
+        client: clientId,
         operation,
         intentionId: intention.id,
         arguments: intention.arguments,

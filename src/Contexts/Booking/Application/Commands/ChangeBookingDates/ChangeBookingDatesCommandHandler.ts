@@ -57,6 +57,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ChangeBookingDates',
       { id: payload.bookingId, arguments: { checkIn: payload.checkIn, checkOut: payload.checkOut } },
       digest,
@@ -67,6 +68,11 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     const changed = await super.handle(operation);
     await settleApproval(this.approvals, payload.approvalId, accountId, changed, this.clock());
     return changed;
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: ChangeBookingDatesCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute({ payload }: ChangeBookingDatesCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

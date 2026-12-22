@@ -59,6 +59,7 @@ export class StartActingAsCommandHandler extends CommandHandler<StartActingAsCom
     const used = await this.approvals.use(
       payload.approvalId,
       administratorId,
+      operation.context.auth.clientId ?? null,
       'StartActingAs',
       { id: payload.accountId, arguments: { reason: payload.reason } },
       account ? digestOfActing({ accountId: payload.accountId, email }) : '',
@@ -76,6 +77,11 @@ export class StartActingAsCommandHandler extends CommandHandler<StartActingAsCom
     if (!administrator) return Result.fail(new NotAllowedException('Accounts', 'Authentication required'));
     if (context.auth.role === Role.ADMIN || (await this.queries.isAdministrator(administrator))) return Result.ok();
     return Result.fail(new NotAllowedException('Accounts', 'Only an administrator acts as an account'));
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: StartActingAsCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute({ payload }: StartActingAsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
