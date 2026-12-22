@@ -33,6 +33,13 @@ import { BookStayCommandEvent } from './BookStayCommandEvent';
  * the nights and the booking is made in one transaction, so that of travellers booking the same nights at once only the
  * first to write wins: the calendar's version refuses the others, the base handler reads again, and the calendar then
  * refuses them as nights not available. A key the caller already booked with answers that booking and changes nothing.
+ *
+ * A quote is booked once by its traveller: a command that sends no key books under the quote's own (`quote:<its id>`), so that asking
+ * again for the same quote — an assistant that took a lost answer for a failure, a page sent twice — answers the booking the first
+ * request made, and never refuses it as nights not available because the traveller's own booking took them (the benchmark's pilot,
+ * scenario B10). A key the caller sends is kept as sent. A quote whose booking was cancelled answers that booking too: a new stay is
+ * asked with a new quote.
+ *
  * The nights the caller holds are theirs to book; each hold of theirs at the listing that shares a night with the stay is
  * used up, and the calendar frees its nights, before it takes the stay's, in the same transaction.
  *
@@ -130,10 +137,8 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const accountId = context.auth.subjectId;
     if (payload.approvalId === undefined || !accountId) return null;
 
-    if (payload.idempotencyKey !== undefined) {
-      const key = IdempotencyKey.from(payload.idempotencyKey);
-      if (key.isSuccess() && (await this.bookings.findByTravellerAndKey(accountId, key.data.value))) return null;
-    }
+    const key = IdempotencyKey.from(keyOf(payload));
+    if (key.isSuccess() && (await this.bookings.findByTravellerAndKey(accountId, key.data.value))) return null;
 
     const quote = await this.quotes.findById(payload.quoteId);
     const digest = quote
@@ -159,11 +164,9 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const travellerId = context.auth.subjectId;
     if (!travellerId) return null;
 
-    if (payload.idempotencyKey !== undefined) {
-      const key = IdempotencyKey.from(payload.idempotencyKey);
-      if (key.isFailure()) return null;
-      if (await this.bookings.findByTravellerAndKey(travellerId, key.data.value)) return null;
-    }
+    const key = IdempotencyKey.from(keyOf(payload));
+    if (key.isFailure()) return null;
+    if (await this.bookings.findByTravellerAndKey(travellerId, key.data.value)) return null;
 
     const quote = await this.quotes.findById(payload.quoteId);
     if (!quote || quote.code === null) return null;
@@ -176,9 +179,9 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
    */
   async execute(event: BookStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const decided = await this.decide(event, context);
-    if (decided.isSuccess() || event.payload.idempotencyKey === undefined || !context.auth.subjectId) return decided;
+    if (decided.isSuccess() || !context.auth.subjectId) return decided;
 
-    const key = IdempotencyKey.from(event.payload.idempotencyKey);
+    const key = IdempotencyKey.from(keyOf(event.payload));
     if (key.isFailure()) return decided;
     const earlier = await this.bookings.findByTravellerAndKey(context.auth.subjectId, key.data.value);
     if (!earlier) return decided;
@@ -191,17 +194,14 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const by = requireSignedIn(context, 'Booking');
     if (by.isFailure()) return by;
 
-    let key: IdempotencyKey | undefined;
-    if (payload.idempotencyKey !== undefined) {
-      const made = IdempotencyKey.from(payload.idempotencyKey);
-      if (made.isFailure()) return made;
-      key = made.data;
+    const made = IdempotencyKey.from(keyOf(payload));
+    if (made.isFailure()) return made;
+    const key = made.data;
 
-      const earlier = await this.bookings.findByTravellerAndKey(by.data.value, key.value);
-      if (earlier) {
-        this.#answeredEarlier.add(event);
-        return Result.ok({ id: earlier.id });
-      }
+    const earlier = await this.bookings.findByTravellerAndKey(by.data.value, key.value);
+    if (earlier) {
+      this.#answeredEarlier.add(event);
+      return Result.ok({ id: earlier.id });
     }
 
     const source = context.auth.clientId ? Result.ok(BookingSource.assistant()) : BookingSource.said(payload.source);
@@ -285,3 +285,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     return Result.ok({ id: booking.data.id });
   }
 }
+
+/** The key a booking is made under: the caller's when it sends one, else its quote's, so that a quote is booked once. */
+const keyOf = (payload: BookStayCommandEvent['payload']): unknown =>
+  payload.idempotencyKey ?? `quote:${payload.quoteId}`;

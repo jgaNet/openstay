@@ -35,7 +35,7 @@ const listing: QuotedListing = {
   },
 };
 
-function handler(bookingMode: 'instant' | 'request' = 'instant') {
+function handler(bookingMode: 'instant' | 'request' = 'instant', keyed = false) {
   const quote = Quote.create({
     listing,
     traveller: new Id('traveller-1'),
@@ -53,7 +53,9 @@ function handler(bookingMode: 'instant' | 'request' = 'instant') {
     { findById: async () => quote } as never,
     { findByListing: async () => null, save: ok } as never,
     {
-      findByTravellerAndKey: async () => null,
+      // Kept by key, as the store's unique key keeps them, when the test asks for it.
+      findByTravellerAndKey: async (_traveller: string, key: string) =>
+        (keyed && saved.find(booking => booking.toSnapshot().idempotencyKey === key)) || null,
       save: async (booking: Booking) => (saved.push(booking), Result.ok()),
     } as never,
     { findRunningByTravellerAndListing: async () => [], save: ok } as never,
@@ -119,5 +121,23 @@ describe('BookStayCommandHandler: where a booking came from (the direct-channel 
     await book(instance, 'widget');
     expect(saved[0].source).toBe('widget');
     expect(saved[0].toSnapshot().status).toBe('requested');
+  });
+});
+
+describe('BookStayCommandHandler: a quote is booked once (the benchmark’s pilot, scenario B10)', () => {
+  it('answers the booking the quote made when it is asked for again without a key, and books nothing more', async () => {
+    const { instance, saved } = handler('instant', true);
+    const first = await book(instance, undefined, 'client-1');
+    const again = await book(instance, undefined, 'client-1');
+    expect(first.isSuccess() && again.isSuccess()).toBe(true);
+    expect(again.isSuccess() && again.data).toEqual(first.isSuccess() && first.data);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].toSnapshot().idempotencyKey).toBe('quote:quote-1');
+  });
+
+  it('keeps a key the caller sends as sent', async () => {
+    const { instance, saved } = handler('instant', true);
+    await instance.execute(BookStayCommandEvent.set({ quoteId: 'quote-1', idempotencyKey: 'mine-1' }), context());
+    expect(saved[0].toSnapshot().idempotencyKey).toBe('mine-1');
   });
 });

@@ -159,6 +159,34 @@ describe('Accounts → Booking (Approvals)', () => {
     expect(again).toMatchObject({ status: 'ERROR', error: 'ApprovalAlreadyUsed' });
   });
 
+  it('books a quote once: a second approval of the same quote, asked because the first one’s answer was lost, answers the booking the first made', async () => {
+    // The benchmark's pilot, scenario B10: the first approval ran, its answer never reached the assistant, which asked again for the
+    // same quote without a key. The second used to be refused as NightsNotAvailable — the traveller's own booking had taken them —
+    // and read as “nothing was booked”.
+    const host = await account('approvals-host-b10@example.com', ['host']);
+    const traveller = await account('approvals-traveller-b10@example.com', ['traveller']);
+    const listingId = await listing(host.token);
+    const q = await quote(traveller.token, listingId, '2027-04-02', '2027-04-05');
+
+    const first = await approvalFor(traveller.token, q);
+    await command('POST', `/accounts/me/approvals/${first.id}/grant`, undefined, traveller.token);
+    const booked = (await approvalOf(traveller.token, first.id)).result as { id: string };
+    expect(await approvalOf(traveller.token, first.id)).toMatchObject({ status: 'executed' });
+
+    const second = await approvalFor(traveller.token, q);
+    await command('POST', `/accounts/me/approvals/${second.id}/grant`, undefined, traveller.token);
+    expect(await approvalOf(traveller.token, second.id)).toMatchObject({
+      status: 'executed',
+      result: { id: booked.id },
+      error: null,
+    });
+
+    const mine = (await (await request('GET', '/bookings/mine', undefined, traveller.token)).json()) as {
+      id: string;
+    }[];
+    expect(mine.map(booking => booking.id)).toEqual([booked.id]);
+  });
+
   it('fails an approval bound to another digest as a mismatch, books no other quote on it, and refuses an intention expired already', async () => {
     const host = await account('approvals-host-2@example.com', ['host']);
     const traveller = await account('approvals-traveller-2@example.com', ['traveller']);
