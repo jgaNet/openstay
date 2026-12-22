@@ -3,12 +3,11 @@ context: Listings
 mcp:
   name: open_photo_upload_link
   description: >-
-    Opens an upload link for one of the signed-in host's listings and answers its url and when it expires: a page where
-    photos are added from the host's device without signing in, for thirty minutes, as many as the listing still takes
-    (twenty at most). Use it whenever the host has photos as files (sent in the conversation, on their phone or computer,
-    behind a private link) that add_listing_photo cannot take: give the host the url as it is, and tell them it lasts thirty
-    minutes. Opening a new link closes the one before. The host, or a manager of its organisation, may; anyone else is
-    refused. Refused ListingIsArchived. Read the photos afterwards with get_listing_checklist or get_my_listings.
+    Opens an upload link for one of the signed-in host's listings: a page where photos are added from the host's device
+    without signing in, for thirty minutes, as many as the listing still takes. Answers its url and expiry. Use it
+    whenever the host has photos as files that add_listing_photo cannot take: give the url as it is and say it lasts
+    thirty minutes. A new link closes the one before. The host or a manager of its organisation only. Refused
+    ListingIsArchived.
   read_only: false
   risk: L2
   approval: none

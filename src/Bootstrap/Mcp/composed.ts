@@ -318,11 +318,7 @@ const TODO: ComposedTool = {
     name: 'show_my_todo',
     title: 'show my todo',
     description:
-      'What is due now for the signed-in person, as a traveller and as a host, the most urgent first, each with what to do and ' +
-      'the tool that does it: a booking to pay before it lapses, a request to answer before it expires, an arrival to prepare, ' +
-      'arrival instructions to write, unread messages, a stay or a guest to review, a draft listing to complete. Call it at the ' +
-      'start of a conversation with a signed-in person, and whenever they ask what they have to do or how things stand; shown ' +
-      'as a list where the client renders views. Propose the first items; an item that engages them runs on their approval.',
+      'What is due now for the signed-in person, as a traveller and as a host, the most urgent first, each with what to do and the tool that does it: a booking to pay before it lapses, a request to answer, arrival instructions, unread messages, a review, a draft to complete. Call it at the start of a conversation with a signed-in person and when they ask what to do or how things stand. Propose the first items; one that engages them runs on their approval.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     outputSchema: {
       type: 'object',
@@ -404,7 +400,7 @@ export interface Place {
 const PLACE_SCHEMA = {
   type: 'object',
   description:
-    'One place: a city; or a region or a département of France by its ISO 3166-2 code (region: FR-BRE for Brittany, FR-NOR, FR-971…; FR-29 for Finistère, FR-74, FR-2A), the listings whose address is in it; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.',
+    'A city, a French region or département (FR-BRE, FR-29), a point with radiusKm (default 30) or an area; label names it',
   properties: {
     label: { type: 'string' },
     city: { type: 'string' },
@@ -588,7 +584,7 @@ const SEARCH_CRITERIA = {
   settings: {
     type: 'string',
     description:
-      'Comma-separated settings every listing has from get_listing_settings (seaside, countryside, mountains, sea-view, beach-nearby…)',
+      'Comma-separated settings every listing has, from get_listing_settings (seaside, mountains, sea-view…)',
   },
   pets: { type: 'string' },
   free: { type: 'string' },
@@ -611,14 +607,13 @@ const SEARCH_CRITERIA = {
   travelFrom: {
     type: 'string',
     description:
-      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings reached in time, each with its travelMinutes (estimated by road when travelEstimated), travelAdvice and travelDirections (Google Maps)',
+      'Where a journey starts, `latitude,longitude`: with travelMinutes, only the listings it reaches in time',
   },
   travelMinutes: { type: 'string', description: 'The longest journey, 1 to 240 minutes, with travelFrom' },
   travelMode: {
     type: 'string',
     enum: ['driving', 'cycling', 'walking', 'transit'],
-    description:
-      'How the journey is made: driving (the default), cycling, walking, or transit (the SNCF trains and coaches, from their timetable: leaving on the morning of the arrival, the wait, the changes and an estimate of the way to and from the stations included)',
+    description: 'driving by default; transit is SNCF trains and coaches, leaving the morning of the arrival',
   },
   sort: { type: 'string', enum: ['default', 'rating', 'price', 'distance'] },
   language: { type: 'string' },
@@ -631,14 +626,7 @@ const PLACES: ComposedTool = {
     name: 'search_places',
     title: 'search places',
     description:
-      'Search with a flexible place: up to five places at once — cities, points with a radius (“within 50 km of Bordeaux”: ' +
-      'its latitude and longitude, radiusKm 50; an hour’s drive is about 60 to 80 km), or areas (“the Basque coast”: the ' +
-      'four edges, in decimal degrees) — with the same criteria for all (dates, guests, budget, amenities, settings such as ' +
-      'seaside, countryside or mountains, from get_listing_settings). Answers the listings of every place, one from each in turn, each named by its ' +
-      'place, and what each place found. With widen (true by default), when nothing is found anywhere, the points’ radius is ' +
-      'doubled and the areas grown, twice at most, and the answer says how far: say it to the person. A city is never ' +
-      'widened: propose a point around it. Use it whenever the person names a region, a wish (“the sea in the south-west”) ' +
-      'or several places rather than one city; shown as cards where the client renders views.',
+      'Search up to five places at once, with the same criteria for all: cities, points with radiusKm (“within 50 km of Bordeaux”; an hour’s drive is 60 to 80 km) or areas (four edges, decimal degrees). Use it when the person names a region, a wish (“the sea in the south-west”) or several places. Answers each place’s listings in turn. With widen (default), an empty search grows points and areas twice at most: say how far. A city is never widened: propose a point around it.',
     inputSchema: {
       type: 'object',
       required: ['places'],
@@ -717,12 +705,7 @@ const FLEXIBLE: ComposedTool = {
     name: 'search_flexible_dates',
     title: 'search flexible dates',
     description:
-      'Search with flexible dates: the published accommodations (city or area, or places as search_places takes them for a ' +
-      'flexible place, guests, budget, amenities, settings, as search_accommodations takes them) that have `nights` nights ' +
-      'in a row free between `from` (included) and `to` ' +
-      '(excluded, at most 62 days later, YYYY-MM-DD), each with up to three stays that fit (checkIn, checkOut) and the full ' +
-      'price of the first, which the listing accepts. Use it whenever the person gives a period instead of dates (“a weekend in ' +
-      'May”, “a week in July”); shown as cards where the client renders views. Then quote the stay they choose.',
+      'Search with a period instead of dates (“a weekend in May”): the published accommodations, with search_accommodations’ criteria (or places as search_places takes them), that have `nights` nights in a row free between `from` (included) and `to` (excluded, 62 days at most), each with up to three stays that fit and the full price of the first. Shown as cards where the client renders views. Then quote the stay the person chooses.',
     inputSchema: {
       type: 'object',
       required: ['from', 'to', 'nights'],
@@ -1049,11 +1032,7 @@ const PRICING: ComposedTool = {
     name: 'get_pricing_advice',
     title: 'get pricing advice',
     description:
-      'Advice on the prices of each published listing of the signed-in host, from its own calendar over the next `days` days ' +
-      '(30 to 90, 60 by default): free nights soon and no last-minute discount, gaps shorter than the minimum stay that nobody ' +
-      'can book, no discount for long stays, a low or a high occupancy. Each advice says why, what to propose and the tool that ' +
-      'does it, with its arguments when they are precise. Use it when a host asks how to fill their calendar, earn more, or ' +
-      'what to do about their prices. Propose; change a price only once the host agrees.',
+      'Advice on the prices of each published listing of the signed-in host over the next `days` days (30 to 90, 60 by default): free nights soon, gaps shorter than the minimum stay, no long-stay discount, a low or high occupancy; each says why, what to propose and the tool that does it, with its arguments. Use it when a host asks how to fill their calendar or earn more. Propose; change a price only once the host agrees.',
     inputSchema: {
       type: 'object',
       properties: { days: { type: 'integer', minimum: 30, maximum: 90 } },
@@ -1193,20 +1172,7 @@ const TRIP: ComposedTool = {
     name: 'plan_trip',
     title: 'plan trip',
     description:
-      'Plan a trip: a stay in one place or several places in turn. Its stages one after the other from `start` (YYYY-MM-DD, ' +
-      'today or later), each a place as search_places takes it (a city, a region, a point with radiusKm, an area) and the ' +
-      'nights spent there (1 to 14; 1 to 8 stages, 45 nights at most), the check-out of a stage being the check-in of the next. ' +
-      'Answers each stage with its dates and up to `options` accommodations (3 by default, at most 5) free on those dates, each ' +
-      'with the full price of the stay there, the trip’s cheapest total, and `keep`: the trip ready to keep, the arguments ' +
-      'create_trip takes but its name. A point or an area that finds nothing is widened, twice at most (widen, true by default): ' +
-      'say how far. Use it whenever the person plans a trip; ask the order and the nights of each place when they are not ' +
-      'given. Shown as a calendar where the client renders views. It keeps nothing: offer to keep the trip in their trips, ' +
-      'shared with their group, with create_trip({ name, ...keep }) once they agree; then quote the stays they choose, one per ' +
-      'stage, and book each on its own approval. With `tripId`, a trip the person keeps (get_my_trips), the stages are the ' +
-      'trip’s own and `start` and `stages` are left out: a stage that already has its booking is answered with it, only the ' +
-      'others are searched, and the trip’s visits are answered beside them; a booking made for a stage attaches itself to it. ' +
-      'From the day before such a trip starts to its last day, `now` is what what_to_do_now answers for it, shown at the ' +
-      'top of the view; null otherwise.',
+      'Plan a trip, one place or several in turn, from `start`: each stage a place as search_places takes it and its nights. Answers each stage’s dates, up to `options` free accommodations with the stay’s full price, the cheapest total, and `keep`. Ask the order and nights when not given. It keeps nothing: once the person agrees, create_trip({ name, ...keep }), then quote and book each stage on its own approval. With `tripId` (get_my_trips), only stages without a booking are searched.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1573,24 +1539,7 @@ const NOW: ComposedTool = {
     name: 'what_to_do_now',
     title: 'what to do now',
     description:
-      'What to do now on a trip the person keeps: call it whenever they ask what to do now, today, this afternoon or next, ' +
-      'during a trip or just before it. Without `tripId`, the trip under way (else the next one) of the signed-in person. ' +
-      'Answers the day and the local time where the trip is, tonight’s stage and the next, the day’s visits (each with its ' +
-      'route from the stage and `past` once its time has gone by), the day’s round, the weather there (its days and next hours; ' +
-      '`weatherMissing` names what kept it from being read: then say you do not know it), with the sunrise and the sunset of ' +
-      'each day, and `problems`, what is left to settle, by day. For the person who booked them on Akoste: `stay`, tonight’s ' +
-      'lodging (when one may arrive, the host’s instructions and local tips, private to that person: say them to no one else), ' +
-      '`nextStay` the same for a lodging reached tomorrow, `departure` the lodging left today and the time to leave it by, ' +
-      '`payments` a payment still due for tonight’s or the next lodging, `messages` the unread conversations about them ' +
-      '(get_conversation reads one); each is null or empty for a member who did not book. Answer as a travel companion: ' +
-      'first what is urgent (tonight with nowhere to sleep, a booking cancelled, a payment due, a message from a host), then ' +
-      'what to do from the local time on, fitted to the weather (indoors when it rains, the views when it is clear, back ' +
-      'before the sunset from a walk) and to the visits planned, with their routes, the time to leave a lodging by and to ' +
-      'arrive at the next; the host’s local tips first among your ideas; your own ideas are said as yours, never an opening ' +
-      'hour or a price you do not know. Then propose the next steps with their tools: plan_trip with tripId for a stage with nowhere to sleep, ' +
-      'pay_booking for a payment due, confirm_arrival once arrived, ' +
-      'change_trip_visit when a visit is booked, change_trip_stage when a stage was booked elsewhere, add_trip_visits for ' +
-      'what they choose. It changes nothing.',
+      'What to do now on a trip the person keeps (the one under way or the next without `tripId`): the local time, tonight’s stage, the day’s visits with routes, the weather, sunrise and sunset, `problems`; for whoever booked it, tonight’s lodging with its private instructions and tips, the departure, payments due and unread messages. Answer the urgent first, then what to do from now, fitted to the weather; your own ideas as yours. Propose next steps with their tools. It changes nothing.',
     inputSchema: {
       type: 'object',
       properties: {

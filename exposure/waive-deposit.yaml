@@ -3,7 +3,10 @@ context: Payments
 mcp:
   name: waive_deposit
   description: >-
-    Keeps the event without the deposit the provider could not hold, for the host of the venue or a manager of its organisation, by the booking's id, on the person's approval: read the deposit first (get_deposit; its digest binds the approval), ask their approval with request_approval (operation "WaiveDeposit", intentionId the booking's id, the digest, an expiresAt), and call with the approvalId once they granted on Akoste's page. Only after a failed hold (DepositHoldNotFailed). Answers the deposit, waived.
+    Keeps the event without the deposit the provider could not hold, for the venue's host or a manager, on the
+    person's approval: read get_deposit (its digest binds the approval), ask with request_approval (operation
+    "WaiveDeposit", intentionId the booking's id, the digest), and call with the approvalId once granted. Only after a
+    failed hold (DepositHoldNotFailed). Answers the deposit, waived.
   read_only: false
   risk: L3
   approval: required

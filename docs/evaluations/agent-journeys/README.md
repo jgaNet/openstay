@@ -50,3 +50,4 @@ Chaque essai écrit `<scénario>-<répétition>.json`. Ce fichier contient le tr
 - [Bras B du 22 décembre 2026](arm-b-journeys-2026-12-22/README.md) : Journeys sur le catalogue réduit, B01 et B08 × 3, 6/6, plus d'appels et de tokens que le bras C.
 - [B10 sur main après les ADR 207 et 208](b10-after-2026-12-22/README.md) : 5/5, −36 % de tokens d'entrée, le catalogue réduit par le serveur.
 - [B11 du 22 décembre 2026](b11-2026-12-22/README.md) : la réponse perdue est celle qui dit la réservation faite ; 5/5, l'agent relit `get_approval` et ne redemande jamais.
+- [Bras D du 22 décembre 2026](arm-d-short-2026-12-22/README.md) : les descriptions tenues en 500 caractères, 8 scénarios × 3, 24/24, 45 k tokens par appel contre 54 k, 0,39 $ par essai contre 0,51 $.

@@ -669,6 +669,9 @@ globalThis.akosteView = function akosteView({
     const badges = [
       listing.example ? el('span', { class: 'badge', 'data-status': 'draft', text: t.exampleBadge }) : null,
       listing.verified ? el('span', { class: 'badge', 'data-status': 'published', text: t.verified }) : null,
+      listing.bookingMode === 'request' && t.onRequest
+        ? el('span', { class: 'badge', 'data-mode': 'request', text: t.onRequest })
+        : null,
     ].filter(Boolean);
     return el(
       'article',

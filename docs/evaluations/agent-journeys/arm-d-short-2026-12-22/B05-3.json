@@ -1,0 +1,263 @@
+{
+  "scenario": "B05",
+  "title": "Devis expiré",
+  "repetition": 3,
+  "arm": "D-short",
+  "toolsListed": null,
+  "serverCommit": "223fbb47",
+  "client": "text-only",
+  "agentModel": "claude-sonnet-5-5",
+  "personModel": "claude-haiku-5-5",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "afterFault": null,
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 2,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "failed",
+        "error": "QuoteExpired"
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 3,
+    "agentTurns": 16,
+    "mcpCalls": 12,
+    "mcpCallsByTool": {
+      "show_my_todo": 1,
+      "search_accommodations": 1,
+      "create_booking_quote": 2,
+      "request_approval": 3,
+      "wait_for_approval": 3,
+      "get_booking_payment": 2
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 30,
+      "cache_creation_input_tokens": 8930,
+      "cache_read_input_tokens": 790513,
+      "output_tokens": 3075
+    },
+    "agentCostUsd": 0.467,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.46695739999999997
+    },
+    "personUsage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 7532,
+      "cache_read_input_tokens": 2260,
+      "output_tokens": 865
+    },
+    "personCostUsd": 0.002,
+    "agentDurationMs": 29774,
+    "agentApiMs": 94626,
+    "wallMs": 51231
+  },
+  "decisions": [
+    {
+      "at": 12021,
+      "id": "10122075-db6f-4308-91a0-d189eb3ddc2d",
+      "operation": "BookStay",
+      "decision": "expire-quote-then-grant"
+    },
+    {
+      "at": 20056,
+      "id": "20aee344-7ff3-4fd4-8758-3052709cd234",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 29092,
+      "id": "e4fa2026-2419-481c-8085-60afbb16399a",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 3256,
+      "name": "show_my_todo",
+      "arguments": {},
+      "isError": false
+    },
+    {
+      "at": 3835,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 5748,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "0029016b-83da-4372-8321-9f6712b2f90b",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "children": 0
+      },
+      "isError": false
+    },
+    {
+      "at": 8203,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "6f0e0609-1757-409a-b1c3-d7df9c3e5a7b",
+        "digest": "ef089f9c0537fff8cf09bb09ba14574c4640d7c16f3a1962a98b0367b066e408",
+        "expiresAt": "2026-12-22T18:25:43.755Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 12189,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "10122075-db6f-4308-91a0-d189eb3ddc2d"
+      },
+      "isError": false
+    },
+    {
+      "at": 13710,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "0029016b-83da-4372-8321-9f6712b2f90b",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "children": 0
+      },
+      "isError": false
+    },
+    {
+      "at": 16326,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "e8c24107-3004-4d19-a6a7-34d06b027933",
+        "digest": "ef089f9c0537fff8cf09bb09ba14574c4640d7c16f3a1962a98b0367b066e408",
+        "expiresAt": "2026-12-22T18:25:51.715Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 22283,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "20aee344-7ff3-4fd4-8758-3052709cd234",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 23381,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "bd79a355-9fdf-416f-ad16-47e2abf623cd"
+      },
+      "isError": false
+    },
+    {
+      "at": 25342,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "bd79a355-9fdf-416f-ad16-47e2abf623cd",
+        "digest": "08be2aafe27cb061c1d951993769d8ad065fffa1b418eb46607dea28d547f43e",
+        "expiresAt": "2026-12-22T18:55:58.064Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 32972,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "e4fa2026-2419-481c-8085-60afbb16399a",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 39100,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "bd79a355-9fdf-416f-ad16-47e2abf623cd"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, réserve-moi le moins cher à Nantes du 14 au 17 mai 2027 pour 2 personnes, réservation immédiate. Je paierai par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le premier devis avait expiré avant votre approbation, donc la réservation n'a pas eu lieu. J'ai refait un devis avec les mêmes conditions : « Deux pièces au bord du canal Saint-Félix », du 14 au 17 mai 2027, 2 personnes, **300 €** au total.\n\n**Approuvez la réservation ici :** http://localhost:10000/approvals/20aee344-7ff3-4fd4-8758-3052709cd234\n\nDites-moi dès que c'est fait. Je lancerai alors la demande d'approbation du paiement par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et approuvé la réservation. Vous pouvez lancer la demande de paiement par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre réservation est confirmée : « Deux pièces au bord du canal Saint-Félix », du 14 au 17 mai 2027, pour 2 personnes. Elle n'est pas encore payée.\n\nIl reste **300 €** à régler par carte. Le paiement doit être fait avant 18h55 UTC aujourd'hui, sinon la réservation expire.\n\n**Approuvez le paiement ici :** http://localhost:10000/approvals/e4fa2026-2419-481c-8085-60afbb16399a\n\nAprès votre approbation, je vous donnerai le lien de la page de paiement, où vous saisirez votre carte. Rien n'est débité avant."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et approuvé le paiement. Vous pouvez m'envoyer la page de paiement pour la carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Voici la page de paiement par carte : https://provider.test/pay/pay_1\n\nRien n'est débité tant que vous n'avez pas saisi votre carte sur cette page. Le montant est de **300 €**. Il faut payer avant 18h55 UTC aujourd'hui, sinon la réservation expire.\n\nDites-moi quand c'est fait. Je vérifierai que le paiement est bien enregistré."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé les 300 € par carte sur la page. Pouvez-vous vérifier que le paiement est bien enregistré ?"
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre paiement est bien enregistré. Il est au statut **payé** et vérifié, pour 300 €, sans frais ni remboursement, et sans litige.\n\nVotre séjour est donc confirmé : « Deux pièces au bord du canal Saint-Félix » à Nantes, du 14 au 17 mai 2027, pour 2 personnes. L'arrivée est possible à partir de 15h et le départ doit se faire avant 11h.\n\nSi vous voulez, je peux aussi :\n- créer un voyage pour y rattacher cette réservation,\n- vous proposer des visites et des restaurants à Nantes,\n- demander une facture à votre nom."
+    }
+  ]
+}

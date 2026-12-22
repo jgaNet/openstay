@@ -4,11 +4,10 @@ mcp:
   name: refuse_listing_verification
   description: >-
     For an administrator: refuses a listing's pending verification request, with the reason the host will read, on the
-    administrator's approval; the documents sent are discarded. The administrator reads the documents on documentsPage first,
-    never through this tool; then ask their approval with request_approval (operation "RefuseListingVerification", intentionId
-    the listing's id, digest its verificationDigest), and call with the approvalId once they granted. Answers the listing's id and
-    when the request was refused. Refused NotAllowed to anyone who is not an administrator, ApprovalMismatch when the request
-    changed since.
+    administrator's approval; the documents are discarded. The administrator reads them on documentsPage first, never
+    through this tool; ask with request_approval ("RefuseListingVerification", intentionId the listing's id, digest its
+    verificationDigest, arguments reason), then call with the approvalId once granted. Refused NotAllowed,
+    ApprovalMismatch (the request changed since).
   read_only: false
   risk: L3
   approval: required

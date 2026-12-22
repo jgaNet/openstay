@@ -37,8 +37,7 @@ export const RefundBookingBodySchema = {
     reason: { type: 'string' },
     approvalId: {
       type: 'string',
-      description:
-        'The person’s approval of this refund (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+      description: 'The person’s approval of this refund, which a channel that requires one sends',
     },
   },
 } as const;
