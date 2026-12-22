@@ -687,3 +687,58 @@ describe('A request to Stripe made once (F09)', () => {
     ]);
   });
 });
+
+describe('A request to Stripe journaled, and held past 23 hours with no certain answer (ADR 206)', () => {
+  /** A journal in memory: the keys it holds answer `held`; it notes every send and answer. */
+  const journalHolding = (held: string[] = []) => {
+    const notes: string[] = [];
+    return {
+      notes,
+      journal: {
+        sending: async (key: string, method: string, path: string) => {
+          notes.push(`sending ${key} ${method} ${path}`);
+          return held.includes(key) ? ('held' as const) : ('send' as const);
+        },
+        answered: async (key: string, outcome: string) => void notes.push(`answered ${key} ${outcome}`),
+      },
+    };
+  };
+
+  it('notes each request under a key before it is sent, then what it was answered: a success, a refusal, an ambiguity', async () => {
+    const fetcher = async (_url: string, init: RequestInit) => {
+      const key = (init.headers as Record<string, string>)['idempotency-key'];
+      if (key === 'ok') return new Response(JSON.stringify({ id: 're_1' }), { status: 200 });
+      if (key === 'no') return new Response(JSON.stringify({ error: { type: 'card_error' } }), { status: 402 });
+      return new Response(JSON.stringify({ error: { type: 'api_error' } }), { status: 500 });
+    };
+    const { journal, notes } = journalHolding();
+    const api = new StripeApi('sk_test_unit', fetcher, undefined, undefined, journal);
+
+    await api.post('/v1/refunds', { amount: 1 }, 'ok');
+    await api.post('/v1/refunds', { amount: 1 }, 'no');
+    await api.post('/v1/refunds', { amount: 1 }, 'maybe');
+    await api.get('/v1/balance');
+
+    expect(notes).toEqual([
+      'sending ok POST /v1/refunds',
+      'answered ok succeeded',
+      'sending no POST /v1/refunds',
+      'answered no refused',
+      'sending maybe POST /v1/refunds',
+      'answered maybe ambiguous',
+    ]);
+  });
+
+  it('sends nothing under a held key, and answers it as ambiguous: the money it may have moved is reconciled by hand', async () => {
+    const sent: string[] = [];
+    const fetcher = async (url: string) => (sent.push(url), new Response(JSON.stringify({ id: 're_1' })));
+    const { journal } = journalHolding(['refund:1']);
+    const api = new StripeApi('sk_test_unit', fetcher, undefined, undefined, journal);
+
+    const answer = await api.post('/v1/refunds', { amount: 1 }, 'refund:1');
+
+    expect(sent).toEqual([]);
+    expect(answer.error).toMatchObject({ type: 'PaymentProviderUnavailable' });
+    expect((answer.error as { outcome?: string }).outcome).toBe('ambiguous');
+  });
+});

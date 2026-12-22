@@ -14,6 +14,12 @@ import { PostgresBankDetailsProposalQueries } from '@Contexts/Payments/Infrastru
 import { PostgresBankDetailsProposals } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsProposals';
 import { PostgresBankDetails } from '@Contexts/Payments/Infrastructure/PostgresBankDetails';
 import { PostgresBankDetailsQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsQueries';
+import { ReleaseProviderRequestCommandEvent } from '@Contexts/Payments/Application/Commands/ReleaseProviderRequest/ReleaseProviderRequestCommandEvent';
+import { ReleaseProviderRequestCommandHandler } from '@Contexts/Payments/Application/Commands/ReleaseProviderRequest/ReleaseProviderRequestCommandHandler';
+import { GetProviderRequestsInFlightQueryHandler } from '@Contexts/Payments/Application/Queries/GetProviderRequestsInFlight/GetProviderRequestsInFlightQueryHandler';
+import { ProviderRequestReleasedHandler } from '@Contexts/Payments/Application/Events/ProviderRequestReleasedHandler';
+import { ProviderRequestReleasedEvent } from '@Contexts/Payments/Domain/ProviderRequest/ProviderRequestEvents';
+import { PostgresProviderRequests } from '@Contexts/Payments/Infrastructure/PostgresProviderRequests';
 import { PausePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandEvent';
 import { PausePayoutsCommandHandler } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandHandler';
 import { ResumePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/ResumePayouts/ResumePayoutsCommandEvent';
@@ -263,6 +269,9 @@ export function paymentsWiring(
   const hostDebts = new PostgresHostDebts(database);
   // Whether payouts are paused is one fact in the store every server shares, read by the sweep in its own transaction (feature 100, ADR 98).
   const pauses = new PostgresPayoutPause(database);
+  // The journal of the requests sent to the provider under a key, which the Stripe client writes (ADR 206): read here as the requests
+  // an administrator reconciles and releases.
+  const providerRequests = new PostgresProviderRequests(database);
   const payoutQueries = new PostgresPayoutQueries(database);
   const providerEvents = new PostgresProviderEvents(database);
   const ledger: IStatementLedger = new PostgresStatementLedger(database);
@@ -451,6 +460,10 @@ export function paymentsWiring(
         event: ResumePayoutsCommandEvent,
         handlers: [new ResumePayoutsCommandHandler(pauses, administrators, clock)],
       },
+      {
+        event: ReleaseProviderRequestCommandEvent,
+        handlers: [new ReleaseProviderRequestCommandHandler(providerRequests, administrators, clock)],
+      },
     ],
     domainEvents: [
       {
@@ -460,6 +473,10 @@ export function paymentsWiring(
       {
         event: PayoutsPausedEvent,
         handlers: [new PayoutsPausedHandler()],
+      },
+      {
+        event: ProviderRequestReleasedEvent,
+        handlers: [new ProviderRequestReleasedHandler()],
       },
       {
         event: PayoutsResumedEvent,
@@ -625,6 +642,7 @@ export function paymentsWiring(
         administrators,
       ),
       new GetPayoutStatusQueryHandler(new PostgresPayoutPauseQueries(database), administrators),
+      new GetProviderRequestsInFlightQueryHandler(providerRequests, administrators),
       new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
       new GetInvoiceQueryHandler(invoices, paymentQueries, listingActors),
       new GetInvoicingDetailsQueryHandler(invoicingDetails, hosts),
