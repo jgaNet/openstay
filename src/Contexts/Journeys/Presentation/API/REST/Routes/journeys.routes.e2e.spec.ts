@@ -219,7 +219,11 @@ const standing = async (id: string, token: string) => {
   return (await response.json()) as Standing;
 };
 
-describe('Journeys over HTTP, a journey followed to its booking', () => {
+/**
+ * The relationships Journeys reads through the ports it owns: a listing made in Listings and a booking made in Booking, each through
+ * the API, are found on the journey by the very ids those requests answered.
+ */
+describe('Booking → Journeys, Listings → Journeys', () => {
   it('asks, searches, quotes, asks the approval under its key, and follows the booking that key finds', async () => {
     const stamp = Date.now();
     const host = await account(`journey-host-${stamp}@example.com`, ['host']);
