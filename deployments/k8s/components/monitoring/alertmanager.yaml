@@ -1,0 +1,101 @@
+# Alertmanager (ADR 211): emails the alerts Prometheus raises to ALERT_EMAIL (akoste-config), through the SMTP server the API
+# sends with (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and MAIL_FROM of akoste-secrets). Its configuration is written at
+# start by alertmanager.sh; its silences live as long as its pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+spec:
+  selector:
+    app.kubernetes.io/name: alertmanager
+  ports:
+    - name: web
+      port: 9093
+      targetPort: web
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  labels:
+    app.kubernetes.io/name: alertmanager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alertmanager
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: configure
+          image: prom/alertmanager
+          command: [/bin/sh, /scripts/alertmanager.sh]
+          env:
+            - name: SMTP_HOST
+              valueFrom: { secretKeyRef: { name: akoste-secrets, key: SMTP_HOST } }
+            - name: SMTP_PORT
+              valueFrom: { secretKeyRef: { name: akoste-secrets, key: SMTP_PORT, optional: true } }
+            - name: SMTP_USER
+              valueFrom: { secretKeyRef: { name: akoste-secrets, key: SMTP_USER } }
+            - name: MAIL_FROM
+              valueFrom: { secretKeyRef: { name: akoste-secrets, key: MAIL_FROM } }
+            - name: ALERT_EMAIL
+              valueFrom: { configMapKeyRef: { name: akoste-config, key: ALERT_EMAIL } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: config, mountPath: /config }
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager
+          args:
+            - --config.file=/config/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --cluster.listen-address=
+          ports:
+            - name: web
+              containerPort: 9093
+          readinessProbe:
+            httpGet: { path: /-/ready, port: web }
+          livenessProbe:
+            httpGet: { path: /-/healthy, port: web }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: secrets, mountPath: /secrets, readOnly: true }
+            - { name: data, mountPath: /alertmanager }
+      volumes:
+        - name: scripts
+          configMap:
+            name: alertmanager-scripts
+        - name: config
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: secrets
+          secret:
+            secretName: akoste-secrets
+            items:
+              - { key: SMTP_PASSWORD, path: smtp-password }

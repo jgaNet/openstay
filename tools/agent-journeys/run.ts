@@ -29,7 +29,7 @@ if (!scenario) throw new Error(`No scenario ${scenarioId}`);
 /**
  * The arm under test: A, today's catalogue; C-scoped, the same server with the tool list cut to the tools whose OAuth scopes the
  * delegated token holds (done in the proxy, to measure it before the server does it); D-short, the server as it is, with its
- * descriptions held to 500 characters (ADR 211).
+ * descriptions held to 500 characters (ADR 212).
  */
 const ARM = process.env.ARM || 'A';
 if (!['A', 'C-scoped', 'D-short'].includes(ARM)) throw new Error(`No arm ${ARM}`);

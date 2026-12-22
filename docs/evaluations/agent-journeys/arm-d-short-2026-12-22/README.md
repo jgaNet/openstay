@@ -6,7 +6,7 @@ fiches et mêmes modèles (`claude-sonnet-5-5`, personne simulée `claude-haiku-
 ## Ce qui change
 
 Le serveur liste lui-même les outils que les portées du jeton permettent d'appeler (ADR 207), comme le proxy le faisait dans le
-bras C : 188 outils pour le voyageur. Leurs descriptions sont tenues en 500 caractères (ADR 211) :
+bras C : 188 outils pour le voyageur. Leurs descriptions sont tenues en 500 caractères (ADR 212) :
 
 - descriptions : 81 411 → 60 041 caractères (−26 %) ;
 - avec les schémas d'entrée : 129 044 → 106 464 caractères (−17 %).
@@ -52,5 +52,5 @@ mesurés ensemble.
 ## Limites
 
 - 3 répétitions par bras.
-- Les instructions (ADR 208) et les descriptions (ADR 211) changent ensemble entre C et D.
+- Les instructions (ADR 208) et les descriptions (ADR 212) changent ensemble entre C et D.
 - `serverCommit` nomme la base de la branche : l'essai a tourné sur l'arbre de travail, égal au commit des descriptions.

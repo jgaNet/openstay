@@ -130,6 +130,14 @@ export class PostgresProviderRequests
     }
   }
 
+  /** How many requests have no certain answer, and how many of them are held (ADR 211): what the operators watch, no key. */
+  async counts(): Promise<{ uncertain: number; held: number }> {
+    const row = await this.database.get<{ uncertain: number; held: number }>(
+      `SELECT COUNT(*) AS uncertain, COUNT(*) FILTER (WHERE ${HELD}) AS held FROM provider_requests WHERE outcome IN ${UNCERTAIN}`,
+    );
+    return { uncertain: row?.uncertain ?? 0, held: row?.held ?? 0 };
+  }
+
   async inFlight(limit: number): Promise<ProviderRequestInFlightView[]> {
     const rows = await this.database.all<Row>(
       `SELECT *, ${HELD} AS held FROM provider_requests WHERE outcome IN ${UNCERTAIN} ORDER BY first_sent_at LIMIT ?`,
