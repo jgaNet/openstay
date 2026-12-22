@@ -1,6 +1,6 @@
 name: ci
 
-# The checks the guide asks before a change is done (CLAUDE.md, "Commands"), in jobs that run side by side (ADR 193): the
+# The checks the guide asks before a change is done (CLAUDE.md, "Commands"), in jobs that run side by side (ADR 197): the
 # static checks, the unit tests, the site's tests in a browser, and the end-to-end suites in three shards; the unit tests and
 # each shard with the PostgreSQL they create their databases on (src/Architecture/Infrastructure/Postgres/ephemeral.ts reads TEST_DATABASE_URL).
 # A lint error is known in a minute or two instead of after the end-to-end suites. The job "checks" waits for all of them and

@@ -1,4 +1,4 @@
-# 197. Each hardening finding is held by a failing test before its fix
+# 198. Each hardening finding is held by a failing test before its fix
 
 Date: 2026-12-21. **Accepted**, by the maintainer, who validated the production hardening plan (the audit of 21 December 2026)
 and asked for its second pull request: characterization tests before any fix.

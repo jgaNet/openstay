@@ -9,7 +9,7 @@ import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/admi
 
 /**
  * A request to the payment provider holds every write while it waits (finding F08 of the production hardening audit,
- * docs/adr/0197): paying for a booking asks the provider inside the command's transaction, under the database's write lock, so a
+ * docs/adr/0198): paying for a booking asks the provider inside the command's transaction, under the database's write lock, so a
  * command about another listing, of another host, waits for the provider's answer. The application runs against a fake provider
  * that answers a payment slowly. The test states what should hold and is marked `failing`, because it does not hold today: Jest
  * passes it while it fails, and fails it the day it holds — the change that asks the provider outside the transaction then turns it

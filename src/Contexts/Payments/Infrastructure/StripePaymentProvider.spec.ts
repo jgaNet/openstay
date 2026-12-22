@@ -527,7 +527,7 @@ describe('accountStatus', () => {
 });
 
 /**
- * Where a request to Stripe may be made twice (finding F09 of the production hardening audit, docs/adr/0197). Each test states what
+ * Where a request to Stripe may be made twice (finding F09 of the production hardening audit, docs/adr/0198). Each test states what
  * should hold and is marked `failing`, because it does not hold today: Jest passes it while it fails, and fails it the day it holds —
  * the change that classifies Stripe's answers then turns it into an ordinary test.
  */

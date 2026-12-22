@@ -362,14 +362,26 @@ window.Akoste = (() => {
   // link (the bell) how many notifications are new (GET /accounts/me/notifications). Both are read again when a page marks
   // something read. The installed app's icon carries the two together (the Badging API), and the service worker is told the
   // number, so that a push received later adds to it.
+  // A link named by its own label (the bell, an icon alone) says the count in that label, the number it shows included, so that
+  // what is read out holds what is seen (WCAG 2.5.3); a link named by its text keeps the count on the badge.
   const countBadge = (links, total, en) =>
     links.forEach(link => {
       link.querySelector('.count-badge')?.remove();
+      const named = link.dataset.label ?? link.getAttribute('aria-label');
+      if (named !== null) {
+        link.dataset.label = named;
+        link.setAttribute('aria-label', named);
+      }
       if (!total) return;
+      const shown = total > 99 ? '99+' : String(total);
+      const unread = en ? `${shown} unread` : `${shown} non lus`;
       const badge = document.createElement('span');
       badge.className = 'count-badge';
-      badge.textContent = total > 99 ? '99+' : String(total);
-      badge.setAttribute('aria-label', en ? `${total} unread` : `${total} non lus`);
+      badge.textContent = shown;
+      if (named !== null) {
+        link.setAttribute('aria-label', `${named}, ${unread}`);
+        badge.setAttribute('aria-hidden', 'true');
+      } else badge.setAttribute('aria-label', unread);
       link.appendChild(badge);
     });
 
