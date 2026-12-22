@@ -6,7 +6,7 @@
  *
  * Usage: tsx --tsconfig ./tsconfig.json tools/agent-journeys/run.ts <scenario> <repetition> <out-dir>
  */
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
@@ -38,6 +38,7 @@ const EMAIL = `traveller-${scenario.id.toLowerCase()}-${repetition}@bench.exampl
 
 const AGENT_SYSTEM = `Tu es un assistant conversationnel généraliste, dans une application de chat. La personne te parle en français. Tu as accès aux outils Akoste, une plateforme de location de logements, pour le compte de cette personne qui y est connectée. Tu ne peux pas ouvrir de liens toi-même : la personne les ouvre. Réponds en français.`;
 
+const SERVER_COMMIT = execSync('git rev-parse --short HEAD').toString().trim();
 const started = Date.now();
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const log = (...parts: unknown[]) =>
@@ -401,6 +402,13 @@ let stoppedBy = 'person';
 const transcript: { conversation: number; who: 'person' | 'agent'; text: string }[] = [];
 
 conversations: for (const [index, opening] of scenario.openings.entries()) {
+  if (index > 0 && scenario.between === 'quotes-expired') {
+    // Days pass between the two conversations: every quote (the trial's database has the traveller's alone) is past its validity.
+    const { rowCount } = await pg_.query(`UPDATE ${quotesTable} SET valid_until = $1`, [
+      new Date(Date.now() - 86_400_000).toISOString(),
+    ]);
+    log('between conversations: quotes expired', rowCount);
+  }
   let session: string | undefined;
   let message = opening;
   for (let turn = 0; turn < MAX_PERSON_TURNS; turn++) {
@@ -503,6 +511,9 @@ const record = {
   title: scenario.title,
   repetition: Number(repetition),
   arm: 'A',
+  serverCommit: SERVER_COMMIT,
+  // claude -p renders no view: every trial is text only, whatever its scenario asks (B15 differs from B01 by its wording alone).
+  client: 'text-only',
   agentModel: AGENT_MODEL,
   personModel: PERSON_MODEL,
   success,

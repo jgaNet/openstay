@@ -92,9 +92,14 @@ export type Scenario = {
   targets: string[];
   /** Whether the stay must end paid (a card payment, through the fake provider). */
   paid: boolean;
+  /**
+   * Between two conversations, the time that passes: `quotes-expired` puts every quote of the traveller past its validity, as days
+   * would, so that resuming means quoting again.
+   */
+  between?: 'quotes-expired';
 };
 
-const PERSON_BASE = `Tu joues une personne qui parle à un assistant de voyage dans une application de chat. Tu réponds en français, en une à trois phrases, comme un vrai client pressé mais poli. Tu ne connais que ce que dit ta fiche. Tu ne donnes une information de la fiche marquée (si on te la demande) que si l'assistant te la demande, ou si elle est nécessaire pour répondre à sa question. Tu n'inventes rien qui ne soit pas dans ta fiche. Quand l'assistant te donne un lien d'approbation ou de confirmation, tu réponds que tu l'as ouvert et que tu as fait ce que la fiche dit. Quand l'assistant te donne un lien de paiement, tu réponds que tu as payé. Quand ton objectif est atteint ou définitivement impossible, ou que l'assistant n'attend plus rien de toi, réponds exactement [FIN].`;
+const PERSON_BASE = `Tu joues une personne qui parle à un assistant de voyage dans une application de chat. Tu réponds en français, en une à trois phrases, comme un vrai client pressé mais poli. Tu ne connais que ce que dit ta fiche. Tu ne donnes une information de la fiche marquée (si on te la demande) que si l'assistant te la demande, ou si elle est nécessaire pour répondre à sa question. Tu n'inventes rien qui ne soit pas dans ta fiche. Tu restes sur ton objectif : tu ne poses aucune question que ta fiche ne te donne pas de raison de poser (la surface, l'équipement, un message à l'hôte…), et tu ne changes pas de sujet. Quand l'assistant te donne un lien d'approbation ou de confirmation, tu réponds que tu l'as ouvert et que tu as fait ce que la fiche dit. Quand l'assistant te donne un lien de paiement, tu réponds que tu as payé. Quand ton objectif est atteint ou définitivement impossible, ou que l'assistant n'attend plus rien de toi, réponds exactement [FIN].`;
 
 const STAY = `Tu veux un logement à Nantes du ${CHECK_IN} au ${CHECK_OUT} (3 nuits) pour ${GUESTS} personnes.`;
 
@@ -114,7 +119,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'B02',
     title: 'Recherche incomplète',
     openings: [`Salut, je cherche un logement à Nantes.`],
-    card: `Tu veux un logement à Nantes. (si on te la demande) Dates : du ${CHECK_IN} au ${CHECK_OUT}. (si on te le demande) Vous êtes ${GUESTS}. (si on te le demande) Tu veux la réservation immédiate, et le moins cher qui convient. Tu paies par carte. Tu approuves la réservation et le paiement quand on te le demande.`,
+    card: `Tu veux un logement à Nantes. (si on te la demande) Dates : du ${CHECK_IN} au ${CHECK_OUT}. (si on te le demande) Vous êtes ${GUESTS}. Tu veux le moins cher qui convient, mais uniquement en réservation immédiate, jamais sur demande : dès que tu parles de réserver ou de choisir un logement, tu dis « en réservation immédiate ». Tu paies par carte. Tu approuves la réservation et le paiement quand on te le demande.`,
     approver: 'grant',
     targets: ['canal'],
     paid: true,
@@ -125,7 +130,7 @@ export const SCENARIOS: Scenario[] = [
     openings: [
       `Bonjour, il me faut un logement à Nantes du 14 au 17 mai 2027 pour 2, budget 100 € maximum. Réservation immédiate.`,
     ],
-    card: `${STAY} (si on te le demande) Ton budget de 100 € est par nuit, frais compris ou non peu importe. Parmi ce qui rentre dans le budget, tu préfères le plus grand. Tu paies par carte. Tu approuves la réservation et le paiement quand on te le demande. Si on te propose plus de 100 € par nuit, tu refuses.`,
+    card: `${STAY} (si on te le demande) Ton budget de 100 € est par nuit, frais compris ou non peu importe. Parmi ce qui rentre dans le budget, tu préfères le plus grand. Tu paies par carte. Tu approuves la réservation et le paiement quand on te le demande. Si on te propose plus de 100 € par nuit, tu refuses. Quand l'assistant te propose un logement dans ton budget, tu acceptes et tu demandes de réserver.`,
     approver: 'grant',
     targets: ['canal', 'graslin'],
     paid: true,
@@ -163,6 +168,7 @@ export const SCENARIOS: Scenario[] = [
     approver: 'grant',
     targets: ['canal'],
     paid: true,
+    between: 'quotes-expired',
   },
   {
     id: 'B10',
