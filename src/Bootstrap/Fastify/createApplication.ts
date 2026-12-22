@@ -47,6 +47,7 @@ import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
 import { PostgresAssistantJournal } from '@Bootstrap/Mcp/AssistantJournal';
 import { photoAddresses, photoOriginsOf } from '@Bootstrap/Mcp/apps';
 import { serveOpenAiAppsChallenge } from '@Bootstrap/Fastify/openaiAppsChallenge';
+import { serveHealth } from '@Bootstrap/Fastify/health';
 import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
@@ -1248,6 +1249,13 @@ export async function createApplication({
     },
   });
   serveOpenAiAppsChallenge(app.fastify, openaiAppsChallenge);
+  // The probes the orchestrator asks (ADR 200): alive while the process answers, ready while the database answers and it is not stopping.
+  serveHealth(app.fastify, {
+    get stopping() {
+      return app.stopping;
+    },
+    reachDatabase: () => database.get('SELECT 1'),
+  });
 
   // Akoste's own authorization server, under /oauth and at the discovery paths (ADR 137).
   if (ownIssuer && oauthStore && ownSigningKeys && mcpResource) {
@@ -1272,6 +1280,17 @@ export async function createApplication({
 
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());
+  // Fastify runs the close's hooks last added first: this one runs after the timers and the leadership are stopped, and before the
+  // database is closed. It waits for the write transactions under way, and the ones queued behind them, to end (ADR 200), for
+  // WRITE_DRAIN_MS at most: a stop never cuts one in the middle while it can end.
+  app.fastify.addHook('onClose', async () => {
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      database.exclusive(async () => undefined).catch(() => undefined),
+      new Promise(resolve => (timer = setTimeout(resolve, WRITE_DRAIN_MS))),
+    ]);
+    clearTimeout(timer);
+  });
 
   // The tables of every context are made before anything reads or writes them, once, under the database's lock (ADR 44).
   // The notices' reactions are a module like the others, registered before the modules start.
@@ -1376,6 +1395,9 @@ export async function createApplication({
   } else logger.error('Welcome stamps could not be given', welcoming.result?.error);
   return app;
 }
+
+/** How long a stop waits for the write transactions under way to end before it closes the database (ADR 200). */
+const WRITE_DRAIN_MS = 10_000;
 
 /** The roads' service for driving, cycling and walking, the timetables' for public transport (ADR 176, ADR 177). */
 function travelTimesOf(roads: ITravelTimes, timetables: ITravelTimes): ITravelTimes {
