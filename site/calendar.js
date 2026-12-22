@@ -47,6 +47,10 @@
   const KINDS = ['meal', 'walk', 'culture', 'nature', 'activity', 'shopping', 'transport', 'other'];
   const kindOf = item => (item.origin === 'stage' ? 'stage' : KINDS.includes(item.kind) ? item.kind : 'other');
 
+  // What a failed read says: a route the API does not answer yet (404, a server not yet up to date with the site) is not the
+  // person's connection; anything else that fails is.
+  const failure = status => (status === 404 ? T.unavailable : T.network);
+
   if (!S.api) {
     show('notice', T.prelaunch);
     return;
@@ -72,7 +76,7 @@
     const { status, data } = await S.call('/agenda' + query, { auth }).catch(() => ({ status: 0 }));
     if (status === 401) return void (location.href = '../login/' + S.keep);
     if (status !== 200 || !data || !Array.isArray(data.items))
-      return void (body.innerHTML = `<p class="alert error">${esc(T.network)}</p>`);
+      return void (body.innerHTML = `<p class="alert error">${esc(failure(status))}</p>`);
     state.data = data;
     draw();
   }
@@ -295,7 +299,7 @@
       if (status === 401) return void (location.href = '../login/' + S.keep);
       if (status !== 200 || !data) {
         const error = data && data.error;
-        return void show('error', esc((error && T.errors[error]) || T.network));
+        return void show('error', esc((error && T.errors[error]) || failure(status)));
       }
       activities = [
         ...data.events.map(x => ({ ...x, pack: 'events' })),
@@ -361,10 +365,11 @@
     let answer = renew
       ? await command('/agenda/calendar-link/renew', { auth })
       : await S.call('/agenda/calendar-link', { auth }).then(
-          r => (r.status === 200 ? { result: r.data } : null),
-          () => null,
+          r => (r.status === 200 ? { result: r.data } : { failed: r.status }),
+          () => ({ failed: 0 }),
         );
-    if (!answer) return void (renew || show('error', esc(T.network)));
+    if (!answer) return;
+    if (answer.failed !== undefined) return void show('error', esc(failure(answer.failed)));
     // No link yet: the first one is made on the person's gesture, as a renewal is.
     if (!answer.result.url) answer = await command('/agenda/calendar-link/renew', { auth });
     if (!answer || !answer.result.url) return;

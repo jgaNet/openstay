@@ -168,6 +168,7 @@ function answer(w, method, url, body) {
   if (method === 'GET' && (m = path.match(/^\/operations\/(.+)$/)))
     return json(200, w.operations[m[1]] || { status: 'PENDING' });
   if (method === 'GET' && path === '/agenda') {
+    if (w.notYet) return json(404, { message: `Route GET:/v1/agenda not found`, error: 'Not Found', statusCode: 404 });
     w.sent.push({ path, query: query.toString() });
     const from = query.get('from');
     const to = query.get('to');
@@ -397,6 +398,18 @@ test('the calendar from the person’s own today: booked apart from planned, ove
     assert.equal(await page.locator('[data-day]').count(), 7);
     await page.click('[data-nav="next"]');
     await page.waitForSelector('[data-day="2027-07-05"]');
+  } finally {
+    await context.close();
+  }
+});
+
+test('an API that does not answer the calendar yet says so, not that the connection is lost', async () => {
+  const w = { ...world(), notYet: true };
+  const { page, context } = await open('/calendar/', { w, wait: '#agenda-body .alert.error' });
+  try {
+    const text = await page.textContent('#agenda-body .alert.error');
+    assert.match(text, /pas encore disponible/);
+    assert.doesNotMatch(text, /connexion/);
   } finally {
     await context.close();
   }
