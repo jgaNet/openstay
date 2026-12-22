@@ -510,6 +510,17 @@ export class FastifyApplication extends Application {
     await this.fastify.close();
   }
 
+  #stopping = false;
+
+  /** Says the process stops (ADR 200): its readiness answers 503 from now on, while it still answers the requests it gets. */
+  beginStopping(): void {
+    this.#stopping = true;
+  }
+
+  get stopping(): boolean {
+    return this.#stopping;
+  }
+
   get address(): string {
     const { address, port } = this.fastify.server.address() as AddressInfo;
     return `http://${address}:${port}`;
