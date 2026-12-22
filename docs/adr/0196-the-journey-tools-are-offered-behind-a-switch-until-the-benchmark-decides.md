@@ -1,5 +1,7 @@
 # 196. The journey tools are offered behind a switch until the benchmark decides
 
+> Superseded by [ADR 210](0210-journeys-is-not-built-the-benchmark-measured-no-saving.md): the benchmark measured no saving, and Journeys is not built.
+
 Date: 2026-12-21. **Accepted**, by the maintainer, with ADR 195: « Oui, pars sur tes propositions ».
 
 ## Context

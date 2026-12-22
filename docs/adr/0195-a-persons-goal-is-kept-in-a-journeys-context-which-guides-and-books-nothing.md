@@ -1,5 +1,7 @@
 # 195. A person's goal is kept in a Journeys context, which guides and books nothing
 
+> Superseded by [ADR 210](0210-journeys-is-not-built-the-benchmark-measured-no-saving.md): the benchmark measured no saving, and Journeys is not built.
+
 Date: 2026-12-21. **Accepted**, by the maintainer, on the proposal for persistent intentions: « Je valide Journeys et guider sans
 exécuter », then, for the points left open, « Oui, pars sur tes propositions ». Amends ADR 105 (what a journey needs across requests)
 and ADR 171 (where an assistant's guidance comes from); keeps ADRs 100, 119 and 142 as they are.
