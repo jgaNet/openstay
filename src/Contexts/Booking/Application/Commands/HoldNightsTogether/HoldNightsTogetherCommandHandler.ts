@@ -7,6 +7,8 @@ import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
+import { ITesters } from '@Contexts/Booking/Application/Ports/ITesters';
+import { testMarkRefusal } from '@Contexts/Booking/Application/TestListings';
 import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -40,6 +42,7 @@ export class HoldNightsTogetherCommandHandler extends CommandHandler<HoldNightsT
     private readonly suspended: ISuspendedHosts,
     private readonly demoHosts: IDemoHosts,
     private readonly clock: Clock,
+    private readonly testers: ITesters,
   ) {
     super();
     this.#limit = new HoldingLimit(holds);
@@ -68,6 +71,8 @@ export class HoldNightsTogetherCommandHandler extends CommandHandler<HoldNightsT
       if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
       if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
       if (await this.demoHosts.isDemo(listing.hostId)) return Result.fail(new ExampleListing());
+      const testMark = await testMarkRefusal(this.testers, listing.hostId, by.data.value);
+      if (testMark) return Result.fail(testMark);
 
       const calendar =
         (await this.calendars.findByListing(listing.id)) ??

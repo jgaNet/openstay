@@ -26,4 +26,8 @@ export class AccountsHosts implements IHosts {
   async isDemo(hostId: string): Promise<boolean> {
     return this.accounts.isDemo(hostId);
   }
+
+  async isTester(accountId: string): Promise<boolean> {
+    return this.accounts.isTester(accountId);
+  }
 }

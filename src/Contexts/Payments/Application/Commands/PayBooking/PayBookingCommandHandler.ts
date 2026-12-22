@@ -5,6 +5,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
 import { IBookingTotals } from '@Contexts/Payments/Application/Ports/IBookingTotals';
+import { ITestHosts } from '@Contexts/Payments/Application/Ports/ITestHosts';
 import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { IPaymentProvider, ProviderPayment } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import {
@@ -12,6 +13,7 @@ import {
   PaymentBookingLapsed,
   PaymentDeclaredDirectly,
   PaymentNotDue,
+  PaymentOfATestListing,
   PaymentTransferAwaitingHost,
 } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { PaymentOffer } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
@@ -53,6 +55,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     private readonly approvals: IApprovals,
     private readonly clock: Clock,
     private readonly totals: IBookingTotals,
+    private readonly testHosts: ITestHosts,
   ) {
     super();
   }
@@ -154,6 +157,9 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     if (payment.cancelled && payment.status === 'due') return { result: Result.fail(new PaymentNotDue()) };
     // A booking the host declared paid directly is not paid through Akoste: the provider is not asked for it (ADR 40).
     if (payment.status === 'declared') return { result: Result.fail(new PaymentDeclaredDirectly()) };
+    // A test host's listing is never paid by card (ADR 212): its host declares it paid directly.
+    if (payment.status === 'due' && payment.hostId !== null && (await this.testHosts.isTester(payment.hostId)))
+      return { result: Result.fail(new PaymentOfATestListing()) };
     if (payment.status === 'pending' || payment.status === 'requires_action')
       return { result: Result.ok(offerOf(payment)) };
     // While the host side checks a proof of transfer, the provider is not asked for the booking (feature 73).
