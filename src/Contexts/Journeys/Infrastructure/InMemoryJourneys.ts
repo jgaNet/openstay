@@ -6,12 +6,24 @@ import { IJourneyQueries } from '@Contexts/Journeys/Domain/Journey/Ports/IJourne
 import { IJourneyRepository } from '@Contexts/Journeys/Domain/Journey/Ports/IJourneyRepository';
 import { JourneyView } from '@Contexts/Journeys/Domain/Journey/ReadModels';
 
-const viewOf = ({ id, kind, revision, status, constraints, startedAt, changedAt }: JourneySnapshot): JourneyView => ({
+const viewOf = ({
   id,
   kind,
   revision,
   status,
   constraints,
+  listingId,
+  quote,
+  startedAt,
+  changedAt,
+}: JourneySnapshot): JourneyView => ({
+  id,
+  kind,
+  revision,
+  status,
+  constraints,
+  listingId,
+  quote,
   startedAt,
   changedAt,
 });

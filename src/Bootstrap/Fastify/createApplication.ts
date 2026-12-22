@@ -49,6 +49,7 @@ import { photoAddresses, photoOriginsOf } from '@Bootstrap/Mcp/apps';
 import { serveOpenAiAppsChallenge } from '@Bootstrap/Fastify/openaiAppsChallenge';
 import { serveHealth } from '@Bootstrap/Fastify/health';
 import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
+import { offeredCatalogue } from '@Bootstrap/Mcp/journeyOperations';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
@@ -182,6 +183,8 @@ import { BookingTripBookings } from '@Contexts/Trips/Infrastructure/BookingTripB
 import { AccountsTripMembers } from '@Contexts/Trips/Infrastructure/AccountsTripMembers';
 import { tripRoutes } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes';
 import { journeysWiring } from '@Contexts/Journeys/module.local';
+import { BookingJourneyStays } from '@Contexts/Journeys/Infrastructure/BookingJourneyStays';
+import { ListingsJourneyListings } from '@Contexts/Journeys/Infrastructure/ListingsJourneyListings';
 import { journeyRoutes } from '@Contexts/Journeys/Presentation/API/REST/Routes/journeys.routes';
 import { AccountsEstablishmentActors as DistributionAccountsActors } from '@Contexts/Distribution/Infrastructure/AccountsEstablishmentActors';
 import { ChannexChannelManager } from '@Contexts/Distribution/Infrastructure/ChannexChannelManager';
@@ -313,6 +316,11 @@ export function trustProxyOf(value: string | undefined): number | string | undef
   if (/^\d+$/.test(given)) return Number(given);
   if (given === 'true') throw new Error("TRUST_PROXY is a hop count or the proxies' addresses, never true");
   return given;
+}
+
+/** Whether the JOURNEYS switch is on (ADR 196): `on` or `true`; anything else, or nothing, is off. */
+export function journeysSwitchOn(value: string | undefined): boolean {
+  return ['on', 'true'].includes(value ?? '');
 }
 
 /**
@@ -447,7 +455,7 @@ export async function createApplication({
   dataTourismeUrl = process.env.DATATOURISME_URL || undefined,
   dataTourismeFilesUrl = process.env.DATATOURISME_FILES_URL || undefined,
   wikipediaApiUrl = process.env.WIKIPEDIA_API_URL || undefined,
-  journeys: journeysOn = ['on', 'true'].includes(process.env.JOURNEYS ?? ''),
+  journeys: journeysOn = journeysSwitchOn(process.env.JOURNEYS),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
@@ -882,7 +890,13 @@ export async function createApplication({
     wikipediaApiUrl ? new WikipediaTripPictures(wikipediaApiUrl) : new NoTripPictures(),
   );
   // Journeys keeps a person's goal and guides without booking anything (ADR 195); it is built only behind the JOURNEYS switch (ADR 196).
-  const journeys = journeysOn ? journeysWiring(database, clock) : null;
+  // It reads the listing chosen from Listings, and the quote and the booking from Booking, through the ports it owns.
+  const journeys = journeysOn
+    ? journeysWiring(database, clock, {
+        listings: new ListingsJourneyListings(listings.listingQueries),
+        stays: new BookingJourneyStays(new PostgresQuoteQueries(database), new PostgresBookingQueries(database, clock)),
+      })
+    : null;
   const distribution = distributionWiring(
     database,
     new DistributionAccountsActors(accounts.organisationQueries),
@@ -1234,11 +1248,15 @@ export async function createApplication({
   // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
   if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
 
-  // The MCP server over Streamable HTTP, at /mcp, beside the API (ADR 105): the same catalogue as the STDIO entry's.
+  // The MCP server over Streamable HTTP, at /mcp, beside the API (ADR 105): the same catalogue as the STDIO entry's, with the
+  // journey tools only when the JOURNEYS switch is on (ADR 196).
   serveMcpOverHttp(app.fastify, {
     application: app,
-    exposures: loadExposures(process.cwd()),
-    operations: mcpOperations,
+    ...offeredCatalogue(
+      process.cwd(),
+      { exposures: loadExposures(process.cwd()), operations: mcpOperations },
+      { journeys: journeysOn },
+    ),
     logger,
     // The composed tools read Akoste's date from the one clock (ADR 171).
     clock,

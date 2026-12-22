@@ -44,8 +44,8 @@ async function command(method: string, path: string, body: unknown, token: strin
   return settled(((await accepted.json()) as { operationId: string }).operationId, token);
 }
 
-async function account(email: string): Promise<{ id: string; token: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+async function account(email: string, roles = ['traveller']): Promise<{ id: string; token: string }> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
   expect((await settled(((await accepted.json()) as { operationId: string }).operationId)).status).toBe('SUCCESS');
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
@@ -175,6 +175,209 @@ describe('Journeys over HTTP, the switch on', () => {
   it('refuses 400 a body of the wrong shape, before anything runs', async () => {
     const traveller = await account(`journey-shape-${Date.now()}@example.com`);
     expect((await request('POST', '/journeys', { party: { adults: 'two' } }, traveller.token)).status).toBe(400);
+  });
+});
+
+type Step = { kind: string; operation: string | null; arguments: Record<string, unknown> | null; ask: string[] };
+type Standing = JourneyView & {
+  phase: string;
+  listing: { id: string; available: boolean; title: string | null } | null;
+  quote: { id: string; notedAtRevision: number; current: boolean; expired: boolean; digest: string } | null;
+  bookingKey: string;
+  booking: { id: string; status: string; revision: number } | null;
+  nextSteps: Step[];
+};
+
+async function publishedListing(token: string): Promise<string> {
+  const id = (
+    await command(
+      'POST',
+      '/listings',
+      {
+        title: 'A house by the sea',
+        city: 'Porto',
+        capacity: 4,
+        nightlyPrice: 10000,
+        cleaningFee: 2000,
+        cancellationPolicy: 'flexible',
+      },
+      token,
+    )
+  ).result!.id;
+  expect((await command('POST', `/listings/${id}/publish`, undefined, token)).status).toBe('SUCCESS');
+  await command('PUT', `/listings/${id}/booking-mode`, { mode: 'instant' }, token);
+  return id;
+}
+
+const quote = async (token: string, listingId: string) =>
+  (await command('POST', '/quotes', { listingId, checkIn: '2027-09-10', checkOut: '2027-09-13', guests: 2 }, token))
+    .result!.id;
+
+const standing = async (id: string, token: string) => {
+  const response = await request('GET', `/journeys/${id}`, undefined, token);
+  expect(response.status).toBe(200);
+  return (await response.json()) as Standing;
+};
+
+describe('Journeys over HTTP, a journey followed to its booking', () => {
+  it('asks, searches, quotes, asks the approval under its key, and follows the booking that key finds', async () => {
+    const stamp = Date.now();
+    const host = await account(`journey-host-${stamp}@example.com`, ['host']);
+    const traveller = await account(`journey-traveller-${stamp}@example.com`);
+    const stranger = await account(`journey-stranger-q-${stamp}@example.com`);
+    const listingId = await publishedListing(host.token);
+
+    const id = (
+      await command('POST', '/journeys', { place: { label: 'Porto' }, party: { adults: 2 } }, traveller.token)
+    ).result!.id;
+    expect(await standing(id, traveller.token)).toMatchObject({
+      phase: 'gathering',
+      nextSteps: [{ kind: 'ask', operation: null, ask: ['dates'] }],
+    });
+
+    await command(
+      'PATCH',
+      `/journeys/${id}/constraints`,
+      { dates: { checkIn: '2027-09-10', checkOut: '2027-09-13' } },
+      traveller.token,
+    );
+    expect(await standing(id, traveller.token)).toMatchObject({
+      phase: 'choosing',
+      revision: 2,
+      nextSteps: [
+        {
+          kind: 'call',
+          operation: 'SearchListings',
+          arguments: { city: 'Porto', checkIn: '2027-09-10', checkOut: '2027-09-13', guests: '2' },
+        },
+      ],
+    });
+
+    expect(
+      await command('POST', `/journeys/${id}/choose`, { listingId: 'no-such-listing' }, traveller.token),
+    ).toMatchObject({ status: 'ERROR', error: 'JourneyListingNotFound' });
+    expect(await command('POST', `/journeys/${id}/choose`, { listingId }, traveller.token)).toMatchObject({
+      status: 'SUCCESS',
+      result: { id, revision: 2 },
+    });
+    expect(await standing(id, traveller.token)).toMatchObject({
+      phase: 'quoting',
+      listing: { id: listingId, available: true, title: 'A house by the sea' },
+      nextSteps: [
+        {
+          operation: 'QuoteStay',
+          arguments: { listingId, checkIn: '2027-09-10', checkOut: '2027-09-13', guests: 2, children: 0 },
+        },
+      ],
+    });
+
+    const theirs = await quote(stranger.token, listingId);
+    expect(await command('POST', `/journeys/${id}/note-quote`, { quoteId: theirs }, traveller.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'JourneyQuoteNotFound',
+    });
+    const quoteId = await quote(traveller.token, listingId);
+    expect(await command('POST', `/journeys/${id}/note-quote`, { quoteId }, traveller.token)).toMatchObject({
+      status: 'SUCCESS',
+      result: { id, revision: 2 },
+    });
+
+    const approving = await standing(id, traveller.token);
+    expect(approving).toMatchObject({
+      phase: 'approving',
+      quote: { id: quoteId, notedAtRevision: 2, current: true, expired: false },
+      bookingKey: `journey:${id}:2`,
+      booking: null,
+    });
+    expect(approving.nextSteps).toEqual([
+      expect.objectContaining({
+        kind: 'call',
+        operation: 'RequestApproval',
+        arguments: {
+          operation: 'BookStay',
+          intentionId: quoteId,
+          digest: approving.quote!.digest,
+          expiresAt: expect.any(String),
+          arguments: { idempotencyKey: `journey:${id}:2` },
+        },
+      }),
+    ]);
+
+    const booked = await request('POST', '/bookings', { quoteId }, traveller.token);
+    expect(booked.status).toBe(202);
+    const made = await settled(((await booked.json()) as { operationId: string }).operationId, traveller.token);
+    expect(made.status).toBe('SUCCESS');
+    // Booked without the journey's key: found by the quote noted, as Booking keeps a booking made with no key.
+    expect(await standing(id, traveller.token)).toMatchObject({
+      phase: 'booked',
+      booking: { id: made.result!.id, status: 'confirmed', revision: 2 },
+      nextSteps: [{ operation: 'GetBookingPayment', arguments: { bookingId: made.result!.id } }],
+    });
+
+    // A change of constraints leaves the booking as it is, and proposes no second one.
+    await command('PATCH', `/journeys/${id}/constraints`, { party: { adults: 1 } }, traveller.token);
+    expect(await standing(id, traveller.token)).toMatchObject({
+      phase: 'booked',
+      revision: 3,
+      quote: { current: false },
+      booking: { id: made.result!.id, revision: 2 },
+      nextSteps: [{ kind: 'ask', operation: null }],
+    });
+
+    const mine = (await (await request('GET', '/journeys/mine', undefined, traveller.token)).json()) as Standing[];
+    expect(mine.map(each => [each.id, each.phase])).toEqual([[id, 'booked']]);
+  });
+
+  it('finds the booking made under the journey’s key', async () => {
+    const stamp = Date.now();
+    const host = await account(`journey-key-host-${stamp}@example.com`, ['host']);
+    const traveller = await account(`journey-key-traveller-${stamp}@example.com`);
+    const listingId = await publishedListing(host.token);
+    const id = (
+      await command(
+        'POST',
+        '/journeys',
+        { party: { adults: 2 }, dates: { checkIn: '2027-09-10', checkOut: '2027-09-13' } },
+        traveller.token,
+      )
+    ).result!.id;
+    const quoteId = await quote(traveller.token, listingId);
+    // Noting a quote with no listing chosen chooses its listing.
+    await command('POST', `/journeys/${id}/note-quote`, { quoteId }, traveller.token);
+    const { bookingKey } = await standing(id, traveller.token);
+
+    const accepted = await fetch(`${api}/bookings`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${traveller.token}`,
+        'idempotency-key': bookingKey,
+      },
+      body: JSON.stringify({ quoteId }),
+    });
+    const made = await settled(((await accepted.json()) as { operationId: string }).operationId, traveller.token);
+    expect(await standing(id, traveller.token)).toMatchObject({
+      phase: 'booked',
+      listing: { id: listingId },
+      booking: { id: made.result!.id, status: 'confirmed', revision: 1 },
+    });
+  });
+
+  it('refuses JourneyNotOpen a choice or a quote on an abandoned journey, which proposes nothing', async () => {
+    const traveller = await account(`journey-closed-${Date.now()}@example.com`);
+    const id = (await command('POST', '/journeys', {}, traveller.token)).result!.id;
+    await command('POST', `/journeys/${id}/abandon`, undefined, traveller.token);
+    expect(await command('POST', `/journeys/${id}/choose`, { listingId: 'any' }, traveller.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'JourneyNotOpen',
+    });
+    expect(await command('POST', `/journeys/${id}/note-quote`, { quoteId: 'any' }, traveller.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'JourneyNotOpen',
+    });
+    expect(await standing(id, traveller.token)).toMatchObject({ phase: 'abandoned', nextSteps: [] });
+    expect((await request('POST', `/journeys/${id}/choose`, {}, traveller.token)).status).toBe(400);
+    expect((await request('POST', `/journeys/${id}/note-quote`, { quoteId: 'x' })).status).toBe(401);
   });
 });
 

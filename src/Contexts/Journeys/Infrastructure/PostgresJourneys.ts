@@ -15,6 +15,9 @@ export type JourneyRow = {
   revision: number;
   status: JourneySnapshot['status'];
   constraints: JourneyConstraintsValue;
+  listing_id: string | null;
+  quote_id: string | null;
+  quote_revision: number | null;
   started_at: string;
   changed_at: string;
   version: number;
@@ -30,6 +33,9 @@ export function journeySnapshotOf(row: JourneyRow): JourneySnapshot {
     revision: row.revision,
     status: row.status,
     constraints: row.constraints,
+    listingId: row.listing_id,
+    quote:
+      row.quote_id !== null && row.quote_revision !== null ? { id: row.quote_id, revision: row.quote_revision } : null,
     startedAt: row.started_at,
     changedAt: row.changed_at,
   };
@@ -52,23 +58,31 @@ export class PostgresJourneys implements IJourneyRepository {
     const changes =
       s.version === 0
         ? await this.database.run(
-            `INSERT INTO journeys (id, kind, owner_id, revision, status, constraints, started_at, changed_at, version)
-             VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, 1)`,
+            `INSERT INTO journeys (id, kind, owner_id, revision, status, constraints, listing_id, quote_id, quote_revision,
+                                   started_at, changed_at, version)
+             VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, 1)`,
             s.id,
             s.kind,
             s.ownerId,
             s.revision,
             s.status,
             constraints,
+            s.listingId,
+            s.quote?.id ?? null,
+            s.quote?.revision ?? null,
             s.startedAt,
             s.changedAt,
           )
         : await this.database.run(
-            `UPDATE journeys SET revision = ?, status = ?, constraints = ?::jsonb, changed_at = ?, version = ?
+            `UPDATE journeys SET revision = ?, status = ?, constraints = ?::jsonb, listing_id = ?, quote_id = ?, quote_revision = ?,
+                                 changed_at = ?, version = ?
              WHERE id = ? AND version = ?`,
             s.revision,
             s.status,
             constraints,
+            s.listingId,
+            s.quote?.id ?? null,
+            s.quote?.revision ?? null,
             s.changedAt,
             s.version + 1,
             s.id,

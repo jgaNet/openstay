@@ -14,6 +14,12 @@ A Claude Desktop or Claude Code client runs the first command as the server; a r
 token of the authorization server (ADR 103). The catalogue either reads is the list of fragments, in their file order,
 the same at every start.
 
+The journey tools (ADR 195) are offered only behind the `JOURNEYS` switch (ADR 196): their fragments are under
+[`exposure/journeys/`](../../../exposure/journeys), apart from the others, and their table is
+[`journeyOperations.ts`](journeyOperations.ts); `offeredCatalogue()` adds both to what either entry serves when the switch
+is on. The published contract (`plugins/akoste/tools.json`, `yarn plugin:catalogue`) is the catalogue with the switch off,
+and leaves them out.
+
 - **Over HTTP, stateless** ([`http.ts`](http.ts)): `POST /mcp` takes one JSON-RPC message and answers JSON; each request
   builds a transport and the server over the application for the caller its token names, serves it and lets both go,
   so any instance serves any request and a client that disconnected asks again (the quote, the hold, the operation it

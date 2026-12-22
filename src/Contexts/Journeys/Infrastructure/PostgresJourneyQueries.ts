@@ -3,20 +3,13 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { IJourneyQueries } from '@Contexts/Journeys/Domain/Journey/Ports/IJourneyQueries';
 import { JourneyView } from '@Contexts/Journeys/Domain/Journey/ReadModels';
 
-import { JourneyRow } from './PostgresJourneys';
+import { JourneyRow, journeySnapshotOf } from './PostgresJourneys';
 import { JOURNEYS_SCHEMA } from './JourneysSchema';
 
 /** A row as its owner reads it. */
 export function journeyViewOf(row: JourneyRow): JourneyView {
-  return {
-    id: row.id,
-    kind: row.kind,
-    revision: row.revision,
-    status: row.status,
-    constraints: row.constraints,
-    startedAt: row.started_at,
-    changedAt: row.changed_at,
-  };
+  const { id, kind, revision, status, constraints, listingId, quote, startedAt, changedAt } = journeySnapshotOf(row);
+  return { id, kind, revision, status, constraints, listingId, quote, startedAt, changedAt };
 }
 
 /** The journeys, as their owners read them. */

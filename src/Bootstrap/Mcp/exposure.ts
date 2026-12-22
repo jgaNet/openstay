@@ -139,13 +139,16 @@ export function parseExposure(text: string, source: string): Exposure {
   };
 }
 
-/** Every fragment of `<root>/exposure`, in the order of their file names, so that the catalogue is the same at every start. */
-export function loadExposures(root: string): Exposure[] {
-  const directory = join(root, EXPOSURE_DIR);
+/**
+ * Every fragment of `<root>/exposure`, in the order of their file names, so that the catalogue is the same at every start. A folder
+ * beside them is not read: `dir` names one, for the tools offered behind a switch (ADR 196).
+ */
+export function loadExposures(root: string, dir: string = EXPOSURE_DIR): Exposure[] {
+  const directory = join(root, dir);
   return readdirSync(directory)
     .filter(name => name.endsWith('.yaml'))
     .sort()
-    .map(name => parseExposure(readFileSync(join(directory, name), 'utf8'), `${EXPOSURE_DIR}/${name}`));
+    .map(name => parseExposure(readFileSync(join(directory, name), 'utf8'), `${dir}/${name}`));
 }
 
 /** Where the fragments and the transport's table disagree, one line each; an empty list is a catalogue that may be served. */

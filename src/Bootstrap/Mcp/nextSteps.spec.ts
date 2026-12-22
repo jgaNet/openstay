@@ -86,15 +86,18 @@ describe('The steps an assistant may propose after an answer', () => {
     expect(nextStepsOf('get_my_listings', { items: many })).toHaveLength(4);
   });
 
-  it('names only tools the server serves', () => {
-    const tools = new Set([
-      ...readdirSync('exposure')
+  it('names only tools the server serves, the journey tools among them when their switch is on', () => {
+    const named = (directory: string) =>
+      readdirSync(directory)
         .filter(file => file.endsWith('.yaml'))
-        .map(file => /\n {2}name: (\S+)/.exec(readFileSync(join('exposure', file), 'utf8'))![1]),
+        .map(file => /\n {2}name: (\S+)/.exec(readFileSync(join(directory, file), 'utf8'))![1]);
+    const tools = new Set([
+      ...named('exposure'),
+      ...named(join('exposure', 'journeys')),
       ...COMPOSED_TOOLS.map(composed => composed.tool.name),
     ]);
     const source = readFileSync(join('src', 'Bootstrap', 'Mcp', 'nextSteps.ts'), 'utf8');
-    const named = [...source.matchAll(/\b([a-z]+(?:_[a-z]+)+)\b/g)].map(match => match[1]);
-    expect(named.filter(name => !tools.has(name))).toEqual([]);
+    const used = [...source.matchAll(/\b([a-z]+(?:_[a-z]+)+)\b/g)].map(match => match[1]);
+    expect(used.filter(name => !tools.has(name))).toEqual([]);
   });
 });

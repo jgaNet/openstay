@@ -1,0 +1,17 @@
+operation: ChooseJourneyListing
+context: Journeys
+mcp:
+  name: choose_journey_listing
+  description: >-
+    Notes on a person's booking journey the listing they chose (listingId, from search_accommodations or a listing's read), once
+    they chose it: a later conversation then knows the place they talked about. Choosing another listing drops the quote noted
+    for the one before. Answers the journey as it now is, with its nextSteps (a quote, next). Refused JourneyListingNotFound
+    for a listing Akoste does not offer (not published), JourneyNotOpen on an abandoned journey.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

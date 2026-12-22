@@ -4,6 +4,8 @@ import { Module } from '@Architecture/Application';
 
 import { AbandonJourneyCommandEvent } from '@Contexts/Journeys/Application/Commands/AbandonJourney/AbandonJourneyCommandEvent';
 import { ChangeJourneyConstraintsCommandEvent } from '@Contexts/Journeys/Application/Commands/ChangeJourneyConstraints/ChangeJourneyConstraintsCommandEvent';
+import { ChooseJourneyListingCommandEvent } from '@Contexts/Journeys/Application/Commands/ChooseJourneyListing/ChooseJourneyListingCommandEvent';
+import { NoteJourneyQuoteCommandEvent } from '@Contexts/Journeys/Application/Commands/NoteJourneyQuote/NoteJourneyQuoteCommandEvent';
 import { StartBookingJourneyCommandEvent } from '@Contexts/Journeys/Application/Commands/StartBookingJourney/StartBookingJourneyCommandEvent';
 import { GetJourneyQueryHandler } from '@Contexts/Journeys/Application/Queries/GetJourney/GetJourneyQueryHandler';
 import { GetMyJourneysQueryHandler } from '@Contexts/Journeys/Application/Queries/GetMyJourneys/GetMyJourneysQueryHandler';
@@ -34,6 +36,18 @@ export class FastifyJourneysController {
     const { place, dates, party, budget } = req.body ?? {};
     return reply.acceptCommand(
       ChangeJourneyConstraintsCommandEvent.set({ journeyId: req.params.id, changes: { place, dates, party, budget } }),
+    );
+  }
+
+  async chooseJourneyListing(req: FastifyRequest<Id & { Body: { listingId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      ChooseJourneyListingCommandEvent.set({ journeyId: req.params.id, listingId: req.body.listingId }),
+    );
+  }
+
+  async noteJourneyQuote(req: FastifyRequest<Id & { Body: { quoteId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      NoteJourneyQuoteCommandEvent.set({ journeyId: req.params.id, quoteId: req.body.quoteId }),
     );
   }
 

@@ -5,9 +5,11 @@ import { Module } from '@Architecture/Application';
 import { FastifyJourneysController } from '@Contexts/Journeys/Presentation/API/REST/Controllers/FastifyJourneysController';
 import {
   ChangeJourneyConstraintsBodySchema,
+  ChooseJourneyListingBodySchema,
   GetJourneyResSchema,
   JourneyParamsSchema,
   ListJourneysResSchema,
+  NoteJourneyQuoteBodySchema,
   StartBookingJourneyBodySchema,
 } from '@Contexts/Journeys/Presentation/API/REST/Routes/journeys.routes.schema';
 
@@ -39,6 +41,16 @@ export const journeyRoutes = function (
     '/journeys/:id/constraints',
     { schema: { tags, params: JourneyParamsSchema, body: ChangeJourneyConstraintsBodySchema } },
     journeys.changeJourneyConstraints.bind(journeys),
+  );
+  fastify.post(
+    '/journeys/:id/choose',
+    { schema: { tags, params: JourneyParamsSchema, body: ChooseJourneyListingBodySchema } },
+    journeys.chooseJourneyListing.bind(journeys),
+  );
+  fastify.post(
+    '/journeys/:id/note-quote',
+    { schema: { tags, params: JourneyParamsSchema, body: NoteJourneyQuoteBodySchema } },
+    journeys.noteJourneyQuote.bind(journeys),
   );
   fastify.post(
     '/journeys/:id/abandon',

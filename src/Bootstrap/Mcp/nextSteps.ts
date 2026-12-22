@@ -95,6 +95,29 @@ function bookingSteps(booking: Row, reader: 'traveller' | 'host' | undefined): s
 
 const unique = (steps: string[]): string[] => [...new Set(steps)].slice(0, MAX_STEPS);
 
+/** The tools of the operations a journey names in its next step (ADR 195): it names them by their public name, as every channel does. */
+const JOURNEY_STEP_TOOLS: Record<string, string> = {
+  SearchListings: 'search_accommodations',
+  QuoteStay: 'create_booking_quote',
+  RequestApproval: 'request_approval',
+  GetBooking: 'get_booking',
+  GetBookingPayment: 'get_booking_payment',
+};
+
+/** The next step a journey's answer carries, said with the tool that takes it and its arguments as the journey filled them in. */
+function journeySteps(journey: Row): string[] {
+  const id = text(journey.id);
+  const steps = Array.isArray(journey.nextSteps) ? (journey.nextSteps as Row[]) : [];
+  if (!id) return [];
+  return steps.map(step => {
+    const why = text(step.why) ?? '';
+    const operation = text(step.operation);
+    if (step.kind !== 'call' || !operation) return `Journey ${id}: ${why}`;
+    const tool = JOURNEY_STEP_TOOLS[operation] ?? operation;
+    return `Journey ${id}: ${why} Call ${tool} with ${JSON.stringify(step.arguments ?? {})}, then note what it answered on the journey.`;
+  });
+}
+
 /** The steps an answer of `tool` calls for, in the order to propose them; none when it calls for nothing in particular. */
 export function nextStepsOf(tool: string, data: unknown): string[] {
   const answer = (data ?? {}) as Row;
@@ -152,6 +175,20 @@ export function nextStepsOf(tool: string, data: unknown): string[] {
         'show_availability for its nights, get_accommodation_reviews for what travellers said.',
         'With dates and guests: create_booking_quote for the full price, then show_quote.',
       ];
+    case 'get_journey':
+    case 'start_booking_journey':
+    case 'change_journey_constraints':
+    case 'choose_journey_listing':
+    case 'note_journey_quote':
+      return journeySteps(answer);
+    case 'get_my_journeys': {
+      const open = rowsOf(data).filter(journey => journey.status === 'open');
+      if (!open.length)
+        return [
+          'No open journey: when the person states a booking goal, start_booking_journey with what they said of it.',
+        ];
+      return unique(open.flatMap(journeySteps));
+    }
     case 'get_my_listings': {
       const drafts = rowsOf(data).filter(listing => listing.status === 'draft');
       return unique(

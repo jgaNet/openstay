@@ -8,3 +8,7 @@ export class JourneyStartedEvent extends DomainEvent<JourneyFact & { kind: strin
 export class JourneyConstraintsChangedEvent extends DomainEvent<JourneyFact & { revision: number }> {}
 /** Its owner gave a journey up; nothing it led to is cancelled. */
 export class JourneyAbandonedEvent extends DomainEvent<JourneyFact> {}
+/** Its owner chose a listing for a journey: the place they want to book, by Listings' id. */
+export class JourneyListingChosenEvent extends DomainEvent<JourneyFact & { listingId: string }> {}
+/** Its owner noted on a journey the quote Booking gave them, at the revision named. */
+export class JourneyQuoteNotedEvent extends DomainEvent<JourneyFact & { quoteId: string; revision: number }> {}

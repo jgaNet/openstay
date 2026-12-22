@@ -83,6 +83,12 @@ export interface JourneyConstraintsInput {
   budget?: JourneyBudgetInput | null;
 }
 
+/** A quote the journey noted: Booking's id for it, and the revision of the journey it was noted at. */
+export interface JourneyQuoteNote {
+  id: string;
+  revision: number;
+}
+
 /** A journey as it is stored, at the version it was read at. */
 export interface JourneySnapshot {
   id: string;
@@ -92,6 +98,10 @@ export interface JourneySnapshot {
   revision: number;
   status: JourneyStatus;
   constraints: JourneyConstraintsValue;
+  /** The listing chosen, by Listings' id; null until one is. */
+  listingId: string | null;
+  /** The quote noted, by Booking's id, with the revision it was noted at; null until one is. */
+  quote: JourneyQuoteNote | null;
   startedAt: string;
   changedAt: string;
 }

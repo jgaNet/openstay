@@ -160,6 +160,15 @@ export class PostgresBookingQueries implements IBookingQueries {
     return this.list('traveller_id', travellerId);
   }
 
+  async findByTravellerAndKey(travellerId: string, key: string): Promise<BookingView | null> {
+    const row = await this.database.get<BookingRow>(
+      'SELECT * FROM bookings WHERE traveller_id = ? AND idempotency_key = ?',
+      travellerId,
+      key,
+    );
+    return row ? toView(row, this.clock()) : null;
+  }
+
   async findByListing(listingId: string): Promise<BookingView[]> {
     return this.list('listing_id', listingId);
   }

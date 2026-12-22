@@ -40,6 +40,8 @@ describe('Journey: starting', () => {
         party: null,
         budget: null,
       },
+      listingId: null,
+      quote: null,
       startedAt: AT.toISOString(),
       changedAt: AT.toISOString(),
     });
@@ -144,6 +146,117 @@ describe('Journey: abandoning', () => {
   });
 });
 
+describe('Journey: choosing its listing', () => {
+  it('chooses a listing offered, keeps the revision, and records JourneyListingChosen', () => {
+    const journey = started();
+    expect(journey.chooseListing({ by: OWNER, listingId: 'listing-1', available: true, at: LATER }).isSuccess()).toBe(
+      true,
+    );
+    expect(journey.toSnapshot()).toMatchObject({ listingId: 'listing-1', revision: 1, changedAt: LATER.toISOString() });
+    expect(journey.pullDomainEvents().map(event => [event.name, event.payload])).toEqual([
+      [
+        'JourneyListingChosenEvent',
+        { journeyId: journey.id, by: OWNER, at: LATER.toISOString(), listingId: 'listing-1' },
+      ],
+    ]);
+  });
+
+  it('refuses JourneyListingNotFound a listing that is not offered, and changes nothing', () => {
+    const journey = started();
+    const refused = journey.chooseListing({ by: OWNER, listingId: 'gone', available: false, at: LATER });
+    expect(typeOf(refused)).toBe('JourneyListingNotFound');
+    expect(journey.toSnapshot().listingId).toBeNull();
+    expect(names(journey)).toEqual([]);
+  });
+
+  it('records nothing for the listing already chosen, and drops the quote noted when another is chosen', () => {
+    const journey = started();
+    journey.chooseListing({ by: OWNER, listingId: 'listing-1', available: true, at: LATER });
+    journey.noteQuote({ by: OWNER, quoteId: 'quote-1', quote: { listingId: 'listing-1' }, at: LATER });
+    journey.pullDomainEvents();
+
+    journey.chooseListing({ by: OWNER, listingId: 'listing-1', available: true, at: LATER });
+    expect(names(journey)).toEqual([]);
+    expect(journey.toSnapshot().quote).toEqual({ id: 'quote-1', revision: 1 });
+
+    journey.chooseListing({ by: OWNER, listingId: 'listing-2', available: true, at: LATER });
+    expect(journey.toSnapshot()).toMatchObject({ listingId: 'listing-2', quote: null });
+    expect(names(journey)).toEqual(['JourneyListingChosenEvent']);
+  });
+
+  it('refuses JourneyNotOpen on an abandoned journey, and answers NotFound to another account', () => {
+    const journey = started();
+    expect(typeOf(journey.chooseListing({ by: STRANGER, listingId: 'listing-1', available: true, at: LATER }))).toBe(
+      'NotFound',
+    );
+    journey.abandon({ by: OWNER, at: LATER });
+    expect(typeOf(journey.chooseListing({ by: OWNER, listingId: 'listing-1', available: true, at: LATER }))).toBe(
+      'JourneyNotOpen',
+    );
+  });
+});
+
+describe('Journey: noting its quote', () => {
+  it('notes the quote at the current revision, keeps the revision, and records JourneyQuoteNoted', () => {
+    const journey = started();
+    journey.chooseListing({ by: OWNER, listingId: 'listing-1', available: true, at: AT });
+    journey.changeConstraints({ by: OWNER, changes: { party: { adults: 3 } }, at: AT });
+    journey.pullDomainEvents();
+
+    expect(
+      journey.noteQuote({ by: OWNER, quoteId: 'quote-1', quote: { listingId: 'listing-1' }, at: LATER }).isSuccess(),
+    ).toBe(true);
+    expect(journey.toSnapshot()).toMatchObject({ quote: { id: 'quote-1', revision: 2 }, revision: 2 });
+    expect(journey.pullDomainEvents().map(event => [event.name, event.payload])).toEqual([
+      [
+        'JourneyQuoteNotedEvent',
+        { journeyId: journey.id, by: OWNER, at: LATER.toISOString(), quoteId: 'quote-1', revision: 2 },
+      ],
+    ]);
+  });
+
+  it('chooses the quote’s listing with it when none is chosen', () => {
+    const journey = started();
+    journey.noteQuote({ by: OWNER, quoteId: 'quote-1', quote: { listingId: 'listing-9' }, at: LATER });
+    expect(journey.toSnapshot()).toMatchObject({ listingId: 'listing-9', quote: { id: 'quote-1', revision: 1 } });
+    expect(names(journey)).toEqual(['JourneyListingChosenEvent', 'JourneyQuoteNotedEvent']);
+  });
+
+  it('records nothing for the same quote at the same revision, and notes it again at a later one', () => {
+    const journey = started();
+    journey.noteQuote({ by: OWNER, quoteId: 'quote-1', quote: { listingId: 'listing-1' }, at: LATER });
+    journey.pullDomainEvents();
+    journey.noteQuote({ by: OWNER, quoteId: 'quote-1', quote: { listingId: 'listing-1' }, at: LATER });
+    expect(names(journey)).toEqual([]);
+    journey.changeConstraints({ by: OWNER, changes: { party: { adults: 4 } }, at: LATER });
+    journey.pullDomainEvents();
+    journey.noteQuote({ by: OWNER, quoteId: 'quote-1', quote: { listingId: 'listing-1' }, at: LATER });
+    expect(journey.toSnapshot().quote).toEqual({ id: 'quote-1', revision: 2 });
+  });
+
+  it('refuses JourneyQuoteNotFound a quote that is not the owner’s, and JourneyQuoteNotForListing one of another listing', () => {
+    const journey = started();
+    journey.chooseListing({ by: OWNER, listingId: 'listing-1', available: true, at: AT });
+    journey.pullDomainEvents();
+    expect(typeOf(journey.noteQuote({ by: OWNER, quoteId: 'theirs', quote: null, at: LATER }))).toBe(
+      'JourneyQuoteNotFound',
+    );
+    expect(
+      typeOf(journey.noteQuote({ by: OWNER, quoteId: 'quote-2', quote: { listingId: 'listing-2' }, at: LATER })),
+    ).toBe('JourneyQuoteNotForListing');
+    expect(journey.toSnapshot().quote).toBeNull();
+    expect(names(journey)).toEqual([]);
+  });
+
+  it('refuses JourneyNotOpen on an abandoned journey, and answers NotFound to another account', () => {
+    const journey = started();
+    const quote = { listingId: 'listing-1' };
+    expect(typeOf(journey.noteQuote({ by: STRANGER, quoteId: 'quote-1', quote, at: LATER }))).toBe('NotFound');
+    journey.abandon({ by: OWNER, at: LATER });
+    expect(typeOf(journey.noteQuote({ by: OWNER, quoteId: 'quote-1', quote, at: LATER }))).toBe('JourneyNotOpen');
+  });
+});
+
 describe('Journey: storage', () => {
   it('round-trips through its snapshot, recording nothing', () => {
     const journey = started();
@@ -158,5 +271,8 @@ describe('Journey: storage', () => {
     const snapshot = started().toSnapshot();
     expect(() => Journey.fromSnapshot({ ...snapshot, revision: 0 })).toThrow('Corrupted journey');
     expect(() => Journey.fromSnapshot({ ...snapshot, ownerId: '' })).toThrow('Corrupted journey');
+    expect(() => Journey.fromSnapshot({ ...snapshot, quote: { id: 'quote-1', revision: 2 } })).toThrow(
+      'Corrupted journey',
+    );
   });
 });

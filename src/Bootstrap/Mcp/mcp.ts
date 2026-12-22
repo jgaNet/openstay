@@ -5,12 +5,13 @@ import 'dotenv/config';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 
 import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
-import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { createApplication, journeysSwitchOn } from '@Bootstrap/Fastify/createApplication';
 import { akosteClock } from '@SharedKernel/Application/Clock';
 
 import { photoAddresses, photoOriginsOf } from './apps';
 import { loadExposures } from './exposure';
 import { operations } from './operations';
+import { offeredCatalogue } from './journeyOperations';
 import { AkosteMcpServer } from './AkosteMcpServer';
 import { StderrLogger } from './StderrLogger';
 
@@ -28,8 +29,12 @@ try {
   const application = await createApplication({ logger, databaseUrl, background: false });
   const server = new AkosteMcpServer({
     application,
-    exposures: loadExposures(process.cwd()),
-    operations,
+    // The journey tools only when the JOURNEYS switch is on, as the application's module and routes (ADR 196).
+    ...offeredCatalogue(
+      process.cwd(),
+      { exposures: loadExposures(process.cwd()), operations },
+      { journeys: journeysSwitchOn(process.env.JOURNEYS) },
+    ),
     logger,
     // Akoste's date, as the API server reads it: the machine's time plus CLOCK_OFFSET_DAYS days (ADR 59), for the composed tools.
     clock: akosteClock(Number(process.env.CLOCK_OFFSET_DAYS || 0), systemClock),

@@ -1,6 +1,7 @@
 /**
  * The journeys (ADR 195): one row per journey, its constraints kept as JSON, saved together at one version. The owner is a column of
- * its own, to list an account's journeys.
+ * its own, to list an account's journeys. The listing chosen and the quote noted, with the revision it was noted at, are references:
+ * what they are is read from Listings and Booking.
  */
 export const JOURNEYS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS journeys (
@@ -16,4 +17,7 @@ export const JOURNEYS_SCHEMA = `
     version INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS journeys_owner ON journeys (owner_id, changed_at);
+  ALTER TABLE journeys ADD COLUMN IF NOT EXISTS listing_id TEXT;
+  ALTER TABLE journeys ADD COLUMN IF NOT EXISTS quote_id TEXT;
+  ALTER TABLE journeys ADD COLUMN IF NOT EXISTS quote_revision INTEGER;
 `;

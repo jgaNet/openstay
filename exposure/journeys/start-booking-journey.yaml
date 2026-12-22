@@ -1,0 +1,21 @@
+operation: StartBookingJourney
+context: Journeys
+mcp:
+  name: start_booking_journey
+  description: >-
+    Keeps a person's goal of booking a place on Akoste, so that any later conversation picks it up where it was left: a booking
+    journey, not the route plan_trip answers. Start one as soon as a signed-in person states a booking goal, with what they said
+    of it, any part or none: place ({ label, latitude, longitude }, the coordinates when you know them), dates ({ checkIn,
+    checkOut }, YYYY-MM-DD), party ({ adults, children }) and budget ({ amount in the minor unit, currency, basis: night or stay
+    once they said which, feesIncluded }). Answers the journey with its id, its phase and nextSteps: the one next step it allows,
+    an operation and its arguments, or what to ask the person. Follow nextSteps, and note on the journey what the person
+    chooses (choose_journey_listing) and the quote they are given (note_journey_quote). It books, pays and approves nothing.
+    Refused InvalidJourneyPlace, InvalidJourneyDates, InvalidJourneyParty, InvalidJourneyBudget.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

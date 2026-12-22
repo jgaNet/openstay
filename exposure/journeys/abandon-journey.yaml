@@ -1,0 +1,16 @@
+operation: AbandonJourney
+context: Journeys
+mcp:
+  name: abandon_journey
+  description: >-
+    Gives up a person's booking journey, on their word: it is kept, abandoned, and proposes no next step. It cancels nothing: a
+    booking it led to is changed or cancelled only with its own tools, on the person's approval. Answers the journey as it now
+    is. Refused JourneyNotOpen on a journey already abandoned.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

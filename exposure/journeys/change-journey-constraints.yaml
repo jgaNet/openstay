@@ -1,0 +1,18 @@
+operation: ChangeJourneyConstraints
+context: Journeys
+mcp:
+  name: change_journey_constraints
+  description: >-
+    Changes what a person wants on their booking journey, as they say it: a part given replaces the one kept, a part sent as null
+    clears it, a part left out stays (place, dates, party, budget, as start_booking_journey takes them). A change raises the
+    journey's revision: a quote noted before it shows as no longer current, and the next step is a new quote; a booking already
+    made is untouched. Answers the journey as it now is, with its nextSteps. Refused JourneyNotOpen on an abandoned journey, and
+    InvalidJourneyPlace, InvalidJourneyDates, InvalidJourneyParty, InvalidJourneyBudget.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

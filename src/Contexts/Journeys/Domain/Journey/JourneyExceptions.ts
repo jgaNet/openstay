@@ -55,7 +55,33 @@ export class InvalidJourneyBudget extends Exception {
   }
 }
 
-/** A journey abandoned is neither changed nor abandoned again. */
+/** A listing chosen is one Akoste offers: published, as Listings says at the moment it is chosen. */
+export class JourneyListingNotFound extends Exception {
+  constructor(listingId: string) {
+    super(refusal('JourneyListingNotFound', 'No published listing has this id', { listingId }));
+  }
+}
+
+/** A quote noted is one Booking gave the journey's owner: another account's, as one that is not there, is refused. */
+export class JourneyQuoteNotFound extends Exception {
+  constructor(quoteId: string) {
+    super(refusal('JourneyQuoteNotFound', 'No quote of yours has this id', { quoteId }));
+  }
+}
+
+/** A quote noted is for the listing chosen, when one is: a quote of another place is refused. */
+export class JourneyQuoteNotForListing extends Exception {
+  constructor(quoteId: string, listingId: string) {
+    super(
+      refusal('JourneyQuoteNotForListing', 'The quote is for another listing than the one chosen', {
+        quoteId,
+        listingId,
+      }),
+    );
+  }
+}
+
+/** A journey abandoned is neither changed, chosen on, noted on, nor abandoned again. */
 export class JourneyNotOpen extends Exception {
   constructor(status: string) {
     super(refusal('JourneyNotOpen', 'The journey is no longer open', { status }));

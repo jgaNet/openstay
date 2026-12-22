@@ -1,0 +1,20 @@
+operation: GetJourney
+context: Journeys
+mcp:
+  name: get_journey
+  description: >-
+    One of the person's booking journeys (a goal kept by Akoste, not the route plan_trip answers): its constraints at its
+    revision, the listing chosen as Listings has it now (available, title, city, capacity, instantBooking), the quote noted
+    (current when noted at this revision, expired past its validUntil), bookingKey, the booking made with it if any (status),
+    its phase (gathering, choosing, quoting, approving, booked, abandoned) and nextSteps: the one next step, either ask (what to
+    ask the person: place, dates, party, budgetBasis) or call (operation and its arguments filled in: SearchListings is
+    search_accommodations, QuoteStay is create_booking_quote, RequestApproval is request_approval, GetBooking is get_booking,
+    GetBookingPayment is get_booking_payment). Follow it, then note what it answered on the journey. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

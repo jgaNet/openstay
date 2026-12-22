@@ -1,0 +1,18 @@
+operation: NoteJourneyQuote
+context: Journeys
+mcp:
+  name: note_journey_quote
+  description: >-
+    Notes on a person's booking journey the quote create_booking_quote gave them (quoteId), right after it is given: the journey
+    keeps it with its revision, and its nextSteps then give the approval to ask for the booking, with the idempotency key that
+    finds the booking again in any later conversation. With no listing chosen yet, the quote's listing is chosen with it.
+    Answers the journey as it now is. Refused JourneyQuoteNotFound for a quote that is not the person's,
+    JourneyQuoteNotForListing for a quote of another listing than the one chosen, JourneyNotOpen on an abandoned journey.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

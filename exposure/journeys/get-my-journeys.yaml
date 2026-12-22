@@ -1,0 +1,16 @@
+operation: GetMyJourneys
+context: Journeys
+mcp:
+  name: get_my_journeys
+  description: >-
+    The person's booking journeys, open or abandoned, the latest changed first, each as get_journey reads it with its phase and
+    nextSteps. Read it first in a new conversation where the person speaks of a booking already under way ("book the place we
+    talked about"): pick the open journey they mean, and follow its nextSteps rather than starting again. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true
