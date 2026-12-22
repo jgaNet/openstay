@@ -70,6 +70,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'AcceptBookingRequest',
       { id: payload.bookingId, arguments: {} },
       digest,
@@ -80,6 +81,11 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     const accepted = await super.handle(operation);
     await settleApproval(this.approvals, payload.approvalId, accountId, accepted, this.clock());
     return accepted;
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: AcceptBookingRequestCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute({ payload }: AcceptBookingRequestCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

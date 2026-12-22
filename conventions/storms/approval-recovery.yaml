@@ -1,0 +1,44 @@
+# Storm D of the production hardening (finding F06, with F07): an approval whose operation stopped between its use and its
+# settlement is recovered from what the operation's own transaction recorded, and an approval is used only by the client that asked
+# for it. Decided by the maintainer, who validated the hardening plan and its storms (« Validé ») and answered its question 5
+# (« Oui utilise oAuth »); ADR 203.
+schemaVersion: 1
+feature: approval-recovery
+intent: >-
+  An approval that is executing (used, never settled) past a lease is recovered: if the operation's command recorded, in its own
+  transaction, that it ran on this approval, the approval is settled executed; if nothing was recorded, the command never committed,
+  and the approval is given back and announced again, so that the operation runs once. A command that runs on an approval runs once
+  on it, ever, whatever crash or retry came between. A client uses only an approval it asked for. Nothing a person or an assistant
+  sees changes, except that such an approval no longer stays "executing" until it expires, and another client's use is refused.
+done: true
+hotSpots:
+- question: How does the owning context prove the operation ran?
+  decision: >-
+    The command records its run in the inbox, under its run key (the approval's id), inside its own transaction with its writes
+    (ADR 203): the record and the effect commit together or not at all, and a second run under the key finds it and changes nothing.
+    No record of the approval's own in each context, and no new table: the inbox is the building block that already does this for
+    the reactions (ADR 24).
+- question: Who notices a stalled approval?
+  decision: >-
+    Accounts, on the leader's sweep (RecoverStalledApprovals), finds the approvals used more than five minutes ago and never
+    settled; executed when the run is recorded, given back and announced again (ApprovalRetried, which the owning context already
+    hears as a grant) otherwise, and given back to nobody once expired. No new event: the storm's draft named ApprovalStalled and
+    ApprovalGivenBack, and the existing ApprovalExecuted and ApprovalRetried say the same.
+- question: An external effect that may have happened (a payment)?
+  decision: >-
+    The payment's attempt keeps its key at the provider (ADR 32, ADR 199): an operation re-run after a crash asks the provider under
+    the same key, and finds the same checkout. The provider's outcome is the payment's business, not the approval's.
+- question: Is the approval bound to the client that asked?
+  decision: >-
+    Yes (the maintainer: « Oui utilise oAuth »). use() takes the client the operation runs for, required at every call: an approval
+    asked by a client is refused (NotYourApproval, answered as ApprovalNotFound by the asking context) to another client of the same
+    account; the person, calling with no client, uses their own whoever asked.
+contexts:
+- id: Accounts
+  # The sweep's command, RecoverStalledApprovals, is sent by the leader's timer and by no client, as every sweep; it records the
+  # approval's existing facts, ApprovalExecuted and ApprovalRetried.
+  commands: []
+  queries: []
+  events: []
+  policies: []
+links: []

@@ -22,11 +22,13 @@ export type ApprovalOutcome =
 export interface ApprovalUses {
   /**
    * Uses the approval for `operation` on `intention`: its id, and the arguments the operation runs with beside it, by the names the
-   * approval carries them under (ADR 119); an argument other than the one the person read is a mismatch.
+   * approval carries them under (ADR 119); an argument other than the one the person read is a mismatch. `clientId` is the client
+   * the operation runs for, null when the person calls themselves: a client uses only an approval it asked for (ADR 203).
    */
   use(
     approvalId: string,
     accountId: string,
+    clientId: string | null,
     operation: string,
     intention: ApprovalIntention,
     digest: string,
@@ -97,7 +99,15 @@ export async function runOnApproval<E extends CommandEvent<{ approvalId?: string
   const accountId = operation.context.auth.subjectId;
   if (approvalId === undefined || !accountId) return run(operation);
 
-  const used = await approvals.use(approvalId, accountId, name, intention, await digestNow(), at);
+  const used = await approvals.use(
+    approvalId,
+    accountId,
+    operation.context.auth.clientId ?? null,
+    name,
+    intention,
+    await digestNow(),
+    at,
+  );
   if (used.isFailure()) return operation.failed(used.error);
 
   const done = await run(operation);

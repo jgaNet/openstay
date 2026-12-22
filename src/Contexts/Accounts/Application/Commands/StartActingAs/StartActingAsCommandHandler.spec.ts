@@ -267,6 +267,7 @@ describe('StartActingAsCommandHandler on an approval', () => {
       [
         'approval-1',
         ADMIN,
+        null,
         'StartActingAs',
         { id: 'host-1', arguments: { reason: REASON } },
         digestOfActing({ accountId: 'host-1', email: 'host@example.com' }),

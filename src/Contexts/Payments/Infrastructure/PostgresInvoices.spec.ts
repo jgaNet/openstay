@@ -48,16 +48,19 @@ describe('PostgresInvoices', () => {
 
   it('numbers each host and year on its own, and gives a rolled-back number back', async () => {
     await database.exclusive(async () => {
-      await database.begin();
-      expect(await numbers.take('host_1', 2026)).toBe(1);
-      await database.rollback();
-
-      await database.begin();
-      expect(await numbers.take('host_1', 2026)).toBe(1);
-      expect(await numbers.take('host_1', 2026)).toBe(2);
-      expect(await numbers.take('host_2', 2026)).toBe(1);
-      expect(await numbers.take('host_1', 2027)).toBe(1);
-      await database.commit();
+      const transaction1 = await database.transaction();
+      await transaction1.within(async () => {
+        expect(await numbers.take('host_1', 2026)).toBe(1);
+      });
+      await transaction1.rollback();
+      const transaction2 = await database.transaction();
+      await transaction2.within(async () => {
+        expect(await numbers.take('host_1', 2026)).toBe(1);
+        expect(await numbers.take('host_1', 2026)).toBe(2);
+        expect(await numbers.take('host_2', 2026)).toBe(1);
+        expect(await numbers.take('host_1', 2027)).toBe(1);
+      });
+      await transaction2.commit();
     });
   });
 

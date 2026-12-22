@@ -22,12 +22,13 @@ export class AccountsApprovals implements IApprovals {
   async use(
     approvalId: string,
     accountId: string,
+    clientId: string | null,
     operation: string,
     intention: ApprovalIntention,
     digest: string,
     at: Date,
   ): Promise<IResult<undefined>> {
-    const used = await this.uses.use(approvalId, accountId, operation, intention, digest, at);
+    const used = await this.uses.use(approvalId, accountId, clientId, operation, intention, digest, at);
     return used.isFailure() ? Result.fail(translate(used.error)) : Result.ok();
   }
 

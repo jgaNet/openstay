@@ -55,6 +55,7 @@ export class DeclarePaidDirectlyCommandHandler extends CommandHandler<DeclarePai
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'DeclarePaidDirectly',
       { id: payload.bookingId, arguments: {} },
       digest,
@@ -65,6 +66,11 @@ export class DeclarePaidDirectlyCommandHandler extends CommandHandler<DeclarePai
     const decided = await super.handle(operation);
     await settleApproval(this.approvals, payload.approvalId, accountId, decided, this.clock());
     return decided;
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: DeclarePaidDirectlyCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute({ payload }: DeclarePaidDirectlyCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

@@ -1,0 +1,63 @@
+# Storm C3 of the production hardening (findings F08, F09): a request to the payment provider with no certain answer is sent again
+# under its key while the provider keeps the key, then held and shown to an administrator, who releases it once they saw at the
+# provider that it did nothing. Decided by the maintainer, who validated the hardening plan and chose, for a request still uncertain
+# after 23 hours, « Bloquer et signaler »; ADR 206.
+schemaVersion: 1
+feature: provider-requests-held
+intent: >-
+  Every request Akoste sends the payment provider under an idempotency key is journaled beside any transaction, with when it was
+  first sent and what its last attempt was answered. One with no certain answer (a timeout, a 5xx, a process that stopped before the
+  answer) is sent again under the same key for 23 hours, as the sweeps and the retries already do; past them the provider may have
+  forgotten the key, and sending it again could refund, pay out or hold a second time, so it is held: never sent again on its own,
+  listed to the administrators, and released by one who saw at the provider that it did nothing. The routes, the MCP tools, their
+  answers and the amounts a person sees stay as they are.
+done: true
+hotSpots:
+- question: After 23 hours with no certain answer, look the request up at the provider, or hold it?
+  decision: >-
+    Hold it and show it to the administrators (the maintainer's choice): a lookup by metadata is one search per kind of request
+    (refund, transfer, hold, checkout), and a wrong match moves money; a held request is rare, and a person reconciles it at the
+    provider.
+- question: Which answers leave a request uncertain?
+  decision: >-
+    No answer, a timeout, a 5xx and an answer that cannot be read (ADR 199's ambiguous), and a send the process never saw answered.
+    A success, a certain refusal, a 429 or a 409 (the provider did nothing) are certain, and never held: the domain already knows
+    what to do with them.
+- question: Whose time counts the 23 hours?
+  decision: >-
+    The database's: the provider counts its 24 hours in real time, and the application's clock may be moved for a demo
+    (CLOCK_OFFSET_DAYS). The journal is the provider's bookkeeping, not a time a request speaks of.
+- question: Is the release in the audit log?
+  decision: Yes. Money may move again under the key; Payments publishes AdministratorDecided (provider-request-released).
+contexts:
+- id: Payments
+  commands:
+  - name: ReleaseProviderRequest
+    actor: a signed-in account
+    route: POST /admin/provider-requests/{key}/release
+    aggregate: ProviderRequest
+    events:
+    - ProviderRequestReleased
+  queries:
+  - name: GetProviderRequestsInFlight
+    actor: a signed-in account
+    route: GET /admin/provider-requests
+  events:
+  - ProviderRequestReleased
+  policies:
+  - 'on': ProviderRequestReleased
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Payments
+  contracts:
+  - Administrators
+- mechanism: integration-event
+  upstream: Payments
+  downstream: Backoffice
+  contracts:
+  - AdministratorDecided

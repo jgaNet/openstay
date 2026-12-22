@@ -66,6 +66,11 @@ export class RefuseListingVerificationCommandHandler extends CommandHandler<Refu
     return Result.ok();
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: RefuseListingVerificationCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute(
     { payload }: RefuseListingVerificationCommandEvent,
     context: ExecutionContext,

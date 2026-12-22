@@ -1,5 +1,5 @@
 import { ExecutionContext } from '@Architecture/Application';
-import { IResult, Result } from '@Architecture/Domain';
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 
 import { IChannelManager, ReservationMessage } from '@Contexts/Distribution/Application/Ports/IChannelManager';
 import { ITellingFailures } from '@Contexts/Distribution/Application/Ports/ITellingFailures';
@@ -17,7 +17,7 @@ export const DEFAULT_CURRENCY = 'EUR';
  *
  * A booking whose telling failed is told again later and later (ADR 183, TellingRetries): before its delay is past, it is not told and
  * the reaction fails (TellingPostponed), the fact waiting in the outbox; three days after its first failure, it is given up, and answers
- * not told (`gaveUp`) for the connection to note, once the reaction has committed, its failures forgotten.
+ * not told (`gaveUp`) for the connection to note, its failures forgotten once the reaction has committed (`toldAsAsked`).
  */
 export async function tell(
   channelManager: IChannelManager,
@@ -44,7 +44,6 @@ export async function tell(
       `Booking ${message.bookingId} given up after ${failed.attempts} failed tellings to the channel manager since ${failed.firstFailedAt}`,
       { traceId: context.traceId },
     );
-    context.afterCommit(() => void failures.succeeded(connectionId, message.bookingId, subject).catch(() => undefined));
     return Result.ok({ told: false, reason: GAVE_UP });
   }
 
@@ -73,4 +72,73 @@ export async function tell(
   }
   await failures.succeeded(connectionId, message.bookingId, subject);
   return Result.ok(told.data === 'told' ? { told: true } : { told: false, reason: 'channelManagerNotConfigured' });
+}
+
+/** What a reaction tells the channel manager about a booking: the connection, the subject and the message. */
+export interface Telling {
+  connection: Connection;
+  subject: 'reservation' | 'change' | 'cancellation';
+  message: Parameters<typeof tell>[4];
+}
+
+/** What was told before the reaction's transaction opened: the message as it was told, as text, the outcome and when (ADR 205). */
+export interface Told {
+  message: string;
+  outcome: TellingOutcome;
+  at: string;
+}
+
+/**
+ * Tells the channel manager, before the reaction's transaction opens (ADR 205), what the reaction reads it is to tell; nothing
+ * (null) when there is nothing to tell. A channel manager that did not take it is a failed answer, and the reaction fails with it.
+ */
+export async function askTelling(
+  telling: Telling | null,
+  channelManager: IChannelManager,
+  failures: ITellingFailures,
+  at: Date,
+  context: ExecutionContext,
+): Promise<IResult<Told | null>> {
+  if (!telling) return Result.ok(null);
+  const { connection, subject, message } = telling;
+  const outcome = await tell(channelManager, failures, connection, subject, message, at, context);
+  if (outcome.isFailure()) return outcome;
+  return Result.ok({ message: toldText(telling), outcome: outcome.data, at: at.toISOString() });
+}
+
+/** The message as the channel manager is told it: the message, the connection's status, and the room and rate it maps it to. */
+function toldText({ connection, message }: Telling): string {
+  return JSON.stringify({
+    message,
+    status: connection.status,
+    mapping: connection.mappingOf(message.roomTypeId) ?? null,
+  });
+}
+
+/**
+ * The outcome the reaction notes, in its transaction, for what it reads it is to tell now: the outcome of the telling made before
+ * the transaction, when it told the same message; a conflict when the connection changed since, and the fact is tried again from the
+ * outbox. A booking given up has its failures forgotten once the reaction has committed.
+ */
+export function toldAsAsked(
+  telling: Telling,
+  answer: IResult<Told | null>,
+  failures: ITellingFailures,
+  context: ExecutionContext,
+): IResult<{ outcome: TellingOutcome; at: Date }> {
+  if (answer.isFailure()) return answer;
+  if (answer.data === null || answer.data.message !== toldText(telling)) {
+    return Result.fail(
+      new ConcurrencyConflictException('Distribution', 'The connection changed while the channel manager was told', {
+        bookingId: telling.message.bookingId,
+      }),
+    );
+  }
+  const { outcome, at } = answer.data;
+  if (!outcome.told && outcome.reason === GAVE_UP) {
+    const connectionId = telling.connection._id.value;
+    const { bookingId } = telling.message;
+    context.afterCommit(() => void failures.succeeded(connectionId, bookingId, telling.subject).catch(() => undefined));
+  }
+  return Result.ok({ outcome, at: new Date(at) });
 }

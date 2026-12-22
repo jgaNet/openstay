@@ -3680,7 +3680,10 @@ test('a view keeps what the person unfolded with the host, and opens again as it
     capabilities: { viewState: {} },
   });
   await frame.locator('[data-keep="tips-b-1"] summary').click();
-  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/set-view-state'));
+  // The view may tell its state more than once (on opening, on each toggle): wait for the one that holds the click.
+  await page.waitForFunction(() =>
+    window.__log.some(m => m.method === 'ui/set-view-state' && (m.params?.state?.open || []).includes('tips-b-1')),
+  );
   assert.deepEqual(
     (await page.evaluate(() => window.__log)).filter(message => message.method === 'ui/set-view-state').at(-1).params,
     { state: { open: ['tips-b-1'] } },
@@ -3720,7 +3723,11 @@ test('a view keeps what the person unfolded with the host, and opens again as it
   await chatgpt.frame.locator('[data-now-card]').waitFor();
   assert.equal(await chatgpt.frame.locator('[data-keep="instructions-b-1"]').evaluate(details => details.open), true);
   await chatgpt.frame.locator('[data-keep="tips-b-1"] summary').click();
-  await chatgpt.page.waitForFunction(() => window.__log.some(message => message.method === 'openai/widgetState'));
+  await chatgpt.page.waitForFunction(() =>
+    window.__log.some(
+      m => m.method === 'openai/widgetState' && (m.params?.privateContent?.open || []).includes('tips-b-1'),
+    ),
+  );
   assert.deepEqual(
     (await chatgpt.page.evaluate(() => window.__log)).filter(message => message.method === 'openai/widgetState').at(-1)
       .params,

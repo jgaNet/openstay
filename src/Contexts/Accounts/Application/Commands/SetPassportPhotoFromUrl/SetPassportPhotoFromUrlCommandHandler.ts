@@ -8,7 +8,10 @@ import { IPassportRepository } from '@Contexts/Accounts/Domain/Passport/Ports/IP
 import { TravellerPassport } from '@Contexts/Accounts/Domain/Passport/TravellerPassport';
 import { PassportPhotoFile } from '@Contexts/Accounts/Domain/Passport/PassportPhotoFile';
 import { IPassportPhotoFiles } from '@Contexts/Accounts/Application/Ports/IPassportPhotoFiles';
-import { IPassportPhotoNormaliser } from '@Contexts/Accounts/Application/Ports/IPassportPhotoNormaliser';
+import {
+  IPassportPhotoNormaliser,
+  NormalisedPassportPhoto,
+} from '@Contexts/Accounts/Application/Ports/IPassportPhotoNormaliser';
 import { IPassportPhotoSource } from '@Contexts/Accounts/Application/Ports/IPassportPhotoSource';
 import { passportPhotoUrl } from '@Contexts/Accounts/Application/Passports';
 import {
@@ -24,6 +27,9 @@ import { SetPassportPhotoFromUrlCommandEvent } from './SetPassportPhotoFromUrlCo
  * an address it may not fetch is `PassportPhotoUrlNotAllowed`, one it cannot read in time `PassportPhotoUnreachable`, one too large
  * `PassportPhotoRefused` — and the bytes then take the way the site's bytes take: held to the passport's rules, normalised, kept.
  */
+/** The photo fetched and normalised before the transaction, or null when nobody signed in asked for it. */
+type FetchedPhoto = NormalisedPassportPhoto | null;
+
 export class SetPassportPhotoFromUrlCommandHandler extends CommandHandler<SetPassportPhotoFromUrlCommandEvent> {
   constructor(
     private readonly passports: IPassportRepository,
@@ -35,12 +41,12 @@ export class SetPassportPhotoFromUrlCommandHandler extends CommandHandler<SetPas
     super();
   }
 
-  async execute(
+  /** The photo the address holds, checked and normalised, before the transaction opens (ADR 205); for a signed-in caller only. */
+  protected override async ask(
     { payload }: SetPassportPhotoFromUrlCommandEvent,
     context: ExecutionContext,
-  ): Promise<IResult<unknown>> {
-    const by = requireSignedIn(context, 'Accounts');
-    if (by.isFailure()) return by;
+  ): Promise<IResult<FetchedPhoto>> {
+    if (requireSignedIn(context, 'Accounts').isFailure()) return Result.ok(null);
 
     const fetched = await this.source.fetch(payload.url);
     if ('refused' in fetched) {
@@ -52,11 +58,18 @@ export class SetPassportPhotoFromUrlCommandHandler extends CommandHandler<SetPas
       );
     }
 
-    const bytes = fetched.bytes;
-    const file = PassportPhotoFile.from(bytes);
+    const file = PassportPhotoFile.from(fetched.bytes);
     if (file.isFailure()) return file;
-    const normalised = await this.normaliser.normalise({ type: file.data.type, bytes });
+    return this.normaliser.normalise({ type: file.data.type, bytes: fetched.bytes });
+  }
+
+  async execute(event: SetPassportPhotoFromUrlCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const by = requireSignedIn(context, 'Accounts');
+    if (by.isFailure()) return by;
+
+    const normalised = await this.answerOf<FetchedPhoto>(event, context);
     if (normalised.isFailure()) return normalised;
+    if (normalised.data === null) return by;
 
     // A passport is opened by its traveller's first change (ADR 145).
     const passport =

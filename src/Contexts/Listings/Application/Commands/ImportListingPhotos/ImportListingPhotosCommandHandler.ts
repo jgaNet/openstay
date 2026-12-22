@@ -85,7 +85,36 @@ export class ImportListingPhotosCommandHandler extends CommandHandler<ImportList
     super();
   }
 
-  async execute({ payload }: ImportListingPhotosCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  /**
+   * The files read before the transaction opens (ADR 205), by their source: those new to the listing, named once, while it has room,
+   * for a caller who may add photos to it then; none otherwise.
+   */
+  protected override async ask(
+    { payload }: ImportListingPhotosCommandEvent,
+    context: ExecutionContext,
+  ): Promise<IResult<Map<string, IResult<Read>>>> {
+    const none = Result.ok(new Map<string, IResult<Read>>());
+    const by = requireSignedIn(context, 'Listings');
+    if (by.isFailure()) return none;
+    const named = namedFiles(payload.photos);
+    if (named.isFailure()) return none;
+    const listing = await this.listings.findById(payload.listingId);
+    if (!listing) return none;
+    const room = listing.photoRoomFor(await callerOf(listing.organisationId, by.data, this.collaborators));
+    if (room.isFailure()) return none;
+
+    const toRead = new Map<string, PhotoImportFile>();
+    for (const file of named.data) {
+      if (room.data === 0) break;
+      if (!listing.photoAlreadyImported({ source: sourceOf(file) }) && !toRead.has(sourceOf(file)))
+        toRead.set(sourceOf(file), file);
+    }
+    const reads = await inParallel([...toRead.values()], PARALLEL_READS, file => this.read(file));
+    return Result.ok(new Map([...toRead.keys()].map((source, index) => [source, reads[index]])));
+  }
+
+  async execute(event: ImportListingPhotosCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const { payload } = event;
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;
     const named = namedFiles(payload.photos);
@@ -97,16 +126,11 @@ export class ImportListingPhotosCommandHandler extends CommandHandler<ImportList
     const room = listing.photoRoomFor(caller);
     if (room.isFailure()) return room;
 
-    // The files to read: new to the listing by their source, named once, and only while the listing has room.
-    const sourceOf = (file: PhotoImportFile) => `${file.provider}:${file.fileId}`;
-    const toRead = new Map<string, PhotoImportFile>();
-    for (const file of named.data) {
-      if (room.data === 0) break;
-      if (!listing.photoAlreadyImported({ source: sourceOf(file) }) && !toRead.has(sourceOf(file)))
-        toRead.set(sourceOf(file), file);
-    }
-    const reads = await inParallel([...toRead.values()], PARALLEL_READS, file => this.read(file));
-    const readOf = new Map([...toRead.keys()].map((source, index) => [source, reads[index]]));
+    // The files read before the transaction: one new to the listing that was not read finds no room, as it would have then.
+    const asked = await this.answerOf<Map<string, IResult<Read>>>(event, context);
+    if (asked.isFailure()) return asked;
+    const readOf = asked.data;
+    const reads = [...readOf.values()];
 
     const results: ImportedFile[] = [];
     const kept: string[] = [];
@@ -227,6 +251,9 @@ export class ImportListingPhotosCommandHandler extends CommandHandler<ImportList
     });
   }
 }
+
+/** Where a file comes from: its provider and its id there, which the listing keeps to import it once. */
+const sourceOf = (file: PhotoImportFile) => `${file.provider}:${file.fileId}`;
 
 /** The files as given, when there are 1 to 20, each with a provider, an id and an address; refused whole otherwise. */
 function namedFiles(photos: unknown): IResult<PhotoImportFile[]> {

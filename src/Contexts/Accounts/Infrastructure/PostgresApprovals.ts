@@ -84,6 +84,16 @@ export class PostgresApprovals implements IApprovals {
     return row ? Approval.fromSnapshot(toSnapshot(row)) : null;
   }
 
+  async findStalled(usedBefore: Date, limit: number): Promise<Approval[]> {
+    const rows = await this.database.all<ApprovalRow>(
+      `SELECT ${COLUMNS} FROM approvals WHERE used_at IS NOT NULL AND used_at < ? AND executed_at IS NULL AND refused_at IS NULL ` +
+        'ORDER BY used_at LIMIT ?',
+      usedBefore.toISOString(),
+      limit,
+    );
+    return rows.map(row => Approval.fromSnapshot(toSnapshot(row)));
+  }
+
   async save(approval: Approval): Promise<IResult<undefined>> {
     const snapshot = approval.toSnapshot();
 

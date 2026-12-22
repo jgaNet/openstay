@@ -5,6 +5,9 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { SignUpCommandHandler } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandHandler';
+import { RecoverStalledApprovalsCommandEvent } from '@Contexts/Accounts/Application/Commands/RecoverStalledApprovals/RecoverStalledApprovalsCommandEvent';
+import { RecoverStalledApprovalsCommandHandler } from '@Contexts/Accounts/Application/Commands/RecoverStalledApprovals/RecoverStalledApprovalsCommandHandler';
+import { PostgresApprovalRuns } from '@Contexts/Accounts/Infrastructure/PostgresApprovalRuns';
 import { CreateOrganisationCommandEvent } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandEvent';
 import { CreateOrganisationCommandHandler } from '@Contexts/Accounts/Application/Commands/CreateOrganisation/CreateOrganisationCommandHandler';
 import { AddMemberCommandEvent } from '@Contexts/Accounts/Application/Commands/AddMember/AddMemberCommandEvent';
@@ -302,6 +305,8 @@ export function accountsWiring(
   // The uses of an approval, for Accounts' own operation that runs on one (ADR 158), as the other contexts' adapters use them.
   const approvalUses = new PostgresApprovalUses(database);
   const approvalQueries = new PostgresApprovalQueries(database);
+  // Whether an approval's operation ran, as its command recorded it under its run key (ADR 203), for the sweep that recovers one.
+  const approvalRuns = new PostgresApprovalRuns(database);
   const actingSessions = new PostgresActingSessions(database);
   const actingSessionQueries = new PostgresActingSessionQueries(database);
   const passports = new PostgresPassports(database);
@@ -318,6 +323,10 @@ export function accountsWiring(
     name: 'Accounts',
     commands: [
       { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher, administrators)] },
+      {
+        event: RecoverStalledApprovalsCommandEvent,
+        handlers: [new RecoverStalledApprovalsCommandHandler(approvals, approvalRuns, clock)],
+      },
       {
         event: SignInCommandEvent,
         handlers: [new SignInCommandHandler(accounts, hasher, twoFactorCodes, clock, machineClock)],

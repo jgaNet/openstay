@@ -59,6 +59,7 @@ export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<Apply
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ApplyBankDetailsProposal',
       { id: payload.proposalId, arguments: {} },
       digest,
@@ -69,6 +70,11 @@ export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<Apply
     const applied = await super.handle(operation);
     await settleApproval(this.approvals, payload.approvalId, accountId, applied, this.clock());
     return applied;
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: ApplyBankDetailsProposalCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute(

@@ -135,6 +135,8 @@ import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payment
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
 import { paymentRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes';
+import { PostgresProviderRequests } from '@Contexts/Payments/Infrastructure/PostgresProviderRequests';
+import { providerRequestsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/provider-requests.routes';
 import { reconciliationRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/reconciliation.routes';
 import { paymentCostsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payment-costs.routes';
 import { hostsReportRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/hosts-report.routes';
@@ -285,6 +287,7 @@ import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+import { RecoverStalledApprovalsCommandEvent } from '@Contexts/Accounts/Application/Commands/RecoverStalledApprovals/RecoverStalledApprovalsCommandEvent';
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
 import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
@@ -818,7 +821,11 @@ export async function createApplication({
   // Stripe Connect when STRIPE_SECRET_KEY is set (docs/brief.md §4.7, ADR 31), the provider at PAYMENT_PROVIDER_URL otherwise, none without either.
   // Each reads its own webhooks into Akoste's events; the signature's age is held to the machine's time, as the provider stamps it.
   const frontEnd = webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`;
-  const stripe = stripeSecretKey ? new StripeApi(stripeSecretKey) : undefined;
+  // Each request Stripe is sent under a key is journaled beside any transaction, and one with no certain answer for 23 hours is held
+  // for an administrator to reconcile (ADR 206).
+  const stripe = stripeSecretKey
+    ? new StripeApi(stripeSecretKey, undefined, undefined, undefined, new PostgresProviderRequests(database))
+    : undefined;
   const paymentProvider = stripe
     ? new StripePaymentProvider(stripe, {
         checkoutReturnUrl: stripeCheckoutReturnUrl ?? `${frontEnd}/bookings/{reference}`,
@@ -1214,6 +1221,7 @@ export async function createApplication({
     .registerRoutes('/', bankDetailsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', providerRequestsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhooks: payments.webhooks, clock: systemClock });
@@ -1341,6 +1349,7 @@ export async function createApplication({
       HoldDepositsCommandEvent.set({}),
       ReleaseDepositsCommandEvent.set({}),
       RewriteListingPhotosCommandEvent.set({}),
+      RecoverStalledApprovalsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

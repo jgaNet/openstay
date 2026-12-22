@@ -1,13 +1,14 @@
 import { UnitOfWork } from '@Architecture/Application';
 
-import { PostgresDatabase } from './PostgresDatabase';
+import { PostgresDatabase, PostgresTransaction } from './PostgresDatabase';
 import { PostgresOutbox } from './PostgresOutbox';
 
 /**
  * A transaction over the PostgreSQL database (docs/adr/0044-the-state-is-kept-in-postgresql.md).
- * `beginTransaction()` takes the process's write turn and opens the transaction under the database's
- * write lock; `commitTransaction()` seals the outbox with the writes and commits; `rollbackTransaction()`
- * undoes every write, and the staged facts with them.
+ * `beginTransaction()` takes the process's write turn and opens the transaction, on a connection of its own, under the
+ * database's write lock (ADR 204); `within()` runs the use case so that its statements run in that transaction;
+ * `commitTransaction()` seals the outbox with the writes and commits; `rollbackTransaction()` undoes every write, and the staged
+ * facts with them. Either gives the connection back.
  *
  * A failed commit keeps the transaction open, so that the context's rollback, which it always
  * calls after a failure, ends it and gives the turn back.
@@ -19,6 +20,7 @@ import { PostgresOutbox } from './PostgresOutbox';
 export class PostgresUnitOfWork implements UnitOfWork {
   readonly outbox: PostgresOutbox;
   #release: (() => void) | null = null;
+  #transaction: PostgresTransaction | null = null;
 
   constructor(private readonly database: PostgresDatabase) {
     this.outbox = new PostgresOutbox(database);
@@ -29,7 +31,7 @@ export class PostgresUnitOfWork implements UnitOfWork {
 
     const release = await this.database.acquire();
     try {
-      await this.database.begin();
+      this.#transaction = await this.database.transaction();
     } catch (error) {
       release();
       throw error;
@@ -37,18 +39,24 @@ export class PostgresUnitOfWork implements UnitOfWork {
     this.#release = release;
   }
 
-  async commitTransaction(): Promise<void> {
-    if (!this.#release) throw new Error('No active transaction to commit');
+  /** Runs `work` in the open transaction: its statements run on the transaction's connection (ADR 204). Outside one, as it is. */
+  within<T>(work: () => Promise<T>): Promise<T> {
+    return this.#transaction ? this.#transaction.within(work) : work();
+  }
 
-    await this.outbox.seal();
-    await this.database.commit();
+  async commitTransaction(): Promise<void> {
+    if (!this.#release || !this.#transaction) throw new Error('No active transaction to commit');
+
+    const transaction = this.#transaction;
+    await transaction.within(() => this.outbox.seal());
+    await transaction.commit();
     this.finish();
   }
 
   async rollbackTransaction(): Promise<void> {
-    if (!this.#release) throw new Error('No active transaction to rollback');
+    if (!this.#release || !this.#transaction) throw new Error('No active transaction to rollback');
 
-    await this.database.rollback();
+    await this.#transaction.rollback();
     this.finish();
   }
 
@@ -73,6 +81,7 @@ export class PostgresUnitOfWork implements UnitOfWork {
   private finish(): void {
     const release = this.#release;
     this.#release = null;
+    this.#transaction = null;
     release?.();
   }
 }

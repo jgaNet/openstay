@@ -90,6 +90,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       const used = await this.approvals.use(
         approval.id,
         approval.accountId,
+        operation.context.auth.clientId ?? null,
         'BookStay',
         { id: event.payload.quoteId, arguments: {} },
         approval.digest,
@@ -171,6 +172,11 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const quote = await this.quotes.findById(payload.quoteId);
     if (!quote || quote.code === null) return null;
     return { listingId: quote.listingId, code: quote.code };
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: BookStayCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   /**

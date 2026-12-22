@@ -1,4 +1,9 @@
+import { EventEmitter } from 'events';
+
 import { ExecutionContext } from '@Architecture/Application';
+import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
+import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
+import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 import { ConcurrencyConflictException, Id, IResult, Result } from '@Architecture/Domain';
 import { Role } from '@SharedKernel/Domain';
 
@@ -124,7 +129,20 @@ function setup(
     }) as unknown as ExecutionContext;
   const run = async (photos: PhotoImportFile[], by = 'host-1') =>
     handler.execute(ImportListingPhotosCommandEvent.set({ listingId: listing._id.value, photos }), context(by));
-  return { run, network, store, saved, logged };
+  /** The command as the bus runs it: in transactions of its own, over a unit of work that says whether one is open. */
+  const handled = async (photos: PhotoImportFile[], unitOfWork: InMemoryUnitOfWork) => {
+    const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => NOW });
+    const signedIn = new ExecutionContext({
+      traceId: 'trace',
+      auth: { subjectId: 'host-1', role: Role.USER },
+      eventBus: bus,
+      unitOfWork,
+    });
+    return handler.handle(
+      bus.publish(ImportListingPhotosCommandEvent.set({ listingId: listing._id.value, photos }), signedIn),
+    );
+  };
+  return { run, handled, network, store, saved, logged };
 }
 
 const file = (id: string): PhotoImportFile => ({
@@ -325,5 +343,21 @@ describe('ImportListingPhotosCommandHandler (feature import-listing-photos)', ()
     const answer = answerOf(await run([{ ...file('a'), name: 'holiday.jpg' }]));
     expect(answer.results[0]).toMatchObject({ status: 'rejected', error: { code: 'UnsupportedPhotoType' } });
     expect(ListingPhotoFile.create('holiday.jpg', PDF).error?.type).toBe('UnsupportedPhotoType');
+  });
+
+  it('reads the files before the command’s transaction opens, once, even when the transaction loses races (ADR 205)', async () => {
+    const listing = draft();
+    const { handled, network } = setup(listing, { [file('a').url]: jpeg(1) }, { conflict: true });
+    const unitOfWork = new InMemoryUnitOfWork([], new InMemoryOutbox());
+    const during: boolean[] = [];
+    const fetch = network.fetch.bind(network);
+    network.fetch = async url => (during.push(unitOfWork.hasActiveTransaction()), fetch(url));
+
+    const operation = await handled([file('a')], unitOfWork);
+
+    // The fake keeps the listing the first attempt changed, so the second finds the photo there: what is held here is the reads.
+    expect(operation.status).toBe('SUCCESS');
+    expect(during).toEqual([false]);
+    expect(network.fetched).toEqual([file('a').url]);
   });
 });

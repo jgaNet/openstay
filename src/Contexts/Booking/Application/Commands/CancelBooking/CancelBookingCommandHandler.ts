@@ -45,6 +45,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     const used = await this.approvals.use(
       approval.id,
       approval.accountId,
+      operation.context.auth.clientId ?? null,
       'CancelBooking',
       { id: operation.event.payload.bookingId, arguments: {} },
       approval.digest,
@@ -96,6 +97,11 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
         }),
       }),
     };
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: CancelBookingCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute({ payload }: CancelBookingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

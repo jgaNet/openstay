@@ -50,6 +50,11 @@ export class ConfirmAppealCommandHandler extends CommandHandler<ConfirmAppealCom
     return Result.ok();
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: ConfirmAppealCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: ConfirmAppealCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Moderation');
     if (by.isFailure()) return by;

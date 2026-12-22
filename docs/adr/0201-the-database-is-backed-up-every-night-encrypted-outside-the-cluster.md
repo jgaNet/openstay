@@ -2,8 +2,9 @@
 
 Date: 2026-12-22. **Accepted**, by the maintainer, who validated the production hardening plan (finding F11 of the audit of
 21 December 2026, step 5) and asked for it: « Enchaîne sur la PR 5 ». The plan's questions on OVH (a snapshot already taken? a
-bucket? a managed PostgreSQL?) and on the objectives (a recovery point of 15 minutes, a recovery time of 2 hours) are not answered
-yet: this decision holds whatever the answers, and says what changes with them.
+bucket? a managed PostgreSQL?) and on the objectives (a recovery point of 15 minutes, a recovery time of 2 hours) were not answered
+then: this decision held whatever the answers, and said what changes with them. The maintainer answered them on 22 December 2026: an
+OVH Object Storage bucket, the database staying in the cluster, a recovery point of 24 hours and a recovery time of 4 hours.
 
 ## Context
 
@@ -36,8 +37,9 @@ not be told apart from what Akoste no longer knew.
 
 ## Consequences
 
-- The recovery point is a day at most, not 15 minutes: a backup of every change (WAL archiving to the bucket, wal-g or pgBackRest,
-  or a managed PostgreSQL with point-in-time recovery) is the next step if the maintainer confirms the 15 minutes; it changes the
+- The recovery point is a day at most, which the maintainer's objective of 24 hours accepts; the recovery time it set, 4 hours, is
+  the bound the quarterly exercise measures `restore.sh` against. A backup of every change (WAL archiving to the bucket, wal-g or
+  pgBackRest, or a managed PostgreSQL with point-in-time recovery) is not needed for it; should the objective tighten, it changes the
   database's image or its host, not this decision's restore and check.
 - The dump of a database of a few hundred megabytes takes seconds and holds the write lock of no one: `pg_dump` reads one
   consistent snapshot.

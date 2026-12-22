@@ -38,6 +38,7 @@ export class ArchiveListingCommandHandler extends CommandHandler<ArchiveListingC
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ArchiveListing',
       { id: payload.listingId, arguments: {} },
       digest,
@@ -48,6 +49,11 @@ export class ArchiveListingCommandHandler extends CommandHandler<ArchiveListingC
     const archived = await super.handle(operation);
     await settleApproval(this.approvals, payload.approvalId, accountId, archived, this.clock());
     return archived;
+  }
+
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: ArchiveListingCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
   }
 
   async execute({ payload }: ArchiveListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
