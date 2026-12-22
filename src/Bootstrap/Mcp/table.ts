@@ -47,7 +47,7 @@ export const withLanguage = (schema: JsonSchema): JsonSchema => ({
   ...schema,
   properties: {
     ...(schema.properties as Record<string, unknown>),
-    language: { type: 'string', description: 'The language the texts are wanted in (an Accept-Language value)' },
+    language: { type: 'string', description: 'The language wanted (an Accept-Language value)' },
   },
 });
 export const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);

@@ -3,12 +3,10 @@ context: Hotels
 mcp:
   name: translate_establishment
   description: >-
-    Writes the description of one of the organisation's hotels or guest houses in a language (language, a tag such as fr,
-    en or en-GB). In its own language, it becomes its own description; in another, that language's text is replaced, or
-    written if it had none. One with no own language (language null in get_establishment) takes the language its
-    unchanged description is written in as its own. A traveller whose language matches reads it. The owner or a manager of the organisation may;
-    it answers the establishment's id. Refused by name: InvalidEstablishmentLanguage, InvalidEstablishmentDescription,
-    NotAnEstablishmentManager.
+    Writes the description of one of the organisation's hotels or guest houses in a language. In its own language it
+    becomes its own description; in another, that language's text is written or replaced. One with no own language
+    takes that of its unchanged description. For the owner or a manager; answers the establishment's id. Refused
+    InvalidEstablishmentLanguage, InvalidEstablishmentDescription, NotAnEstablishmentManager.
   read_only: false
   risk: L2
   approval: none

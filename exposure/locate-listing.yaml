@@ -3,7 +3,11 @@ context: Listings
 mcp:
   name: locate_listing
   description: >-
-    Places a listing of the host's on the map: from its address as the host wrote it (street, postcode and town), which Akoste places itself, or from a latitude and a longitude in degrees, with the postal code of the address (postalCode) when the person gives one. The postal code, found with the address or given, is what a search by region reads: a listing without one is found by its town and on the map, never by its region. An address that cannot be placed is refused AddressNotFound; one in a country Akoste cannot place addresses in yet (only France today) is refused GeocodingUnavailable, and the coordinates can be given instead. Answers the listing afterwards.
+    Places a listing of the host's on the map: from its address (street, postcode and town), which Akoste places itself,
+    or from a latitude and a longitude, with postalCode when the person gives one. The postal code is what a search by
+    region reads: without one a listing is found by its town and on the map, never by its region. Refused
+    AddressNotFound, or GeocodingUnavailable in a country Akoste cannot place addresses in yet (only France today): give
+    the coordinates instead. Answers the listing.
   read_only: false
   risk: L2
   approval: none

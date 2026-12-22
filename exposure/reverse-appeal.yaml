@@ -3,12 +3,11 @@ context: Moderation
 mcp:
   name: reverse_appeal
   description: >-
-    For an administrator other than the one who took the decision: Reverses the decision an appeal contests: what was taken away is given back (a listing published again, a review or a message shown again; a deleted passport photo is not restored), with a note of 1 to 500 characters that is sent to
-    the person concerned, on the administrator's approval. Read the appeal with list_appeals, ask the approval with
-    request_approval (operation "ReverseAppeal", intentionId the report's id, digest its digest), and call with the approvalId once
-    they granted on Akoste's page. Answers the report's id and how the appeal was answered. Refused NotAllowed to anyone who is
-    not an administrator, CannotAnswerOwnDecision to the administrator who decided, NoOpenAppeal when none waits, ApprovalMismatch
-    when the appeal changed since.
+    For an administrator other than the one who decided: reverses the decision an appeal contests. What was taken away
+    is given back (a deleted passport photo is not restored), with a note sent to the person concerned. Read the appeal
+    with list_appeals, ask approval with request_approval (operation "ReverseAppeal", intentionId the report's id,
+    digest its digest), then call with the approvalId once granted. Refused NotAllowed, CannotAnswerOwnDecision,
+    NoOpenAppeal, ApprovalMismatch.
   read_only: false
   risk: L3
   approval: required
