@@ -262,6 +262,40 @@ volume the same way), and scale it back; the API starts on it, and the relay pub
 **An exercise**, every quarter: restore the latest backup into a scratch database, note the time `restore.sh` reports (the RTO),
 and the age of the backup (the RPO, a day at most with a nightly backup).
 
+## Monitoring
+
+The API serves its metrics on port 9464 (`METRICS_PORT`), beside its own and never through the Service or the ingress
+([ADR 211](../../docs/adr/0211-the-operators-watch-the-objectives-and-are-emailed-when-one-slips.md)): each request's time by its
+method, its route's template and its status (never an id, an address or anything a person wrote), how long write transactions
+waited for the write lock and held it, the pool's connections, and, read at each scrape, the outbox entries waiting, the approved
+operations running, the requests to Stripe with no certain answer and those held, and the calendar conflicts.
+
+The component `components/monitoring` adds a Prometheus that scrapes them every 30 seconds and keeps them 15 days on a 5 GiB volume
+(about 300 MB of memory), its alerts, and an Alertmanager that emails them through the SMTP server of "Emails over SMTP". The
+alerts follow the objectives: 99.5 % of the requests answered without a server error (the error budget burning 14.4 times too fast
+pages, 6 times too fast for six hours tickets), 95 % of them in under 500 ms, the API answering; and the operations: writes waiting
+for the lock, the pool exhausted, the outbox behind, a request to Stripe held (ADR 206), an approved operation stuck (ADR 203). The
+probes and the MCP calls that wait for a person's approval count towards neither objective. A page is emailed again every 2 hours
+while it lasts, a ticket twice a day, and each says when it is resolved.
+
+**Once, to turn it on:**
+
+1. **The address the alerts go to**: add `ALERT_EMAIL=<address>` to `production/config.env`. The SMTP settings of `akoste-secrets`
+   (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`) send them; nothing else is needed.
+2. **The access and the component**, by an administrator of the cluster: add `../components/monitoring` to `components` in
+   `production/kustomization.yaml`, then
+   `kubectl apply -f deployments/k8s/access/github-deployer.yaml && kubectl apply -k deployments/k8s/production`. From then on the
+   deploy keeps them up to date.
+3. **A test alert**, to see the email arrive:
+   `kubectl -n akoste port-forward deploy/alertmanager 9093` and, in another shell,
+   `amtool alert add AkosteTest severity=ticket summary="A test" --alertmanager.url=http://localhost:9093`.
+
+**To read it**: `kubectl -n akoste port-forward deploy/prometheus 9090`, then http://localhost:9090 (Alerts lists what fires; a
+query such as `akoste:latency:p95_10m` or `akoste:server_errors:ratio_rate1h` draws an objective).
+
+**To change an alert**: edit `components/monitoring/rules.yml` and its tests `rules.test.yml`, and check both with
+`promtool check config` and `promtool test rules rules.test.yml` (CI runs them).
+
 ## Schema migrations
 
 The API applies the schema at its start (ADR 209): each table a context declares is created once, and each dated migration runs once,

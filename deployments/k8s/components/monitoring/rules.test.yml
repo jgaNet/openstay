@@ -1,0 +1,128 @@
+# The alerts' own tests (ADR 211): promtool test rules rules.test.yml. Each case is a series the API could show and the alerts it
+# must raise, and only those.
+rule_files:
+  - rules.yml
+evaluation_interval: 30s
+tests:
+  - name: a healthy API raises nothing
+    interval: 30s
+    input_series:
+      - series: 'up{job="akoste-api"}'
+        values: '1x120'
+      - series: 'akoste_http_request_duration_seconds_count{route="/v1/listings/:id",status="200"}'
+        values: '0+60x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/v1/listings/:id",status="200",le="0.5"}'
+        values: '0+60x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/v1/listings/:id",status="200",le="+Inf"}'
+        values: '0+60x120'
+      - series: 'akoste_provider_requests_held'
+        values: '0x120'
+      - series: 'akoste_approvals_running'
+        values: '0x120'
+    alert_rule_test:
+      - { eval_time: 60m, alertname: AkosteApiDown }
+      - { eval_time: 60m, alertname: AkosteErrorBudgetBurningFast }
+      - { eval_time: 60m, alertname: AkosteSlowAnswers }
+      - { eval_time: 60m, alertname: AkosteProviderRequestHeld }
+      - { eval_time: 60m, alertname: AkosteApprovalsStuck }
+
+  - name: an API no pod answers is down after 5 minutes
+    interval: 30s
+    input_series:
+      - series: 'up{job="akoste-api"}'
+        values: '1x10 0x30'
+    alert_rule_test:
+      - { eval_time: 7m, alertname: AkosteApiDown }
+      - eval_time: 12m
+        alertname: AkosteApiDown
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The API has not answered Prometheus for 5 minutes.
+              description: "No pod of akoste-api answers its metrics. kubectl -n akoste get pods; kubectl -n akoste logs deploy/akoste-api.\n"
+
+  - name: one request in ten answering a server error spends the budget fast
+    interval: 30s
+    input_series:
+      - series: 'akoste_http_request_duration_seconds_count{route="/v1/bookings",status="202"}'
+        values: '0+54x240'
+      - series: 'akoste_http_request_duration_seconds_count{route="/v1/bookings",status="500"}'
+        values: '0+6x240'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AkosteErrorBudgetBurningFast
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: More than 7 % of the requests answer a server error (10% over the hour).
+              description: At this pace the month's error budget (0.5 %) is spent in two days. Read the API's logs.
+
+  - name: the probes and the MCP calls that wait for a person count towards neither objective
+    interval: 30s
+    input_series:
+      - series: 'akoste_http_request_duration_seconds_count{route="/health/ready",status="503"}'
+        values: '0+60x120'
+      - series: 'akoste_http_request_duration_seconds_count{route="/v1/listings/:id",status="200"}'
+        values: '0+60x120'
+      - series: 'akoste_http_request_duration_seconds_count{route="/mcp",status="200"}'
+        values: '0+5x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/mcp",status="200",le="0.5"}'
+        values: '0x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/mcp",status="200",le="+Inf"}'
+        values: '0+5x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/v1/listings/:id",status="200",le="0.5"}'
+        values: '0+60x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/v1/listings/:id",status="200",le="+Inf"}'
+        values: '0+60x120'
+    alert_rule_test:
+      - { eval_time: 60m, alertname: AkosteErrorBudgetBurningFast }
+      - { eval_time: 60m, alertname: AkosteErrorBudgetBurning }
+      - { eval_time: 60m, alertname: AkosteSlowAnswers }
+
+  - name: answers slower than 500 ms at the 95th percentile for 15 minutes are slow
+    interval: 30s
+    input_series:
+      - series: 'akoste_http_request_duration_seconds_count{route="/v1/search",status="200"}'
+        values: '0+60x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/v1/search",status="200",le="0.5"}'
+        values: '0+50x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/v1/search",status="200",le="1"}'
+        values: '0+60x120'
+      - series: 'akoste_http_request_duration_seconds_bucket{route="/v1/search",status="200",le="+Inf"}'
+        values: '0+60x120'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: AkosteSlowAnswers
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: One request in twenty takes more than 500 ms (850ms at the 95th percentile).
+              description: "The write transactions' waits (akoste_db_write_wait_seconds) and the pool (akoste_db_connections) say whether the database is the cause.\n"
+
+  - name: a request to Stripe held is said at once
+    interval: 30s
+    input_series:
+      - series: 'akoste_provider_requests_held{pod="api-1"}'
+        values: '0 0 1 1 1'
+    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: AkosteProviderRequestHeld
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: 1 request(s) to Stripe held with no certain answer after 23 hours (ADR 206).
+              description: "Check at Stripe whether each did anything, then release the ones that did nothing at /admin/provider-requests.\n"
+
+  - name: an approved operation that has not ended after 30 minutes is stuck
+    interval: 1m
+    input_series:
+      - series: 'akoste_approvals_running{pod="api-1"}'
+        values: '1x40'
+    alert_rule_test:
+      - { eval_time: 20m, alertname: AkosteApprovalsStuck }
+      - eval_time: 35m
+        alertname: AkosteApprovalsStuck
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: 1 approved operation(s) started more than 30 minutes ago and not ended (ADR 203).

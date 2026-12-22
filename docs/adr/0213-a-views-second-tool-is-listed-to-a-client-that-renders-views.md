@@ -1,4 +1,4 @@
-# 212. A view's second tool is listed to a client that renders views
+# 213. A view's second tool is listed to a client that renders views
 
 Date: 2026-12-22. **Accepted**, by the maintainer: « Fais-le, si ça ne marche pas je pourrai le voir ». Amends ADR 135 (« No
 capability gate ») for the listing only.
@@ -9,7 +9,7 @@ ADR 135 gives a view to a second exposure of an operation: `show_search_results`
 beside `get_quote`, and so on, so that a client that renders views shows what the person asked to see, while the model reads and
 chains with the tool that has none. A client that renders no view (a terminal, an agent in text, the booking benchmark) is still
 listed both, and its model rereads the second at every call: for a traveller, 14 tools and about 10 000 characters, a tenth of
-what ADR 207 and ADR 211 left.
+what ADR 207 and ADR 212 left.
 
 MCP Apps is an extension negotiated at initialisation: a client that renders views declares `io.modelcontextprotocol/ui` in its
 capabilities, and the specification lets a server list other tools to a client that does not. ChatGPT says it implements MCP
