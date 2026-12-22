@@ -40,6 +40,9 @@ export function akosteRateLimits(apiPrefix: string, store?: FastifyRateLimitStor
     'POST /oauth/token': { bucket: 'oauth-token', max: 300 },
     [`POST ${api}/payments/webhook`]: null,
     [`POST ${api}/channel-manager/webhook`]: null,
+    // The orchestrator's probes (ADR 200): asked every few seconds, from the cluster, and never limited.
+    'GET /health/live': null,
+    'GET /health/ready': null,
   };
   return {
     windowMs: RATE_LIMIT_WINDOW_MS,
