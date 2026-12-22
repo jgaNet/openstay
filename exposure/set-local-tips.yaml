@@ -3,11 +3,10 @@ context: Listings
 mcp:
   name: set_local_tips
   description: >-
-    Writes the host's local tips to a listing of theirs — restaurants, bakeries, transport, what to see nearby, practical
-    advice — as the host gives them, 1 to 4,000 characters. Private, like the arrival instructions: never shown on the
-    listing's page; the traveller of a paid booking reads them with the arrival instructions, from the day before the arrival.
-    Write only what the host said; invent nothing. Answers the listing afterwards, with the tips to the host. Refused
-    InvalidLocalTips for an empty or too long text.
+    Writes the host's local tips to a listing of theirs (restaurants, transport, what to see nearby, practical advice)
+    as the host gives them, 1 to 4,000 characters. Private: never shown on the listing's page; the traveller of a paid
+    booking reads them with the arrival instructions, from the day before the arrival. Write only what the host said;
+    invent nothing. Answers the listing with the tips. Refused InvalidLocalTips.
   read_only: false
   risk: L2
   approval: none

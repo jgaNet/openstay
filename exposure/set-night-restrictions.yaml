@@ -3,12 +3,11 @@ context: Booking
 mcp:
   name: set_night_restrictions
   description: >-
-    Sets the restrictions of the nights of a range (from included, to excluded, YYYY-MM-DD) at a listing of the host's: the
-    least number of nights of a stay arriving on each (minNightsFromArrival, 1 to 365, null for none), and whether no stay may
-    arrive (closedToArrival) or leave (closedToDeparture) on that day. A restriction left out keeps what each night had. A
-    stay, a hold or a change of dates that does not meet them is refused by name (StayTooShortFromArrival, ClosedToArrival,
-    ClosedToDeparture), beside the listing's own stay limits. Refused InvalidNightRestriction for a least number of nights out of
-    bounds. Answers the calendar of the range, each night with its restrictions.
+    Sets restrictions on the nights of a range (from included, to excluded) at a host's listing: the least nights of a
+    stay arriving on each (minNightsFromArrival, null for none), and closedToArrival, closedToDeparture. A restriction
+    left out keeps each night's value. Stays, holds and date changes that break them are refused
+    StayTooShortFromArrival, ClosedToArrival, ClosedToDeparture. Refused InvalidNightRestriction. Answers the range's
+    calendar with each night's restrictions.
   read_only: false
   risk: L2
   approval: none

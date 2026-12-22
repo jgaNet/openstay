@@ -3,16 +3,11 @@ context: Accounts
 mcp:
   name: set_passport_photo
   description: >-
-    Sets the photo of the signed-in traveller's passport, the avatar hosts they ask to stay with see: from a photo the person
-    sent in the conversation, in a client that passes files (file, as ChatGPT gives it), or from the public https address of an
-    image (url). Akoste fetches it itself, from a public host only, and reads it from its bytes, never from its name: a JPEG, a
-    PNG or a WebP of 5 MB at most, which it turns upright, makes at most 480 pixels a side and strips of its metadata (GPS
-    included). The new photo replaces the one before. Refusals: PassportPhotoUrlNotAllowed (an address Akoste may not fetch),
-    PassportPhotoUnreachable (nothing came in time), PassportPhotoRefused (not such a photo, or too large). Send only a photo the
-    person chose for their passport. Answers the passport as it now stands; a host sees the photo only if set_passport_visibility
-    shows it. A photo neither way can take goes through open_passport_photo_upload_link, whose url the person opens on their
-    device; a PassportPhotoUrlNotAllowed or PassportPhotoUnreachable refusal already carries one, as uploadPage: answer it with
-    that link, never by trying another address.
+    Sets the signed-in traveller's passport photo, the avatar hosts see, from a photo the person sent (file) or the
+    public https address of an image (url): a JPEG, PNG or WebP of 5 MB at most. Send only a photo the person chose for
+    their passport. Refused PassportPhotoRefused, or PassportPhotoUrlNotAllowed or PassportPhotoUnreachable, which carry
+    uploadPage: answer with that link, never by trying another address. Answers the passport; hosts see the photo only
+    if set_passport_visibility shows it.
   file_params: [file]
   open_world: true
   read_only: false

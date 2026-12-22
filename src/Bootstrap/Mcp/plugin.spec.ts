@@ -231,3 +231,24 @@ describe('the plugin package', () => {
     ]);
   });
 });
+
+describe('the length of what a model rereads at each call (ADR 213)', () => {
+  const tools = publishedContract(exposures, operations).tools as Tool[];
+
+  it('keeps every tool description within 500 characters', () => {
+    expect(tools.filter(tool => (tool.description ?? '').length > 500).map(tool => tool.name)).toEqual([]);
+  });
+
+  it('keeps every description in an input schema within 120 characters', () => {
+    const long: string[] = [];
+    const visit = (schema: unknown, at: string) => {
+      if (!schema || typeof schema !== 'object') return;
+      const node = schema as { description?: string; properties?: Record<string, unknown>; items?: unknown };
+      if ((node.description ?? '').length > 120) long.push(at);
+      for (const [key, value] of Object.entries(node.properties ?? {})) visit(value, `${at}.${key}`);
+      visit(node.items, `${at}[]`);
+    };
+    for (const tool of tools) visit(tool.inputSchema, tool.name);
+    expect(long).toEqual([]);
+  });
+});

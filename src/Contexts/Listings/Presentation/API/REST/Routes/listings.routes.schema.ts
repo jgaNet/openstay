@@ -77,7 +77,7 @@ export const SetLocalTipsBodySchema = {
     tips: {
       type: 'string',
       description:
-        'The host’s local tips: restaurants, transport, what to see nearby, practical advice. Private to the host side and the paid stays',
+        'The host’s local tips (restaurants, transport, sights, advice); shown only to the host side and paid stays',
     },
   },
 } as const;

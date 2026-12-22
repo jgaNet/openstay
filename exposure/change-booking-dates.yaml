@@ -3,12 +3,11 @@ context: Booking
 mcp:
   name: change_booking_dates
   description: >-
-    Moves a confirmed booking to other dates, for the traveller who made it, on the person's approval: bookingId, the
-    checkIn and checkOut as previewed with preview_date_change, and the approvalId from request_approval once the person granted
-    on Akoste's page. The booking keeps its policy, house rules and guests, and owes the new total; a booking whose payment
-    started keeps its dates. Answers the booking as the traveller reads it. Refused by name when the approval is not granted yet,
-    spent, or bound to other dates, another price or a booking that changed in between (ApprovalMismatch: preview and ask again),
-    and for everything a quote for those dates would refuse.
+    Moves a confirmed booking to other dates, for its traveller, on the person's approval: bookingId, checkIn and
+    checkOut as previewed with preview_date_change, and the approvalId from request_approval once granted. The booking
+    keeps its policy, house rules and guests, and owes the new total; one whose payment started keeps its dates. Answers
+    the booking. Refused when the approval is not granted or spent, ApprovalMismatch (preview and ask again), and as a
+    quote for those dates would be.
   read_only: false
   risk: L3
   approval: required

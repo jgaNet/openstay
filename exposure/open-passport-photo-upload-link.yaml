@@ -3,11 +3,10 @@ context: Accounts
 mcp:
   name: open_passport_photo_upload_link
   description: >-
-    Opens an upload link for the photo of the signed-in traveller's passport, their avatar, and answers its url and when it
-    expires: a page where the person sets the photo from their device (phone or computer) without signing in, once, within
-    thirty minutes. Use it whenever the photo is a file set_passport_photo cannot take (on the person's device, behind a
-    private link, sent where files are not passed): give the person the url as it is, and tell them it lasts thirty minutes
-    and takes one photo. Opening a new link closes the one before. Read the passport afterwards with get_my_passport.
+    Opens an upload link for the signed-in traveller's passport photo: a page where they set it from their device
+    without signing in, once, within thirty minutes. Use it whenever the photo is a file set_passport_photo cannot
+    take: give the person the url as it is, and tell them it lasts thirty minutes and takes one photo. A new link
+    closes the one before. Read the passport afterwards with get_my_passport.
   read_only: false
   risk: L2
   approval: none

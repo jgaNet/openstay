@@ -3,19 +3,11 @@ context: Booking
 mcp:
   name: confirm_booking
   description: >-
-    Books the stay a quote describes, for the signed-in traveller, on the person's approval: quoteId from
-    create_booking_quote, approvalId from request_approval once the person granted it on Akoste's page. At a listing that
-    takes instant bookings the stay is confirmed at once; at one in request mode it is a request the host decides on. Answers
-    the booking as the traveller reads it. Refused by name when the approval is not granted yet (ApprovalNotGranted), spent,
-    expired, or for another quote (ApprovalMismatch: the price or the conditions changed, so quote and ask again), and when
-    the quote expired or its nights were taken since. A listing hosted for free (`free`) costs nothing and is always a
-    request: the traveller's own introduction to the host (their words, at most 2000 characters) goes in the approval's
-    arguments (introduction), or it is refused with IntroductionMissing; an event venue's event (eventType) goes there too,
-    or it is refused with EventTypeNotTaken. Send the same idempotencyKey to retry safely: it books once.
-    A stay confirmed is not paid yet: it owes its payment before the deadline get_booking_payment answers (dueBy), and lapses
-    unpaid past it. As soon as it is confirmed, without waiting to be asked, read get_booking_payment and ask the person's
-    approval to pay (request_approval, operation "PayBooking"), then hand them the page pay_booking answers. A request owes its
-    payment once its host accepts it; a stay that owes nothing (hosted for free) has no payment.
+    Books a quote's stay on approval: quoteId from create_booking_quote, approvalId from request_approval once granted;
+    in request mode the host decides. Refused ApprovalMismatch (quote and ask again), ApprovalNotGranted, or a quote
+    expired or taken; a free stay needs the traveller's introduction, a venue its eventType, in the approval's
+    arguments. A stay confirmed is not paid yet: without waiting to be asked, read get_booking_payment and ask approval
+    to pay (operation "PayBooking") before dueBy.
   read_only: false
   risk: L3
   approval: required

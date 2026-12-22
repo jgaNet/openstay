@@ -3,11 +3,10 @@ context: Trips
 mcp:
   name: get_trip_now
   description: >-
-    A trip now, for a member who asks what to do: the day and the local time where the trip is, where the day falls in it
-    (before, during, after), tonight's stage and the next one, the day's visits, the weather there (its days left in the trip and its
-    next hours, or `weatherMissing`: the name of what kept it from being read), and `problems`, what is left to settle from that day
-    on (nights with no stage, a stage not booked, a booking cancelled or awaiting its host, a visit still to book). Changes nothing;
-    what_to_do_now finds the trip and adds each place's route.
+    A trip now, for a member who asks what to do: the day and local time where the trip is, tonight's stage and the
+    next, the day's visits, the weather (or weatherMissing), and problems left to settle (nights with no stage, a
+    stage not booked, a booking cancelled or awaiting its host, a visit to book). Changes nothing; what_to_do_now
+    finds the trip and adds each place's route.
   read_only: true
   risk: L1
   approval: none

@@ -3,15 +3,11 @@ context: Listings
 mcp:
   name: get_listing_checklist
   description: >-
-    The checklist of a listing of the host's on its way to publication: each step (location, layout, amenities, pricing,
-    rules, texts, photos, registration, arrival, review) with its state (done, defaulted, missing, blocked), the values recorded and
-    the tool that records it; what publishing would refuse now and who lifts it (publishBlockers, resolvedBy host, assistant
-    or site); next, the question to ask the host now, with its options and a suggested value when there is one; and
-    preview, the listing as travellers will read it — summary, Markdown in the host's language, to show as it is before
-    asking the approval to publish, and url, its page on the site, which the host opens signed in. Without
-    listingId, the journey before the listing is drafted. Call it when the host wants to create or complete a listing and
-    after every change; pass in skip the steps the host chose to leave for later. Changes nothing. Refused NotFound for a
-    listing that is not the host's, ListingIsArchived for an archived one.
+    The checklist of a host's listing on its way to publication: each step with its state (done, defaulted, missing,
+    blocked) and the tool that records it; publishBlockers; next, the question to ask the host now, with its options;
+    and preview, the listing as travellers will read it, to show before asking approval to publish. Without listingId,
+    the journey before drafting. Call it to create or complete a listing and after every change. Changes nothing.
+    Refused NotFound, ListingIsArchived.
   read_only: true
   risk: L1
   approval: none
