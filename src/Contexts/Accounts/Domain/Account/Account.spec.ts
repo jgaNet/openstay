@@ -180,7 +180,7 @@ describe('Account', () => {
         language: 'en',
         termsAccepted: null,
         demo: false,
-      tester: false,
+        tester: false,
         version: 2,
       }),
     ).toThrow('half closed');
@@ -324,7 +324,7 @@ describe('Account suspension (request 66)', () => {
         language: 'en',
         termsAccepted: null,
         demo: false,
-      tester: false,
+        tester: false,
         version: 2,
       }),
     ).toThrow('closed and suspended');

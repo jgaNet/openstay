@@ -527,7 +527,7 @@ describe('SearchListingsQueryHandler, with test accounts (ADR 212)', () => {
     expect(await ids('someone')).toEqual(['b']);
   });
 
-  it('finds every listing, the test ones among them, for a test account, in the port\'s order', async () => {
+  it("finds every listing, the test ones among them, for a test account, in the port's order", async () => {
     expect(await ids('tester')).toEqual(['a', 'b', 'c']);
   });
 });

@@ -106,7 +106,17 @@ const context = (subjectId = 'traveller-1') => {
 };
 
 const together = () =>
-  new HoldNightsTogetherCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock, testers);
+  new HoldNightsTogetherCommandHandler(
+    listings,
+    travellers,
+    calendars,
+    holds,
+    900,
+    suspended,
+    demoHosts,
+    clock,
+    testers,
+  );
 const holdTogether = (listingIds: string[], guests = 2, checkIn = '2027-03-02', checkOut = '2027-03-05') =>
   together().execute(
     HoldNightsTogetherCommandEvent.set({
@@ -117,10 +127,17 @@ const holdTogether = (listingIds: string[], guests = 2, checkIn = '2027-03-02', 
     context().ctx,
   );
 const holdOne = (listingId: string, checkIn = '2027-04-02', checkOut = '2027-04-05', by = 'traveller-1') =>
-  new HoldNightsCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock, testers).execute(
-    HoldNightsCommandEvent.set({ listingId, checkIn, checkOut, guests: 1 }),
-    context(by).ctx,
-  );
+  new HoldNightsCommandHandler(
+    listings,
+    travellers,
+    calendars,
+    holds,
+    900,
+    suspended,
+    demoHosts,
+    clock,
+    testers,
+  ).execute(HoldNightsCommandEvent.set({ listingId, checkIn, checkOut, guests: 1 }), context(by).ctx);
 const release = (holdId: string) =>
   new ReleaseHoldCommandHandler(holds, calendars, clock).execute(
     ReleaseHoldCommandEvent.set({ holdId }),

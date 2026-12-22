@@ -62,7 +62,10 @@ import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/
 import { UnmarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandHandler';
 import { AccountMarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsDemoHandler';
 import { AccountUnmarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountUnmarkedAsDemoHandler';
-import { AccountMarkedAsTesterEvent, AccountUnmarkedAsTesterEvent } from '@Contexts/Accounts/Domain/Account/AccountTester';
+import {
+  AccountMarkedAsTesterEvent,
+  AccountUnmarkedAsTesterEvent,
+} from '@Contexts/Accounts/Domain/Account/AccountTester';
 import { MarkAccountAsTesterCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkAccountAsTester/MarkAccountAsTesterCommandEvent';
 import { MarkAccountAsTesterCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkAccountAsTester/MarkAccountAsTesterCommandHandler';
 import { MarkTesterAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkTesterAccounts/MarkTesterAccountsCommandEvent';

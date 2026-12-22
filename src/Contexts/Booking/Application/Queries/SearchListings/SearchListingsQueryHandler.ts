@@ -170,7 +170,10 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const demo = await this.demoHosts.demoAmong(found.map(listing => listing.hostId));
     // A test host's listings are found by test accounts only, and a test account finds every listing (ADR 212).
     const caller = context.auth.subjectId;
-    const tested = await this.testers.testersAmong([...found.map(listing => listing.hostId), ...(caller ? [caller] : [])]);
+    const tested = await this.testers.testersAmong([
+      ...found.map(listing => listing.hostId),
+      ...(caller ? [caller] : []),
+    ]);
     const tester = caller !== undefined && tested.has(caller);
     const visible = found.filter(
       listing =>

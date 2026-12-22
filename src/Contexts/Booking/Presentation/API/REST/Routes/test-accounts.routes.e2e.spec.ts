@@ -126,9 +126,13 @@ describe('POST /admin/accounts/{id}/mark-as-tester and /unmark-as-tester', () =>
 
   it('answers 403 to anyone but an administrator, 401 to nobody signed in, and 404 for an account that does not exist', async () => {
     const host = await account('tester-host-2@example.com', ['host']);
-    expect((await request('POST', `/admin/accounts/${host.id}/mark-as-tester`, undefined, host.token)).status).toBe(403);
+    expect((await request('POST', `/admin/accounts/${host.id}/mark-as-tester`, undefined, host.token)).status).toBe(
+      403,
+    );
     expect((await request('POST', `/admin/accounts/${host.id}/mark-as-tester`)).status).toBe(401);
-    expect((await request('POST', '/admin/accounts/no-such-account/mark-as-tester', undefined, admin)).status).toBe(404);
+    expect((await request('POST', '/admin/accounts/no-such-account/mark-as-tester', undefined, admin)).status).toBe(
+      404,
+    );
   });
 });
 

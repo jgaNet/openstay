@@ -7,7 +7,10 @@ import { AccountUnmarkedAsTesterEvent } from '@Contexts/Accounts/Domain/Account/
 /** Translates the removal of an account's test mark into Accounts' published language: Booking treats the account as an ordinary one again. */
 export class AccountUnmarkedAsTesterHandler extends EventHandler<AccountUnmarkedAsTesterEvent> {
   async execute(event: AccountUnmarkedAsTesterEvent, context: ExecutionContext): Promise<IResult<unknown>> {
-    publishIntegrationEvent(AccountUnmarkedAsTesterIntegrationEvent.set({ accountId: event.payload.accountId }), context);
+    publishIntegrationEvent(
+      AccountUnmarkedAsTesterIntegrationEvent.set({ accountId: event.payload.accountId }),
+      context,
+    );
     return Result.ok();
   }
 }

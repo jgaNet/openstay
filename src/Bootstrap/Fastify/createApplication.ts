@@ -1441,7 +1441,9 @@ export async function createApplication({
     .filter(Boolean);
   if (testers.length) {
     const marking = await awaitOperation(
-      app.getEventBus().publish(MarkTesterAccountsCommandEvent.set({ emails: testers }), app.executionContext('startup')),
+      app
+        .getEventBus()
+        .publish(MarkTesterAccountsCommandEvent.set({ emails: testers }), app.executionContext('startup')),
     );
     if (marking.status === OperationStatus.SUCCESS)
       logger.info('TESTER_EMAILS marked', marking.result?.data as Record<string, unknown>);

@@ -123,7 +123,14 @@ describe('PayBookingCommandHandler: the provider asked outside the transaction (
       }
     })([]);
     const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => NOW });
-    const handler = new PayBookingCommandHandler(payments, provider, wiring.approvals, () => NOW, wiring.totals, noTesters);
+    const handler = new PayBookingCommandHandler(
+      payments,
+      provider,
+      wiring.approvals,
+      () => NOW,
+      wiring.totals,
+      noTesters,
+    );
     const pay = () =>
       handler.handle(
         bus.publish(

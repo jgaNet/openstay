@@ -3,7 +3,12 @@ import { Email } from '@SharedKernel/Domain';
 
 import { AccountClosedEvent } from './AccountClosed';
 import { AccountIsDemo, AccountMarkedAsDemoEvent, AccountNotDemo, AccountUnmarkedAsDemoEvent } from './AccountDemo';
-import { AccountIsTester, AccountMarkedAsTesterEvent, AccountNotTester, AccountUnmarkedAsTesterEvent } from './AccountTester';
+import {
+  AccountIsTester,
+  AccountMarkedAsTesterEvent,
+  AccountNotTester,
+  AccountUnmarkedAsTesterEvent,
+} from './AccountTester';
 import { AccountIsClosed, StayToCome } from './AccountClosureExceptions';
 import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
