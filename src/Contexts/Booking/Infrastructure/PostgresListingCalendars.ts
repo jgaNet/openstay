@@ -176,6 +176,40 @@ const HTTPS_OUTSIDE_CALENDARS = [
 
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
+type Column = { name: string; type: 'text' | 'integer' | 'boolean' };
+/** A table of a calendar's rows: its key after `listing_id`, and its other columns. */
+type CalendarTable = { name: string; key: Column[]; values: Column[] };
+const text = (name: string): Column => ({ name, type: 'text' });
+
+const BLOCKED_NIGHTS: CalendarTable = { name: 'blocked_nights', key: [text('night')], values: [] };
+const BOOKED_NIGHTS: CalendarTable = {
+  name: 'booked_nights',
+  key: [text('night')],
+  values: [text('booking_id'), text('held_until'), text('held_for'), { name: 'uncapped', type: 'boolean' }],
+};
+const ELSEWHERE_NIGHTS: CalendarTable = { name: 'elsewhere_nights', key: [text('night')], values: [text('stay_id')] };
+const IMPORTED_NIGHTS: CalendarTable = { name: 'imported_nights', key: [text('url'), text('night')], values: [] };
+const OUTSIDE_EVENTS: CalendarTable = {
+  name: 'outside_calendar_events',
+  key: [text('url'), { name: 'position', type: 'integer' }],
+  values: [text('uid'), text('start_night'), text('end_night')],
+};
+const CONFLICTS: CalendarTable = {
+  name: 'calendar_conflicts',
+  key: [text('url'), text('uid'), text('booking_id')],
+  values: [text('from_night'), text('to_night'), text('check_in')],
+};
+const CHANNEL_CLOSED_NIGHTS: CalendarTable = { name: 'channel_closed_nights', key: [text('night')], values: [] };
+const RESTRICTIONS: CalendarTable = {
+  name: 'night_restrictions',
+  key: [text('night')],
+  values: [
+    { name: 'min_nights_from_arrival', type: 'integer' },
+    { name: 'closed_to_arrival', type: 'boolean' },
+    { name: 'closed_to_departure', type: 'boolean' },
+  ],
+};
+
 /**
  * The calendars in the database: one row per listing, a row per blocked night, and a row per night taken. The version is
  * the optimistic-concurrency check: a calendar read at version n is stored at n + 1 only if its row is still at n,
@@ -357,35 +391,30 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       if (changes === 0) return conflict();
     }
 
-    // The version check above made this write the only one of its calendar: the nights are written whole, so a hold
-    // that was freed, declined or kept is written as the calendar now says it is.
-    await this.database.run('DELETE FROM blocked_nights WHERE listing_id = ?', s.listingId);
-    for (const night of s.blockedNights) {
-      await this.database.run('INSERT INTO blocked_nights (listing_id, night) VALUES (?, ?)', s.listingId, night);
-    }
-
-    await this.database.run('DELETE FROM booked_nights WHERE listing_id = ?', s.listingId);
-    for (const each of s.bookedNights) {
-      await this.database.run(
-        'INSERT INTO booked_nights (listing_id, night, booking_id, held_until, held_for, uncapped) VALUES (?, ?, ?, ?, ?, ?)',
-        s.listingId,
+    // The version check above made this write the only one of its calendar, and holds its row until the commit: each table is
+    // brought to what the calendar says in two statements, and only the rows that differ are written (ADR 215). A hold that was
+    // freed, declined or kept is written as the calendar now says it is; a night nobody touched is left as it was.
+    await this.#reconcile(
+      s.listingId,
+      BLOCKED_NIGHTS,
+      s.blockedNights.map(night => [night]),
+    );
+    await this.#reconcile(
+      s.listingId,
+      BOOKED_NIGHTS,
+      s.bookedNights.map(each => [
         each.night,
         each.bookingId,
         each.heldUntil,
         each.heldFor ?? null,
         each.uncapped ?? false,
-      );
-    }
-
-    await this.database.run('DELETE FROM elsewhere_nights WHERE listing_id = ?', s.listingId);
-    for (const each of s.elsewhereNights ?? []) {
-      await this.database.run(
-        'INSERT INTO elsewhere_nights (listing_id, night, stay_id) VALUES (?, ?, ?)',
-        s.listingId,
-        each.night,
-        each.stayId,
-      );
-    }
+      ]),
+    );
+    await this.#reconcile(
+      s.listingId,
+      ELSEWHERE_NIGHTS,
+      (s.elsewhereNights ?? []).map(each => [each.night, each.stayId]),
+    );
 
     // The outside calendars are written in place, row by row, and only the imported nights that changed: a sweep saves
     // every calendar it fetched, and a read outside the transaction must never see a list half written (feature 96).
@@ -412,62 +441,25 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         each.outageId ?? null,
       );
     }
-    const key = (url: string, night: string) => JSON.stringify([url, night]);
-    const wanted = new Set(outside.flatMap(each => each.nights.map(night => key(each.url, night))));
-    const stored = await this.database.all<{ url: string; night: string }>(
-      'SELECT url, night FROM imported_nights WHERE listing_id = ?',
+    await this.#reconcile(
       s.listingId,
+      IMPORTED_NIGHTS,
+      outside.flatMap(each => each.nights.map(night => [each.url, night])),
     );
-    const had = new Set(stored.map(each => key(each.url, each.night)));
-    for (const each of stored) {
-      if (wanted.has(key(each.url, each.night))) continue;
-      await this.database.run(
-        'DELETE FROM imported_nights WHERE listing_id = ? AND url = ? AND night = ?',
-        s.listingId,
-        each.url,
-        each.night,
-      );
-    }
-    for (const each of outside) {
-      for (const night of each.nights) {
-        if (had.has(key(each.url, night))) continue;
-        await this.database.run(
-          'INSERT INTO imported_nights (listing_id, url, night) VALUES (?, ?, ?)',
-          s.listingId,
-          each.url,
-          night,
-        );
-      }
-    }
 
-    // The events and the conflicts are the sweep's, written whole with the calendar: a conflict a sweep no longer recognises is gone.
-    await this.database.run('DELETE FROM outside_calendar_events WHERE listing_id = ?', s.listingId);
-    for (const each of outside) {
-      for (const [position, event] of (each.events ?? []).entries()) {
-        await this.database.run(
-          'INSERT INTO outside_calendar_events (listing_id, url, position, uid, start_night, end_night) VALUES (?, ?, ?, ?, ?, ?)',
-          s.listingId,
-          each.url,
-          position,
-          event.uid,
-          event.start,
-          event.end,
-        );
-      }
-    }
-    await this.database.run('DELETE FROM calendar_conflicts WHERE listing_id = ?', s.listingId);
-    for (const each of s.conflicts ?? []) {
-      await this.database.run(
-        'INSERT INTO calendar_conflicts (listing_id, url, uid, booking_id, from_night, to_night, check_in) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        s.listingId,
-        each.url,
-        each.uid,
-        each.bookingId,
-        each.from,
-        each.to,
-        each.checkIn,
-      );
-    }
+    // The events and the conflicts are the sweep's, written with the calendar: a conflict a sweep no longer recognises is gone.
+    await this.#reconcile(
+      s.listingId,
+      OUTSIDE_EVENTS,
+      outside.flatMap(each =>
+        (each.events ?? []).map((event, position) => [each.url, position, event.uid, event.start, event.end]),
+      ),
+    );
+    await this.#reconcile(
+      s.listingId,
+      CONFLICTS,
+      (s.conflicts ?? []).map(each => [each.url, each.uid, each.bookingId, each.from, each.to, each.checkIn]),
+    );
     // An announced conflict is kept for good: a row is written once, and never changed or removed (feature 97).
     for (const each of s.announcedConflicts ?? []) {
       await this.database.run(
@@ -480,27 +472,53 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         each.id,
       );
     }
-    await this.database.run('DELETE FROM channel_closed_nights WHERE listing_id = ?', s.listingId);
-    for (const night of s.channelClosedNights ?? []) {
-      await this.database.run(
-        'INSERT INTO channel_closed_nights (listing_id, night) VALUES (?, ?)',
-        s.listingId,
-        night,
-      );
-    }
-    await this.database.run('DELETE FROM night_restrictions WHERE listing_id = ?', s.listingId);
-    for (const each of s.restrictions ?? []) {
-      await this.database.run(
-        `INSERT INTO night_restrictions (listing_id, night, min_nights_from_arrival, closed_to_arrival, closed_to_departure)
-         VALUES (?, ?, ?, ?, ?)`,
-        s.listingId,
+    await this.#reconcile(
+      s.listingId,
+      CHANNEL_CLOSED_NIGHTS,
+      (s.channelClosedNights ?? []).map(night => [night]),
+    );
+    await this.#reconcile(
+      s.listingId,
+      RESTRICTIONS,
+      (s.restrictions ?? []).map(each => [
         each.date,
         each.minNightsFromArrival,
         each.closedToArrival,
         each.closedToDeparture,
-      );
-    }
+      ]),
+    );
     return Result.ok();
+  }
+
+  /**
+   * Brings a listing's rows of one table to `rows` (each the table's columns in order, the key's first): deletes the rows whose key
+   * is not among them, inserts the new ones, and updates a row only where a column differs (ADR 215). Two statements, whatever the
+   * number of rows.
+   */
+  async #reconcile(listingId: string, table: CalendarTable, rows: unknown[][]): Promise<void> {
+    const columns = [...table.key, ...table.values];
+    const arrays = columns.map((_, i) => rows.map(row => row[i]));
+    const unnest = `unnest(${columns.map(column => `?::${column.type}[]`).join(', ')}) AS r(${columns.map(c => c.name).join(', ')})`;
+    const keys = table.key.map(column => column.name).join(', ');
+    await this.database.run(
+      `DELETE FROM ${table.name} WHERE listing_id = ? AND (${keys}) NOT IN (SELECT ${keys} FROM ${unnest})`,
+      listingId,
+      ...arrays,
+    );
+    if (rows.length === 0) return;
+    const names = columns.map(column => column.name).join(', ');
+    const values = table.values.map(column => column.name);
+    const onConflict =
+      values.length === 0
+        ? 'DO NOTHING'
+        : `DO UPDATE SET ${values.map(v => `${v} = EXCLUDED.${v}`).join(', ')}
+           WHERE (${values.map(v => `${table.name}.${v}`).join(', ')}) IS DISTINCT FROM (${values.map(v => `EXCLUDED.${v}`).join(', ')})`;
+    await this.database.run(
+      `INSERT INTO ${table.name} (listing_id, ${names}) SELECT ?::text, ${names} FROM ${unnest}
+       ON CONFLICT (listing_id, ${keys}) ${onConflict}`,
+      listingId,
+      ...arrays,
+    );
   }
 
   async listingsWithOutsideCalendars(): Promise<string[]> {
