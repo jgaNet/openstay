@@ -403,7 +403,7 @@ describe('Approval', () => {
 });
 
 /**
- * An approval whose operation never ran (finding F06 of the production hardening audit, docs/adr/0197): the process stopped after
+ * An approval whose operation never ran (finding F06 of the production hardening audit, docs/adr/0198): the process stopped after
  * `use()` was committed and before the operation's command was, so nothing settles the approval and nothing gives it back. Each test
  * states what should hold and is marked `failing`, because it does not hold today: Jest passes it while it fails, and fails it the day
  * it holds — the change that recovers such an approval then turns it into an ordinary test. A second use while the first may still be

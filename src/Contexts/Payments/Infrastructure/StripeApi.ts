@@ -51,7 +51,7 @@ export class StripeApi {
    * attempt that succeeded is answered again as it succeeded, and it stops at the first answer that is not a replayed refusal.
    * A key Stripe already holds for other parameters (an `idempotency_error`: the account was first asked with other capabilities,
    * ADR 152) is spent the same way, and walked past alike: what Stripe did under it was another request, never this one.
-   * Nothing else is walked past (ADR 198): a 5xx Stripe replays, a 429, no answer or an answer that cannot be read leave unknown, or
+   * Nothing else is walked past (ADR 199): a 5xx Stripe replays, a 429, no answer or an answer that cannot be read leave unknown, or
    * undone, what Stripe did under the key, so the request is only ever made again under that same key, which Stripe answers with what
    * it did; a new key there could refund, pay out or hold a second time.
    */
@@ -120,7 +120,7 @@ export class StripeApi {
 }
 
 /**
- * What an answer that is not a success says Stripe did (ADR 198): a 429 (too many requests) and a 409 (a request under the same key
+ * What an answer that is not a success says Stripe did (ADR 199): a 429 (too many requests) and a 409 (a request under the same key
  * still in progress) did nothing, and may be asked again under the same key; any other 4xx is a refusal Stripe keeps under the key;
  * a 5xx leaves unknown what Stripe did.
  */

@@ -527,7 +527,7 @@ describe('accountStatus', () => {
 });
 
 /**
- * A request to Stripe is made once (finding F09 of the production hardening audit, ADR 197 and ADR 198): only a refusal Stripe is
+ * A request to Stripe is made once (finding F09 of the production hardening audit, ADR 198 and ADR 199): only a refusal Stripe is
  * certain of is walked past to the key's next attempt; anything that leaves unknown what Stripe did is asked again under the same key.
  */
 describe('A request to Stripe made once (F09)', () => {

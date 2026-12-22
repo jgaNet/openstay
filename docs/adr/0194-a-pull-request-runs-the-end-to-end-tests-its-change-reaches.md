@@ -5,7 +5,7 @@ four steps here: « Oui, fais les 4 étapes ».
 
 ## Context
 
-The CI runs the end-to-end suites in three shards (ADR 193): 187 files for every pull request, whatever it changes. A change
+The CI runs the end-to-end suites in three shards (ADR 197): 187 files for every pull request, whatever it changes. A change
 to Trips does not reach Booking's tests, and the context map says so. clean-ddd 3.3.0 carries `clean-ddd affected`
 (clean-ddd ADR 49), which selects the tests a change reaches from the contexts it touches and the map. OpenStay vendored
 clean-ddd 3.2.0, which did not have it.

@@ -59,7 +59,7 @@ const IDEMPOTENCY_KEY_SECONDS = 24 * 3600;
  */
 export class StripePaymentProvider implements IPaymentProvider {
   /**
-   * The expiry each Checkout Session key was first asked with, in Stripe's seconds (ADR 198): a request made again under its key carries
+   * The expiry each Checkout Session key was first asked with, in Stripe's seconds (ADR 199): a request made again under its key carries
    * the same parameters, so that Stripe answers it with the session it opened, never with an `idempotency_error` the key's walk would
    * answer with a second session. Kept while Stripe keeps the key.
    */
@@ -204,7 +204,7 @@ export class StripePaymentProvider implements IPaymentProvider {
 
   /**
    * The expiry of the Checkout Session asked under `key`: chosen at its first asking, the same at every asking after while that session
-   * is open (ADR 198). Once it has expired nobody can pay on it, and the key is asked with a new expiry, which Stripe answers with an
+   * is open (ADR 199). Once it has expired nobody can pay on it, and the key is asked with a new expiry, which Stripe answers with an
    * `idempotency_error` and the key's walk with a new session: the only one open.
    */
   #checkoutExpiry(key: string, now: Date): number {

@@ -1,7 +1,7 @@
-# 198. A request to Stripe is made again under its key, unless Stripe is certain it did nothing
+# 199. A request to Stripe is made again under its key, unless Stripe is certain it did nothing
 
 Date: 2026-12-21. **Accepted**, by the maintainer, who validated the production hardening plan (finding F09 of the audit of
-21 December 2026, step C1) and asked for it after the characterization of ADR 197: « Oui, enchaîne sur la PR 3 ».
+21 December 2026, step C1) and asked for it after the characterization of ADR 198: « Oui, enchaîne sur la PR 3 ».
 
 ## Context
 
@@ -11,7 +11,7 @@ Every request that creates something at Stripe carries an idempotency key, made 
 day under the key (a payout account asked before the platform was verified) does not refuse every retry; and when Stripe holds the
 key for other parameters (`idempotency_error`, ADR 152).
 
-The two tests of ADR 197 showed where the walk makes a request twice:
+The two tests of ADR 198 showed where the walk makes a request twice:
 
 - **A replayed 5xx was walked past.** Stripe replays a 500 under its key as it replays a 400, but a 500 does not say Stripe did
   nothing: the request may have refunded, paid out or held before it failed. The next key is a request Stripe never saw, and it does
@@ -46,4 +46,4 @@ And nothing told apart a refusal from an answer that leaves unknown what Stripe 
 - After a restart, a checkout session asked again under its key while the first is still open gets a new expiry, an
   `idempotency_error`, and a second session: the first was never handed out (its answer did not reach the payment), and it expires
   unpaid within the hour. Step C2, which records the request's parameters with it before it is sent, closes this.
-- The two tests of ADR 197 on F09 are ordinary tests now.
+- The two tests of ADR 198 on F09 are ordinary tests now.

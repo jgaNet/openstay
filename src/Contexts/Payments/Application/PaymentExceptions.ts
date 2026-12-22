@@ -12,7 +12,7 @@ export class PaymentProviderNotConfigured extends Exception {
 }
 
 /**
- * What a request to the provider is known to have done (ADR 198), when the provider says it:
+ * What a request to the provider is known to have done (ADR 199), when the provider says it:
  * - `refused`: the provider answered that it did nothing (a 4xx), and says so again to the same key;
  * - `unreachable`: the provider did nothing, and the same request may be made again under the same key (a 429, a request under the
  *   key still in progress);

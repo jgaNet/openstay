@@ -5,7 +5,7 @@ import { openEphemeralDatabase } from './ephemeral';
 const TABLE = 'CREATE TABLE IF NOT EXISTS things (id TEXT PRIMARY KEY)';
 
 /**
- * What a transaction keeps to itself until it commits (finding F01 of the production hardening audit, docs/adr/0197).
+ * What a transaction keeps to itself until it commits (finding F01 of the production hardening audit, docs/adr/0198).
  *
  * The process has one connection: a read made outside a transaction runs on the connection a transaction of another request holds
  * open, and sees what that transaction has not committed; a statement that fails there aborts that transaction, whose commit
