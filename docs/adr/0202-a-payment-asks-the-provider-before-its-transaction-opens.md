@@ -23,6 +23,10 @@ repository already had the shape that avoids it (`SyncOutsideCalendars` fetches 
   in the transaction, as before, which happens only when two requests race.
 - **The answer is not used outside its operation**: it is kept for the operation's transaction, its retries after a version conflict
   included (CONC-OPTIMISTIC), and forgotten when the operation ends.
+- **A stop waits for the commands under way, not only for the transactions** (ADR 200): a payment waiting for the provider holds
+  no transaction, so the drain first waits for the bus to be idle — every handler running in the process, and the ones they start
+  — then for the write lock, within the same ten seconds. Without it, the end-to-end test of ADR 200 saw a payment left `due` while
+  the provider had opened its checkout.
 - The routes, the MCP tools, their answers and the refusals are the same; the approval of a payment (ADR 112) is used before the
   provider is asked, as before.
 

@@ -35,4 +35,10 @@ export interface EventBus {
    * @param eventHandler The handler for the event
    */
   subscribe<T>(event: Event<T>['name'], eventHandler: EventHandler<Event<T>>): Promise<void>;
+
+  /**
+   * Resolves once no handler of this process is running, the ones a running handler starts included: what a stop waits for
+   * before it closes the database (ADR 202). A bus whose handlers run elsewhere has nothing to wait for.
+   */
+  idle?(): Promise<void>;
 }

@@ -29,6 +29,8 @@ export class InMemoryEventBus implements EventBus {
   /** Per published operation, the reactions it is waiting on (see `settled`). */
   #handling = new WeakMap<object, Promise<boolean>[]>();
   #subscriptions = 0;
+  /** The handlers running now, for `idle`. */
+  #running = new Set<Promise<boolean>>();
   /** How many subscribers each channel and handler class has had: part of a subscriber's key, stable across restarts. */
   #subscribers = new Map<string, number>();
 
@@ -112,7 +114,14 @@ export class InMemoryEventBus implements EventBus {
         },
         () => false,
       );
+      this.#running.add(finished);
+      void finished.finally(() => this.#running.delete(finished));
       handling?.push(finished);
     });
+  }
+
+  /** Waits for every running handler, and for those they start meanwhile, to end (ADR 202). */
+  async idle(): Promise<void> {
+    while (this.#running.size > 0) await Promise.allSettled([...this.#running]);
   }
 }

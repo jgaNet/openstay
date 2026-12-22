@@ -67,3 +67,33 @@ describe('InMemoryEventBus', () => {
     expect(counter.seen).toEqual(['alice']);
   });
 });
+
+/** What a stop waits for before it closes the database (ADR 202): every running handler, and the ones they start. */
+describe('InMemoryEventBus.idle', () => {
+  class Slow extends EventHandler<Greeted> {
+    ended: string[] = [];
+    async execute(event: Greeted, context: ExecutionContext) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      this.ended.push(event.payload.name);
+      if (event.payload.name === 'first') context.eventBus.publish(Greeted.set({ name: 'second' }), context);
+      return Result.ok();
+    }
+  }
+
+  it('resolves once the running handlers, and those they started meanwhile, have ended', async () => {
+    const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
+    const slow = new Slow();
+    await bus.subscribe(Greeted.name, slow);
+    bus.publish(Greeted.set({ name: 'first' }), new ExecutionContext({ traceId: 'trace', eventBus: bus, auth: {} }));
+
+    await bus.idle();
+
+    expect(slow.ended).toEqual(['first', 'second']);
+  });
+
+  it('resolves at once when nothing runs', async () => {
+    await expect(
+      new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }).idle(),
+    ).resolves.toBeUndefined();
+  });
+});

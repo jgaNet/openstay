@@ -31,6 +31,10 @@ export class TrackedEventBus implements EventBus {
     return operation;
   }
 
+  idle(): Promise<void> {
+    return this.bus.idle?.() ?? Promise.resolve();
+  }
+
   subscribe<T>(channel: Event<T>['name'], handler: EventHandler<Event<T>>): Promise<void> {
     return this.bus.subscribe(channel, new RecordedHandler(handler, operation => this.track(operation)));
   }
