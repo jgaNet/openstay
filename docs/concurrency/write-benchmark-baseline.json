@@ -1,0 +1,74 @@
+{
+  "at": "2026-12-22T18:37:21.136Z",
+  "clients": 16,
+  "stays": 8,
+  "loads": [
+    {
+      "load": "apart",
+      "clients": 16,
+      "operations": 128,
+      "seconds": 14.23,
+      "operationsPerSecond": 9,
+      "clientMs": {
+        "p50": 1794.9,
+        "p95": 1897.5,
+        "p99": 1900.1
+      },
+      "writeTransactions": 768,
+      "lockWaitMs": {
+        "mean": 1,
+        "p95": 4.5,
+        "p99": 4.9
+      },
+      "lockHeldMs": {
+        "mean": 14.2,
+        "p95": 47.4,
+        "p99": 82.5
+      },
+      "writeTransactionsPerOperation": 6,
+      "lockOccupancy": 0.77,
+      "rowsPerOperation": {
+        "inserted": 32.1,
+        "updated": 143.1,
+        "deleted": 11.8
+      },
+      "outcomes": {
+        "SUCCESS": 128
+      }
+    },
+    {
+      "load": "together",
+      "clients": 16,
+      "operations": 128,
+      "seconds": 6.41,
+      "operationsPerSecond": 20,
+      "clientMs": {
+        "p50": 780.3,
+        "p95": 828.3,
+        "p99": 834.5
+      },
+      "writeTransactions": 288,
+      "lockWaitMs": {
+        "mean": 0.7,
+        "p95": 3.7,
+        "p99": 4.9
+      },
+      "lockHeldMs": {
+        "mean": 17.8,
+        "p95": 48.3,
+        "p99": 64
+      },
+      "writeTransactionsPerOperation": 2.3,
+      "lockOccupancy": 0.8,
+      "rowsPerOperation": {
+        "inserted": 7.5,
+        "updated": 6.4,
+        "deleted": 2.8
+      },
+      "outcomes": {
+        "SUCCESS": 8,
+        "ERROR NightsNotAvailable": 120
+      }
+    }
+  ]
+}

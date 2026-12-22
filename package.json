@@ -33,7 +33,8 @@
     "csp:apply": "node csp/csp.mjs apply",
     "csp:check": "node csp/csp.mjs check",
     "typo:apply": "node typo/typo.mjs apply",
-    "typo:check": "node typo/typo.mjs check"
+    "typo:check": "node typo/typo.mjs check",
+    "bench:writes": "tsx --tsconfig ./tsconfig.json tools/write-benchmark/run.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11",
