@@ -309,7 +309,8 @@ const coreOperations: Operation[] = [
         ...(BookStayBodySchema as unknown as { properties: Record<string, unknown> }).properties,
         idempotencyKey: {
           type: 'string',
-          description: 'A key of the client’s own: the same key books once, and answers the same booking again',
+          description:
+            'A key of the client’s own: the same key books once, and answers the same booking again. Without one, a quote books once: asking again for it answers the booking it made',
         },
       },
     },

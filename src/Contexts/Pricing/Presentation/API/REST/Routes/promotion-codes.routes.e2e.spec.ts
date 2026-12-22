@@ -244,17 +244,25 @@ describe('A promotion code of a listing', () => {
     const id = await listing(host);
     await command('POST', `/listings/${id}/codes`, { code: 'TWICETWO', percent: 10, uses: 3 }, host);
 
-    const quote = await command(
-      'POST',
-      '/quotes',
-      { listingId: id, checkIn: dayFromToday(50), checkOut: dayFromToday(52), guests: 2, code: 'TWICETWO' },
-      traveller,
-    );
+    // Two quotes of the same nights, made before either is booked.
+    const ask = () =>
+      command(
+        'POST',
+        '/quotes',
+        { listingId: id, checkIn: dayFromToday(50), checkOut: dayFromToday(52), guests: 2, code: 'TWICETWO' },
+        traveller,
+      );
+    const quote = await ask();
+    const again = await ask();
     expect((await command('POST', '/bookings', { quoteId: quote.result!.id }, traveller)).status).toBe('SUCCESS');
     expect((await codesOf(id, host))[0].usesLeft).toBe(2);
 
-    // The same nights are taken by the first booking: the second is refused, and its use comes back.
-    expect((await command('POST', '/bookings', { quoteId: quote.result!.id }, traveller)).status).toBe('ERROR');
+    // The same nights are taken by the first booking: the other quote's booking is refused, and its use comes back.
+    expect((await command('POST', '/bookings', { quoteId: again.result!.id }, traveller)).status).toBe('ERROR');
+    expect((await codesOf(id, host))[0].usesLeft).toBe(2);
+
+    // The first quote asked again answers its booking, and takes nothing: a quote is booked once.
+    expect((await command('POST', '/bookings', { quoteId: quote.result!.id }, traveller)).status).toBe('SUCCESS');
     expect((await codesOf(id, host))[0].usesLeft).toBe(2);
   });
 
