@@ -21,12 +21,12 @@ describe('PostgresUnitOfWork', () => {
   it('keeps what a commit made and nothing a rollback undid', async () => {
     const committed = new PostgresUnitOfWork(database);
     await committed.beginTransaction();
-    await database.run("INSERT INTO things VALUES ('kept')");
+    await committed.within(() => database.run("INSERT INTO things VALUES ('kept')"));
     await committed.commitTransaction();
 
     const rolledBack = new PostgresUnitOfWork(database);
     await rolledBack.beginTransaction();
-    await database.run("INSERT INTO things VALUES ('undone')");
+    await rolledBack.within(() => database.run("INSERT INTO things VALUES ('undone')"));
     await rolledBack.rollbackTransaction();
 
     expect(await count()).toBe(1);
@@ -35,8 +35,11 @@ describe('PostgresUnitOfWork', () => {
   it('keeps what an autonomous statement wrote when the transaction around it rolls back, without waiting for its turn (ADR 159)', async () => {
     const refused = new PostgresUnitOfWork(database);
     await refused.beginTransaction();
-    await database.run("INSERT INTO things VALUES ('undone')");
-    const [row] = await database.autonomous<{ id: string }>("INSERT INTO things VALUES ('counted') RETURNING id");
+    // Made within the transaction, as a refused command makes it: the autonomous statement leaves the transaction all the same.
+    const [row] = await refused.within(async () => {
+      await database.run("INSERT INTO things VALUES ('undone')");
+      return database.autonomous<{ id: string }>("INSERT INTO things VALUES ('counted') RETURNING id");
+    });
     expect(row).toEqual({ id: 'counted' });
     await refused.rollbackTransaction();
 
@@ -61,17 +64,18 @@ describe('PostgresUnitOfWork', () => {
 
   it("records a subscriber's handling of a message once, in the transaction that records it", async () => {
     const unitOfWork = new PostgresUnitOfWork(database);
+    const receive = () => unitOfWork.within(() => unitOfWork.receive('sub#0', 'message-1'));
     await unitOfWork.beginTransaction();
-    expect(await unitOfWork.receive('sub#0', 'message-1')).toBe(true);
-    expect(await unitOfWork.receive('sub#0', 'message-1')).toBe(false);
+    expect(await receive()).toBe(true);
+    expect(await receive()).toBe(false);
     await unitOfWork.rollbackTransaction();
 
     await unitOfWork.beginTransaction();
-    expect(await unitOfWork.receive('sub#0', 'message-1')).toBe(true);
+    expect(await receive()).toBe(true);
     await unitOfWork.commitTransaction();
 
     await unitOfWork.beginTransaction();
-    expect(await unitOfWork.receive('sub#0', 'message-1')).toBe(false);
+    expect(await receive()).toBe(false);
     await unitOfWork.rollbackTransaction();
   });
 
@@ -80,13 +84,13 @@ describe('PostgresUnitOfWork', () => {
     const fact = new (class extends Event<string> {})({ name: 'Fact', payload: 'a' });
 
     await unitOfWork.beginTransaction();
-    await unitOfWork.outbox.append([fact]);
+    await unitOfWork.within(() => unitOfWork.outbox.append([fact]));
     expect(await unitOfWork.outbox.pending()).toEqual([]);
     await unitOfWork.rollbackTransaction();
     expect(await unitOfWork.outbox.pending()).toEqual([]);
 
     await unitOfWork.beginTransaction();
-    await unitOfWork.outbox.append([fact]);
+    await unitOfWork.within(() => unitOfWork.outbox.append([fact]));
     await unitOfWork.commitTransaction();
     expect(await unitOfWork.outbox.pending()).toHaveLength(1);
   });
@@ -136,7 +140,9 @@ describe('PostgresDatabase', () => {
 
     const unitOfWork = new PostgresUnitOfWork(writer);
     await unitOfWork.beginTransaction();
-    await unitOfWork.outbox.append([new (class extends Event<string> {})({ name: 'Fact', payload: 'x' })]);
+    await unitOfWork.within(() =>
+      unitOfWork.outbox.append([new (class extends Event<string> {})({ name: 'Fact', payload: 'x' })]),
+    );
     await unitOfWork.commitTransaction();
 
     expect(await new PostgresOutbox(reader).pending()).toHaveLength(1);
@@ -144,10 +150,10 @@ describe('PostgresDatabase', () => {
     await reader.close();
   });
 
-  it('lets no statement slip between the opening of a transaction and its write lock, so two processes never deadlock', async () => {
-    // A relay deletes the outbox entry it delivered on the shared connection, outside any write turn (PostgresOutbox). Had it
-    // run between BEGIN and the write lock, it would hold the row in a transaction waiting for the lock, while the process
-    // holding the lock waits for the row: PostgreSQL would kill one of them as a deadlock.
+  it('runs a statement beside a transaction waiting for its write lock at once, on a connection of its own (ADR 123, ADR 204)', async () => {
+    // A relay deletes the outbox entry it delivered outside any write turn (PostgresOutbox). On one shared connection, had it run
+    // between BEGIN and the write lock, it would have held the row in a transaction waiting for the lock, while the process holding
+    // the lock waited for the row: a deadlock. With a connection per transaction it never joins one.
     const url = await createEphemeralUrl();
     const one = await PostgresDatabase.open(url);
     const two = await PostgresDatabase.open(url);
@@ -161,15 +167,12 @@ describe('PostgresDatabase', () => {
     await holder.beginTransaction();
     const waiter = new PostgresUnitOfWork(one);
     const waiting = waiter.beginTransaction();
-    // Once the transaction is asked for, before its answer: where the relay's statement arrived in the run that deadlocked.
     await new Promise(resolve => setImmediate(resolve));
-    const slipped = one.run("DELETE FROM things WHERE id = 'entry'");
-    await new Promise(resolve => setTimeout(resolve, 200));
 
-    await expect(two.run("DELETE FROM things WHERE id = 'entry'")).resolves.toBe(1);
+    await expect(one.run("DELETE FROM things WHERE id = 'entry'")).resolves.toBe(1);
+    await expect(holder.within(() => two.run("DELETE FROM things WHERE id = 'entry'"))).resolves.toBe(0);
     await holder.commitTransaction();
     await expect(waiting).resolves.toBeUndefined();
-    await expect(slipped).resolves.toBe(0);
     await waiter.rollbackTransaction();
 
     await one.close();

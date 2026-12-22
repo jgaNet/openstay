@@ -58,5 +58,6 @@ Three things in the code shaped the decision:
 ## When to revisit
 
 When one connection per process is the limit (the write lock serialises every write of every server), the connection becomes a pool, and
-the write lock is taken per transaction on its connection. When the outbox grows beyond what one relay can publish, its pending entries are
+the write lock is taken per transaction on its connection. The connection became a pool, a connection per transaction, in ADR 204; the
+write lock stays. When the outbox grows beyond what one relay can publish, its pending entries are
 partitioned by context.

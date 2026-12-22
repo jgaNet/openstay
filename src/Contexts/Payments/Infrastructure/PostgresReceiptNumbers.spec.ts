@@ -17,17 +17,21 @@ describe('PostgresReceiptNumbers', () => {
 
   it('gives 1, then 2, to the transactions that commit, and gives a rolled-back number back: no gap (the storm\'s "No gap?")', async () => {
     await database.exclusive(async () => {
-      await database.begin();
-      expect(await numbers.take()).toBe(1);
-      await database.rollback();
-
-      await database.begin();
-      expect(await numbers.take()).toBe(1);
-      await database.commit();
-
-      await database.begin();
-      expect(await numbers.take()).toBe(2);
-      await database.commit();
+      const transaction1 = await database.transaction();
+      await transaction1.within(async () => {
+        expect(await numbers.take()).toBe(1);
+      });
+      await transaction1.rollback();
+      const transaction2 = await database.transaction();
+      await transaction2.within(async () => {
+        expect(await numbers.take()).toBe(1);
+      });
+      await transaction2.commit();
+      const transaction3 = await database.transaction();
+      await transaction3.within(async () => {
+        expect(await numbers.take()).toBe(2);
+      });
+      await transaction3.commit();
     });
   });
 });

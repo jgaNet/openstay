@@ -55,6 +55,12 @@ export interface UnitOfWork {
    */
   receive(subscriber: string, messageId: string): Promise<boolean>;
 
+  /**
+   * Runs `work` in the transaction this unit of work has open, so that every statement it makes runs there (ADR 204); a unit of
+   * work whose stores need no such thing runs it as it is.
+   */
+  within?<T>(work: () => Promise<T>): Promise<T>;
+
   /** The transactional outbox: what this transaction makes durable to be published after it commits (ADR 24). */
   readonly outbox: Outbox;
 
@@ -252,9 +258,13 @@ export class ExecutionContext {
       return Result.fail(error);
     };
 
+    // The use case and its steps run within the transaction: on its connection, with a database (ADR 204).
+    const unitOfWork = this.#unitOfWork;
+    const within = <R>(work: () => Promise<R>): Promise<R> => (unitOfWork.within ? unitOfWork.within(work) : work());
+
     let result: IResult<T>;
     try {
-      result = await fn();
+      result = await within(fn);
     } catch (error) {
       result = failed(error);
     }
@@ -265,7 +275,7 @@ export class ExecutionContext {
       return result;
     }
     try {
-      await this.runBeforeCommit();
+      await within(() => this.runBeforeCommit());
       await this.#unitOfWork.commitTransaction();
       return result;
     } catch (error) {

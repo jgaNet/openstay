@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'crypto';
-import { Client, types } from 'pg';
+import { Pool, PoolClient, QueryResult, types } from 'pg';
 
 import { PostgresLeadership } from './PostgresLeadership';
 
@@ -71,52 +72,120 @@ export function identifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
+/** How many connections a process opens at most, when `open()` is not told: one transaction at a time, and the reads beside it. */
+export const POOL_SIZE = 10;
+
+/** The connection a transaction holds, and whether it still does: a task started inside it and run after it ends finds it closed. */
+interface Scope {
+  readonly client: PoolClient;
+  open: boolean;
+}
+
+/** An error the driver raises for a connection it lost, as opposed to a statement PostgreSQL refused (which carries a SQLSTATE). */
+function lostConnection(error: unknown): boolean {
+  return typeof (error as { code?: unknown } | null)?.code !== 'string';
+}
+
+/**
+ * A transaction on a connection of its own, taken from the pool and given back when it ends (ADR 204). The statements of the
+ * transaction run on that connection when they run `within()` it: the unit of work runs the use case and its steps there. A
+ * connection that failed is not given back to the pool to serve another request: it is destroyed.
+ */
+export class PostgresTransaction {
+  readonly #scope: Scope;
+
+  constructor(
+    client: PoolClient,
+    private readonly storage: AsyncLocalStorage<Scope>,
+  ) {
+    this.#scope = { client, open: true };
+  }
+
+  /** Runs `work` so that every statement it makes through the database runs in this transaction. */
+  within<T>(work: () => Promise<T>): Promise<T> {
+    return this.storage.run(this.#scope, work);
+  }
+
+  /** Commits. A failed commit keeps the transaction, so that the rollback the caller then makes ends it. */
+  async commit(): Promise<void> {
+    await this.#scope.client.query('COMMIT');
+    this.#end();
+  }
+
+  /** Rolls back and gives the connection back; a connection that cannot roll back is destroyed, which rolls it back too. */
+  async rollback(): Promise<void> {
+    if (!this.#scope.open) return;
+    try {
+      await this.#scope.client.query('ROLLBACK');
+      this.#end();
+    } catch (error) {
+      this.#end(error);
+    }
+  }
+
+  #end(error?: unknown): void {
+    if (!this.#scope.open) return;
+    this.#scope.open = false;
+    this.#scope.client.release(error instanceof Error ? error : error === undefined ? undefined : true);
+  }
+}
+
 /**
  * The PostgreSQL database the application keeps what it knows in (docs/adr/0044-the-state-is-kept-in-postgresql.md).
  *
- * One connection per process, as before. The connection serialises the write turns of this process
- * in memory (`acquire()`), and each write transaction also takes the database's advisory lock
- * (`WRITE_LOCK`), so transactions of several processes sharing the database run one at a time too.
- * Reads outside a transaction run on the same connection; they may see the writes of a transaction
- * still open, which is the honest limit of one connection. The outbox is built so that this never
- * publishes a fact (PostgresOutbox).
- * A second connection, opened at its first use, takes the statements written outside the write turn and any transaction
- * (`autonomous()`, ADR 159): the counters a refusal must not undo.
+ * A pool of connections (ADR 204). A write transaction holds a connection of its own, from `transaction()` to its commit or
+ * rollback, and the statements made within it run there; every other statement takes a connection of the pool for itself, in
+ * autocommit, and gives it back: a read beside a transaction sees what is committed, never what that transaction has not, and a
+ * statement that fails beside it fails alone. Write transactions still run one at a time: the write turn of this process
+ * (`acquire()`), and the database's advisory lock (`WRITE_LOCK`) each takes, for the processes sharing the database.
+ * `autonomous()` writes outside the write turn and outside any transaction, even when called within one (ADR 159): the counters a
+ * refusal must not undo.
  *
  * Each context declares its tables in its own schema (`declare(schema, ddl)`); the building blocks'
  * own tables (the outbox, the inbox, the settings) are in the `architecture` schema. Adapters write
- * unqualified table names, and `migrate()` puts every declared schema on the connection's search path.
+ * unqualified table names, and `migrate()` puts every declared schema on each connection's search path.
  * Table names are therefore unique across the contexts.
  */
 export class PostgresDatabase {
-  readonly #client: Client;
+  readonly #pool: Pool;
   readonly #url: string;
   /** Who this process is to the other processes on the database: the outbox entries it claims carry it (ADR 184). */
   readonly instance: string = randomUUID();
 
-  /** The second connection `autonomous()` writes on, opened at its first statement (ADR 159). */
-  #autonomous: Promise<Client> | null = null;
-  /** The statements of the second connection, one after the other, as the driver asks. */
-  #autonomousQueue: Promise<unknown> = Promise.resolve();
+  /** The transaction a statement is made within, if any (ADR 204). */
+  readonly #scope = new AsyncLocalStorage<Scope>();
+  /** The search path each connection has been given, so that a connection opened before `migrate()` is given it at its next use. */
+  readonly #paths = new WeakMap<PoolClient, string>();
+  /** The connections already listened to for the error a lost connection emits while it is held. */
+  readonly #listened = new WeakSet<PoolClient>();
+  #searchPath = '';
   #turn: Promise<void> = Promise.resolve();
   #declared: { schema: string; ddl: string }[] = [];
-  #inTransaction = false;
   #closed = false;
 
-  private constructor(client: Client, url: string) {
-    this.#client = client;
+  private constructor(pool: Pool, url: string) {
+    this.#pool = pool;
     this.#url = url;
     this.declare(ARCHITECTURE_SCHEMA, ARCHITECTURE_DDL);
   }
 
-  /** Connects to the database at `url`. Its tables are made by `migrate()`, once every adapter has declared its own. */
-  static async open(url: string): Promise<PostgresDatabase> {
-    const client = new Client({ connectionString: url });
-    // A connection lost while idle is emitted on the client: without a listener the process would crash on it. The
-    // statements in flight and the next ones fail with the same error, and their callers report it.
-    client.on('error', () => undefined);
-    await client.connect();
-    return new PostgresDatabase(client, url);
+  /**
+   * Connects to the database at `url`, with at most `poolSize` connections. Its tables are made by `migrate()`, once every adapter
+   * has declared its own. A database that cannot be reached is refused here, at the start.
+   */
+  static async open(url: string, { poolSize = POOL_SIZE }: { poolSize?: number } = {}): Promise<PostgresDatabase> {
+    const pool = new Pool({ connectionString: url, max: poolSize });
+    // A connection lost while idle in the pool is emitted on the pool: without a listener the process would crash on it. The pool
+    // drops it; the statements in flight on it fail, and their callers report it.
+    pool.on('error', () => undefined);
+    try {
+      const client = await pool.connect();
+      client.release();
+    } catch (error) {
+      await pool.end().catch(() => undefined);
+      throw error;
+    }
+    return new PostgresDatabase(pool, url);
   }
 
   /**
@@ -130,46 +199,44 @@ export class PostgresDatabase {
 
   /**
    * Creates the declared schemas and tables, in one transaction under the advisory lock, so two
-   * processes starting on an empty database make them once. Then the connection's search path holds
+   * processes starting on an empty database make them once. Then every connection's search path holds
    * every declared schema.
    */
   async migrate(): Promise<void> {
     const release = await this.acquire();
     try {
       const schemas = [...new Set(this.#declared.map(each => each.schema))];
+      const client = await this.#connect();
       try {
-        await this.#client.query(BEGIN_WITH_WRITE_LOCK);
+        await client.query(BEGIN_WITH_WRITE_LOCK);
         for (const schema of schemas) {
-          await this.#client.query(`CREATE SCHEMA IF NOT EXISTS ${identifier(schema)}`);
+          await client.query(`CREATE SCHEMA IF NOT EXISTS ${identifier(schema)}`);
         }
         for (const { schema, ddl } of this.#declared) {
           const path = [schema, ...schemas.filter(each => each !== schema)].map(identifier).join(', ');
-          await this.#client.query(`SET LOCAL search_path TO ${path}`);
-          await this.#client.query(ddl);
+          await client.query(`SET LOCAL search_path TO ${path}`);
+          await client.query(ddl);
         }
-        await this.#client.query('COMMIT');
+        await client.query('COMMIT');
+        client.release();
       } catch (error) {
-        await this.#client.query('ROLLBACK');
+        await client.query('ROLLBACK').catch(() => undefined);
+        client.release(true);
         throw error;
       }
-      await this.#client.query(`SET search_path TO ${schemas.map(identifier).join(', ')}`);
+      this.#searchPath = schemas.map(identifier).join(', ');
     } finally {
       release();
     }
   }
 
   /**
-   * Uses the declared schemas as `migrate()` leaves them, without creating anything (ADR 158): the connection's search path
+   * Uses the declared schemas as `migrate()` leaves them, without creating anything (ADR 158): every connection's search path
    * holds every declared schema. For a process that finds the tables another one made (the STDIO entry).
    */
   async attach(): Promise<void> {
-    const release = await this.acquire();
-    try {
-      const schemas = [...new Set(this.#declared.map(each => each.schema))];
-      if (schemas.length) await this.#client.query(`SET search_path TO ${schemas.map(identifier).join(', ')}`);
-    } finally {
-      release();
-    }
+    const schemas = [...new Set(this.#declared.map(each => each.schema))];
+    this.#searchPath = schemas.map(identifier).join(', ');
   }
 
   /** The write turn: resolves, with the function that ends it, once every earlier turn has ended. */
@@ -191,54 +258,48 @@ export class PostgresDatabase {
     }
   }
 
-  /** Opens the transaction of the write turn held by the caller, and takes the database's write lock for it. */
-  async begin(): Promise<void> {
-    this.#inTransaction = true;
+  /**
+   * Opens a transaction on a connection of its own, and takes the database's write lock for it (ADR 204). The caller holds the
+   * write turn, runs the transaction's statements `within()` it, and ends it with `commit()` or `rollback()`.
+   */
+  async transaction(): Promise<PostgresTransaction> {
+    const client = await this.#connect();
     try {
-      await this.#client.query(BEGIN_WITH_WRITE_LOCK);
+      await client.query(BEGIN_WITH_WRITE_LOCK);
     } catch (error) {
-      await this.rollback();
+      await client.query('ROLLBACK').catch(() => undefined);
+      client.release(true);
       throw error;
     }
+    return new PostgresTransaction(client, this.#scope);
   }
 
-  async commit(): Promise<void> {
-    await this.#client.query('COMMIT');
-    this.#inTransaction = false;
-  }
-
-  async rollback(): Promise<void> {
-    if (!this.#inTransaction) return;
-    await this.#client.query('ROLLBACK');
-    this.#inTransaction = false;
-  }
-
-  /** Whether the connection is inside a transaction: the outbox stages what it stores while it is. */
+  /** Whether the statement made now is within a transaction: the outbox stages what it stores while it is. */
   get inTransaction(): boolean {
-    return this.#inTransaction;
+    return this.#scope.getStore()?.open === true;
   }
 
   /** The first row of `sql`, or undefined. `?` are the parameters, in order. */
   async get<R>(sql: string, ...params: unknown[]): Promise<R | undefined> {
-    const { rows } = await this.#client.query(toPositional(sql), params);
+    const { rows } = await this.#query(toPositional(sql), params);
     return rows[0] as R | undefined;
   }
 
   /** Every row of `sql`. */
   async all<R>(sql: string, ...params: unknown[]): Promise<R[]> {
-    const { rows } = await this.#client.query(toPositional(sql), params);
+    const { rows } = await this.#query(toPositional(sql), params);
     return rows as R[];
   }
 
   /** Runs `sql` and resolves to the number of rows it changed. */
   async run(sql: string, ...params: unknown[]): Promise<number> {
-    const { rowCount } = await this.#client.query(toPositional(sql), params);
+    const { rowCount } = await this.#query(toPositional(sql), params);
     return rowCount ?? 0;
   }
 
   /** Several statements, with no parameters. */
   async exec(sql: string): Promise<void> {
-    await this.#client.query(sql);
+    await this.#query(sql, []);
   }
 
   /**
@@ -256,40 +317,15 @@ export class PostgresDatabase {
   }
 
   /**
-   * Runs `sql` on a connection of its own, outside the write turn and outside any transaction, and commits it at once (ADR 159):
-   * for a count that must outlive the transaction of the request that makes it — an attempt at a secret refused, whose command
-   * rolls back — and for a count made on every request, which must neither join another request's transaction on the shared
-   * connection nor wait for its write turn. One statement, atomic on its own (an `INSERT … ON CONFLICT … DO UPDATE … RETURNING`):
-   * the second connection takes no write lock, so its statements touch only tables nothing writes in a transaction. Its search path
-   * holds the declared schemas, as the main connection's does once migrated. Resolves to the rows the statement returns.
+   * Runs `sql` on a connection of the pool, outside the write turn and outside any transaction — even when called within one —
+   * and commits it at once (ADR 159): for a count that must outlive the transaction of the request that makes it — an attempt at a
+   * secret refused, whose command rolls back — and for a count made on every request, which must neither join another request's
+   * transaction nor wait for its write turn. One statement, atomic on its own (an `INSERT … ON CONFLICT … DO UPDATE … RETURNING`):
+   * it takes no write lock, so its statements touch only tables nothing writes in a transaction. Resolves to the rows it returns.
    */
   async autonomous<R>(sql: string, ...params: unknown[]): Promise<R[]> {
-    if (this.#closed) throw new Error('The database is closed');
-    const run = this.#autonomousQueue.then(async () => {
-      const client = await (this.#autonomous ??= this.#openAutonomous());
-      const { rows } = await client.query(toPositional(sql), params);
-      return rows as R[];
-    });
-    this.#autonomousQueue = run.catch(() => undefined);
-    return run;
-  }
-
-  async #openAutonomous(): Promise<Client> {
-    const client = new Client({ connectionString: this.#url });
-    // A connection lost is opened again at the next statement; the statements in flight fail and their callers report it.
-    client.on('error', () => {
-      this.#autonomous = null;
-    });
-    try {
-      await client.connect();
-      const schemas = [...new Set(this.#declared.map(each => each.schema))];
-      if (schemas.length) await client.query(`SET search_path TO ${schemas.map(identifier).join(', ')}`);
-      return client;
-    } catch (error) {
-      this.#autonomous = null;
-      await client.end().catch(() => undefined);
-      throw error;
-    }
+    const { rows } = await this.#autocommit(toPositional(sql), params);
+    return rows as R[];
   }
 
   /**
@@ -300,12 +336,57 @@ export class PostgresDatabase {
     return new PostgresLeadership(this.#url);
   }
 
+  /** How many connections the pool holds, and how many of them wait idle: what a transaction that ended gave back. */
+  get connections(): { total: number; idle: number; waiting: number } {
+    return { total: this.#pool.totalCount, idle: this.#pool.idleCount, waiting: this.#pool.waitingCount };
+  }
+
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
-    const autonomous = this.#autonomous;
-    this.#autonomous = null;
-    if (autonomous) await autonomous.then(client => client.end()).catch(() => undefined);
-    await this.#client.end();
+    await this.#pool.end();
+  }
+
+  /** A statement within the transaction it is made in, or on a connection of its own otherwise. */
+  #query(sql: string, params: unknown[]): Promise<QueryResult> {
+    const scope = this.#scope.getStore();
+    if (scope?.open) return scope.client.query(sql, params);
+    return this.#autocommit(sql, params);
+  }
+
+  /** A statement on a connection of the pool, in autocommit; a connection lost on it is destroyed rather than given back. */
+  async #autocommit(sql: string, params: unknown[]): Promise<QueryResult> {
+    const client = await this.#connect();
+    try {
+      const result = await client.query(sql, params);
+      client.release();
+      return result;
+    } catch (error) {
+      client.release(lostConnection(error) ? true : undefined);
+      throw error;
+    }
+  }
+
+  /** A connection of the pool, with the declared schemas on its search path. */
+  async #connect(): Promise<PoolClient> {
+    if (this.#closed) throw new Error('The database is closed');
+    const client = await this.#pool.connect();
+    // A connection lost while a transaction or a statement holds it emits an error on it: without a listener the process would
+    // crash on it. The statement in flight fails with it, and the connection is destroyed when it is given back.
+    if (!this.#listened.has(client)) {
+      client.on('error', () => undefined);
+      this.#listened.add(client);
+    }
+    const path = this.#searchPath;
+    if (path && this.#paths.get(client) !== path) {
+      try {
+        await client.query(`SET search_path TO ${path}`);
+        this.#paths.set(client, path);
+      } catch (error) {
+        client.release(true);
+        throw error;
+      }
+    }
+    return client;
   }
 }

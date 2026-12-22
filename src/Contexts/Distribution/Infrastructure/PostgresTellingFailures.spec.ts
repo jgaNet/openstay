@@ -51,9 +51,9 @@ describe('PostgresTellingFailures', () => {
 
   it('notes a failure whatever the transaction around it does, and another process reads it', async () => {
     const failures = await failuresOn(one);
-    await one.begin();
-    await failures.failed('c-1', failure('b-1'));
-    await one.rollback();
+    const transaction = await one.transaction();
+    await transaction.within(() => failures.failed('c-1', failure('b-1')));
+    await transaction.rollback();
 
     expect(await (await failuresOn(two)).of('c-1')).toEqual([failure('b-1')]);
   });
