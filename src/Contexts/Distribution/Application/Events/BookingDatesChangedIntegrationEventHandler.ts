@@ -5,15 +5,19 @@ import { BookingDatesChangedIntegrationEvent } from '@SharedKernel/Application/I
 
 import { IChannelManager } from '@Contexts/Distribution/Application/Ports/IChannelManager';
 import { ITellingFailures } from '@Contexts/Distribution/Application/Ports/ITellingFailures';
-import { tell } from '@Contexts/Distribution/Application/Telling';
+import { Telling, askTelling, toldAsAsked } from '@Contexts/Distribution/Application/Telling';
 import { DAY_MS, dayOf, parseDay } from '@Contexts/Distribution/Domain/Night';
 import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionRepository';
+
+/** The stay a change tells: its dates and its total. */
+type Stay = { checkIn: string; checkOut: string; total: number };
 
 /**
  * The reaction to Booking's word that a confirmed booking moved to other dates (ADR 151): a booking told to a channel manager has its
  * change told, as a modified reservation (ReservationChangeTold), or noted as not told, with why. A booking never told is ignored.
  * Booking's fact names the new stay's first night, its day of departure and its total; a fact published before the day of departure was
  * added to it names none, and the stay told then keeps the length it had when it was told.
+ * Whatever it tells is told before the reaction's transaction opens, and noted in it (ADR 205).
  */
 export class BookingDatesChangedIntegrationEventHandler extends EventHandler<BookingDatesChangedIntegrationEvent> {
   constructor(
@@ -25,33 +29,52 @@ export class BookingDatesChangedIntegrationEventHandler extends EventHandler<Boo
     super();
   }
 
-  async execute(event: BookingDatesChangedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  /** The change to tell, read now: for a reservation told to a connection still connected, when the stay changes. */
+  async #telling(event: BookingDatesChangedIntegrationEvent): Promise<{ telling: Telling; stay: Stay } | null> {
     const { bookingId, checkIn, total } = event.payload;
     const told = event.payload.checkOut;
     const connection = await this.connections.findByReservation(bookingId);
     const reservation = connection?.reservationOf(bookingId);
-    if (!connection || !reservation || connection.status === 'disconnected') return Result.ok();
+    if (!connection || !reservation || connection.status === 'disconnected') return null;
 
     const checkOut = told ?? sameLength(reservation.checkIn, reservation.checkOut, checkIn);
     const stay = { checkIn, checkOut, total };
-    if (!connection.changes(bookingId, stay)) return Result.ok();
+    if (!connection.changes(bookingId, stay)) return null;
+    return {
+      telling: {
+        connection,
+        subject: 'change',
+        message: {
+          status: 'modified',
+          bookingId,
+          roomTypeId: reservation.roomTypeId,
+          ...stay,
+          currency: reservation.currency,
+        },
+      },
+      stay,
+    };
+  }
 
-    const at = this.clock();
-    const outcome = await tell(
-      this.channelManager,
-      this.failures,
-      connection,
-      'change',
-      { status: 'modified', bookingId, roomTypeId: reservation.roomTypeId, ...stay, currency: reservation.currency },
-      at,
-      context,
-    );
-    if (outcome.isFailure()) return outcome;
+  protected override async ask(
+    event: BookingDatesChangedIntegrationEvent,
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
+    const read = await this.#telling(event);
+    return askTelling(read?.telling ?? null, this.channelManager, this.failures, this.clock(), context);
+  }
 
-    connection.tellChange(bookingId, stay, outcome.data, at);
-    const saved = await this.connections.save(connection);
+  async execute(event: BookingDatesChangedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const read = await this.#telling(event);
+    if (!read) return Result.ok();
+    const { telling, stay } = read;
+    const told = toldAsAsked(telling, await this.answerOf(event, context), this.failures, context);
+    if (told.isFailure()) return told;
+
+    telling.connection.tellChange(event.payload.bookingId, stay, told.data.outcome, told.data.at);
+    const saved = await this.connections.save(telling.connection);
     if (saved.isFailure()) return saved;
-    publishDomainEvents(connection, context);
+    publishDomainEvents(telling.connection, context);
     return Result.ok();
   }
 }

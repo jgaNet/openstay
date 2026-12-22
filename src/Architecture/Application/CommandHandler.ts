@@ -10,6 +10,7 @@
  * 4. safety net - an unexpected throw becomes a failed Result instead of a crash
  * 5. retry      - a concurrency conflict is re-read and re-decided in a new transaction, up to
  *                 CONFLICT_ATTEMPTS times; the last conflict is the refusal (ADR 25)
+ * 6. asking     - what `ask()` asks another system is asked before the transaction opens, once (ADR 205)
  *
  * The handler is subscribed to its command on the event bus by the Module, so `handle()`
  * receives an Operation (the command plus its execution context) and marks it done.
@@ -58,7 +59,7 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
 
     context.logger?.info(`Executing ${event.name}`, { traceId: context.traceId });
 
-    const result = await this.executeUntilUncontended(event, context);
+    const result = await this.askedOutside(event, context, () => this.executeUntilUncontended(event, context));
 
     if (result.isFailure()) {
       context.logger?.warn(`${event.name} failed: ${result.error.message}`, { traceId: context.traceId });
