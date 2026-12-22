@@ -3,14 +3,11 @@ context: Trips
 mcp:
   name: search_activities
   description: >-
-    Things to do around a place on chosen days, without any trip (« Trouve-moi des activités à La Rochelle samedi »): the festivals,
-    concerts, markets and other events DATAtourisme knows within 15 km on those days, and the sites to visit (10 km) and places to eat
-    (3 km) open on them, each with its kind, the day it would be kept on, its time or opening hours, its distance, a summary, a
-    picture and a page when it has them. Give the place's coordinates (lat, lng) and its name, and the days (from, to, YYYY-MM-DD, in
-    the person's own time; 31 days at most; today by default). Changes nothing and creates no trip: propose a few that fit, and keep
-    only those the person chooses with add_calendar_entry. What their calendar already keeps is not proposed again. Credit the
-    source (DATAtourisme, Licence Ouverte 2.0). Refused InvalidActivitySearch; TourismNotConfigured and TourismUnavailable say the
-    source cannot be read.
+    Things to do around a place on chosen days, without any trip: events DATAtourisme knows within 15 km, and sites to
+    visit and places to eat open on those days, each with its kind, day, time or hours and distance. Changes nothing:
+    propose a few that fit and keep only those the person chooses with add_calendar_entry. Credit the source
+    (DATAtourisme, Licence Ouverte 2.0). Refused InvalidActivitySearch; TourismNotConfigured and TourismUnavailable say
+    the source cannot be read.
   read_only: true
   risk: L1
   approval: none

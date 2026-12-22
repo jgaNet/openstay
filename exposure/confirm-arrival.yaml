@@ -3,13 +3,11 @@ context: Booking
 mcp:
   name: confirm_arrival
   description: >-
-    Confirms the traveller has arrived at a paid stay, from its check-in day on, on the traveller's approval: the arrival is settled,
-    and the host is paid. Call it only when the traveller says they are in: read the arrival first (get_arrival_instructions; its
-    digest binds the approval), ask their approval with request_approval (operation "ConfirmArrival", intentionId the booking's
-    id, the digest, an expiresAt), and call with the approvalId once they granted on Akoste's page; if something is wrong, open a claim with open_claim instead, which holds the host's
-    payout until an administrator decides. Without either, the arrival is presumed 24 hours after the arrival time. Answers the
-    arrival. Refused NotTheArrivingTraveller for anyone but the traveller, ArrivalNotYet before the check-in day,
-    ArrivalNotConfirmable for a stay not confirmed or not paid, ArrivalAlreadySettled once confirmed or presumed.
+    Confirms the traveller has arrived at a paid stay, from its check-in day, on their approval: the host is paid.
+    Only when the traveller says they are in: read get_arrival_instructions (its digest binds the approval), ask with
+    request_approval (operation "ConfirmArrival", intentionId the booking's id), and call with the approvalId once
+    granted. If something is wrong, open_claim instead. Refused ArrivalNotYet, ArrivalNotConfirmable,
+    ArrivalAlreadySettled.
   read_only: false
   risk: L3
   approval: required

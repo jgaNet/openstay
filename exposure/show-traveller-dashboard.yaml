@@ -3,11 +3,11 @@ context: Booking
 mcp:
   name: show_traveller_dashboard
   description: >-
-    Shows the signed-in traveller their dashboard where the client renders views: their next stay, what is theirs to do (a
-    payment due, an arrival to confirm, a request waiting for its host), their other stays to come, their favourites and their
-    past trips. Answers the bookings of get_my_bookings, each with where its stay stands on Akoste's date (stay: upcoming,
-    ongoing or past), less the host's contact; a client that renders no view reads them as text. Paying, confirming an arrival or
-    cancelling is asked for as usual, on the person's request.
+    Shows the signed-in traveller their dashboard where the client renders views: their next stay, what is theirs to do
+    (a payment due, an arrival to confirm, a request waiting for its host), their other stays to come, their favourites
+    and past trips. Answers the bookings of get_my_bookings, each with stay (upcoming, ongoing or past); a client that
+    renders no view reads them as text. Paying, confirming an arrival or cancelling is asked for as usual, on the
+    person's request.
   read_only: true
   risk: L1
   approval: none

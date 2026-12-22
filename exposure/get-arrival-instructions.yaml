@@ -3,13 +3,11 @@ context: Booking
 mcp:
   name: get_arrival_instructions
   description: >-
-    The arrival of a paid stay: when the traveller may arrive (arrivesAt, an instant, and timeZone, the listing's), the
-    host's instructions to get in (null when the host wrote none: suggest writing to the host with send_message), the host's
-    local tips (localTips: restaurants, transport, what to see nearby, null when none; share them with the traveller before
-    the trip), how the arrival was settled (confirmed or presumed, or null), and confirmable, whether the traveller may
-    confirm it now. The traveller reads it once the stay is paid, from the day before the arrival (refused
-    ArrivalInstructionsNotYet before); the host side at any time. The instructions and the tips are private: tell them to
-    the person they are for, never elsewhere. Changes nothing.
+    The arrival of a paid stay: when and in which time zone the traveller may arrive, the host's instructions to get
+    in (null: suggest writing to the host with send_message), local tips to share before the trip, how the arrival was
+    settled, and whether it may be confirmed now. The traveller reads it from the day before arrival
+    (ArrivalInstructionsNotYet before); the host at any time. It is private: tell it only to the person it is for.
+    Changes nothing.
   read_only: true
   risk: L1
   approval: none

@@ -75,7 +75,7 @@ export const SearchQuerySchema = {
     sort: {
       type: 'string',
       description:
-        "default, rating (the best rated first), price (the lowest first: the whole stay's price with dates, the nightly price without) or distance (the nearest first from the centre of the area searched, or the quickest to reach with a journey; an area or a journey is needed).",
+        "default, rating (best first), price (lowest first: the stay's price with dates, the night's without) or distance (nearest or quickest first; needs an area or a journey).",
     },
     travelFrom: {
       type: 'string',
@@ -89,7 +89,7 @@ export const SearchQuerySchema = {
     travelMode: {
       type: 'string',
       description:
-        'How the journey is made: driving (the default), cycling, walking, or transit (the SNCF trains and coaches, worked out from their published timetable: leaving on the morning of the arrival day, or now without dates, the wait for the first train, the changes and the way to and from the stations included, which is estimated). A server with no travel-time service for the mode refuses the journey (TravelTimesNotConfigured).',
+        'How the journey is made: driving (the default), cycling, walking, or transit (SNCF trains and coaches, by their timetable, leaving the morning of the arrival). A server with no travel-time service for the mode refuses it (TravelTimesNotConfigured).',
     },
     example: {
       type: 'string',

@@ -3,12 +3,10 @@ context: Accounts
 mcp:
   name: declare_trader_information
   description: >-
-    Declares, or changes, the trader information of a signed-in host who lets as a professional: legalName (1 to 200
-    characters), registrationNumber (SIRET, RCS…, 1 to 50), address (the registered office, 1 to 500), and the consumer
-    mediator it adheres to, mediator {name, website} (an https address), or null for none. Travellers see it on the host's
-    listings. Write only what the host gave, and ask for the mediator rather than guess it; a private host declares
-    nothing. Answers the information as it now stands. Refusals: TraderLegalNameLength, TraderRegistrationNumberLength,
-    TraderAddressLength, TraderMediatorNameLength, TraderMediatorWebsite, NotAHost.
+    Declares, or changes, the trader information of a host who lets as a professional: legal name, registration
+    number, registered address and consumer mediator (or null). Travellers see it on the host's listings. Write only
+    what the host gave, and ask for the mediator rather than guess it; a private host declares nothing. Answers the
+    information as it stands. Refused by the field out of bounds (TraderLegalNameLength…), NotAHost.
   read_only: false
   risk: L2
   approval: none

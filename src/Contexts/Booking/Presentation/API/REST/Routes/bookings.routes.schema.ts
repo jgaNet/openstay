@@ -23,7 +23,7 @@ export const BookStayBodySchema = {
     source: {
       type: 'string',
       description:
-        'Where the booking came from, for the host’s figures: hostPage, widget, search or link (none is a link); any other value is the operation’s error UnknownBookingSource. A booking made through an assistant is the assistant’s, whatever this says (the direct-channel storm)',
+        'Where the booking came from, for the host’s figures: hostPage, widget, search or link (none is a link); any other value is refused (UnknownBookingSource). A booking through an assistant counts as the assistant’s.',
     },
   },
 } as const;

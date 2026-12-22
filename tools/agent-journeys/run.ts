@@ -28,10 +28,11 @@ if (!scenario) throw new Error(`No scenario ${scenarioId}`);
 // The agent's model is pinned: an alias moves (sonnet served 5.5 at the pilot, 5.6 a day later), and the arms are compared on one model.
 /**
  * The arm under test: A, today's catalogue; C-scoped, the same server with the tool list cut to the tools whose OAuth scopes the
- * delegated token holds (done in the proxy, to measure it before the server does it).
+ * delegated token holds (done in the proxy, to measure it before the server does it); D-short, the server as it is, with its
+ * descriptions held to 500 characters (ADR 211).
  */
 const ARM = process.env.ARM || 'A';
-if (!['A', 'C-scoped'].includes(ARM)) throw new Error(`No arm ${ARM}`);
+if (!['A', 'C-scoped', 'D-short'].includes(ARM)) throw new Error(`No arm ${ARM}`);
 const AGENT_MODEL = process.env.AGENT_MODEL || 'claude-sonnet-5-5';
 const PERSON_MODEL = process.env.PERSON_MODEL || 'claude-haiku-5-5';
 const AGENT_BUDGET = process.env.AGENT_BUDGET_USD || '3';

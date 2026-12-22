@@ -59,12 +59,7 @@ export const GUIDE_TOOL: Tool = {
   name: GUIDE_TOOL_NAME,
   title: 'get akoste guide',
   description:
-    'How Akoste works and how to advise with it: read it at the start of a conversation about Akoste, and whenever unsure ' +
-    'which tool to use or what to propose next. Without a topic it answers the whole guide; a topic answers one part: ' +
-    'overview, widgets (which show_ view shows what), traveller (a trip from the search to the review), host (a listing ' +
-    'from its creation to its payouts), rules (bookings, payments, cancellations, refunds), suggestions (what to propose ' +
-    'when), administrators, refusals (what to say of a rule that refused, and what to propose instead). It is the same ' +
-    'for everyone and needs no account.',
+    'How Akoste works and how to advise with it, the same for everyone, no account needed. Read it when a conversation about Akoste starts and whenever unsure which tool to use or what to propose. A topic answers one part (overview, widgets, traveller, host, rules, suggestions, administrators, refusals); none answers the whole guide.',
   inputSchema: {
     type: 'object',
     properties: {
