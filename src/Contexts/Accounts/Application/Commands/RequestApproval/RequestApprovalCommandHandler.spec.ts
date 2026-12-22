@@ -205,6 +205,7 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
     const approval = approvals.all[1];
     approval.use({
       by: new Id(ana),
+      client: null,
       operation: 'BookStay',
       intentionId: 'quote-1',
       arguments: {},

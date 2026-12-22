@@ -23,11 +23,13 @@ export interface ApprovalIntention {
 export interface IApprovalUses {
   /**
    * Uses an approval for `operation` on `intention` — its id and the arguments the operation runs with beside it, by the names the
-   * approval carries them under — and the digest of the thing as it is now.
+   * approval carries them under — and the digest of the thing as it is now. `clientId` is the client the operation runs for (the
+   * caller's, null when the person calls themselves): a client uses only an approval it asked for (ADR 203).
    */
   use(
     approvalId: string,
     accountId: string,
+    clientId: string | null,
     operation: string,
     intention: ApprovalIntention,
     digest: string,

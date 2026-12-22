@@ -95,6 +95,7 @@ describe('Approval', () => {
     ) =>
       approval.use({
         by: accountId,
+        client: null,
         operation: 'BookStay',
         intentionId: 'quote-1',
         arguments: {},
@@ -149,12 +150,48 @@ describe('Approval', () => {
     expect(tooLate.isFailure() && tooLate.error.type).toBe('ApprovalExpired');
   });
 
+  it('is used by the client that asked for it, or by the person, and by no other client of the account (ADR 203)', () => {
+    const accountId = Id.generate();
+    const asked = (client: { id: string; name: string } | null) => {
+      const approval = Approval.request({ accountId, ...intention, client, expiresAt, at }).data!;
+      approval.grant({ by: accountId, at: later });
+      return approval;
+    };
+    const use = (approval: Approval, client: string | null) =>
+      approval.use({
+        by: accountId,
+        client,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        arguments: {},
+        digest: 'abc123',
+        at: later,
+      });
+
+    const otherClient = use(asked({ id: 'assistant-1', name: 'Claude' }), 'assistant-2');
+    expect(otherClient.isFailure() && otherClient.error.type).toBe('NotYourApproval');
+    const notTheAsker = use(asked(null), 'assistant-2');
+    expect(notTheAsker.isFailure() && notTheAsker.error.type).toBe('NotYourApproval');
+
+    expect(use(asked({ id: 'assistant-1', name: 'Claude' }), 'assistant-1').isSuccess()).toBe(true);
+    expect(use(asked({ id: 'assistant-1', name: 'Claude' }), null).isSuccess()).toBe(true);
+    expect(use(asked(null), null).isSuccess()).toBe(true);
+  });
+
   it('runs only on the intention and the arguments the person read, whatever digest it was asked with', () => {
     // The asker hands the digest: one computed for a thousand euros, beside the ten euros the page shows the person.
     const { approval, accountId } = requested(Id.generate(), { amount: 1000, reason: 'A night lost' });
     approval.grant({ by: accountId, at: later });
     const use = (intentionId: string, args: Record<string, unknown>) =>
-      approval.use({ by: accountId, operation: 'BookStay', intentionId, arguments: args, digest: 'abc123', at: later });
+      approval.use({
+        by: accountId,
+        client: null,
+        operation: 'BookStay',
+        intentionId,
+        arguments: args,
+        digest: 'abc123',
+        at: later,
+      });
 
     const moreMoney = use('quote-1', { amount: 100000, reason: 'A night lost' });
     expect(moreMoney.isFailure() && moreMoney.error.type).toBe('ApprovalMismatch');
@@ -247,6 +284,7 @@ describe('Approval', () => {
       approval.grant({ by: accountId, at: later }),
       approval.use({
         by: accountId,
+        client: null,
         operation: 'BookStay',
         intentionId: 'quote-1',
         arguments: {},
@@ -255,6 +293,7 @@ describe('Approval', () => {
       }),
       approval.use({
         by: accountId,
+        client: null,
         operation: 'BookStay',
         intentionId: 'quote-1',
         arguments: {},
@@ -282,6 +321,7 @@ describe('Approval', () => {
     approval.grant({ by: accountId, at: later });
     approval.use({
       by: accountId,
+      client: null,
       operation: 'BookStay',
       intentionId: 'quote-1',
       arguments: {},
@@ -315,6 +355,7 @@ describe('Approval', () => {
     expect(failedAfter.isFailure() && failedAfter.error.type).toBe('ApprovalAlreadyUsed');
     const again = approval.use({
       by: accountId,
+      client: null,
       operation: 'BookStay',
       intentionId: 'quote-1',
       arguments: {},
@@ -336,6 +377,7 @@ describe('Approval', () => {
     approval.grant({ by: accountId, at: later });
     approval.use({
       by: accountId,
+      client: null,
       operation: 'BookStay',
       intentionId: 'quote-1',
       arguments: {},
@@ -368,6 +410,7 @@ describe('Approval', () => {
       approval
         .use({
           by: accountId,
+          client: null,
           operation: 'BookStay',
           intentionId: 'quote-1',
           arguments: {},
@@ -413,7 +456,7 @@ describe('An approval whose operation stopped before it ran (F06, characterizati
   const used = () => {
     const { approval, accountId } = requested();
     approval.grant({ by: accountId, at });
-    expect(approval.use({ by: accountId, ...intention, arguments: {}, at }).isSuccess()).toBe(true);
+    expect(approval.use({ by: accountId, client: null, ...intention, arguments: {}, at }).isSuccess()).toBe(true);
     approval.pullDomainEvents();
     // The process stops here: neither settled nor given back.
     return { approval, accountId };
@@ -423,7 +466,7 @@ describe('An approval whose operation stopped before it ran (F06, characterizati
     const { approval, accountId } = used();
 
     expect(approval.retry({ by: accountId, at: later }).isSuccess()).toBe(true);
-    const again = approval.use({ by: accountId, ...intention, arguments: {}, at: later });
+    const again = approval.use({ by: accountId, client: null, ...intention, arguments: {}, at: later });
 
     expect(again.isSuccess()).toBe(true);
   });

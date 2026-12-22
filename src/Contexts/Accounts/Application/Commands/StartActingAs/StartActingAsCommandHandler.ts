@@ -59,6 +59,7 @@ export class StartActingAsCommandHandler extends CommandHandler<StartActingAsCom
     const used = await this.approvals.use(
       payload.approvalId,
       administratorId,
+      operation.context.auth.clientId ?? null,
       'StartActingAs',
       { id: payload.accountId, arguments: { reason: payload.reason } },
       account ? digestOfActing({ accountId: payload.accountId, email }) : '',

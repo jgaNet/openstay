@@ -38,6 +38,7 @@ export class ArchiveListingCommandHandler extends CommandHandler<ArchiveListingC
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ArchiveListing',
       { id: payload.listingId, arguments: {} },
       digest,

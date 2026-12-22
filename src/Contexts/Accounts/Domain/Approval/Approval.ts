@@ -287,7 +287,9 @@ export class Approval extends AggregateRoot {
   }
 
   /**
-   * The operation runs on the approval: refused to another account (NotYourApproval), once the person refused it
+   * The operation runs on the approval: refused to another account (NotYourApproval), and to a client other than the one that asked
+   * for it (NotYourApproval: a client uses only the approvals it asked for, ADR 203; the person, calling with no client, uses their
+   * own whoever asked), once the person refused it
    * (ApprovalRefused), twice (ApprovalAlreadyUsed: an operation that ran, or one running now, whatever the thing is now), for
    * another operation, another intention, arguments other than the ones the person read, or an intention whose digest is not the
    * one approved (ApprovalMismatch), before the person granted (ApprovalNotGranted), and after the expiry (ApprovalExpired).
@@ -297,6 +299,7 @@ export class Approval extends AggregateRoot {
    */
   use({
     by,
+    client,
     operation,
     intentionId,
     arguments: args,
@@ -304,6 +307,8 @@ export class Approval extends AggregateRoot {
     at,
   }: {
     by: Id;
+    /** The client the operation runs for, null when the person calls themselves. */
+    client: string | null;
     operation: string;
     intentionId: string;
     /** The arguments the operation runs with, beside its intention, by the names the approval carries them under. */
@@ -312,6 +317,7 @@ export class Approval extends AggregateRoot {
     at: Date;
   }): IResult<undefined> {
     if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
+    if (client !== null && client !== this.#client?.id) return Result.fail(new NotYourApproval());
     if (this.#refusedAt) return Result.fail(new ApprovalRefused());
     if (this.#usedAt || this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
     const differs = [

@@ -45,6 +45,7 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'PublishListing',
       { id: payload.listingId, arguments: {} },
       digest,

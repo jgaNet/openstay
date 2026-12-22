@@ -45,6 +45,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     const used = await this.approvals.use(
       approval.id,
       approval.accountId,
+      operation.context.auth.clientId ?? null,
       'CancelBooking',
       { id: operation.event.payload.bookingId, arguments: {} },
       approval.digest,

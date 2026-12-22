@@ -48,6 +48,7 @@ export class ConfirmArrivalCommandHandler extends CommandHandler<ConfirmArrivalC
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ConfirmArrival',
       { id: payload.bookingId, arguments: {} },
       digest,

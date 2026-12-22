@@ -70,6 +70,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'AcceptBookingRequest',
       { id: payload.bookingId, arguments: {} },
       digest,

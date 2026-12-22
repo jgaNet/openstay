@@ -53,6 +53,7 @@ export class RefundBookingCommandHandler extends CommandHandler<RefundBookingCom
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'RefundBooking',
       { id: payload.bookingId, arguments: { amount: payload.amount, reason: payload.reason } },
       digest,

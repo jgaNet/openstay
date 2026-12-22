@@ -596,6 +596,19 @@ describe('the MCP channel', () => {
     expect(refusal(waiting)).toMatchObject({ error: 'ApprovalNotGranted', status: 422 });
     expect(await (await request('GET', '/bookings/mine', undefined, traveller.token)).json()).toEqual([]);
 
+    // Another client of the same account that knows the approval's id cannot use it: an approval is the client's that asked for it
+    // (ADR 203), and the refusal says no more than that there is no such approval.
+    const other = await mcp({
+      auth: { subjectId: traveller.id, role: 'USER' },
+      agent: { clientId: 'assistant-other', scopes: ['booking:write', 'profile:write'] },
+    });
+    const stolen = await other.client.callTool({
+      name: 'confirm_booking',
+      arguments: { quoteId: quote.id, approvalId: approval.id },
+    });
+    expect(refusal(stolen)).toMatchObject({ error: 'ApprovalNotFound', status: 422 });
+    await other.close();
+
     await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
     // The approval names the client that asked for the person (ADR 111): the page says who is asking.
     const listed = (await (await request('GET', '/accounts/me/approvals', undefined, traveller.token)).json()) as {

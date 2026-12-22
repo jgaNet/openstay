@@ -55,6 +55,7 @@ export class ConfirmTransferCommandHandler extends CommandHandler<ConfirmTransfe
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ConfirmTransfer',
       { id: payload.bookingId, arguments: {} },
       digest,

@@ -59,6 +59,7 @@ export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<Apply
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ApplyBankDetailsProposal',
       { id: payload.proposalId, arguments: {} },
       digest,

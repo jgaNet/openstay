@@ -90,6 +90,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       const used = await this.approvals.use(
         approval.id,
         approval.accountId,
+        operation.context.auth.clientId ?? null,
         'BookStay',
         { id: event.payload.quoteId, arguments: {} },
         approval.digest,

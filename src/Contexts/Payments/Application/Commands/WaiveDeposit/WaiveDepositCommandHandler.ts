@@ -42,6 +42,7 @@ export class WaiveDepositCommandHandler extends CommandHandler<WaiveDepositComma
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'WaiveDeposit',
       { id: payload.bookingId, arguments: {} },
       digest,

@@ -57,6 +57,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'ChangeBookingDates',
       { id: payload.bookingId, arguments: { checkIn: payload.checkIn, checkOut: payload.checkOut } },
       digest,

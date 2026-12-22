@@ -55,6 +55,7 @@ export class DeclarePaidDirectlyCommandHandler extends CommandHandler<DeclarePai
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'DeclarePaidDirectly',
       { id: payload.bookingId, arguments: {} },
       digest,

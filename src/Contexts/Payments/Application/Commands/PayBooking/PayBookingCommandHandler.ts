@@ -76,6 +76,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     const used = await this.approvals.use(
       payload.approvalId,
       accountId,
+      operation.context.auth.clientId ?? null,
       'PayBooking',
       { id: payload.bookingId, arguments: {} },
       digest,
