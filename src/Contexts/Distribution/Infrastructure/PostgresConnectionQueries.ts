@@ -5,13 +5,14 @@ import { ActivityEntry } from '@Contexts/Distribution/Domain/Connection/DTOs';
 import { IConnectionQueries } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionQueries';
 import { ConnectionView, NotToldView } from '@Contexts/Distribution/Domain/Connection/ReadModels';
 
-import { DISTRIBUTION_SCHEMA } from './DistributionSchema';
+import { DISTRIBUTION_MIGRATIONS, DISTRIBUTION_SCHEMA } from './DistributionSchema';
 import { ConnectionRow } from './PostgresConnections';
 
 /** The connections as their readers read them, from the rows the repository writes. */
 export class PostgresConnectionQueries implements IConnectionQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('distribution', DISTRIBUTION_SCHEMA);
+    for (const [id, sql] of DISTRIBUTION_MIGRATIONS) database.migration(id, 'distribution', sql);
   }
 
   async findByEstablishment(establishmentId: string): Promise<ConnectionView | null> {

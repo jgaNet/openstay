@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { ExecutionContext, Logger } from '@Architecture/Application';
 import { Id, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
-import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
+import { migrateAsAnEarlierVersion, openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
@@ -39,7 +39,7 @@ beforeEach(async () => {
   listings = new PostgresListings(database, () => new Date('2026-12-17T10:00:00.000Z'));
   files = new PostgresListingPhotoFiles(database, () => 'https://akoste.test');
   rewrites = new PostgresListingPhotoRewrites(database);
-  await database.migrate();
+  await migrateAsAnEarlierVersion(database);
 });
 
 afterEach(async () => {
@@ -96,7 +96,7 @@ async function listingKeptBefore(photos: { name: string; bytes: Uint8Array; inSt
 /** The database as the deploy finds it: the backfill's table is made on the next start, and takes every photo kept until then. */
 async function deploy(): Promise<void> {
   await database.exec('DROP TABLE listings.listing_photo_rewrites');
-  await database.migrate();
+  await migrateAsAnEarlierVersion(database);
 }
 
 function sweep(perRun = 10) {
@@ -156,7 +156,7 @@ describe('RewriteListingPhotosCommandHandler (ADR 160)', () => {
     expect(await run(handler)).toEqual({ rewritten: 0, refused: 0, gone: 0 });
     expect(given).toHaveLength(decoded);
     // A later start does not make the list again.
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     expect((await outcomes()).every(each => each.outcome !== null)).toBe(true);
   });
 

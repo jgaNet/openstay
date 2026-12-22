@@ -58,3 +58,15 @@ async function withAdmin(work: (admin: Client) => Promise<unknown>): Promise<voi
     await admin.end();
   }
 }
+
+/**
+ * Migrates `database` as a database made by an earlier version is migrated (ADR 207): one that has no record of the steps applied to
+ * it, so that every declaration and every migration runs again, as at the first start of the version that brought the record. A
+ * suite that puts a database in an earlier shape (a table dropped, a row as an older version wrote it) migrates it with this.
+ */
+export async function migrateAsAnEarlierVersion(database: PostgresDatabase): Promise<void> {
+  await database.exec(
+    "DO $$ BEGIN IF to_regclass('architecture.schema_steps') IS NOT NULL THEN DELETE FROM architecture.schema_steps; END IF; END $$",
+  );
+  await database.migrate();
+}

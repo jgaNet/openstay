@@ -11,7 +11,7 @@ import {
 } from '@Contexts/Moderation/Domain/AccountWatch/DTOs';
 import { IAccountWatchRepository } from '@Contexts/Moderation/Domain/AccountWatch/Ports/IAccountWatchRepository';
 
-import { MODERATION_SCHEMA } from './ModerationSchema';
+import { MODERATION_MIGRATIONS, MODERATION_SCHEMA } from './ModerationSchema';
 
 type WatchRow = {
   id: string;
@@ -29,6 +29,7 @@ type FlagRow = { id: string; kind: FlagKind; at: string };
 export class PostgresAccountWatches implements IAccountWatchRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('moderation', MODERATION_SCHEMA);
+    for (const [id, sql] of MODERATION_MIGRATIONS) database.migration(id, 'moderation', sql);
   }
 
   async findByAccount(accountId: string): Promise<AccountWatch | null> {

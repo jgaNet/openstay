@@ -262,6 +262,25 @@ volume the same way), and scale it back; the API starts on it, and the relay pub
 **An exercise**, every quarter: restore the latest backup into a scratch database, note the time `restore.sh` reports (the RTO),
 and the age of the backup (the RPO, a day at most with a nightly backup).
 
+## Schema migrations
+
+The API applies the schema at its start (ADR 207): each table a context declares is created once, and each dated migration runs once,
+in one transaction, under the database's lock. A start that finds every step applied takes no lock. A migration changed after it ran
+stops the start: a merged migration is never edited, a new one is added. `architecture.schema_steps` lists what ran, and when.
+
+A change is made in two deployments, so that the version still running keeps working while the next one starts:
+
+1. **Expand.** Add the column, the table, the index; make the new code write both shapes. Nothing is removed.
+2. **Contract**, in a later deployment, once no running version reads the old shape: the migration that removes it, declared
+   `destructive`.
+
+A destructive migration is withheld unless `ALLOW_DESTRUCTIVE_MIGRATIONS=true`: the API starts without it and logs
+`The destructive migration <id> is withheld`. To apply it:
+
+1. Take a backup (see *Backups*) and check it was written.
+2. Set `ALLOW_DESTRUCTIVE_MIGRATIONS=true` in `production/config.env`, deploy, and check the log says the step was taken.
+3. Set it back to `false` and deploy again.
+
 ## Akoste's own authorization server
 
 Akoste signs a person in for an assistant itself, with the account's password and second factor, and issues the tokens of

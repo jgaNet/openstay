@@ -24,9 +24,18 @@ export const TERMS_SCHEMA = `
     version INTEGER NOT NULL
   );
   ALTER TABLE terms_versions ADD COLUMN IF NOT EXISTS effective_at TEXT;
+`;
+
+/** What changed the terms table once (ADR 207): a version stored before the date was kept took effect at its publication. */
+export const TERMS_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-16-terms-effective-at',
+    `
   UPDATE terms_versions SET effective_at = published_at WHERE effective_at IS NULL;
   ALTER TABLE terms_versions ALTER COLUMN effective_at SET NOT NULL;
-`;
+`,
+  ],
+];
 
 /** The version in force at an instant (the first parameter), and the next one announced after it. */
 const IN_FORCE = 'WHERE effective_at <= ? ORDER BY effective_at DESC, seq DESC LIMIT 1';
@@ -59,6 +68,7 @@ function toAggregate(row: TermsRow): TermsVersion {
 export class PostgresTerms implements ITermsVersions {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('accounts', TERMS_SCHEMA);
+    for (const [id, sql] of TERMS_MIGRATIONS) database.migration(id, 'accounts', sql);
   }
 
   async findByVersion(version: string): Promise<TermsVersion | null> {

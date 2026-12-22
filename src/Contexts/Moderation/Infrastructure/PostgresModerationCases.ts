@@ -12,7 +12,7 @@ import {
 import { ModerationCase } from '@Contexts/Moderation/Domain/ModerationCase/ModerationCase';
 import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IModerationCaseRepository';
 
-import { MODERATION_SCHEMA } from './ModerationSchema';
+import { MODERATION_MIGRATIONS, MODERATION_SCHEMA } from './ModerationSchema';
 
 type CaseRow = { id: string; subject_kind: ReportKind; subject_id: string; owner_id: string | null; version: number };
 type ReportRow = {
@@ -40,6 +40,7 @@ type ReportRow = {
 export class PostgresModerationCases implements IModerationCaseRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('moderation', MODERATION_SCHEMA);
+    for (const [id, sql] of MODERATION_MIGRATIONS) database.migration(id, 'moderation', sql);
   }
 
   async findBySubject(subject: CaseSubject): Promise<ModerationCase | null> {

@@ -122,8 +122,6 @@ export const LISTINGS_SCHEMA = `
     listing_id TEXT NOT NULL
   );
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS visibility TEXT;
-  -- A listing may have no price yet, and a free listing has none; free_max_nights is null for a paid one (the free-hosting storm).
-  ALTER TABLE listings ALTER COLUMN nightly_price DROP NOT NULL;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS free_max_nights INTEGER;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS free_card_required BOOLEAN NOT NULL DEFAULT FALSE;
   -- An event venue: the people it receives, null for a listing that is not one; those it sleeps, the events it takes, its deposit.
@@ -131,8 +129,6 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS venue_sleeps INTEGER;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS venue_event_types_json TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS venue_deposit INTEGER;
-  UPDATE listings SET house_rules_declared = CASE WHEN status = 'draft' THEN 0 ELSE 1 END WHERE house_rules_declared IS NULL;
-  UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
   CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
     listing_id TEXT NOT NULL REFERENCES listings (id),
@@ -172,6 +168,24 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listing_photos ADD COLUMN IF NOT EXISTS source TEXT;
   ALTER TABLE listing_photos ADD COLUMN IF NOT EXISTS sha256 TEXT;
 `;
+
+/** What changed the listings table once (ADR 207): the house rules a listing made before them was taken to have, who suspended one, and a listing with no price. */
+export const LISTINGS_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-07-listings-house-rules-and-suspension',
+    `
+  UPDATE listings SET house_rules_declared = CASE WHEN status = 'draft' THEN 0 ELSE 1 END WHERE house_rules_declared IS NULL;
+  UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
+`,
+  ],
+  [
+    '2026-12-10-listings-without-a-price',
+    `
+  -- A listing may have no price yet, and a free listing has none; free_max_nights is null for a paid one (the free-hosting storm).
+  ALTER TABLE listings ALTER COLUMN nightly_price DROP NOT NULL;
+`,
+  ],
+];
 
 /**
  * Every change of a listing, with the account that made it (null for the platform), its details and when, in the order it
@@ -301,10 +315,11 @@ export class PostgresListings implements IListingRepository {
     private readonly clock: Clock,
   ) {
     database.declare('listings', LISTINGS_SCHEMA);
+    for (const [id, sql] of LISTINGS_MIGRATIONS) database.migration(id, 'listings', sql);
     database.declare('listings', LISTING_HISTORY_SCHEMA);
-    database.declare('listings', LISTING_HISTORY_BACKFILL);
+    database.migration('2026-12-17-listing-history-backfill', 'listings', LISTING_HISTORY_BACKFILL);
     // The read models read which photos the backfill refused (ADR 160): the table is there wherever the listings are.
-    database.declare('listings', LISTING_PHOTO_REWRITES_SCHEMA);
+    database.migration('2026-12-16-listing-photo-rewrites', 'listings', LISTING_PHOTO_REWRITES_SCHEMA);
   }
 
   async findById(id: string): Promise<Listing | null> {

@@ -9,7 +9,7 @@ import {
 } from '@Contexts/Moderation/Domain/ModerationCase/ReadModels';
 import { IReportQueries } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IReportQueries';
 
-import { MODERATION_SCHEMA } from './ModerationSchema';
+import { MODERATION_MIGRATIONS, MODERATION_SCHEMA } from './ModerationSchema';
 
 type Row = {
   id: string;
@@ -49,6 +49,7 @@ const STATUS: Record<ReportStatus, ReportReadModel['status']> = {
 export class PostgresReportQueries implements IReportQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('moderation', MODERATION_SCHEMA);
+    for (const [id, sql] of MODERATION_MIGRATIONS) database.migration(id, 'moderation', sql);
   }
 
   async read(id: string): Promise<ReportReadModel | null> {

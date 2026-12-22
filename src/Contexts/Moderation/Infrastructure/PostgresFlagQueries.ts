@@ -4,7 +4,7 @@ import { FlagKind } from '@Contexts/Moderation/Domain/AccountWatch/DTOs';
 import { IFlagQueries } from '@Contexts/Moderation/Domain/AccountWatch/Ports/IFlagQueries';
 import { FlagReadModel } from '@Contexts/Moderation/Domain/AccountWatch/ReadModels';
 
-import { MODERATION_SCHEMA } from './ModerationSchema';
+import { MODERATION_MIGRATIONS, MODERATION_SCHEMA } from './ModerationSchema';
 
 type Row = { id: string; account_id: string; kind: FlagKind; at: string };
 
@@ -12,6 +12,7 @@ type Row = { id: string; account_id: string; kind: FlagKind; at: string };
 export class PostgresFlagQueries implements IFlagQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('moderation', MODERATION_SCHEMA);
+    for (const [id, sql] of MODERATION_MIGRATIONS) database.migration(id, 'moderation', sql);
   }
 
   async listAll(): Promise<FlagReadModel[]> {

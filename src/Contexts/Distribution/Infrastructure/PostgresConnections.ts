@@ -5,7 +5,7 @@ import { Connection } from '@Contexts/Distribution/Domain/Connection/Connection'
 import { ConnectionSnapshot, ConnectionStatus, Reservation } from '@Contexts/Distribution/Domain/Connection/DTOs';
 import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionRepository';
 
-import { DISTRIBUTION_SCHEMA } from './DistributionSchema';
+import { DISTRIBUTION_MIGRATIONS, DISTRIBUTION_SCHEMA } from './DistributionSchema';
 
 /** One connection row, as the database keeps it. */
 export type ConnectionRow = {
@@ -55,6 +55,7 @@ export function reservationOf(row: ReservationRow): Reservation {
 export class PostgresConnections implements IConnectionRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('distribution', DISTRIBUTION_SCHEMA);
+    for (const [id, sql] of DISTRIBUTION_MIGRATIONS) database.migration(id, 'distribution', sql);
   }
 
   async findById(id: string): Promise<Connection | null> {

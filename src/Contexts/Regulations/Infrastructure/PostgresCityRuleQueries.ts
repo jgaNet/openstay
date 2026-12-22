@@ -8,7 +8,7 @@ import {
   DatedCityTouristTaxRule,
 } from '@Contexts/Regulations/Domain/CityRules/ReadModels';
 
-import { REGULATIONS_SCHEMA } from './RegulationsSchema';
+import { REGULATIONS_MIGRATIONS, REGULATIONS_SCHEMA } from './RegulationsSchema';
 import {
   datedTouristTaxRuleOfRow,
   TOURIST_TAX_RULE_COLUMNS,
@@ -20,6 +20,7 @@ import {
 export class PostgresCityRuleQueries implements ICityRuleQueries {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('regulations', REGULATIONS_SCHEMA);
+    for (const [id, sql] of REGULATIONS_MIGRATIONS) database.migration(id, 'regulations', sql);
   }
 
   async registrationOf(city: string): Promise<CityRegistrationRule> {

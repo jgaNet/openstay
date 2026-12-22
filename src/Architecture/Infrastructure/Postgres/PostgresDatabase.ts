@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'crypto';
 import { Pool, PoolClient, QueryResult, types } from 'pg';
 
+import { declaration, migration, SchemaStep } from './Migrations';
 import { PostgresLeadership } from './PostgresLeadership';
 
 // COUNT and SUM are int8 in PostgreSQL: read them as numbers, as SQLite did. Every value the
@@ -24,6 +25,24 @@ const WRITE_LOCK = 7101;
 const BEGIN_WITH_WRITE_LOCK = `BEGIN; SELECT pg_advisory_xact_lock(${WRITE_LOCK})`;
 
 const ARCHITECTURE_SCHEMA = 'architecture';
+
+/** What was applied to the schema, and when (ADR 207): one row per declaration, by its schema and checksum, and per migration. */
+const SCHEMA_STEPS_DDL = `
+  CREATE SCHEMA IF NOT EXISTS ${ARCHITECTURE_SCHEMA};
+  CREATE TABLE IF NOT EXISTS ${ARCHITECTURE_SCHEMA}.schema_steps (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    schema_name TEXT NOT NULL,
+    checksum TEXT NOT NULL,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+`;
+
+/** What `migrate()` did: the steps it applied, and the destructive migrations it withheld (ADR 207). */
+export interface MigrationReport {
+  applied: string[];
+  withheld: string[];
+}
 
 const ARCHITECTURE_DDL = `
   CREATE TABLE IF NOT EXISTS outbox (
@@ -160,7 +179,7 @@ export class PostgresDatabase {
   readonly #listened = new WeakSet<PoolClient>();
   #searchPath = '';
   #turn: Promise<void> = Promise.resolve();
-  #declared: { schema: string; ddl: string }[] = [];
+  #steps: SchemaStep[] = [];
   #closed = false;
 
   private constructor(pool: Pool, url: string) {
@@ -189,33 +208,74 @@ export class PostgresDatabase {
   }
 
   /**
-   * Keeps `ddl` to run in `schema` when the database is migrated. An adapter declares its tables in its
-   * constructor, so the same DDL may be declared twice (two adapters over one table): it runs once.
+   * Keeps `ddl` to run in `schema` when the database is migrated: what must exist, and only adds (ADR 207). An adapter declares its
+   * tables in its constructor, so the same DDL may be declared twice (two adapters over one table): it is kept once. A declaration
+   * that changes or removes what exists is refused here, at the start: it is a migration.
    */
   declare(schema: string, ddl: string): void {
-    if (this.#declared.some(each => each.schema === schema && each.ddl === ddl)) return;
-    this.#declared.push({ schema, ddl });
+    this.#keep(declaration(schema, ddl));
   }
 
   /**
-   * Creates the declared schemas and tables, in one transaction under the advisory lock, so two
-   * processes starting on an empty database make them once. Then every connection's search path holds
-   * every declared schema.
+   * Keeps the migration `id` of `schema` (ADR 207): `sql` runs once, in the order the steps were kept, and is never changed once
+   * merged. One that loses data says it is `destructive`, and runs only where `migrate()` is allowed to run one.
    */
-  async migrate(): Promise<void> {
+  migration(id: string, schema: string, sql: string, { destructive = false }: { destructive?: boolean } = {}): void {
+    this.#keep(migration(id, schema, sql, destructive));
+  }
+
+  #keep(step: SchemaStep): void {
+    const kept = this.#steps.find(each => each.id === step.id);
+    if (kept && kept.checksum !== step.checksum)
+      throw new Error(`The migration ${step.id} is kept twice, with two texts`);
+    if (!kept) this.#steps.push(step);
+  }
+
+  get #schemas(): string[] {
+    return [...new Set(this.#steps.map(each => each.schema))];
+  }
+
+  /**
+   * Applies the steps not applied yet, in the order they were kept, in one transaction under the advisory lock, so that two
+   * processes starting together apply each once (ADR 207). When every step was applied already, nothing runs and no lock is taken:
+   * a process starting beside another that is serving holds no lock its writes wait for. A migration changed after it was applied is
+   * refused, and the process with it. A destructive migration runs only when `allowDestructive`; otherwise it is withheld, and
+   * reported. Then every connection's search path holds every declared schema.
+   */
+  async migrate({ allowDestructive = false }: { allowDestructive?: boolean } = {}): Promise<MigrationReport> {
+    const runs = (step: SchemaStep) => step.kind === 'declaration' || !step.destructive || allowDestructive;
+    const withheld = (applied: Map<string, string>) =>
+      this.#steps.filter(step => !runs(step) && !applied.has(step.id)).map(step => step.id);
+
+    const before = await this.#applied(this.#pool);
+    if (before && this.#steps.every(step => before.has(step.id) || !runs(step))) {
+      this.#searchPath = this.#schemas.map(identifier).join(', ');
+      return { applied: [], withheld: withheld(before) };
+    }
+
     const release = await this.acquire();
     try {
-      const schemas = [...new Set(this.#declared.map(each => each.schema))];
+      const schemas = this.#schemas;
       const client = await this.#connect();
+      const applied: string[] = [];
+      let recorded: Map<string, string>;
       try {
         await client.query(BEGIN_WITH_WRITE_LOCK);
+        await client.query(SCHEMA_STEPS_DDL);
+        recorded = (await this.#applied(client))!;
         for (const schema of schemas) {
           await client.query(`CREATE SCHEMA IF NOT EXISTS ${identifier(schema)}`);
         }
-        for (const { schema, ddl } of this.#declared) {
-          const path = [schema, ...schemas.filter(each => each !== schema)].map(identifier).join(', ');
+        for (const step of this.#steps) {
+          if (recorded.has(step.id) || !runs(step)) continue;
+          const path = [step.schema, ...schemas.filter(each => each !== step.schema)].map(identifier).join(', ');
           await client.query(`SET LOCAL search_path TO ${path}`);
-          await client.query(ddl);
+          await client.query(step.sql);
+          await client.query(
+            `INSERT INTO ${ARCHITECTURE_SCHEMA}.schema_steps (id, kind, schema_name, checksum) VALUES ($1, $2, $3, $4)`,
+            [step.id, step.kind, step.schema, step.checksum],
+          );
+          applied.push(step.id);
         }
         await client.query('COMMIT');
         client.release();
@@ -225,9 +285,34 @@ export class PostgresDatabase {
         throw error;
       }
       this.#searchPath = schemas.map(identifier).join(', ');
+      return { applied, withheld: withheld(recorded) };
     } finally {
       release();
     }
+  }
+
+  /**
+   * The steps applied to the database, by id, with their checksum; none when the database was never migrated. Throws, refusing the
+   * start, when a migration kept here differs from the one applied under its id.
+   */
+  async #applied(on: Pick<Pool, 'query'>): Promise<Map<string, string> | null> {
+    const { rows: exists } = await on.query(
+      `SELECT to_regclass('${ARCHITECTURE_SCHEMA}.schema_steps') IS NOT NULL AS yes`,
+    );
+    if (!exists[0].yes) return null;
+    const { rows } = await on.query<{ id: string; checksum: string }>(
+      `SELECT id, checksum FROM ${ARCHITECTURE_SCHEMA}.schema_steps`,
+    );
+    const applied = new Map(rows.map(row => [row.id, row.checksum]));
+    for (const step of this.#steps) {
+      const checksum = applied.get(step.id);
+      if (step.kind === 'migration' && checksum !== undefined && checksum !== step.checksum) {
+        throw new Error(
+          `The migration ${step.id} was changed after it was applied: a merged migration is never changed (ADR 207)`,
+        );
+      }
+    }
+    return applied;
   }
 
   /**
@@ -235,8 +320,7 @@ export class PostgresDatabase {
    * holds every declared schema. For a process that finds the tables another one made (the STDIO entry).
    */
   async attach(): Promise<void> {
-    const schemas = [...new Set(this.#declared.map(each => each.schema))];
-    this.#searchPath = schemas.map(identifier).join(', ');
+    this.#searchPath = this.#schemas.map(identifier).join(', ');
   }
 
   /** The write turn: resolves, with the function that ends it, once every earlier turn has ended. */

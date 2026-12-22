@@ -5,7 +5,7 @@ import { CityName } from '@Contexts/Regulations/Domain/CityRules/CityName';
 import { CityRules, CityRulesSnapshot } from '@Contexts/Regulations/Domain/CityRules/CityRules';
 import { ICityRulesRepository } from '@Contexts/Regulations/Domain/CityRules/Ports/ICityRulesRepository';
 
-import { REGULATIONS_SCHEMA } from './RegulationsSchema';
+import { REGULATIONS_MIGRATIONS, REGULATIONS_SCHEMA } from './RegulationsSchema';
 import {
   datedTouristTaxRuleOfRow,
   TOURIST_TAX_RULE_COLUMNS,
@@ -31,6 +31,7 @@ type CityRuleRow = {
 export class PostgresCityRules implements ICityRulesRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('regulations', REGULATIONS_SCHEMA);
+    for (const [id, sql] of REGULATIONS_MIGRATIONS) database.migration(id, 'regulations', sql);
   }
 
   async findByCity(city: string): Promise<CityRules | undefined> {

@@ -31,6 +31,14 @@ export const APPROVALS_SCHEMA = `
   ALTER TABLE approvals ADD COLUMN IF NOT EXISTS result TEXT;
   ALTER TABLE approvals ADD COLUMN IF NOT EXISTS error_name TEXT;
   ALTER TABLE approvals ADD COLUMN IF NOT EXISTS error_status INTEGER;
+  CREATE INDEX IF NOT EXISTS approvals_by_account ON approvals (account_id, seq);
+`;
+
+/** What changed the approvals table once (ADR 207): an approval used before `executed_at` was kept was executed when it was used. */
+export const APPROVALS_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-07-approvals-executed-at',
+    `
   DO $$
   BEGIN
     IF NOT EXISTS (
@@ -41,8 +49,9 @@ export const APPROVALS_SCHEMA = `
       UPDATE approvals SET executed_at = used_at WHERE used_at IS NOT NULL;
     END IF;
   END $$;
-  CREATE INDEX IF NOT EXISTS approvals_by_account ON approvals (account_id, seq);
-`;
+`,
+  ],
+];
 
 export type ApprovalRow = {
   id: string;
@@ -77,6 +86,7 @@ const COLUMNS =
 export class PostgresApprovals implements IApprovals {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('accounts', APPROVALS_SCHEMA);
+    for (const [id, sql] of APPROVALS_MIGRATIONS) database.migration(id, 'accounts', sql);
   }
 
   async findById(id: string): Promise<Approval | null> {

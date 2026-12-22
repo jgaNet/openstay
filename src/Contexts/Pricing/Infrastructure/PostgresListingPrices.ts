@@ -29,6 +29,13 @@ export const PRICING_SCHEMA = `
     nightly_price INTEGER NOT NULL,
     PRIMARY KEY (listing_id, night)
   );
+`;
+
+/** What changed the pricing tables once (ADR 207): the discounts and seasonal prices the listings held before Pricing kept them are copied. */
+export const PRICING_MIGRATIONS: [id: string, sql: string][] = [
+  [
+    '2026-12-07-listing-prices-from-listings',
+    `
   WITH copied AS (
     INSERT INTO listing_prices (id, listing_id, weekly_discount_percent, monthly_discount_percent, version)
     SELECT gen_random_uuid()::text, l.id, l.weekly_discount_percent, l.monthly_discount_percent, 1
@@ -42,7 +49,9 @@ export const PRICING_SCHEMA = `
   FROM listing_seasonal_prices s
   JOIN copied c ON c.listing_id = s.listing_id
   ON CONFLICT (listing_id, night) DO NOTHING;
-`;
+`,
+  ],
+];
 
 type Row = {
   id: string;
@@ -65,6 +74,7 @@ type Row = {
 export class PostgresListingPrices implements IListingPricesRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('pricing', PRICING_SCHEMA);
+    for (const [id, sql] of PRICING_MIGRATIONS) database.migration(id, 'pricing', sql);
   }
 
   async findByListing(listingId: string): Promise<ListingPrices | null> {

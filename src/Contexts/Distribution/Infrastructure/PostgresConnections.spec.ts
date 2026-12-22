@@ -1,6 +1,6 @@
 import { Id } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
-import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
+import { migrateAsAnEarlierVersion, openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { Connection } from '@Contexts/Distribution/Domain/Connection/Connection';
 
@@ -26,7 +26,7 @@ describe('PostgresConnections: a connection is found by its hotel code (ADR 162)
   beforeEach(async () => {
     database = await openEphemeralDatabase();
     connections = new PostgresConnections(database);
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
   });
   afterEach(() => database.close());
 
@@ -55,7 +55,7 @@ describe('PostgresConnections: a connection is found by its hotel code (ADR 162)
        VALUES ('c-old', 'est-old', 'org-old', 'channex', 'legacy-prop', NULL, 'connected', ?, '[]', '{}', '[]', '[]', 1)`,
       AT.toISOString(),
     );
-    await database.migrate();
+    await migrateAsAnEarlierVersion(database);
     const kept = await connections.findByHotelCode('channex', 'legacy-prop');
     expect(kept?.establishmentId).toBe('est-old');
     expect(kept?.status).toBe('connected');
