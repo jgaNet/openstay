@@ -137,7 +137,10 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     });
     // A home already let elsewhere starts from its listing there: the host pastes it or gives its link, which the assistant reads.
     expect(before.next!.question).toContain('coller sa description ou donner le lien de son annonce');
-    expect(client.getInstructions()).toContain('Akoste never fetches such a page');
+    // The instructions send the assistant to the guide's host topic, which says Akoste never fetches that page (ADR 208).
+    expect(client.getInstructions()).toContain('another site’s listing, which Akoste never fetches');
+    const hostGuide = await client.callTool({ name: 'get_akoste_guide', arguments: { topic: 'host' } });
+    expect(JSON.stringify(hostGuide.structuredContent)).toContain('Akoste never fetches it');
     expect(before.next!.fields!.map(field => field.name)).toEqual([
       'address',
       'capacity',

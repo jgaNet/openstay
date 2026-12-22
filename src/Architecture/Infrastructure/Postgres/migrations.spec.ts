@@ -5,14 +5,14 @@ import { PostgresDatabase } from './PostgresDatabase';
 import { createEphemeralUrl } from './ephemeral';
 
 /**
- * The schema in steps (ADR 208): a declaration only adds and runs once, a migration is dated, runs once and is never changed, a
+ * The schema in steps (ADR 209): a declaration only adds and runs once, a migration is dated, runs once and is never changed, a
  * destructive one runs only where the deployment allows it; a start that finds every step applied takes no lock.
  */
 const THINGS = 'CREATE TABLE IF NOT EXISTS things (id TEXT PRIMARY KEY, name TEXT NOT NULL)';
 const RELAX = 'ALTER TABLE things ALTER COLUMN name DROP NOT NULL';
 const DROP_NAME = 'ALTER TABLE things DROP COLUMN name';
 
-describe('Declarations and migrations (ADR 208)', () => {
+describe('Declarations and migrations (ADR 209)', () => {
   let url: string;
   const opened: PostgresDatabase[] = [];
   /** A process starting on the suite's database: its own pool, its own steps. */
@@ -135,7 +135,7 @@ describe('Declarations and migrations (ADR 208)', () => {
   });
 });
 
-describe('What a declaration and a migration may hold (ADR 208)', () => {
+describe('What a declaration and a migration may hold (ADR 209)', () => {
   it('refuses a declaration that changes or removes what exists: that is a migration', () => {
     for (const sql of [
       RELAX,

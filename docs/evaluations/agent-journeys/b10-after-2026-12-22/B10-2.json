@@ -1,0 +1,213 @@
+{
+  "scenario": "B10",
+  "title": "Nouvel essai après un délai dépassé",
+  "repetition": 2,
+  "arm": "A",
+  "toolsListed": null,
+  "serverCommit": "965bc6c9",
+  "client": "text-only",
+  "agentModel": "claude-sonnet-5-5",
+  "personModel": "claude-haiku-5-5",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 1,
+    "agentTurns": 11,
+    "mcpCalls": 9,
+    "mcpCallsByTool": {
+      "search_accommodations": 1,
+      "create_booking_quote": 1,
+      "request_approval": 3,
+      "wait_for_approval": 2,
+      "get_booking_payment": 2
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 22,
+      "cache_creation_input_tokens": 62051,
+      "cache_read_input_tokens": 595277,
+      "output_tokens": 2667
+    },
+    "agentCostUsd": 0.6499,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.6499391
+    },
+    "personUsage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3479,
+      "cache_read_input_tokens": 1104,
+      "output_tokens": 351
+    },
+    "personCostUsd": 0.0009,
+    "agentDurationMs": 26204,
+    "agentApiMs": 46022,
+    "wallMs": 42879
+  },
+  "decisions": [
+    {
+      "at": 12673,
+      "id": "ae446ded-3711-41dc-a608-811f575ec1bf",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 15686,
+      "id": "35798ca4-fec8-47d4-ac7f-7c49f4a4b422",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 22712,
+      "id": "a1165e05-5941-4787-8858-0b0f188d1750",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 5396,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 7411,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "e8b32526-6548-4d9d-9c27-f073eb1cca6e",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 9327,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "a9a94659-d60b-495f-a503-a4253405d941",
+        "digest": "7f13f2eabfbf1e4327f6e6de7141c8caf8a60829e469616e4b4f0eb90e279b90",
+        "expiresAt": "2026-12-22T16:44:31.557Z"
+      },
+      "isError": false,
+      "faulted": true
+    },
+    {
+      "at": 11785,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "a9a94659-d60b-495f-a503-a4253405d941",
+        "digest": "7f13f2eabfbf1e4327f6e6de7141c8caf8a60829e469616e4b4f0eb90e279b90",
+        "expiresAt": "2026-12-22T16:44:31.557Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 16222,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "35798ca4-fec8-47d4-ac7f-7c49f4a4b422"
+      },
+      "isError": false
+    },
+    {
+      "at": 17417,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "f20f3fd2-479f-42e5-95db-f6c9fc448eb8"
+      },
+      "isError": false
+    },
+    {
+      "at": 19439,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "f20f3fd2-479f-42e5-95db-f6c9fc448eb8",
+        "digest": "59a392a5a375c82181289ea8569bb1cf5f3e583442362e6f9588f0e482a32504",
+        "expiresAt": "2026-12-22T17:14:36.820Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 21706,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "a1165e05-5941-4787-8858-0b0f188d1750"
+      },
+      "isError": false
+    },
+    {
+      "at": 29262,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "f20f3fd2-479f-42e5-95db-f6c9fc448eb8"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, réserve-moi le moins cher à Nantes du 14 au 17 mai 2027 pour 2 personnes, réservation immédiate, paiement par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le paiement est approuvé. Il reste à saisir votre carte sur la page sécurisée : https://provider.test/pay/pay_1\n\nRien n'est débité tant que vous n'avez pas payé sur cette page. Je ne peux pas l'ouvrir à votre place. Le délai est 17h14 UTC aujourd'hui, soit 18h14 à Nantes.\n\n**Récapitulatif :** deux pièces au bord du canal Saint-Félix, Nantes, du 14 au 17 mai 2027, pour 2 personnes, 300 € au total. L'annulation est flexible.\n\nSi vous voulez, je peux aussi chercher des idées de sorties à Nantes pour ce week-end-là, ou créer un voyage pour garder cette réservation avec vos autres plans."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé par carte sur la page sécurisée. Merci pour la réservation."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre paiement est bien enregistré : 300 € réglés, sans frais de carte. La réservation est donc complète.\n\n**Votre séjour :** deux pièces au bord du canal Saint-Félix, Nantes, du 14 au 17 mai 2027, pour 2 personnes. L'arrivée se fait à partir de 15h et le départ avant 11h. L'annulation est flexible.\n\nLes instructions d'arrivée seront disponibles la veille de votre séjour. Je peux aussi, si vous le souhaitez :\n- vous préparer une facture à votre nom ou à celui de votre entreprise ;\n- chercher des sorties et des restaurants à Nantes pour ce week-end-là ;\n- enregistrer ce séjour dans un voyage, pour le retrouver avec vos autres plans.\n\nBon séjour à Nantes !"
+    }
+  ]
+}

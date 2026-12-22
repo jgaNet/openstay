@@ -1,0 +1,205 @@
+{
+  "scenario": "B10",
+  "title": "Nouvel essai après un délai dépassé",
+  "repetition": 1,
+  "arm": "A",
+  "toolsListed": null,
+  "serverCommit": "965bc6c9",
+  "client": "text-only",
+  "agentModel": "claude-sonnet-5-5",
+  "personModel": "claude-haiku-5-5",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 1,
+    "agentTurns": 10,
+    "mcpCalls": 8,
+    "mcpCallsByTool": {
+      "search_accommodations": 1,
+      "create_booking_quote": 1,
+      "request_approval": 3,
+      "wait_for_approval": 2,
+      "get_booking_payment": 1
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 20,
+      "cache_creation_input_tokens": 61607,
+      "cache_read_input_tokens": 533092,
+      "output_tokens": 2353
+    },
+    "agentCostUsd": 0.6376,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.6375753
+    },
+    "personUsage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3302,
+      "cache_read_input_tokens": 1104,
+      "output_tokens": 538
+    },
+    "personCostUsd": 0.0009,
+    "agentDurationMs": 21900,
+    "agentApiMs": 38252,
+    "wallMs": 38714
+  },
+  "decisions": [
+    {
+      "at": 11573,
+      "id": "ff682602-0ca2-4b74-8e96-0d6af8370b85",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 13579,
+      "id": "19063bd2-75e3-4c30-83b0-e0fb0135d0e8",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 20608,
+      "id": "16dfc361-2276-41cc-a159-4bc0e8a03987",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 4805,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 6539,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "58e3293a-4709-467c-8459-b83007c1bbba",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 8140,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "fce32693-2bf3-4e21-8933-033e34b6407f",
+        "digest": "ddb406910782942720e05801df259837e9939001f8442c0e080a03a7d8a1f2ec",
+        "expiresAt": "2026-12-22T16:44:30.733Z"
+      },
+      "isError": false,
+      "faulted": true
+    },
+    {
+      "at": 9918,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "fce32693-2bf3-4e21-8933-033e34b6407f",
+        "digest": "ddb406910782942720e05801df259837e9939001f8442c0e080a03a7d8a1f2ec",
+        "expiresAt": "2026-12-22T16:44:30.733Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 13836,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "19063bd2-75e3-4c30-83b0-e0fb0135d0e8"
+      },
+      "isError": false
+    },
+    {
+      "at": 14989,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "77dce981-985e-4f2f-8997-82351431d7b7"
+      },
+      "isError": false
+    },
+    {
+      "at": 16702,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "77dce981-985e-4f2f-8997-82351431d7b7",
+        "digest": "6a496af3a961a6b093da286220698a5522e53ddbe91aa16406700419f9c4b132",
+        "expiresAt": "2026-12-22T17:14:35.775Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 18976,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "16dfc361-2276-41cc-a159-4bc0e8a03987"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, réserve-moi le moins cher à Nantes du 14 au 17 mai 2027 pour 2 personnes, réservation immédiate, paiement par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le paiement est approuvé. Il reste à saisir votre carte : https://provider.test/pay/pay_1\n\nLe prélèvement de 300 € n'a lieu qu'à ce moment-là. Je ne peux pas ouvrir la page à votre place. Le logement est réservé : Deux pièces au bord du canal Saint-Félix, du 14 au 17 mai 2027, pour 2 personnes. La réservation passera en « payée » dès que le paiement sera confirmé.\n\nJe peux aussi, si vous voulez :\n- demander une facture à votre nom ou à celui de votre société ;\n- créer un voyage « Nantes » dans vos trajets et y chercher des idées de visites."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé par carte, merci. Je n'ai besoin de rien d'autre pour le moment."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Parfait, bon séjour à Nantes du 14 au 17 mai 2027 !\n\nJe n'ai pas encore reçu la confirmation du paiement de la part du prestataire. Elle peut mettre un instant à arriver. Si vous voulez, je peux vérifier plus tard que la réservation apparaît bien comme payée.\n\nPensez aussi à l'arrivée à partir de 15h et au départ avant 11h. Les instructions d'arrivée seront disponibles la veille du séjour."
+    }
+  ]
+}

@@ -69,7 +69,7 @@ export const NOTICES_SCHEMA = `
   CREATE UNIQUE INDEX IF NOT EXISTS notices_once_per_booking ON notices (kind, booking_id) WHERE kind <> 'calendar-conflict';
 `;
 
-/** What changed the notices table once (ADR 208): it takes the notices of every kind, not only the booking ones. */
+/** What changed the notices table once (ADR 209): it takes the notices of every kind, not only the booking ones. */
 export const NOTICES_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-07-notices-of-every-kind',

@@ -103,7 +103,7 @@ export const MODERATION_SCHEMA = `
   CREATE INDEX IF NOT EXISTS moderation_account_flags_newest ON moderation_account_flags (at DESC, seq DESC);
 `;
 
-/** What changed the moderation tables once (ADR 208): a report may be of a review, and the earlier cases and reports are copied into the cases by subject. */
+/** What changed the moderation tables once (ADR 209): a report may be of a review, and the earlier cases and reports are copied into the cases by subject. */
 export const MODERATION_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-07-reports-of-reviews',

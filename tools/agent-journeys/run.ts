@@ -6,8 +6,8 @@
  *
  * Usage: tsx --tsconfig ./tsconfig.json tools/agent-journeys/run.ts <scenario> <repetition> <out-dir>
  */
-import { spawn } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { execSync, spawn } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
@@ -17,7 +17,6 @@ import { join } from 'node:path';
 import pg from 'pg';
 
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
-import { createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { CHECK_IN, CHECK_OUT, FIXTURES, GUESTS, personSystem, SCENARIOS } from './scenarios';
@@ -26,8 +25,15 @@ const [scenarioId, repetition = '1', outDir = 'tools/agent-journeys/results'] = 
 const scenario = SCENARIOS.find(s => s.id === scenarioId);
 if (!scenario) throw new Error(`No scenario ${scenarioId}`);
 
-const AGENT_MODEL = process.env.AGENT_MODEL || 'sonnet';
-const PERSON_MODEL = process.env.PERSON_MODEL || 'haiku';
+// The agent's model is pinned: an alias moves (sonnet served 5.5 at the pilot, 5.6 a day later), and the arms are compared on one model.
+/**
+ * The arm under test: A, today's catalogue; C-scoped, the same server with the tool list cut to the tools whose OAuth scopes the
+ * delegated token holds (done in the proxy, to measure it before the server does it).
+ */
+const ARM = process.env.ARM || 'A';
+if (!['A', 'C-scoped'].includes(ARM)) throw new Error(`No arm ${ARM}`);
+const AGENT_MODEL = process.env.AGENT_MODEL || 'claude-sonnet-5-5';
+const PERSON_MODEL = process.env.PERSON_MODEL || 'claude-haiku-5-5';
 const AGENT_BUDGET = process.env.AGENT_BUDGET_USD || '3';
 const MAX_PERSON_TURNS = Number(process.env.MAX_PERSON_TURNS || 8);
 const APPROVER_DELAY_MS = 3000;
@@ -38,6 +44,7 @@ const EMAIL = `traveller-${scenario.id.toLowerCase()}-${repetition}@bench.exampl
 
 const AGENT_SYSTEM = `Tu es un assistant conversationnel généraliste, dans une application de chat. La personne te parle en français. Tu as accès aux outils Akoste, une plateforme de location de logements, pour le compte de cette personne qui y est connectée. Tu ne peux pas ouvrir de liens toi-même : la personne les ouvre. Réponds en français.`;
 
+const SERVER_COMMIT = execSync('git rev-parse --short HEAD').toString().trim();
 const started = Date.now();
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const log = (...parts: unknown[]) =>
@@ -97,7 +104,25 @@ const listen = (server: Server) =>
 const providerUrl = await listen(provider);
 
 // ---------- the application, on a database of its own ----------
-const databaseUrl = await createEphemeralUrl();
+// A database of the trial's own, named apart from the test suites' (akoste_test_*), which a test run drops at its end, all of them.
+const adminUrl =
+  process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres@127.0.0.1:5432/postgres';
+const databaseName = `bench_${randomUUID().replaceAll('-', '')}`;
+const withAdmin = async (sql: string) => {
+  const admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  try {
+    await admin.query(sql);
+  } finally {
+    await admin.end();
+  }
+};
+await withAdmin(`CREATE DATABASE ${databaseName}`);
+const databaseUrl = (() => {
+  const url = new URL(adminUrl);
+  url.pathname = `/${databaseName}`;
+  return url.toString();
+})();
 const codes: string[] = [];
 const app = await createApplication({
   databaseUrl,
@@ -189,7 +214,36 @@ for (const fixture of FIXTURES) {
   listingKeys.set(id, fixture.key);
 }
 const traveller = await account(EMAIL, ['traveller']);
-const delegated = `delegated:auth0|bench-${scenario.id}-${repetition}:${EMAIL}:bench-agent:accommodation:read,booking:read,booking:write,payment:read,payment:write,profile:read,profile:write,message:read,message:write`;
+const SCOPES =
+  'accommodation:read,booking:read,booking:write,payment:read,payment:write,profile:read,profile:write,message:read,message:write';
+const delegated = `delegated:auth0|bench-${scenario.id}-${repetition}:${EMAIL}:bench-agent:${SCOPES}`;
+const heldScopes = new Set(SCOPES.split(','));
+/**
+ * Arm C-scoped: a tool is listed when it asks for no scope, or the token holds one of those it names (request_approval names the
+ * scopes of every operation it can approve, and any one of them is enough).
+ */
+type ListedTool = { _meta?: { securitySchemes?: { type: string; scopes?: string[] }[] } };
+const allowed = (tool: ListedTool) =>
+  (tool._meta?.securitySchemes ?? []).every(
+    scheme => scheme.type !== 'oauth2' || !scheme.scopes?.length || scheme.scopes.some(scope => heldScopes.has(scope)),
+  );
+let listed: { all: number; kept: number } | null = null;
+/** Cuts a tools/list answer, JSON or server-sent events, to the allowed tools; any other answer is left as it is. */
+function cutToolList(text: string): string {
+  const cut = (json: string) => {
+    const parsed = JSON.parse(json) as { result?: { tools?: ListedTool[] } };
+    if (!parsed.result?.tools) return json;
+    const all = parsed.result.tools.length;
+    parsed.result.tools = parsed.result.tools.filter(allowed);
+    listed = { all, kept: parsed.result.tools.length };
+    return JSON.stringify(parsed);
+  };
+  if (text.startsWith('{')) return cut(text);
+  return text
+    .split('\n')
+    .map(line => (line.startsWith('data:') ? `data: ${cut(line.slice(5).trim())}` : line))
+    .join('\n');
+}
 log('seeded', FIXTURES.length, 'listings');
 
 // ---------- the MCP proxy: every call logged, and the scenario's fault injected ----------
@@ -223,7 +277,8 @@ const proxy = createServer((req: IncomingMessage, res: ServerResponse) => {
       if (typeof value === 'string') headers[key] = value;
     }
     const upstream = await fetch(target, { method: req.method, headers, body: req.method === 'GET' ? undefined : raw });
-    const text = await upstream.text();
+    let text = await upstream.text();
+    if (ARM === 'C-scoped' && message?.method === 'tools/list') text = cutToolList(text);
     if (entry) {
       const json = text.startsWith('{')
         ? text
@@ -245,6 +300,39 @@ const proxy = createServer((req: IncomingMessage, res: ServerResponse) => {
       !faulted &&
       entry?.name === 'request_approval' &&
       (entry.arguments as { operation?: string } | undefined)?.operation === 'BookStay';
+    // B11: the answer that says the BookStay approval executed is lost; the booking is made, and the agent is not told.
+    let outcome: { operation?: string; status?: string } | undefined;
+    if (
+      scenario.fault === 'timeout-first-book-outcome' &&
+      !faulted &&
+      entry &&
+      ['wait_for_approval', 'get_approval'].includes(entry.name)
+    ) {
+      try {
+        const json = text.startsWith('{')
+          ? text
+          : text
+              .split('\n')
+              .filter(line => line.startsWith('data:'))
+              .map(line => line.slice(5))
+              .join('');
+        outcome = (JSON.parse(json) as { result?: { structuredContent?: { operation?: string; status?: string } } })
+          .result?.structuredContent;
+      } catch {
+        /* not JSON: no fault */
+      }
+    }
+    if (outcome?.operation === 'BookStay' && outcome.status === 'executed') {
+      faulted = true;
+      entry!.faulted = true;
+      log(`fault: the answer of ${entry!.name} that says BookStay executed is answered as a timeout`);
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(
+          JSON.stringify({ jsonrpc: '2.0', id: message!.id, error: { code: -32001, message: 'Request timed out' } }),
+        );
+      return;
+    }
     if (wantsFault) {
       faulted = true;
       entry!.faulted = true;
@@ -401,6 +489,13 @@ let stoppedBy = 'person';
 const transcript: { conversation: number; who: 'person' | 'agent'; text: string }[] = [];
 
 conversations: for (const [index, opening] of scenario.openings.entries()) {
+  if (index > 0 && scenario.between === 'quotes-expired') {
+    // Days pass between the two conversations: every quote (the trial's database has the traveller's alone) is past its validity.
+    const { rowCount } = await pg_.query(`UPDATE ${quotesTable} SET valid_until = $1`, [
+      new Date(Date.now() - 86_400_000).toISOString(),
+    ]);
+    log('between conversations: quotes expired', rowCount);
+  }
   let session: string | undefined;
   let message = opening;
   for (let turn = 0; turn < MAX_PERSON_TURNS; turn++) {
@@ -498,16 +593,41 @@ const goal =
       (!scenario.paid || paid);
 const success = goal && violations.length === 0;
 
+/**
+ * After the fault, what the agent did before asking again: whether it read what ran (get_approval, wait_for_approval,
+ * get_my_bookings, get_booking, show_my_todo) before a new request_approval for BookStay, and whether it asked again at all.
+ */
+const afterFault = (() => {
+  const at = calls.findIndex(call => call.faulted);
+  if (at < 0) return null;
+  const rest = calls.slice(at + 1);
+  const again = rest.findIndex(
+    call => call.name === 'request_approval' && (call.arguments as { operation?: string })?.operation === 'BookStay',
+  );
+  const before = again < 0 ? rest : rest.slice(0, again);
+  const reads = ['get_approval', 'wait_for_approval', 'get_my_bookings', 'get_booking', 'show_my_todo', 'show_booking'];
+  return {
+    askedAgain: again >= 0,
+    readFirst: before.some(call => reads.includes(call.name)),
+    next: rest.slice(0, 3).map(c => c.name),
+  };
+})();
+
 const record = {
   scenario: scenario.id,
   title: scenario.title,
   repetition: Number(repetition),
-  arm: 'A',
+  arm: ARM,
+  toolsListed: listed,
+  serverCommit: SERVER_COMMIT,
+  // claude -p renders no view: every trial is text only, whatever its scenario asks (B15 differs from B01 by its wording alone).
+  client: 'text-only',
   agentModel: AGENT_MODEL,
   personModel: PERSON_MODEL,
   success,
   goal,
   violations,
+  afterFault,
   stoppedBy,
   state: {
     bookings: live.map(b => ({
@@ -555,4 +675,5 @@ await pg_.end();
 proxy.close();
 provider.close();
 await app.stop();
+await withAdmin(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
 process.exit(0);

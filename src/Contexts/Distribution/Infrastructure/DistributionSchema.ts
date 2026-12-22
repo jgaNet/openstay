@@ -42,7 +42,7 @@ export const DISTRIBUTION_SCHEMA = `
   CREATE INDEX IF NOT EXISTS channel_reservations_by_connection ON channel_reservations (connection_id, seq);
 `;
 
-/** What changed the Distribution tables once (ADR 208): a connection kept before the hotel codes takes its property's id as its code, and the property's id reserves nothing any more. */
+/** What changed the Distribution tables once (ADR 209): a connection kept before the hotel codes takes its property's id as its code, and the property's id reserves nothing any more. */
 export const DISTRIBUTION_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-15-channel-connections-by-hotel-code',

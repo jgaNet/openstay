@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 
 /**
- * What the schema is made of (ADR 208): the tables a context declares, and the migrations that change what exists.
+ * What the schema is made of (ADR 209): the tables a context declares, and the migrations that change what exists.
  *
  * - A **declaration** says what must exist: `CREATE … IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, a seed row inserted `ON CONFLICT DO
  *   NOTHING`. It only adds, and it may run again: it runs once, and again only when its text changes.
@@ -59,7 +59,7 @@ export function declaration(schema: string, sql: string): SchemaStep {
     if (statement) {
       throw new Error(
         `A declaration of the ${schema} schema ${what}: ${statement.trim().replace(/\s+/g, ' ').slice(0, 160)} — ` +
-          'a declaration only adds; anything that changes what exists is a dated migration (ADR 208)',
+          'a declaration only adds; anything that changes what exists is a dated migration (ADR 209)',
       );
     }
   }
@@ -74,12 +74,12 @@ export function declaration(schema: string, sql: string): SchemaStep {
 export function migration(id: string, schema: string, sql: string, destructive: boolean): SchemaStep {
   if (!MIGRATION_ID.test(id)) {
     throw new Error(
-      `The migration id ${id} is not a date followed by what it does, as 2026-12-22-drop-an-index (ADR 208)`,
+      `The migration id ${id} is not a date followed by what it does, as 2026-12-22-drop-an-index (ADR 209)`,
     );
   }
   if (!destructive && LOSES_DATA.some(pattern => pattern.test(code(sql)))) {
     throw new Error(
-      `The migration ${id} loses data or breaks the version still running: declare it destructive (ADR 208)`,
+      `The migration ${id} loses data or breaks the version still running: declare it destructive (ADR 209)`,
     );
   }
   return { kind: 'migration', id, schema, sql, checksum: checksumOf(sql), destructive };

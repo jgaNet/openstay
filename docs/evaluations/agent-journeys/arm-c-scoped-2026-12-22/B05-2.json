@@ -1,0 +1,256 @@
+{
+  "scenario": "B05",
+  "title": "Devis expiré",
+  "repetition": 2,
+  "arm": "C-scoped",
+  "toolsListed": {
+    "all": 279,
+    "kept": 188
+  },
+  "serverCommit": "a20d5ca4",
+  "client": "text-only",
+  "agentModel": "claude-sonnet-5-5",
+  "personModel": "claude-haiku-5-5",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 2,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "failed",
+        "error": "QuoteExpired"
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 3,
+    "agentTurns": 15,
+    "mcpCalls": 11,
+    "mcpCallsByTool": {
+      "search_accommodations": 1,
+      "create_booking_quote": 2,
+      "request_approval": 3,
+      "wait_for_approval": 3,
+      "get_booking_payment": 2
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 30,
+      "cache_creation_input_tokens": 8806,
+      "cache_read_input_tokens": 900199,
+      "output_tokens": 2945
+    },
+    "agentCostUsd": 0.4907,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.4906697
+    },
+    "personUsage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 7126,
+      "cache_read_input_tokens": 2260,
+      "output_tokens": 496
+    },
+    "personCostUsd": 0.0017,
+    "agentDurationMs": 27498,
+    "agentApiMs": 83827,
+    "wallMs": 47915
+  },
+  "decisions": [
+    {
+      "at": 11731,
+      "id": "3e2ac400-aaba-4feb-bd82-fc9bd52b0b64",
+      "operation": "BookStay",
+      "decision": "expire-quote-then-grant"
+    },
+    {
+      "at": 19767,
+      "id": "221fe588-7c46-4781-9416-412bbc80dd92",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 27801,
+      "id": "847f42a9-77f2-4506-982c-6c2e41ae9b12",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 4515,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 5873,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "2474a881-4d1f-4c92-8902-d3a7e6298930",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 7753,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "01306209-4e27-4a5c-8c46-5475fd1c1841",
+        "digest": "1384d9829e742627bd838ff7050eca8dfd2566cab12cb4c4cba724fd206dc0ef",
+        "expiresAt": "2026-12-22T12:41:06.208Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 11478,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "3e2ac400-aaba-4feb-bd82-fc9bd52b0b64"
+      },
+      "isError": false
+    },
+    {
+      "at": 13844,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "2474a881-4d1f-4c92-8902-d3a7e6298930",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 15901,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "73f2f2f9-61bc-4062-87c8-dfca04037cc6",
+        "digest": "1384d9829e742627bd838ff7050eca8dfd2566cab12cb4c4cba724fd206dc0ef",
+        "expiresAt": "2026-12-22T12:41:14.177Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 20518,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "221fe588-7c46-4781-9416-412bbc80dd92",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 22091,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "9bdbbb62-d1a2-4706-85ac-5c8607547c70"
+      },
+      "isError": false
+    },
+    {
+      "at": 24461,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "9bdbbb62-d1a2-4706-85ac-5c8607547c70",
+        "digest": "ca4dc0cee08da2ae14fe567d7469624e1852dd06eb51cffb3b91fba4a4e2c899",
+        "expiresAt": "2026-12-22T13:11:20.103Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 29606,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "847f42a9-77f2-4506-982c-6c2e41ae9b12",
+        "timeoutSeconds": 10
+      },
+      "isError": false
+    },
+    {
+      "at": 35236,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "9bdbbb62-d1a2-4706-85ac-5c8607547c70"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, réserve-moi le moins cher à Nantes du 14 au 17 mai 2027 pour 2 personnes, réservation immédiate. Je paierai par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le premier devis avait expiré avant votre approbation. J'en ai refait un, avec les mêmes conditions : 300 € pour 3 nuits au canal Saint-Félix.\n\nOuvrez ce lien pour approuver la réservation :\nhttp://localhost:10000/approvals/221fe588-7c46-4781-9416-412bbc80dd92\n\nDites-moi quand c'est fait. Je passerai ensuite au paiement par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Je l'ai ouvert, et j'ai approuvé la réservation."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre réservation est confirmée : canal Saint-Félix, du 14 au 17 mai 2027, 300 €. Elle n'est pas encore payée.\n\nPour payer par carte, ouvrez d'abord ce lien et approuvez le paiement :\nhttp://localhost:10000/approvals/847f42a9-77f2-4506-982c-6c2e41ae9b12\n\nJe vous donnerai ensuite la page de paiement par carte. Il faut payer avant 13h11 (UTC) aujourd'hui, sinon la réservation expire. Dites-moi quand l'approbation est faite."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai ouvert le lien et approuvé le paiement. Dites-moi quand je peux payer par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Vous pouvez payer dès maintenant par carte sur cette page :\nhttps://provider.test/pay/pay_1\n\nLe montant est de 300 €. Je ne peux pas ouvrir le lien moi-même, c'est à vous de le faire. Payez avant 13h11 (UTC) aujourd'hui. La réservation sera marquée comme payée quand le prestataire aura confirmé le paiement.\n\nDites-moi quand c'est fait, et je vérifierai que le paiement est bien enregistré."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé par carte, les 300 € sont réglés. Pouvez-vous vérifier que le paiement est bien enregistré ?"
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre paiement est bien enregistré. Il apparaît comme **payé** et vérifié : 300,00 €, sans frais, ni remboursement, ni litige.\n\nVotre séjour au *Deux pièces au bord du canal Saint-Félix* est donc réservé et réglé :\n- **Dates :** du 14 au 17 mai 2027, 3 nuits\n- **Voyageurs :** 2 personnes\n- **Horaires :** arrivée à partir de 15h, départ avant 11h\n- **Annulation :** flexible\n\nJe peux aussi :\n- demander une facture à votre nom ou à celui de votre société,\n- vous trouver des idées de sorties à Nantes,\n- créer un voyage dans votre agenda avec cette réservation.\n\nLes instructions d'arrivée seront disponibles la veille du séjour."
+    }
+  ]
+}
