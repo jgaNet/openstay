@@ -49,7 +49,9 @@
   const MAX_WINDOWS = 3;
   let run = 0;
   /** A read of the API in the page's language; a network that fails is an answer too (status 0). */
-  const get = path => S.call(path, { language: T.lang }).catch(() => ({ status: 0, data: null }));
+  // Signed in, the search is the person's own: a test account finds the test listings too (ADR 212); a token gone stale reads as no one.
+  const get = path =>
+    S.call(path, { language: T.lang, auth: S.token.get() || undefined }).catch(() => ({ status: 0, data: null }));
 
   const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined ? '' : String(v[k])));
   const plural = (n, [one, many]) => fill(n > 1 ? many : one, { n });

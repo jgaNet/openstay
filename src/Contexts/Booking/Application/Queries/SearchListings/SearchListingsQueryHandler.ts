@@ -8,6 +8,7 @@ import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRat
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
+import { ITesters } from '@Contexts/Booking/Application/Ports/ITesters';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import {
   CANCELLATION_ORDER,
@@ -142,11 +143,12 @@ export class SearchListingsQueryHandler extends QueryHandler<
     private readonly demoHosts: IDemoHosts,
     private readonly stayPrices: IStayPrices,
     private readonly travelTimes: ITravelTimes,
+    private readonly testers: ITesters,
   ) {
     super(listings);
   }
 
-  async execute(query: SearchListingsQuery, _: ExecutionContext): Promise<IResult<SearchAnswer>> {
+  async execute(query: SearchListingsQuery, context: ExecutionContext): Promise<IResult<SearchAnswer>> {
     const search = Search.create(query, query.settings === undefined ? undefined : await this.queries.settingNames());
     if (search.isFailure()) return Result.fail(search.error);
     const display = displayCurrency(query.display);
@@ -166,9 +168,14 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
     // A demo host's listings are examples: left out by default, and the only ones found when the search asks for them.
     const demo = await this.demoHosts.demoAmong(found.map(listing => listing.hostId));
+    // A test host's listings are found by test accounts only, and a test account finds every listing (ADR 212).
+    const caller = context.auth.subjectId;
+    const tested = await this.testers.testersAmong([...found.map(listing => listing.hostId), ...(caller ? [caller] : [])]);
+    const tester = caller !== undefined && tested.has(caller);
     const visible = found.filter(
       listing =>
         !suspended.has(listing.hostId) &&
+        (tester || !tested.has(listing.hostId)) &&
         demo.has(listing.hostId) === (examples === 'only') &&
         keptByTerms(listing, filters),
     );

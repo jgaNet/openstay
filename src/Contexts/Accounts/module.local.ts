@@ -62,6 +62,15 @@ import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/
 import { UnmarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandHandler';
 import { AccountMarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsDemoHandler';
 import { AccountUnmarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountUnmarkedAsDemoHandler';
+import { AccountMarkedAsTesterEvent, AccountUnmarkedAsTesterEvent } from '@Contexts/Accounts/Domain/Account/AccountTester';
+import { MarkAccountAsTesterCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkAccountAsTester/MarkAccountAsTesterCommandEvent';
+import { MarkAccountAsTesterCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkAccountAsTester/MarkAccountAsTesterCommandHandler';
+import { MarkTesterAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkTesterAccounts/MarkTesterAccountsCommandEvent';
+import { MarkTesterAccountsCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkTesterAccounts/MarkTesterAccountsCommandHandler';
+import { UnmarkAccountAsTesterCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsTester/UnmarkAccountAsTesterCommandEvent';
+import { UnmarkAccountAsTesterCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsTester/UnmarkAccountAsTesterCommandHandler';
+import { AccountMarkedAsTesterHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsTesterHandler';
+import { AccountUnmarkedAsTesterHandler } from '@Contexts/Accounts/Application/Events/AccountUnmarkedAsTesterHandler';
 import { DescribePassportCommandEvent } from '@Contexts/Accounts/Application/Commands/DescribePassport/DescribePassportCommandEvent';
 import { DescribePassportCommandHandler } from '@Contexts/Accounts/Application/Commands/DescribePassport/DescribePassportCommandHandler';
 import { SetPassportVisibilityCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandEvent';
@@ -374,6 +383,16 @@ export function accountsWiring(
         event: UnmarkAccountAsDemoCommandEvent,
         handlers: [new UnmarkAccountAsDemoCommandHandler(accounts, accountQueries, clock)],
       },
+      // Test accounts (ADR 212): marked by an administrator, or at startup from TESTER_EMAILS by the composition root.
+      {
+        event: MarkAccountAsTesterCommandEvent,
+        handlers: [new MarkAccountAsTesterCommandHandler(accounts, accountQueries, clock)],
+      },
+      { event: MarkTesterAccountsCommandEvent, handlers: [new MarkTesterAccountsCommandHandler(accounts, clock)] },
+      {
+        event: UnmarkAccountAsTesterCommandEvent,
+        handlers: [new UnmarkAccountAsTesterCommandHandler(accounts, accountQueries, clock)],
+      },
       {
         event: RequestEmailVerificationCommandEvent,
         handlers: [new RequestEmailVerificationCommandHandler(accounts, emailCodes, clock, emailCodeTtlSeconds)],
@@ -513,6 +532,8 @@ export function accountsWiring(
       },
       { event: AccountMarkedAsDemoEvent, handlers: [new AccountMarkedAsDemoHandler()] },
       { event: AccountUnmarkedAsDemoEvent, handlers: [new AccountUnmarkedAsDemoHandler()] },
+      { event: AccountMarkedAsTesterEvent, handlers: [new AccountMarkedAsTesterHandler()] },
+      { event: AccountUnmarkedAsTesterEvent, handlers: [new AccountUnmarkedAsTesterHandler()] },
       { event: AgentAccessRevokedEvent, handlers: [new AgentAccessRevokedHandler(linkQueries, providerGrants)] },
       // Accounts' own approved operation (ADR 158), beside the translation every other context hears.
       {

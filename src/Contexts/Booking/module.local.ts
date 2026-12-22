@@ -119,6 +119,10 @@ import {
   AccountMarkedAsDemoIntegrationEvent,
   AccountUnmarkedAsDemoIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/AccountDemoIntegrationEvents';
+import {
+  AccountMarkedAsTesterIntegrationEvent,
+  AccountUnmarkedAsTesterIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/AccountTesterIntegrationEvents';
 import { AccountSuspendedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountSuspendedIntegrationEventHandler';
 import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountReinstatedIntegrationEventHandler';
 import { UnitsBlockedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/UnitsBlockedIntegrationEventHandler';
@@ -137,6 +141,10 @@ import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedH
 import { PostgresSuspendedHosts } from '@Contexts/Booking/Infrastructure/PostgresSuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { PostgresDemoHosts } from '@Contexts/Booking/Infrastructure/PostgresDemoHosts';
+import { ITesters } from '@Contexts/Booking/Application/Ports/ITesters';
+import { PostgresTesters } from '@Contexts/Booking/Infrastructure/PostgresTesters';
+import { AccountMarkedAsTesterIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountMarkedAsTesterIntegrationEventHandler';
+import { AccountUnmarkedAsTesterIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountUnmarkedAsTesterIntegrationEventHandler';
 import { AccountMarkedAsDemoIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountMarkedAsDemoIntegrationEventHandler';
 import { AccountUnmarkedAsDemoIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountUnmarkedAsDemoIntegrationEventHandler';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
@@ -295,6 +303,8 @@ export function bookingWiring(
   const quoteQueries = new PostgresQuoteQueries(database);
   const suspended: ISuspendedHosts = new PostgresSuspendedHosts(database);
   const demoHosts: IDemoHosts = new PostgresDemoHosts(database);
+  // The test accounts (ADR 212), kept from Accounts' words the same way.
+  const testers: ITesters = new PostgresTesters(database);
   const calendarExports = new PostgresCalendarExports(database);
   const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
   const outsideStays = new PostgresOutsideStays(database);
@@ -347,6 +357,7 @@ export function bookingWiring(
             demoHosts,
             clock,
             codeMisses,
+            testers,
           ),
         ],
       },
@@ -369,6 +380,7 @@ export function bookingWiring(
             termsAcceptances,
             approvals,
             cards,
+            testers,
           ),
         ],
       },
@@ -411,6 +423,7 @@ export function bookingWiring(
             suspended,
             demoHosts,
             clock,
+            testers,
           ),
         ],
       },
@@ -426,6 +439,7 @@ export function bookingWiring(
             suspended,
             demoHosts,
             clock,
+            testers,
           ),
         ],
       },
@@ -616,6 +630,14 @@ export function bookingWiring(
         handlers: [new AccountUnmarkedAsDemoIntegrationEventHandler(demoHosts)],
       },
       {
+        event: AccountMarkedAsTesterIntegrationEvent,
+        handlers: [new AccountMarkedAsTesterIntegrationEventHandler(testers)],
+      },
+      {
+        event: AccountUnmarkedAsTesterIntegrationEvent,
+        handlers: [new AccountUnmarkedAsTesterIntegrationEventHandler(testers)],
+      },
+      {
         event: UnitsBlockedIntegrationEvent,
         handlers: [new UnitsBlockedIntegrationEventHandler(listingTerms, calendars, clock)],
       },
@@ -643,8 +665,9 @@ export function bookingWiring(
         demoHosts,
         stayPrices,
         travelTimes,
+        testers,
       ),
-      new GetListingIndexQueryHandler(listingTerms, ratings, suspended, demoHosts, clock),
+      new GetListingIndexQueryHandler(listingTerms, ratings, suspended, demoHosts, clock, testers),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
       new GetQuoteQueryHandler(quoteQueries, exchangeRates),
       new GetStayPriceQueryHandler(listingTerms, calendars, stayPrices, suspended, clock, codeMisses),

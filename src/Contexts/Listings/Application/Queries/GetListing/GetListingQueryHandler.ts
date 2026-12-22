@@ -77,6 +77,15 @@ export class GetListingQueryHandler extends QueryHandler<
     if (!canBeSeenBy(read, callerId, memberOfItsOrganisation)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
+    // A test host's listing exists for test accounts only, and for its own host's side (ADR 212).
+    if (
+      callerId !== read.hostId &&
+      !memberOfItsOrganisation &&
+      (await this.hosts.isTester(read.hostId)) &&
+      !(callerId !== undefined && (await this.hosts.isTester(callerId)))
+    ) {
+      return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+    }
     const listing = readsItsPointExactly(read, callerId, memberOfItsOrganisation)
       ? ((await this.queries.findView(listingId, acceptLanguage, 'host')) ?? read)
       : read;

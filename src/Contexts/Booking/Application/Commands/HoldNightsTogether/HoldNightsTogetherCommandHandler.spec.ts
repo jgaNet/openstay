@@ -9,6 +9,7 @@ import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/
 import { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { ITesters } from '@Contexts/Booking/Application/Ports/ITesters';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { PostgresHolds } from '@Contexts/Booking/Infrastructure/PostgresHolds';
@@ -61,7 +62,8 @@ const terms = (id: string, overrides: Partial<ListingTerms> = {}): ListingTerms 
 const rooms = Array.from({ length: 12 }, (_, index) => terms(`room-${index + 1}`));
 const single = terms('single-room', { capacity: 1 });
 const example = terms('example-room', { hostId: 'demo-host' });
-const all = new Map([...rooms, single, example].map(listing => [listing.id, listing]));
+const testRoom = terms('test-room', { hostId: 'test-host' });
+const all = new Map([...rooms, single, example, testRoom].map(listing => [listing.id, listing]));
 const listings = {
   findById: async (id: string) => all.get(id) ?? null,
   settingNames: async () => [],
@@ -74,6 +76,10 @@ const travellers: ITravellers = { isTraveller: async () => true };
 const suspended = { isSuspended: async () => false } as unknown as ISuspendedHosts;
 /** The host of `example-room` is a demo account: its listing is an example, held by nobody. */
 const demoHosts = { isDemo: async (hostId: string) => hostId === 'demo-host' } as unknown as IDemoHosts;
+/** The test accounts (ADR 212): a test host and a test traveller. */
+const testers = {
+  testersAmong: async (ids: string[]) => new Set(ids.filter(id => id === 'test-host' || id === 'tester-1')),
+} as unknown as ITesters;
 
 let database: PostgresDatabase;
 let holds: PostgresHolds;
@@ -100,7 +106,7 @@ const context = (subjectId = 'traveller-1') => {
 };
 
 const together = () =>
-  new HoldNightsTogetherCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock);
+  new HoldNightsTogetherCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock, testers);
 const holdTogether = (listingIds: string[], guests = 2, checkIn = '2027-03-02', checkOut = '2027-03-05') =>
   together().execute(
     HoldNightsTogetherCommandEvent.set({
@@ -110,10 +116,10 @@ const holdTogether = (listingIds: string[], guests = 2, checkIn = '2027-03-02', 
     }),
     context().ctx,
   );
-const holdOne = (listingId: string, checkIn = '2027-04-02', checkOut = '2027-04-05') =>
-  new HoldNightsCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock).execute(
+const holdOne = (listingId: string, checkIn = '2027-04-02', checkOut = '2027-04-05', by = 'traveller-1') =>
+  new HoldNightsCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock, testers).execute(
     HoldNightsCommandEvent.set({ listingId, checkIn, checkOut, guests: 1 }),
-    context().ctx,
+    context(by).ctx,
   );
 const release = (holdId: string) =>
   new ReleaseHoldCommandHandler(holds, calendars, clock).execute(
@@ -161,6 +167,16 @@ describe('HoldNightsTogether', () => {
     expect((await holdTogether(['room-1', 'example-room'])).error?.type).toBe('ExampleListing');
     expect(await holds.findRunningByTraveller('traveller-1', now)).toEqual([]);
     expect(await calendars.findByListing('room-1')).toBeNull();
+  });
+
+  it('keeps a test listing to test accounts, and a test account to test listings (ADR 212)', async () => {
+    // A test host's listing does not exist for anyone else; a real host's is not a test account's to hold.
+    expect((await holdOne('test-room')).error?.type).toBe('NotFound');
+    expect((await holdTogether(['room-1', 'test-room'])).error?.type).toBe('NotFound');
+    expect((await holdOne('room-1', '2027-04-02', '2027-04-05', 'tester-1')).error?.type).toBe('NotATestListing');
+    expect(await holds.findRunningByTraveller('traveller-1', now)).toEqual([]);
+    // Between test accounts, a hold is a hold.
+    expect((await holdOne('test-room', '2027-04-02', '2027-04-05', 'tester-1')).isSuccess()).toBe(true);
   });
 
   it('refuses a listing named twice, and a group of no listing or of more than ten', async () => {
