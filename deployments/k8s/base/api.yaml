@@ -41,6 +41,10 @@ spec:
         - name: ghcr-pull
       # The server calls no Kubernetes API: no token is mounted (ADR 158).
       automountServiceAccountToken: false
+      # On SIGTERM the server says it is not ready, keeps answering for SHUTDOWN_DRAIN_SECONDS (5), closes — the requests in flight
+      # answered, the write transactions under way ended (10 s at most) — and ends; it ends anyway after SHUTDOWN_FORCE_SECONDS (30),
+      # below this grace period (ADR 200).
+      terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -90,19 +94,28 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: DATABASE_URL
               value: postgresql://akoste:$(POSTGRES_PASSWORD)@postgres:5432/akoste
+          # The probes ask the server itself (ADR 200): ready while its database answers and it is not stopping; alive while the
+          # process answers, whatever the database does, so that an unreachable database never restarts it.
           startupProbe:
-            tcpSocket:
+            httpGet:
+              path: /health/ready
               port: http
             periodSeconds: 5
             failureThreshold: 60
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /health/ready
               port: http
-            periodSeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /health/live
               port: http
             periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
           resources:
             requests:
               cpu: 100m
