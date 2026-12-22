@@ -2,7 +2,7 @@
 
 Every write transaction takes one advisory lock, 7101 (`BEGIN_WITH_WRITE_LOCK`, ADR 44), so writes run one at a time. This is the
 inventory of the rules that hold today **only** because of it, written before anything replaces it
-([ADR 212](../adr/0212-the-write-locks-invariants-are-listed-and-measured-before-it-goes.md)). A rule a constraint of the database
+([ADR 214](../adr/0214-the-write-locks-invariants-are-listed-and-measured-before-it-goes.md)). A rule a constraint of the database
 holds, or the version of the one aggregate it is about (`UPDATE … WHERE version = ?`, CONC-OPTIMISTIC), keeps holding without the
 lock; a rule that reads one row or aggregate and writes another does not.
 

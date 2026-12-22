@@ -20,4 +20,6 @@ export interface IHosts {
   languageOf(hostId: string): Promise<string | null>;
   /** Whether an administrator marked the host's account as a demo account: each of its listings then shows as an example. */
   isDemo(hostId: string): Promise<boolean>;
+  /** Whether the account is a test account (ADR 212): a test host's listings are read by test accounts only. */
+  isTester(accountId: string): Promise<boolean>;
 }

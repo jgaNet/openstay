@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
+import { ITesters } from '@Contexts/Booking/Application/Ports/ITesters';
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
@@ -54,6 +55,7 @@ export class GetListingIndexQueryHandler extends QueryHandler<
     private readonly suspended: ISuspendedHosts,
     private readonly demoHosts: IDemoHosts,
     private readonly clock: Clock,
+    private readonly testers: ITesters,
   ) {
     super(listings);
   }
@@ -63,7 +65,11 @@ export class GetListingIndexQueryHandler extends QueryHandler<
     const hosts = found.map(listing => listing.hostId);
     const suspended = await this.suspended.suspendedAmong(hosts);
     const demo = await this.demoHosts.demoAmong(hosts);
-    const shown = found.filter(listing => !suspended.has(listing.hostId) && !demo.has(listing.hostId));
+    // A test host's listings are nobody's to index (ADR 212): the index is public.
+    const tested = await this.testers.testersAmong(hosts);
+    const shown = found.filter(
+      listing => !suspended.has(listing.hostId) && !demo.has(listing.hostId) && !tested.has(listing.hostId),
+    );
     const ratings = await this.ratings.findRatings(
       shown.map(listing => listing.id),
       dayOf(this.clock()),

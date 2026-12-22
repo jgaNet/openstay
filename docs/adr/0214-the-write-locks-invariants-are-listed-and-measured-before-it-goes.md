@@ -1,4 +1,4 @@
-# 212. The write lock's invariants are listed and measured before it goes
+# 214. The write lock's invariants are listed and measured before it goes
 
 Date: 2026-12-22. **Accepted**, by the maintainer, who validated the production hardening plan: its phase E replaces the one write
 lock by locks on the resources a transaction changes, and its first step (PR 13) is an inventory and a measure, before any code.
