@@ -682,7 +682,12 @@ for (const t of [
       assert.equal(await page.inputValue('#city'), 'Finistère (29)');
       await page.locator('.search-fields button[type="submit"]').click();
       await page.waitForFunction(() => /region=/.test(location.search));
-      await page.waitForFunction(() => document.querySelector('#results-title')?.textContent.trim());
+      // The title says « Recherche en cours… » until the listings are in: wait for the search's own title.
+      await page.waitForFunction(
+        source =>
+          new RegExp(source).test((document.querySelector('#results-title')?.textContent || '').replace(/\s/g, ' ')),
+        t.title.source,
+      );
       const search = new URLSearchParams(w.asked.findLast(a => a.startsWith('/listings?')).split('?')[1]);
       assert.equal(search.get('region'), 'FR-29', "a département is searched by its code: its listings' postal codes");
       assert.equal(search.get('south'), null);
