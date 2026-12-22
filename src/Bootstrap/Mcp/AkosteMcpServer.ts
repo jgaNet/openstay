@@ -10,6 +10,8 @@ import {
   ListResourceTemplatesRequestSchema,
   ListResourcesRequestSchema,
   ListToolsRequestSchema,
+  type ClientCapabilities,
+  type Implementation,
   type CallToolResult,
   type Prompt,
   type ReadResourceResult,
@@ -341,7 +343,11 @@ export class AkosteMcpServer {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions: INSTRUCTIONS,
     });
-    this.server.oninitialized = () => this.initialised();
+    // Over STDIO the server that initialised serves every request after it, and knows what the client said (ADR 212).
+    this.server.oninitialized = () => {
+      const capabilities = this.server.getClientCapabilities();
+      if (capabilities) this.introduced(capabilities, this.server.getClientVersion());
+    };
     this.server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: this.tools() }));
     this.server.setRequestHandler(CallToolRequestSchema, async request =>
       this.call(request.params.name, request.params.arguments ?? {}),
@@ -399,11 +405,10 @@ export class AkosteMcpServer {
 
   /**
    * What the client said when it initialised (ADR 212): its name and whether it renders views, logged; and, for an agent's client,
-   * kept for the requests that come after, which are served by other servers.
+   * kept for the requests that come after, which other servers answer when the transport keeps no session (ADR 105).
    */
-  private initialised(): void {
-    const renders = Boolean(this.server.getClientCapabilities()?.extensions?.[UI_EXTENSION]);
-    const client = this.server.getClientVersion();
+  introduced(capabilities: ClientCapabilities, client?: Implementation): void {
+    const renders = Boolean(capabilities.extensions?.[UI_EXTENSION]);
     if (this.#session.agent) this.#clientViews?.remember(this.#session.agent.clientId, renders);
     this.#logger.info('mcp client initialised', {
       traceId: this.#session.traceId,

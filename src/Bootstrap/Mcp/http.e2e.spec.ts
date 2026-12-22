@@ -297,9 +297,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     // the views that read nothing else stay, and a twin is still answered when called.
     const text = await connect({ authorization: `Bearer ${token('views-text')}` });
     const byText = await listed(text.client);
-    expect(byText).toEqual(
-      expect.arrayContaining(['search_accommodations', 'get_quote', 'show_my_todo', 'show_comparison']),
-    );
+    expect(byText).toEqual(expect.arrayContaining(['search_accommodations', 'get_quote', 'show_comparison']));
     expect(byText).not.toContain('show_search_results');
     expect(byText).not.toContain('show_quote');
     const answered = await text.client.callTool({ name: 'show_search_results', arguments: { city: 'Lyon' } });

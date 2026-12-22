@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { InitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 
 import { Logger } from '@Architecture/Application';
 import { ProtectedResource, protectedResourceMetadataUrl, wwwAuthenticate } from '@Bootstrap/Fastify/protectedResource';
@@ -96,6 +97,10 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
+    // The request that initialises is the only one that says what the client is and whether it renders views (ADR 212).
+    const message = request.body as { method?: string; params?: InitializeRequest['params'] } | undefined;
+    if (message?.method === 'initialize' && message.params?.capabilities)
+      server.introduced(message.params.capabilities, message.params.clientInfo);
     reply.hijack();
     reply.raw.on('close', () => {
       void server.close().catch(error => logger.error('The MCP server did not close cleanly', error));
