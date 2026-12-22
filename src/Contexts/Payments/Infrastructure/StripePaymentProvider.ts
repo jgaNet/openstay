@@ -41,6 +41,9 @@ export interface StripePaymentProviderOptions {
 /** How long a booking's Checkout page stays open: Stripe takes 30 minutes to 24 hours. */
 const CHECKOUT_TTL_SECONDS = 3600;
 
+/** How long Stripe keeps what it did under an idempotency key: past it, a key is new to Stripe, and its expiry may be chosen again. */
+const IDEMPOTENCY_KEY_SECONDS = 24 * 3600;
+
 /**
  * Stripe Connect as Akoste's payment provider (docs/brief.md §4.7, ADR 31). Stripe holds the money, Akoste never does (brief §4.7):
  * - a host's payout account is an Express connected account, onboarded on Stripe's own pages;
@@ -55,6 +58,13 @@ const CHECKOUT_TTL_SECONDS = 3600;
  * `requires_payment`) until a webhook says how it ended, as with every provider.
  */
 export class StripePaymentProvider implements IPaymentProvider {
+  /**
+   * The expiry each Checkout Session key was first asked with, in Stripe's seconds (ADR 199): a request made again under its key carries
+   * the same parameters, so that Stripe answers it with the session it opened, never with an `idempotency_error` the key's walk would
+   * answer with a second session. Kept while Stripe keeps the key.
+   */
+  readonly #checkoutExpiries = new Map<string, number>();
+
   constructor(
     private readonly stripe: StripeApi,
     private readonly options: StripePaymentProviderOptions,
@@ -173,7 +183,7 @@ export class StripePaymentProvider implements IPaymentProvider {
         success_url: returnUrl,
         cancel_url: returnUrl,
         ...(this.options.machineClock
-          ? { expires_at: Math.floor(this.options.machineClock().getTime() / 1000) + CHECKOUT_TTL_SECONDS }
+          ? { expires_at: this.#checkoutExpiry(idempotencyKey, this.options.machineClock()) }
           : {}),
       },
       idempotencyKey,
@@ -190,6 +200,23 @@ export class StripePaymentProvider implements IPaymentProvider {
       status: status === 'open' ? 'requires_payment' : (status ?? 'unknown'),
       payUrl: text(session.data, 'url') as string,
     });
+  }
+
+  /**
+   * The expiry of the Checkout Session asked under `key`: chosen at its first asking, the same at every asking after while that session
+   * is open (ADR 199). Once it has expired nobody can pay on it, and the key is asked with a new expiry, which Stripe answers with an
+   * `idempotency_error` and the key's walk with a new session: the only one open.
+   */
+  #checkoutExpiry(key: string, now: Date): number {
+    const seconds = Math.floor(now.getTime() / 1000);
+    for (const [kept, expiresAt] of this.#checkoutExpiries) {
+      if (expiresAt - CHECKOUT_TTL_SECONDS + IDEMPOTENCY_KEY_SECONDS <= seconds) this.#checkoutExpiries.delete(kept);
+    }
+    const kept = this.#checkoutExpiries.get(key);
+    if (kept !== undefined && kept > seconds) return kept;
+    const expiresAt = seconds + CHECKOUT_TTL_SECONDS;
+    this.#checkoutExpiries.set(key, expiresAt);
+    return expiresAt;
   }
 
   async createSubscription({
