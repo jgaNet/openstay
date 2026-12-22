@@ -191,6 +191,7 @@ describe('GET /listings', () => {
     const found = (await (await search('?city=Lisbon')).json()) as Record<string, unknown>[];
     expect(Object.keys(found[0]).sort()).toEqual(
       [
+        'bookingMode',
         'cancellationPolicy',
         'capacity',
         'city',
