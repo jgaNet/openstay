@@ -1,4 +1,4 @@
-# 208. The schema is applied in steps, each once
+# 209. The schema is applied in steps, each once
 
 Date: 2026-12-22. **Accepted**, by the maintainer, who validated the production hardening plan (finding F13 of the audit of
 21 December 2026, its PR 11) and chose, for a migration that loses data, to run it only where the deployment allows it

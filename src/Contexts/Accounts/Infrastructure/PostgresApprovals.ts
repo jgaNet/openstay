@@ -34,7 +34,7 @@ export const APPROVALS_SCHEMA = `
   CREATE INDEX IF NOT EXISTS approvals_by_account ON approvals (account_id, seq);
 `;
 
-/** What changed the approvals table once (ADR 208): an approval used before `executed_at` was kept was executed when it was used. */
+/** What changed the approvals table once (ADR 209): an approval used before `executed_at` was kept was executed when it was used. */
 export const APPROVALS_MIGRATIONS: [id: string, sql: string][] = [
   [
     '2026-12-07-approvals-executed-at',

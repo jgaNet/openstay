@@ -50,6 +50,17 @@ describe('Akoste’s guide for an assistant (ADR 170)', () => {
     expect(first.lastIndexOf('get_akoste_guide whenever unsure how Akoste works. ')).toBeGreaterThan(0);
   });
 
+  it('holds the instructions in 4000 characters, the rules of approvals and payment among them, and the rest in the guide (ADR 208)', () => {
+    // A client may keep only the first few thousand characters: Claude Code cut them near 4100 in the booking benchmark.
+    expect(INSTRUCTIONS.length).toBeLessThanOrEqual(4000);
+    expect(INSTRUCTIONS).toContain('before asking again; a quote books once');
+    expect(INSTRUCTIONS).toContain('call wait_for_approval');
+    for (const topic of ['widgets', 'traveller', 'host', 'rules', 'administrators']) {
+      expect(GUIDE_TOPICS).toHaveProperty(topic);
+      expect(INSTRUCTIONS).toContain(`${topic} (`);
+    }
+  });
+
   it('names only tools the server serves in the instructions', () => {
     const tools = servedTools();
     const named = [
