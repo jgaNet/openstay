@@ -8,12 +8,9 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 
 /**
- * A request to the payment provider holds every write while it waits (finding F08 of the production hardening audit,
- * docs/adr/0198): paying for a booking asks the provider inside the command's transaction, under the database's write lock, so a
- * command about another listing, of another host, waits for the provider's answer. The application runs against a fake provider
- * that answers a payment slowly. The test states what should hold and is marked `failing`, because it does not hold today: Jest
- * passes it while it fails, and fails it the day it holds — the change that asks the provider outside the transaction then turns it
- * into an ordinary test.
+ * A request to the payment provider holds no write while it waits (finding F08 of the production hardening audit, ADR 198, ADR 202):
+ * paying for a booking asks the provider before the command's transaction opens, so a command about another listing, of another
+ * host, does not wait for the provider's answer. The application runs against a fake provider that answers a payment slowly.
  */
 const PROVIDER_KEY = 'sk_test_under_lock';
 const WEBHOOK_SECRET = 'whsec_test_under_lock';
@@ -201,7 +198,7 @@ it('pays for a booking while another host changes another listing, and both succ
   expect((await paying).status).toBe('SUCCESS');
 }, 30_000);
 
-it.failing('answers the command about the other listing without waiting for the provider', () => {
+it('answers the command about the other listing without waiting for the provider', () => {
   expect(Number.isFinite(waited)).toBe(true);
   expect(waited).toBeLessThan(INDEPENDENT_COMMAND_MS);
 });
