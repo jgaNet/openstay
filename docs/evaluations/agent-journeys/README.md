@@ -47,3 +47,4 @@ Chaque essai écrit `<scénario>-<répétition>.json`. Ce fichier contient le tr
 - [Pilote du 21 décembre 2026](pilot-2026-12-21/README.md) : arm A, 8 scénarios × 3 répétitions, Sonnet 5.5.
 - [Référence du 22 décembre 2026](baseline-2026-12-22/README.md) : arm A, 8 scénarios × 5 répétitions, `claude-sonnet-5-5` fixé, 40/40.
 - [Bras C du 22 décembre 2026](arm-c-scoped-2026-12-22/README.md) : le catalogue réduit aux portées du jeton, 8 scénarios × 3 répétitions, 24/24, −31 % de tokens d'entrée.
+- [Bras B du 22 décembre 2026](arm-b-journeys-2026-12-22/README.md) : Journeys sur le catalogue réduit, B01 et B08 × 3, 6/6, plus d'appels et de tokens que le bras C.
