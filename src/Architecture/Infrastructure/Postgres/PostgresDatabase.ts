@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'crypto';
 import { Pool, PoolClient, QueryResult, types } from 'pg';
 
@@ -110,12 +111,23 @@ function lostConnection(error: unknown): boolean {
  * transaction run on that connection when they run `within()` it: the unit of work runs the use case and its steps there. A
  * connection that failed is not given back to the pool to serve another request: it is destroyed.
  */
+/**
+ * What the database tells whoever watches it (ADR 211): how long a write transaction waited for its connection and the write lock,
+ * and how long it then held them. Nothing of what it read or wrote.
+ */
+export interface DatabaseObserver {
+  transactionBegan(waitedSeconds: number): void;
+  transactionEnded(heldSeconds: number, outcome: 'committed' | 'rolled back'): void;
+}
+
 export class PostgresTransaction {
   readonly #scope: Scope;
+  readonly #began = performance.now();
 
   constructor(
     client: PoolClient,
     private readonly storage: AsyncLocalStorage<Scope>,
+    private readonly observer: DatabaseObserver | null = null,
   ) {
     this.#scope = { client, open: true };
   }
@@ -128,7 +140,7 @@ export class PostgresTransaction {
   /** Commits. A failed commit keeps the transaction, so that the rollback the caller then makes ends it. */
   async commit(): Promise<void> {
     await this.#scope.client.query('COMMIT');
-    this.#end();
+    this.#end(undefined, 'committed');
   }
 
   /** Rolls back and gives the connection back; a connection that cannot roll back is destroyed, which rolls it back too. */
@@ -142,9 +154,10 @@ export class PostgresTransaction {
     }
   }
 
-  #end(error?: unknown): void {
+  #end(error?: unknown, outcome: 'committed' | 'rolled back' = 'rolled back'): void {
     if (!this.#scope.open) return;
     this.#scope.open = false;
+    this.observer?.transactionEnded((performance.now() - this.#began) / 1000, outcome);
     this.#scope.client.release(error instanceof Error ? error : error === undefined ? undefined : true);
   }
 }
@@ -347,6 +360,7 @@ export class PostgresDatabase {
    * write turn, runs the transaction's statements `within()` it, and ends it with `commit()` or `rollback()`.
    */
   async transaction(): Promise<PostgresTransaction> {
+    const asked = performance.now();
     const client = await this.#connect();
     try {
       await client.query(BEGIN_WITH_WRITE_LOCK);
@@ -355,7 +369,15 @@ export class PostgresDatabase {
       client.release(true);
       throw error;
     }
-    return new PostgresTransaction(client, this.#scope);
+    this.#observer?.transactionBegan((performance.now() - asked) / 1000);
+    return new PostgresTransaction(client, this.#scope, this.#observer);
+  }
+
+  #observer: DatabaseObserver | null = null;
+
+  /** Tells `observer` how long each write transaction waited and was held from now on (ADR 211). */
+  observe(observer: DatabaseObserver): void {
+    this.#observer = observer;
   }
 
   /** Whether the statement made now is within a transaction: the outbox stages what it stores while it is. */

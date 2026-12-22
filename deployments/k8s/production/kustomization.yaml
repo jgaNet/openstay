@@ -15,6 +15,9 @@ resources:
 # overlay once with it (README.md, "Backups"):
 # components:
 #   - ../components/backup
+# What the operators watch (ADR 211), taken once ALERT_EMAIL is set in config.env and an administrator has applied the access and
+# this overlay once with it (README.md, "Monitoring"): add it to the same list,
+#   - ../components/monitoring
 
 images:
   - name: ghcr.io/jganet/akoste
