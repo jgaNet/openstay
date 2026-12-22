@@ -1,0 +1,98 @@
+# The alerts (ADR 211), each a sentence the owner reads in an email. The objectives are the owner's (22 December 2026): 99.5 % of
+# requests answered without a server error, and 95 % of them in under 500 ms. The probes (/health/*) are not requests of anyone,
+# and an MCP call may wait up to a minute for a person's approval on purpose (wait_for_approval): neither counts towards them.
+groups:
+  - name: akoste-objectives
+    rules:
+      - record: akoste:requests:rate5m
+        expr: sum(rate(akoste_http_request_duration_seconds_count{route!~"/health/.*"}[5m]))
+      - record: akoste:server_errors:ratio_rate5m
+        expr: >
+          sum(rate(akoste_http_request_duration_seconds_count{route!~"/health/.*",status=~"5.."}[5m]))
+          / sum(rate(akoste_http_request_duration_seconds_count{route!~"/health/.*"}[5m]))
+      - record: akoste:server_errors:ratio_rate1h
+        expr: >
+          sum(rate(akoste_http_request_duration_seconds_count{route!~"/health/.*",status=~"5.."}[1h]))
+          / sum(rate(akoste_http_request_duration_seconds_count{route!~"/health/.*"}[1h]))
+      - record: akoste:server_errors:ratio_rate6h
+        expr: >
+          sum(rate(akoste_http_request_duration_seconds_count{route!~"/health/.*",status=~"5.."}[6h]))
+          / sum(rate(akoste_http_request_duration_seconds_count{route!~"/health/.*"}[6h]))
+      - record: akoste:latency:p95_10m
+        expr: >
+          histogram_quantile(0.95, sum by (le) (
+            rate(akoste_http_request_duration_seconds_bucket{route!~"/health/.*|/mcp|unmatched"}[10m])
+          ))
+
+      - alert: AkosteApiDown
+        expr: absent(up{job="akoste-api"} == 1)
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: The API has not answered Prometheus for 5 minutes.
+          description: >
+            No pod of akoste-api answers its metrics. kubectl -n akoste get pods; kubectl -n akoste logs deploy/akoste-api.
+      # The error budget of 99.5 % is 0.5 % of the requests. Spent 14.4 times too fast for an hour, it is gone in two days; 6 times
+      # too fast for six hours, in five (the multiwindow burn rates of the SRE workbook).
+      - alert: AkosteErrorBudgetBurningFast
+        expr: akoste:server_errors:ratio_rate1h > 14.4 * 0.005 and akoste:server_errors:ratio_rate5m > 14.4 * 0.005
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: 'More than 7 % of the requests answer a server error ({{ $value | humanizePercentage }} over the hour).'
+          description: At this pace the month's error budget (0.5 %) is spent in two days. Read the API's logs.
+      - alert: AkosteErrorBudgetBurning
+        expr: akoste:server_errors:ratio_rate6h > 6 * 0.005 and akoste:server_errors:ratio_rate1h > 6 * 0.005
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'More than 3 % of the requests answer a server error ({{ $value | humanizePercentage }} over six hours).'
+          description: At this pace the month's error budget (0.5 %) is spent in five days.
+      - alert: AkosteSlowAnswers
+        expr: akoste:latency:p95_10m > 0.5 and akoste:requests:rate5m > 0.05
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'One request in twenty takes more than 500 ms ({{ $value | humanizeDuration }} at the 95th percentile).'
+          description: >
+            The write transactions' waits (akoste_db_write_wait_seconds) and the pool (akoste_db_connections) say whether the
+            database is the cause.
+
+  - name: akoste-operations
+    rules:
+      - alert: AkosteWritesWaiting
+        expr: histogram_quantile(0.95, sum by (le) (rate(akoste_db_write_wait_seconds_bucket[10m]))) > 1
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Write transactions wait more than a second for the write lock ({{ $value | humanizeDuration }} at p95).'
+      - alert: AkostePoolExhausted
+        expr: max(akoste_db_connections{state="waiting"}) > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: Requests have waited for a database connection for 5 minutes.
+      - alert: AkosteOutboxBehind
+        expr: max(akoste_outbox_waiting) > 100
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: '{{ $value }} facts wait to be published: the relay is behind or stopped.'
+      - alert: AkosteProviderRequestHeld
+        expr: max(akoste_provider_requests_held) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: '{{ $value }} request(s) to Stripe held with no certain answer after 23 hours (ADR 206).'
+          description: >
+            Check at Stripe whether each did anything, then release the ones that did nothing at /admin/provider-requests.
+      - alert: AkosteApprovalsStuck
+        expr: max(akoste_approvals_running) > 0
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: '{{ $value }} approved operation(s) started more than 30 minutes ago and not ended (ADR 203).'
+      - alert: AkosteMetricsUnread
+        expr: sum(increase(akoste_metrics_read_failures_total[15m])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: The API could not read some of its counts from the database for its metrics.

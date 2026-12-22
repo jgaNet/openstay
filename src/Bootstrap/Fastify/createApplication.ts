@@ -48,6 +48,7 @@ import { PostgresAssistantJournal } from '@Bootstrap/Mcp/AssistantJournal';
 import { photoAddresses, photoOriginsOf } from '@Bootstrap/Mcp/apps';
 import { serveOpenAiAppsChallenge } from '@Bootstrap/Fastify/openaiAppsChallenge';
 import { serveHealth } from '@Bootstrap/Fastify/health';
+import { akosteCounts, Metrics } from '@Bootstrap/Fastify/metrics';
 import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
@@ -425,6 +426,7 @@ export async function createApplication({
   demoEmails = process.env.DEMO_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
   allowDestructiveMigrations = process.env.ALLOW_DESTRUCTIVE_MIGRATIONS === 'true',
+  metricsPort = process.env.METRICS_PORT ? Number(process.env.METRICS_PORT) : undefined,
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
   emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
   emailVerificationCodes = new RandomEmailVerificationCodes(),
@@ -523,6 +525,11 @@ export async function createApplication({
    * at this start (ADR 209): `ALLOW_DESTRUCTIVE_MIGRATIONS=true`, set for the one deployment that follows a backup, and only then.
    */
   allowDestructiveMigrations?: boolean;
+  /**
+   * The port the metrics are served on (ADR 211), `METRICS_PORT`, beside the API's and never through the ingress; none: nothing is
+   * measured nor served. Port 0 asks the OS for a free one (tests); `metricsAddress` then says which.
+   */
+  metricsPort?: number;
   transferConfirmDays?: number;
   emailCodeTtlSeconds?: number;
   emailVerificationCodes?: IEmailVerificationCodes;
@@ -829,8 +836,9 @@ export async function createApplication({
   const frontEnd = webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`;
   // Each request Stripe is sent under a key is journaled beside any transaction, and one with no certain answer for 23 hours is held
   // for an administrator to reconcile (ADR 206).
+  const providerRequests = new PostgresProviderRequests(database);
   const stripe = stripeSecretKey
-    ? new StripeApi(stripeSecretKey, undefined, undefined, undefined, new PostgresProviderRequests(database))
+    ? new StripeApi(stripeSecretKey, undefined, undefined, undefined, providerRequests)
     : undefined;
   const paymentProvider = stripe
     ? new StripePaymentProvider(stripe, {
@@ -1136,7 +1144,11 @@ export async function createApplication({
     new NotificationsAccountsOrganisationManagers(accounts.organisationQueries),
   );
 
+  // What the operators watch (ADR 211): the requests, the database's transactions and connections, and counts read at each scrape.
+  const metrics = metricsPort === undefined ? undefined : new Metrics();
+  metrics?.observeDatabase(database, akosteCounts(database, providerRequests));
   const app = new FastifyApplication({
+    ...(metrics && metricsPort !== undefined ? { metrics: { metrics, port: metricsPort } } : {}),
     logger,
     apiPrefix,
     port,

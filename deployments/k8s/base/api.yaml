@@ -76,6 +76,10 @@ spec:
           ports:
             - name: http
               containerPort: 10000
+            # The metrics (ADR 211): served on their own port, which neither the Service nor the ingress publishes; only the
+            # Prometheus of components/monitoring is let in (its network policy), once it is turned on.
+            - name: metrics
+              containerPort: 9464
           envFrom:
             - configMapRef:
                 name: akoste-config
@@ -87,6 +91,8 @@ spec:
               value: 0.0.0.0
             - name: PORT
               value: '10000'
+            - name: METRICS_PORT
+              value: '9464'
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

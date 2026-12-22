@@ -27,7 +27,7 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: ['']
     resources: [services]
-    resourceNames: [akoste-api, postgres]
+    resourceNames: [akoste-api, postgres, akoste-api-metrics, alertmanager]
     verbs: [update, patch]
   - apiGroups: ['']
     resources: [pods, events]
@@ -37,7 +37,7 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames: [akoste-api]
+    resourceNames: [akoste-api, prometheus, alertmanager]
     verbs: [update, patch]
   - apiGroups: [apps]
     resources: [statefulsets]
@@ -55,7 +55,17 @@ rules:
     verbs: [update, patch]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies]
-    resourceNames: [default-deny, allow-dns, akoste-api, postgres, acme-http01-solver, postgres-backup, postgres-from-backup]
+    resourceNames:
+      [default-deny, allow-dns, akoste-api, postgres, acme-http01-solver, postgres-backup, postgres-from-backup, prometheus,
+       akoste-api-from-prometheus, alertmanager]
+    verbs: [update, patch]
+  # Prometheus's volume (ADR 211), once an administrator made it: read, and kept as it is.
+  - apiGroups: ['']
+    resources: [persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: ['']
+    resources: [persistentvolumeclaims]
+    resourceNames: [prometheus-data]
     verbs: [update, patch]
   # The nightly backup (ADR 201), once an administrator made it: kept up to date by the deploy, and its last success read by the
   # workflow backup-check.

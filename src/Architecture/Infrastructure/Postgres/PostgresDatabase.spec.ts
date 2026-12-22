@@ -32,6 +32,23 @@ describe('PostgresUnitOfWork', () => {
     expect(await count()).toBe(1);
   });
 
+  it('tells its observer how long each write transaction waited for the write lock and held it, and how it ended (ADR 211)', async () => {
+    const seen: string[] = [];
+    database.observe({
+      transactionBegan: waited => seen.push(waited >= 0 ? 'began' : 'negative wait'),
+      transactionEnded: (held, outcome) => seen.push(held >= 0 ? outcome : 'negative hold'),
+    });
+
+    const committed = new PostgresUnitOfWork(database);
+    await committed.beginTransaction();
+    await committed.commitTransaction();
+    const rolledBack = new PostgresUnitOfWork(database);
+    await rolledBack.beginTransaction();
+    await rolledBack.rollbackTransaction();
+
+    expect(seen).toEqual(['began', 'committed', 'began', 'rolled back']);
+  });
+
   it('keeps what an autonomous statement wrote when the transaction around it rolls back, without waiting for its turn (ADR 159)', async () => {
     const refused = new PostgresUnitOfWork(database);
     await refused.beginTransaction();
