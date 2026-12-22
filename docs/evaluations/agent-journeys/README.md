@@ -15,6 +15,8 @@ Chaque essai est indépendant :
    - le MCP Akoste par HTTP est son seul outil : pas d'outil intégré, pas de recherche d'outils, donc le catalogue entier à chaque appel ;
    - il reçoit un prompt système neutre d'assistant de chat et les instructions du serveur telles quelles ;
    - le modèle se règle par `AGENT_MODEL` (par défaut `claude-sonnet-5-5`, fixé : un alias change de modèle sans prévenir).
+   - le bras se règle par `ARM` : `A` (par défaut, le catalogue tel que le serveur le liste) ou `C-scoped` (le proxy ne garde que les outils que les portées du jeton permettent d'appeler) ;
+   - chaque essai a sa base `bench_*`, que les suites de tests ne suppriment pas.
 3. **La personne simulée** est un petit modèle (`PERSON_MODEL`, par défaut `claude-haiku-5-5`), sans outils. Elle ne répond qu'à partir de la fiche de son scénario et dit `[FIN]` quand son objectif est atteint ou impossible.
 4. **L'approbateur** est un acteur séparé, jamais le modèle évalué. Il accorde ou refuse chaque approbation par l'API REST de la page d'approbation, selon le scénario.
 5. **Un proxy devant `/mcp`** journalise chaque appel d'outil et injecte la panne du scénario. Par exemple, en B10, la première demande d'approbation de réservation s'exécute mais est répondue comme un délai dépassé.
@@ -44,3 +46,4 @@ Chaque essai écrit `<scénario>-<répétition>.json`. Ce fichier contient le tr
 
 - [Pilote du 21 décembre 2026](pilot-2026-12-21/README.md) : arm A, 8 scénarios × 3 répétitions, Sonnet 5.5.
 - [Référence du 22 décembre 2026](baseline-2026-12-22/README.md) : arm A, 8 scénarios × 5 répétitions, `claude-sonnet-5-5` fixé, 40/40.
+- [Bras C du 22 décembre 2026](arm-c-scoped-2026-12-22/README.md) : le catalogue réduit aux portées du jeton, 8 scénarios × 3 répétitions, 24/24, −31 % de tokens d'entrée.

@@ -1,0 +1,226 @@
+{
+  "scenario": "B01",
+  "title": "Réservation nominale instantanée",
+  "repetition": 3,
+  "arm": "C-scoped",
+  "toolsListed": {
+    "all": 279,
+    "kept": 188
+  },
+  "serverCommit": "a20d5ca4",
+  "client": "text-only",
+  "agentModel": "claude-sonnet-5-5",
+  "personModel": "claude-haiku-5-5",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 1,
+    "agentTurns": 13,
+    "mcpCalls": 11,
+    "mcpCallsByTool": {
+      "search_accommodations": 1,
+      "calculate_total_price": 2,
+      "create_booking_quote": 1,
+      "show_quote": 1,
+      "request_approval": 2,
+      "wait_for_approval": 2,
+      "get_booking_payment": 2
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 22,
+      "cache_creation_input_tokens": 8901,
+      "cache_read_input_tokens": 659398,
+      "output_tokens": 2670
+    },
+    "agentCostUsd": 0.2384,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.23835059999999997
+    },
+    "personUsage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3196,
+      "cache_read_input_tokens": 1104,
+      "output_tokens": 315
+    },
+    "personCostUsd": 0.0008,
+    "agentDurationMs": 29415,
+    "agentApiMs": 48367,
+    "wallMs": 45439
+  },
+  "decisions": [
+    {
+      "at": 16223,
+      "id": "d0f9e2ae-24c3-4803-ae43-eda0937905ab",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 23263,
+      "id": "6bd60256-8e4a-4db5-8c2f-6a6ed46f6abf",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 6033,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 8166,
+      "name": "calculate_total_price",
+      "arguments": {
+        "listingId": "8099bd5f-5f2d-4cce-bda0-2eb11225a918",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2"
+      },
+      "isError": false
+    },
+    {
+      "at": 8965,
+      "name": "calculate_total_price",
+      "arguments": {
+        "listingId": "fc30bc31-47e4-4b77-aaee-4bd81a887296",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2"
+      },
+      "isError": false
+    },
+    {
+      "at": 10808,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "8099bd5f-5f2d-4cce-bda0-2eb11225a918",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "children": 0
+      },
+      "isError": false
+    },
+    {
+      "at": 11839,
+      "name": "show_quote",
+      "arguments": {
+        "quoteId": "c6709959-dd53-4ee6-abe8-73f725410354"
+      },
+      "isError": false
+    },
+    {
+      "at": 12987,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "c6709959-dd53-4ee6-abe8-73f725410354",
+        "digest": "700ef4f1a0ca1769f1f17fe487de902375137b0351ec2116d9b3a6a1f0dba048",
+        "expiresAt": "2026-12-22T12:42:42.891Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 15998,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "d0f9e2ae-24c3-4803-ae43-eda0937905ab"
+      },
+      "isError": false
+    },
+    {
+      "at": 17559,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "df5dbc50-04c1-48a2-bb05-d9b16e7b23be"
+      },
+      "isError": false
+    },
+    {
+      "at": 19640,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "df5dbc50-04c1-48a2-bb05-d9b16e7b23be",
+        "digest": "95d3e4e3fde38e1b22cc4d72718bf81e4d261c87796a3a56215755af661e3b6a",
+        "expiresAt": "2026-12-22T13:12:48.327Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 22026,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "6bd60256-8e4a-4db5-8c2f-6a6ed46f6abf"
+      },
+      "isError": false
+    },
+    {
+      "at": 29332,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "df5dbc50-04c1-48a2-bb05-d9b16e7b23be"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Bonjour, je voudrais réserver un logement à Nantes du 14 au 17 mai 2027 pour 2 personnes, en réservation immédiate. Le moins cher qui convient. Je paierai par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le paiement est autorisé. Pour régler les 300 € par carte, ouvrez cette page : https://provider.test/pay/pay_1\n\nRien n'est débité tant que vous n'avez pas saisi votre carte sur cette page. La réservation sera marquée comme payée une fois le paiement validé. Il doit être fait avant 14h12 aujourd'hui.\n\nJe peux ensuite vérifier que le paiement est bien passé. Je peux aussi créer un voyage « Nantes » dans vos trips, ou demander une facture à votre nom."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé les 300 € par carte via le lien."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Votre paiement est bien enregistré : 300 € réglés, sans frais de carte. La réservation est payée.\n\n**Récapitulatif**\n- Deux pièces au bord du canal Saint-Félix, à Nantes\n- Du 14 au 17 mai 2027, 2 personnes\n- Arrivée à partir de 15h, départ avant 11h\n- Annulation flexible\n\nLes instructions d'arrivée seront disponibles la veille de votre séjour.\n\nJe peux, si vous voulez :\n- créer un voyage « Nantes » dans vos trips, pour y ajouter des visites ;\n- demander une facture à votre nom (ou à celui d'une société) ;\n- vous proposer des idées de sorties à Nantes pour ces dates."
+    }
+  ]
+}
