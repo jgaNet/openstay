@@ -76,6 +76,16 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
     return Result.ok();
   }
 
+  /**
+   * The key under which this command runs once, ever, or null (the default) for a command that may run any number of times
+   * (ADR 203). With a key, the run is recorded in the inbox inside the command's transaction, with its writes: a second run under
+   * the same key, from this process or another, after a crash or a retry, finds the record, changes nothing and succeeds with no
+   * answer; a run that fails or rolls back records nothing, and the key may run again.
+   */
+  protected runKey(_event: T): string | null {
+    return null;
+  }
+
   /** The use case. Implement it in each concrete handler. */
   abstract execute(event: T, context: ExecutionContext): Promise<IResult<unknown>>;
 
@@ -97,7 +107,15 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
   private async executeUntilUncontended(event: T, context: ExecutionContext): Promise<IResult<unknown>> {
     const attempts = (this.constructor as typeof CommandHandler).CONFLICT_ATTEMPTS;
     for (let attempt = 1; ; attempt++) {
-      const result = await context.withTransaction(() => this.safeExecute(event, context));
+      const result = await context.withTransaction(async () => {
+        const key = this.runKey(event);
+        const unitOfWork = context.unitOfWork;
+        if (key !== null && unitOfWork && !(await unitOfWork.receive(`ran:${event.name}`, key))) {
+          context.logger?.info(`${event.name} ran already under its key; nothing to do`, { traceId: context.traceId });
+          return Result.ok(undefined);
+        }
+        return this.safeExecute(event, context);
+      });
       const conflict = result.isFailure() && result.error instanceof ConcurrencyConflictException;
       if (!conflict || attempt >= attempts) return result;
       context.logger?.info(`${event.name} lost a race (attempt ${attempt} of ${attempts}); reading again`, {

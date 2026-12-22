@@ -99,6 +99,11 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     };
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: CancelBookingCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: CancelBookingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Booking');
     if (by.isFailure()) return by;

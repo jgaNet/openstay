@@ -1,6 +1,6 @@
 import { Id } from '@Architecture/Domain';
 
-import { Approval } from './Approval';
+import { Approval, APPROVAL_RUN_LEASE_MS } from './Approval';
 import {
   ApprovalExecutedEvent,
   ApprovalFailedEvent,
@@ -143,8 +143,11 @@ describe('Approval', () => {
     expect(approval.status(later)).toBe('granted');
     expect(use().isSuccess()).toBe(true);
 
+    // Still running a minute later; past the lease, the approval is used again unless it has expired (ADR 203).
+    const running = use({ at: new Date(later.getTime() + 60_000) });
+    expect(running.isFailure() && running.error.type).toBe('ApprovalAlreadyUsed');
     const expired = use({ at: afterExpiry });
-    expect(expired.isFailure() && expired.error.type).toBe('ApprovalAlreadyUsed');
+    expect(expired.isFailure() && expired.error.type).toBe('ApprovalExpired');
     approval.giveBack({ by: accountId });
     const tooLate = use({ at: afterExpiry });
     expect(tooLate.isFailure() && tooLate.error.type).toBe('ApprovalExpired');
@@ -446,13 +449,11 @@ describe('Approval', () => {
 });
 
 /**
- * An approval whose operation never ran (finding F06 of the production hardening audit, docs/adr/0198): the process stopped after
- * `use()` was committed and before the operation's command was, so nothing settles the approval and nothing gives it back. Each test
- * states what should hold and is marked `failing`, because it does not hold today: Jest passes it while it fails, and fails it the day
- * it holds — the change that recovers such an approval then turns it into an ordinary test. A second use while the first may still be
- * running stays refused, and is held by the tests above.
+ * An approval whose operation stopped (finding F06 of the production hardening audit, ADR 198, ADR 203): the process stopped after
+ * `use()` was committed and before the operation settled it. Past the lease it may be used again, its operation's run key keeping
+ * the operation from running twice, and the sweep recovers it; within the lease a second use stays refused.
  */
-describe('An approval whose operation stopped before it ran (F06, characterization)', () => {
+describe('An approval whose operation stopped (F06, ADR 203)', () => {
   const used = () => {
     const { approval, accountId } = requested();
     approval.grant({ by: accountId, at });
@@ -462,12 +463,64 @@ describe('An approval whose operation stopped before it ran (F06, characterizati
     return { approval, accountId };
   };
 
-  it.failing('is used again once the person tries again, before it expires', () => {
+  it('is used again once the person tries again, before it expires', () => {
     const { approval, accountId } = used();
 
     expect(approval.retry({ by: accountId, at: later }).isSuccess()).toBe(true);
     const again = approval.use({ by: accountId, client: null, ...intention, arguments: {}, at: later });
 
     expect(again.isSuccess()).toBe(true);
+  });
+  it('stays refused to a second use while its operation may still run, within the lease', () => {
+    const { approval, accountId } = used();
+    const soon = new Date(at.getTime() + APPROVAL_RUN_LEASE_MS - 1);
+
+    expect(approval.stalled(soon)).toBe(false);
+    const again = approval.use({ by: accountId, client: null, ...intention, arguments: {}, at: soon });
+    expect(again.isFailure() && again.error.type).toBe('ApprovalAlreadyUsed');
+  });
+
+  it('is recovered past the lease: given back, and announced again while it is valid', () => {
+    const { approval, accountId } = used();
+    const stopped = new Date(at.getTime() + APPROVAL_RUN_LEASE_MS);
+
+    expect(approval.recover({ at: new Date(stopped.getTime() - 1) }).isSuccess()).toBe(true);
+    expect(approval.executing).toBe(true);
+    expect(approval.pullDomainEvents()).toEqual([]);
+
+    expect(approval.stalled(stopped)).toBe(true);
+    expect(approval.recover({ at: stopped }).isSuccess()).toBe(true);
+    expect(approval.executing).toBe(false);
+    expect(approval.status(stopped)).toBe('granted');
+    expect(approval.pullDomainEvents()).toEqual([
+      ApprovalRetriedEvent.set({
+        approvalId: approval._id.value,
+        accountId: accountId.value,
+        clientId: null,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        arguments: {},
+        at: stopped.toISOString(),
+      }),
+    ]);
+    expect(approval.use({ by: accountId, client: null, ...intention, arguments: {}, at: stopped }).isSuccess()).toBe(
+      true,
+    );
+  });
+
+  it('is given back and announced to nobody once it has expired', () => {
+    const { approval } = used();
+
+    expect(approval.recover({ at: afterExpiry }).isSuccess()).toBe(true);
+    expect(approval.executing).toBe(false);
+    expect(approval.status(afterExpiry)).toBe('expired');
+    expect(approval.pullDomainEvents()).toEqual([]);
+  });
+
+  it('is settled executed by the sweep when its operation’s run is recorded', () => {
+    const { approval, accountId } = used();
+
+    expect(approval.settleExecuted({ by: accountId, result: null, at: afterExpiry }).isSuccess()).toBe(true);
+    expect(approval.status(afterExpiry)).toBe('executed');
   });
 });

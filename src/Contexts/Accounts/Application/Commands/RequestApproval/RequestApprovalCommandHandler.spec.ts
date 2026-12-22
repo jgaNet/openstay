@@ -36,6 +36,9 @@ function approvalsInMemory(): IApprovals & { all: Approval[] } {
       if (!all.includes(approval)) all.push(approval);
       return Result.ok();
     },
+    async findStalled() {
+      return [];
+    },
   };
 }
 

@@ -58,6 +58,11 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     return published;
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: PublishListingCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: PublishListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;

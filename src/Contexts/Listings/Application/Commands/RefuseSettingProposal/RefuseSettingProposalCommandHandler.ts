@@ -54,6 +54,11 @@ export class RefuseSettingProposalCommandHandler extends CommandHandler<RefuseSe
     return Result.ok();
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: RefuseSettingProposalCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: RefuseSettingProposalCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;

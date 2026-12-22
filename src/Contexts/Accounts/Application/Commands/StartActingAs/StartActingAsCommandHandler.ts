@@ -79,6 +79,11 @@ export class StartActingAsCommandHandler extends CommandHandler<StartActingAsCom
     return Result.fail(new NotAllowedException('Accounts', 'Only an administrator acts as an account'));
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: StartActingAsCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: StartActingAsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const administratorId = actingAdministratorOf(context)!;
     const now = this.clock();

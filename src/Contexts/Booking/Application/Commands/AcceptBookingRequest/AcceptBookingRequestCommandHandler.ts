@@ -83,6 +83,11 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     return accepted;
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: AcceptBookingRequestCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: AcceptBookingRequestCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Booking');
     if (by.isFailure()) return by;

@@ -51,6 +51,11 @@ export class ArchiveListingCommandHandler extends CommandHandler<ArchiveListingC
     return archived;
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: ArchiveListingCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: ArchiveListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;

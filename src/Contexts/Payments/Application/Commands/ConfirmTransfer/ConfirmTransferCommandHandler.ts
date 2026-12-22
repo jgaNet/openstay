@@ -68,6 +68,11 @@ export class ConfirmTransferCommandHandler extends CommandHandler<ConfirmTransfe
     return decided;
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: ConfirmTransferCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: ConfirmTransferCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Payments');
     if (by.isFailure()) return by;

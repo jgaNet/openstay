@@ -55,6 +55,11 @@ export class WaiveDepositCommandHandler extends CommandHandler<WaiveDepositComma
     return decided;
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: WaiveDepositCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: WaiveDepositCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Payments');
     if (by.isFailure()) return by;

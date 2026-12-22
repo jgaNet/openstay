@@ -41,7 +41,7 @@ A fix written before a test that shows the defect cannot show that it fixed it.
 | F08 | `provider-under-lock.e2e.spec.ts`: answers the command about the other listing without waiting for the provider | 2041 ms, for a provider answering in 2000 ms (bound: 500 ms) | C2, the provider asked outside the transaction: **fixed for PayBooking, ADR 202** |
 | F09 | `StripePaymentProvider.spec.ts`: never sends a key Stripe never saw after a server error it replays | `refund:1:2` is sent | C1, Stripe's answers classified: **fixed, ADR 199** |
 | F09 | `StripePaymentProvider.spec.ts`: asks for one checkout session however often the same payment is asked under its key | a second session, `cs_2` | C1, one `expires_at` per key: **fixed, ADR 199** |
-| F06 | `Approval.spec.ts`: is used again once the person tries again, before it expires | `ApprovalAlreadyUsed` | D, approvals recovered |
+| F06 | `Approval.spec.ts`: is used again once the person tries again, before it expires | `ApprovalAlreadyUsed` | D, approvals recovered: **fixed, ADR 203** |
 
 ## Consequences
 
@@ -49,5 +49,5 @@ A fix written before a test that shows the defect cannot show that it fixed it.
 - The fix of a finding removes the mark from its tests, in the same change; a fix that needs a test reworded (the API it calls
   changed) keeps the invariant it states.
 - The fake provider and the fake Stripe stay the only providers the tests talk to: no request reaches Stripe.
-- F07 (an approval used by another client of the same account) waits for the maintainer's answer on whether `use()` checks the
-  client, and has no test yet; F02, F03, F04, F05 and F10 to F13 are a measure or a configuration, not a behaviour a unit test shows.
+- F07 (an approval used by another client of the same account): the maintainer answered that `use()` checks the client, fixed with
+  its test in ADR 203; F02, F03, F04, F05 and F10 to F13 are a measure or a configuration, not a behaviour a unit test shows.

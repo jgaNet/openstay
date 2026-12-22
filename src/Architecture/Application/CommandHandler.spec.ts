@@ -170,3 +170,86 @@ describe('CommandHandler.handle()', () => {
     expect(publish).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A command that runs once under its key (ADR 203): the run is recorded in the inbox with the command's writes, so a second run
+ * under the same key finds it and changes nothing; a failed run records nothing.
+ */
+describe('CommandHandler.runKey()', () => {
+  class KeyedGreetHandler extends GreetHandler {
+    protected override runKey({ payload }: Greet): string | null {
+      return `key-${payload.name}`;
+    }
+  }
+  /** An inbox that holds what committed transactions received, and forgets what a rolled-back one did. */
+  class InboxUnitOfWork extends RecordingUnitOfWork {
+    committed = new Set<string>();
+    #pending = new Set<string>();
+    override async receive(subscriber?: string, messageId?: string): Promise<boolean> {
+      const key = `${subscriber}/${messageId}`;
+      if (this.committed.has(key) || this.#pending.has(key)) return false;
+      this.#pending.add(key);
+      return true;
+    }
+    override async commitTransaction() {
+      this.#pending.forEach(key => this.committed.add(key));
+      this.#pending.clear();
+      await super.commitTransaction();
+    }
+    override async rollbackTransaction() {
+      this.#pending.clear();
+      await super.rollbackTransaction();
+    }
+  }
+  const run = (handler: CommandHandler<Greet>, unitOfWork: UnitOfWork, payload: Greet['payload']) => {
+    const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
+    const context = new ExecutionContext({ traceId: 'trace', auth: { role: 'user' }, eventBus: bus, unitOfWork });
+    return handler.handle(bus.publish(Greet.set(payload), context));
+  };
+
+  it('runs once under its key: a second run changes nothing and succeeds with no answer', async () => {
+    const handler = new KeyedGreetHandler();
+    const unitOfWork = new InboxUnitOfWork();
+
+    const first = await run(handler, unitOfWork, { name: 'Ada' });
+    const second = await run(handler, unitOfWork, { name: 'Ada' });
+
+    expect(first.status).toBe(OperationStatus.SUCCESS);
+    expect(first.result?.data).toBe('Hello Ada');
+    expect(second.status).toBe(OperationStatus.SUCCESS);
+    expect(second.result?.data).toBeUndefined();
+    expect(handler.executions).toBe(1);
+    expect(unitOfWork.committed).toEqual(new Set(['ran:Greet/key-Ada']));
+  });
+
+  it('records nothing for a run that fails, so the key may run again', async () => {
+    const handler = new KeyedGreetHandler();
+    const unitOfWork = new InboxUnitOfWork();
+
+    expect((await run(handler, unitOfWork, { name: 'Bo', then: 'fail' })).status).toBe(OperationStatus.ERROR);
+    expect(unitOfWork.committed.size).toBe(0);
+    expect((await run(handler, unitOfWork, { name: 'Bo' })).result?.data).toBe('Hello Bo');
+  });
+
+  it('records the key again on a conflict’s retry, once the attempt that lost rolled back', async () => {
+    const handler = new KeyedGreetHandler();
+    const unitOfWork = new InboxUnitOfWork();
+
+    const done = await run(handler, unitOfWork, { name: 'Cy', conflicts: 1 });
+
+    expect(done.result?.data).toBe('Hello Cy');
+    expect(handler.executions).toBe(2);
+    expect(unitOfWork.committed).toEqual(new Set(['ran:Greet/key-Cy']));
+  });
+
+  it('records nothing, and runs every time, without a key', async () => {
+    const handler = new GreetHandler();
+    const unitOfWork = new InboxUnitOfWork();
+
+    await run(handler, unitOfWork, { name: 'Di' });
+    await run(handler, unitOfWork, { name: 'Di' });
+
+    expect(handler.executions).toBe(2);
+    expect(unitOfWork.committed.size).toBe(0);
+  });
+});

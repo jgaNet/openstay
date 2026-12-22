@@ -174,6 +174,11 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     return { listingId: quote.listingId, code: quote.code };
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: BookStayCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   /**
    * A booking sent twice at once under one key may be refused by what the first made — its nights taken, its calendar moved: the
    * refusal is then the first booking, answered to the second as the key promises.

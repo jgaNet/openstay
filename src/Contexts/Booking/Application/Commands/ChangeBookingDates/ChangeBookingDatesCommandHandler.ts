@@ -70,6 +70,11 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     return changed;
   }
 
+  /** Runs once on its approval, ever, whatever crash or retry came between (ADR 203); any number of times without one. */
+  protected override runKey(event: ChangeBookingDatesCommandEvent): string | null {
+    return event.payload.approvalId ?? null;
+  }
+
   async execute({ payload }: ChangeBookingDatesCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Booking');
     if (by.isFailure()) return by;
