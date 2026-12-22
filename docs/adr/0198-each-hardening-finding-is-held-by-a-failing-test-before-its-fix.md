@@ -42,6 +42,7 @@ A fix written before a test that shows the defect cannot show that it fixed it.
 | F08 | `asking.spec.ts`: lets an independent write commit at once while a command waits on the other system | — (written with the fix) | the channel manager, the geocoder and the photo addresses asked outside the transaction: **fixed, ADR 205** |
 | F09 | `StripePaymentProvider.spec.ts`: never sends a key Stripe never saw after a server error it replays | `refund:1:2` is sent | C1, Stripe's answers classified: **fixed, ADR 199** |
 | F09 | `StripePaymentProvider.spec.ts`: asks for one checkout session however often the same payment is asked under its key | a second session, `cs_2` | C1, one `expires_at` per key: **fixed, ADR 199** |
+| F09 | `PostgresProviderRequests.spec.ts`: holds a request with no certain answer once 23 hours have passed | — (written with the fix) | C3, the requests journaled and held past 23 hours: **fixed, ADR 206** |
 | F06 | `Approval.spec.ts`: is used again once the person tries again, before it expires | `ApprovalAlreadyUsed` | D, approvals recovered: **fixed, ADR 203** |
 
 ## Consequences

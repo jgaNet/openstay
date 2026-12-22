@@ -20,6 +20,16 @@ export const STRIPE_API_VERSION = '2024-06-20';
 /** How many keys a request walks past certain refusals Stripe replays before it answers the last refusal as it is. */
 const MAX_IDEMPOTENT_ATTEMPTS = 10;
 
+/**
+ * Where the client notes each request it sends under an idempotency key, and what it was answered (ADR 206): beside any transaction,
+ * so a request that reached the provider stays known whatever the command around it does. `sending` answers `held` for a request still
+ * with no certain answer 23 hours after it was first sent: the provider forgets a key after 24, and the request is not sent again.
+ */
+export interface ProviderRequestJournal {
+  sending(key: string, method: string, path: string): Promise<'send' | 'held'>;
+  answered(key: string, outcome: 'succeeded' | 'refused' | 'unreachable' | 'ambiguous'): Promise<void>;
+}
+
 /** The fetch this client sends with: the platform's by default, a fake one in the specs. */
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -33,6 +43,7 @@ export class StripeApi {
     private readonly fetcher: Fetch = (url, init) => fetch(url, init),
     private readonly baseUrl = 'https://api.stripe.com',
     private readonly timeoutMs = 10000,
+    private readonly journal: ProviderRequestJournal | null = null,
   ) {}
 
   post(path: string, params: StripeParams, idempotencyKey?: string): Promise<IResult<StripeObject>> {
@@ -68,7 +79,37 @@ export class StripeApi {
     return answer.result;
   }
 
+  /**
+   * One request, journaled when it carries a key (ADR 206): noted before it is sent, and its answer after; a request held past 23 hours
+   * with no certain answer is not sent, and answers as ambiguous, the money it may have moved for an administrator to reconcile.
+   */
   async #attempt(
+    method: 'GET' | 'POST',
+    path: string,
+    params: StripeParams,
+    idempotencyKey?: string,
+  ): Promise<{ result: IResult<StripeObject>; replayedRefusal: boolean }> {
+    if (!idempotencyKey || !this.journal) return this.#request(method, path, params, idempotencyKey);
+    if ((await this.journal.sending(idempotencyKey, method, path)) === 'held') {
+      return {
+        result: Result.fail(
+          new PaymentProviderUnavailable(
+            'The request has had no certain answer for 23 hours: it is held for an administrator to reconcile',
+            'ambiguous',
+          ),
+        ),
+        replayedRefusal: false,
+      };
+    }
+    const answer = await this.#request(method, path, params, idempotencyKey);
+    const outcome = answer.result.isSuccess()
+      ? 'succeeded'
+      : ((answer.result.error as PaymentProviderUnavailable).outcome ?? 'ambiguous');
+    await this.journal.answered(idempotencyKey, outcome);
+    return answer;
+  }
+
+  async #request(
     method: 'GET' | 'POST',
     path: string,
     params: StripeParams,

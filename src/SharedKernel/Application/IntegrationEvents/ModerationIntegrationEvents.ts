@@ -95,6 +95,7 @@ export type AdministratorAction =
   | 'terms-published'
   | 'payouts-paused'
   | 'payouts-resumed'
+  | 'provider-request-released'
   | 'acting-started'
   | 'acting-ended'
   | 'accounts-messaged';
