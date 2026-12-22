@@ -310,7 +310,7 @@ const coreOperations: Operation[] = [
         idempotencyKey: {
           type: 'string',
           description:
-            'A key of the client’s own: the same key books once, and answers the same booking again. Without one, a quote books once: asking again for it answers the booking it made',
+            'A key of your own: the same key books once and answers the same booking again; without one, a quote books once',
         },
       },
     },
