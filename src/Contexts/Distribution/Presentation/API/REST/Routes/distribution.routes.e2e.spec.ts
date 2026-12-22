@@ -550,8 +550,13 @@ describe('Distribution: proving the property is the host’s (ADR 162)', () => {
       });
       expect(accepted.status).toBe(202);
       const { operationId } = (await accepted.json()) as { operationId: string };
+      // The operation is recorded just after its 202: read too soon it is not found yet (no status), and read again.
       let again: Settled = { status: 'PENDING' };
-      for (let attempt = 0; attempt < 400 && (again.status === 'PENDING' || again.status === 'SENT'); attempt++) {
+      for (
+        let attempt = 0;
+        attempt < 400 && (!again.status || again.status === 'PENDING' || again.status === 'SENT');
+        attempt++
+      ) {
         await new Promise(resolve => setTimeout(resolve, 5));
         again = (await (await call('GET', `/operations/${operationId}`)).json()) as Settled;
       }
