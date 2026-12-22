@@ -1,0 +1,17 @@
+# The nightly backup of PostgreSQL (ADR 201): a CronJob that dumps the database and sends the dump, encrypted, to an S3-compatible
+# bucket (OVH Object Storage). A component, not part of the base: production takes it once its Secret akoste-backup exists and the
+# deployer's Role may manage CronJobs (see ../../README.md, "Backups"); until then nothing of it is applied, and a deploy never
+# fails for it.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - cronjob.yaml
+  - network-policy.yaml
+
+configMapGenerator:
+  - name: postgres-backup-scripts
+    files:
+      - backup.sh
+      - check.sql
+      - release.sql

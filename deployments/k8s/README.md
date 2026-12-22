@@ -204,7 +204,63 @@ kubectl -n akoste rollout undo deploy/akoste-api      # back to the previous ima
 kubectl -n akoste exec -it postgres-0 -- psql -U akoste akoste
 ```
 
-Postgres runs in the cluster with no backup: schedule `pg_dump` (a CronJob to OVH Object Storage) before real data lives there.
+Postgres runs in the cluster; until the backups below are on, it has no backup.
+
+## Backups
+
+Every night at 02:17 UTC the CronJob `postgres-backup` dumps the database (`pg_dump -Fc`, checked readable by `pg_restore --list`)
+and sends the dump, encrypted by rclone's `crypt` remote, to an S3-compatible bucket: OVH Object Storage
+([ADR 201](../../docs/adr/0201-the-database-is-backed-up-every-night-encrypted-outside-the-cluster.md)). It is a component
+(`components/backup`), off until the steps below are done once; a deploy never fails for it.
+
+**Once, to turn them on:**
+
+1. **A bucket**, in another region than the cluster if the account allows, with a lifecycle rule that deletes objects older than
+   the retention (35 days is a good start), and versioning or object lock if the account offers them.
+2. **An S3 user that may only write to it** (`s3:PutObject` on the bucket, nothing else): the cluster never lists, reads nor
+   deletes a backup.
+3. **Two passphrases**, long and random, **kept outside the cluster** (a password manager): without them no backup can be read,
+   and losing the cluster must not lose them.
+4. **The Secret** (rclone obscures the passphrases; the bucket's region and endpoint are the ones OVH gives):
+
+   ```bash
+   kubectl -n akoste create secret generic akoste-backup \
+     --from-literal=RCLONE_CONFIG_S3_ENDPOINT='https://s3.<region>.io.cloud.ovh.net' \
+     --from-literal=RCLONE_CONFIG_S3_REGION='<region>' \
+     --from-literal=RCLONE_CONFIG_S3_ACCESS_KEY_ID='<access key>' \
+     --from-literal=RCLONE_CONFIG_S3_SECRET_ACCESS_KEY='<secret key>' \
+     --from-literal=RCLONE_CONFIG_BACKUP_REMOTE='s3:<bucket>' \
+     --from-literal=RCLONE_CONFIG_BACKUP_PASSWORD="$(rclone obscure '<passphrase 1>')" \
+     --from-literal=RCLONE_CONFIG_BACKUP_PASSWORD2="$(rclone obscure '<passphrase 2>')"
+   ```
+
+5. **The access and the component**, by an administrator of the cluster: uncomment `components` in
+   `production/kustomization.yaml`, then
+   `kubectl apply -f deployments/k8s/access/github-deployer.yaml && kubectl apply -k deployments/k8s/production`. From then on the
+   deploy keeps them up to date.
+6. **A first backup now**, and its log:
+   `kubectl -n akoste create job --from=cronjob/postgres-backup backup-first && kubectl -n akoste logs -f job/backup-first -c send`.
+7. **The alert**: set the repository variable `BACKUPS` to `on` (Settings → Secrets and variables → Actions → Variables). The
+   workflow `backup-check` then fails every morning the last success is older than 26 hours, and GitHub emails the owner.
+
+**To restore** (into an empty database, never over the one in use), from a machine with rclone, `pg_restore` and `psql` 16, with
+rclone's environment set as in the Secret above (`RCLONE_CONFIG_S3_*`, `RCLONE_CONFIG_BACKUP_*`, the passphrases obscured, and
+`RCLONE_CONFIG_S3_TYPE=s3 RCLONE_CONFIG_S3_PROVIDER=Other RCLONE_CONFIG_BACKUP_TYPE=crypt
+RCLONE_CONFIG_BACKUP_FILENAME_ENCRYPTION=off RCLONE_CONFIG_BACKUP_DIRECTORY_NAME_ENCRYPTION=false`), and S3 credentials that may
+read the bucket (not the job's):
+
+```bash
+rclone lsf -R backup:akoste/ | tail                     # the latest backups
+deployments/k8s/components/backup/restore.sh akoste/2026/12/akoste-20261222T021700Z.dump "postgresql://…/akoste_restored"
+```
+
+It fetches and decrypts the dump, restores it, releases the outbox claims (`release.sql`), checks the database (`check.sql`:
+no staged or claimed outbox entry, no night booked by no booking, no payment of no booking) and says how long each step took.
+Then, to put it in use: scale the API to 0, point `DATABASE_URL` at the restored database (or restore into a fresh `postgres`
+volume the same way), and scale it back; the API starts on it, and the relay publishes what the outbox holds.
+
+**An exercise**, every quarter: restore the latest backup into a scratch database, note the time `restore.sh` reports (the RTO),
+and the age of the backup (the RPO, a day at most with a nightly backup).
 
 ## Akoste's own authorization server
 
