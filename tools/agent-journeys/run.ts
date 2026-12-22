@@ -26,8 +26,9 @@ const [scenarioId, repetition = '1', outDir = 'tools/agent-journeys/results'] = 
 const scenario = SCENARIOS.find(s => s.id === scenarioId);
 if (!scenario) throw new Error(`No scenario ${scenarioId}`);
 
-const AGENT_MODEL = process.env.AGENT_MODEL || 'sonnet';
-const PERSON_MODEL = process.env.PERSON_MODEL || 'haiku';
+// The agent's model is pinned: an alias moves (sonnet served 5.5 at the pilot, 5.6 a day later), and the arms are compared on one model.
+const AGENT_MODEL = process.env.AGENT_MODEL || 'claude-sonnet-5-5';
+const PERSON_MODEL = process.env.PERSON_MODEL || 'claude-haiku-5-5';
 const AGENT_BUDGET = process.env.AGENT_BUDGET_USD || '3';
 const MAX_PERSON_TURNS = Number(process.env.MAX_PERSON_TURNS || 8);
 const APPROVER_DELAY_MS = 3000;
