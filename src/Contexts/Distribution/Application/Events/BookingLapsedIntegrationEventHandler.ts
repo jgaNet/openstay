@@ -5,12 +5,13 @@ import { BookingLapsedIntegrationEvent } from '@SharedKernel/Application/Integra
 
 import { IChannelManager } from '@Contexts/Distribution/Application/Ports/IChannelManager';
 import { ITellingFailures } from '@Contexts/Distribution/Application/Ports/ITellingFailures';
-import { tell } from '@Contexts/Distribution/Application/Telling';
+import { Telling, askTelling, toldAsAsked } from '@Contexts/Distribution/Application/Telling';
 import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionRepository';
 
 /**
  * The reaction to Booking's word that a confirmed booking was not paid in time and lapsed (ADR 151): a booking told to a channel manager has its cancellation told, as a cancelled
  * reservation (ReservationCancellationTold), or noted as not told, with why. A booking never told, or cancelled already, is ignored.
+ * Whatever it tells is told before the reaction's transaction opens, and noted in it (ADR 205).
  */
 export class BookingLapsedIntegrationEventHandler extends EventHandler<BookingLapsedIntegrationEvent> {
   constructor(
@@ -22,31 +23,39 @@ export class BookingLapsedIntegrationEventHandler extends EventHandler<BookingLa
     super();
   }
 
-  async execute(event: BookingLapsedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  /** The cancellation to tell, read now: for a reservation told to a connection still connected, not cancelled yet. */
+  async #telling(event: BookingLapsedIntegrationEvent): Promise<Telling | null> {
     const { bookingId } = event.payload;
     const connection = await this.connections.findByReservation(bookingId);
     const reservation = connection?.reservationOf(bookingId);
-    if (!connection || !reservation || connection.status === 'disconnected' || !connection.cancels(bookingId)) {
-      return Result.ok();
-    }
+    if (!connection || !reservation || connection.status === 'disconnected' || !connection.cancels(bookingId))
+      return null;
 
-    const at = this.clock();
     const { roomTypeId, checkIn, checkOut, total, currency } = reservation;
-    const outcome = await tell(
-      this.channelManager,
-      this.failures,
+    return {
       connection,
-      'cancellation',
-      { status: 'cancelled', bookingId, roomTypeId, checkIn, checkOut, total, currency },
-      at,
-      context,
-    );
-    if (outcome.isFailure()) return outcome;
+      subject: 'cancellation',
+      message: { status: 'cancelled', bookingId, roomTypeId, checkIn, checkOut, total, currency },
+    };
+  }
 
-    connection.tellCancellation(bookingId, outcome.data, at);
-    const saved = await this.connections.save(connection);
+  protected override async ask(
+    event: BookingLapsedIntegrationEvent,
+    context: ExecutionContext,
+  ): Promise<IResult<unknown>> {
+    return askTelling(await this.#telling(event), this.channelManager, this.failures, this.clock(), context);
+  }
+
+  async execute(event: BookingLapsedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const telling = await this.#telling(event);
+    if (!telling) return Result.ok();
+    const told = toldAsAsked(telling, await this.answerOf(event, context), this.failures, context);
+    if (told.isFailure()) return told;
+
+    telling.connection.tellCancellation(event.payload.bookingId, told.data.outcome, told.data.at);
+    const saved = await this.connections.save(telling.connection);
     if (saved.isFailure()) return saved;
-    publishDomainEvents(connection, context);
+    publishDomainEvents(telling.connection, context);
     return Result.ok();
   }
 }

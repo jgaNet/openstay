@@ -1,4 +1,9 @@
+import { EventEmitter } from 'events';
+
 import { ExecutionContext } from '@Architecture/Application';
+import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
+import { InMemoryOutbox } from '@Architecture/Infrastructure/Outbox/InMemoryOutbox';
+import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 import { Id } from '@Architecture/Domain';
 import { Role } from '@SharedKernel/Domain';
 import {
@@ -562,5 +567,74 @@ describe('GetChannelConnection: the hotel code is the host’s (ADR 162)', () =>
     expect((await reading('viewer', NOW)).data).toMatchObject({ hotelCode: null, status: 'pending' });
     const late = new Date('2027-03-03T10:00:00.000Z');
     expect((await reading('owner', late)).data).toMatchObject({ hotelCodeExpired: true });
+  });
+});
+
+describe('Telling the channel manager outside the reaction’s transaction (ADR 205)', () => {
+  /** The reaction as the bus runs it: handled, in a transaction of its own over a unit of work that says whether one is open. */
+  function handled(
+    handler: { handle: BookingConfirmedIntegrationEventHandler['handle'] },
+    unitOfWork = new InMemoryUnitOfWork([], new InMemoryOutbox()),
+    event = confirmed(),
+  ) {
+    const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => NOW });
+    const context = new ExecutionContext({ traceId: 'trace', auth: {}, eventBus: bus, unitOfWork });
+    return { unitOfWork, run: () => handler.handle(bus.publish(event, context)) };
+  }
+
+  it('tells the channel manager before the transaction opens, and notes what it answered in it', async () => {
+    const { connections } = await connectedHotel();
+    const unitOfWork = new InMemoryUnitOfWork([], new InMemoryOutbox());
+    const during: boolean[] = [];
+    const channelManager = new (class extends InMemoryChannelManager {
+      override async tell(...args: Parameters<InMemoryChannelManager['tell']>) {
+        during.push(unitOfWork.hasActiveTransaction());
+        return super.tell(...args);
+      }
+    })();
+    const handler = new BookingConfirmedIntegrationEventHandler(
+      connections,
+      roomTypes,
+      channelManager,
+      new InMemoryTellingFailures(),
+      () => NOW,
+    );
+    expect((await handled(handler, unitOfWork).run()).status).toBe('SENT');
+    expect(during).toEqual([false]);
+    expect((await connections.findByEstablishment('est-1'))!.awaits('b-1')).toBe(false);
+  });
+
+  it('notes nothing, and fails for the fact to be tried again, when the connection changed while the channel manager was told', async () => {
+    const { connections, connection } = await connectedHotel();
+    const owner = { id: new Id('owner-1'), permission: 'owner' as const };
+    const channelManager = new (class extends InMemoryChannelManager {
+      override async tell(...args: Parameters<InMemoryChannelManager['tell']>) {
+        const told = await super.tell(...args);
+        // Meanwhile, the owner maps the type to another room of the channel: what was told is not what would be told now.
+        const changed = (await connections.findByEstablishment('est-1'))!;
+        changed.map(
+          owner,
+          [{ roomTypeId: 'type-1', channelRoomTypeId: 'cm-other', channelRateId: 'cm-rate' }],
+          ['type-1'],
+          NOW,
+        );
+        await connections.save(changed);
+        return told;
+      }
+    })();
+    const handler = new BookingConfirmedIntegrationEventHandler(
+      connections,
+      roomTypes,
+      channelManager,
+      new InMemoryTellingFailures(),
+      () => NOW,
+    );
+
+    const operation = await handled(handler).run();
+
+    expect(operation.status).toBe('ERROR');
+    expect(typeOf(operation.result?.error)).toBe('ConcurrencyConflict');
+    expect((await connections.findByEstablishment('est-1'))!.awaits('b-1')).toBe(true);
+    expect(connection.awaits('b-1')).toBe(true);
   });
 });

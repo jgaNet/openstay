@@ -1,4 +1,4 @@
-# 205. An agent lists the tools its scopes let it call
+# 207. An agent lists the tools its scopes let it call
 
 Date: 2026-12-22. **Accepted**, by the maintainer, who read arm C of the booking benchmark and asked for it: « Vas y ». Amends
 ADR 113 (the catalogue is data, the same at every start) for an agent's session.

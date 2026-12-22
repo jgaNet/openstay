@@ -16,7 +16,11 @@ import { LocateListingCommandEvent } from './LocateListingCommandEvent';
  * in the listing's country, with the postal code it names there, or at the latitude and the longitude given, with the postal code
  * given if one is. The point is the listing's to validate either way; the time
  * zone `zones` finds there is the one the listing reads its times in, unless its host side set one (feature arrival-held-payout).
+ * The geocoder is asked before the transaction opens (ADR 205), for a listing that exists, in the country it is in then.
  */
+/** A point to place the listing at, or null when nothing was asked. */
+type Point = { latitude: unknown; longitude: unknown; postalCode?: unknown } | null;
+
 export class LocateListingCommandHandler extends CommandHandler<LocateListingCommandEvent> {
   constructor(
     private readonly listings: IListingRepository,
@@ -27,21 +31,35 @@ export class LocateListingCommandHandler extends CommandHandler<LocateListingCom
     super();
   }
 
-  async execute({ payload }: LocateListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  /** The point the geocoder finds for the address, in the listing's country; nothing to ask when the point is given. */
+  protected override async ask(
+    { payload }: LocateListingCommandEvent,
+    context: ExecutionContext,
+  ): Promise<IResult<Point>> {
+    if (typeof payload.address !== 'string') return Result.ok(null);
+    if (requireSignedIn(context, 'Listings').isFailure()) return Result.ok(null);
+    const listing = await this.listings.findById(payload.listingId);
+    if (!listing) return Result.ok(null);
+    return this.geocoder.locate(payload.address, listing.country.code);
+  }
+
+  async execute(event: LocateListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const { payload } = event;
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;
 
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    let point: { latitude: unknown; longitude: unknown; postalCode?: unknown } = {
+    let point: NonNullable<Point> = {
       latitude: payload.latitude,
       longitude: payload.longitude,
       postalCode: payload.postalCode,
     };
     if (typeof payload.address === 'string') {
-      const found = await this.geocoder.locate(payload.address, listing.country.code);
+      const found = await this.answerOf<Point>(event, context);
       if (found.isFailure()) return found;
+      if (found.data === null) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
       point = found.data;
     }
     const location = Location.create(point);

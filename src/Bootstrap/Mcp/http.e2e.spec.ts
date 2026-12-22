@@ -226,7 +226,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     const writer = `delegated:auth0|reader:${email}:assistant-w:booking:read,booking:write`;
 
     const limited = await connect({ authorization: `Bearer ${reader}` });
-    // The catalogue it lists is the tools its scopes let it call (ADR 205): reading, and what anyone may call.
+    // The catalogue it lists is the tools its scopes let it call (ADR 207): reading, and what anyone may call.
     const listedByReader = (await limited.client.listTools()).tools.map(tool => tool.name);
     expect(listedByReader).toEqual(
       expect.arrayContaining(['get_my_bookings', 'get_exchange_rates', 'get_akoste_guide']),

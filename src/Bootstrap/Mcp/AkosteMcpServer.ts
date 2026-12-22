@@ -401,7 +401,7 @@ export class AkosteMcpServer {
 
   /**
    * The catalogue: one tool per fragment, in the fragments' order, the same at every start; an agent's session lists those its
-   * token's scopes let it call (ADR 205). The description is the
+   * token's scopes let it call (ADR 207). The description is the
    * fragment's, in the person's words; what the fragment says of the operation, its risk, its approval, who may call it
    * and under which scopes is data, in `_meta` (ADR 113), where a client reads it and a reviewer scans it.
    */
@@ -417,7 +417,7 @@ export class AkosteMcpServer {
   }
 
   /**
-   * Whether an agent's session lists a tool (ADR 205): one its token's scopes let it call. A tool anyone may call is listed; a
+   * Whether an agent's session lists a tool (ADR 207): one its token's scopes let it call. A tool anyone may call is listed; a
    * tool that serves another operation (`scopes_of`, ADR 116) is listed when the token may run one of the operations it serves;
    * any other when the token holds every scope it names. A session that is not an agent's lists the whole catalogue, and a call
    * to a tool that is not listed is still answered, refused by the scope it lacks, with the step-up a client may open.
@@ -431,7 +431,7 @@ export class AkosteMcpServer {
     );
   }
 
-  /** Whether an agent's session lists a tool that is not a fragment's, read from its security schemes (ADR 205). */
+  /** Whether an agent's session lists a tool that is not a fragment's, read from its security schemes (ADR 207). */
   private schemesHeld(tool: Tool): boolean {
     const schemes = (tool._meta?.securitySchemes ?? []) as { type: string; scopes?: string[] }[];
     return schemes.every(scheme => scheme.type !== 'oauth2' || this.missingScopes(scheme.scopes ?? []).length === 0);
