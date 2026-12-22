@@ -150,7 +150,9 @@ test('the first version is loaded from its file, previewed, named for what is le
     assert.match(await page.textContent('#current'), /Aucune version n'est encore publiée/);
     assert.match(await page.textContent('#effective-hint'), /dès sa publication/);
     await page.setInputFiles('#terms-file', { name: 'conditions-2026.1.fr.md', mimeType: 'text/markdown', buffer: Buffer.from(DRAFT) }); // prettier-ignore
-    // The version is proposed from the file's name; the preview reads as accounts will read it, the script in it as text.
+    // The version is proposed from the file's name; the preview reads as accounts will read it, the script in it as text. The page
+    // reads the file before it fills the version in: the test waits for it, as an administrator sees it appear.
+    await page.waitForFunction(() => document.getElementById('terms-version').value !== '');
     assert.equal(await page.inputValue('#terms-version'), '2026.1');
     await page.waitForSelector('#preview h3, #preview h2');
     assert.match(await page.textContent('#preview'), /Article 1 — Objet/);
