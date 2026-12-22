@@ -110,7 +110,7 @@ describe('PostgresListingCalendars (ADR 215)', () => {
   it('writes none of the nights of a calendar no longer at its stored version', async () => {
     await saveFirst();
     const first = await edited(s => ({ blockedNights: [...s.blockedNights, '2027-03-09'] }));
-    const second = await edited(s => ({ blockedNights: [] }));
+    const second = await edited(() => ({ blockedNights: [] }));
     expect((await calendars.save(first)).isSuccess()).toBe(true);
 
     const refused = await calendars.save(second);

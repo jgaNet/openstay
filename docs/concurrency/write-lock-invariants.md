@@ -39,8 +39,9 @@ Each needs a lock on the resource it is about, a constraint, or a version it bum
   of the rule's refusal: one account per email (`SignUp`, `ChangeEmail`; `accounts.email`), one standing link per issuer and subject
   (`LinkSubject`), one agent access per account and client (`UseAgentAccess`, `ConsentAgentAccess`); and a provider event received
   twice at the same instant (`provider_events`, checked then inserted). Under the lock the second always sees the first.
-- **The double booking.** It is held by the `ListingCalendar`'s version, not by the key of `booked_nights`: `save()` deletes a
-  listing's nights and inserts them all again (F03). Blocked and booked nights are two tables with no constraint between them.
+- **The double booking.** It is held by the `ListingCalendar`'s version, not by the key of `booked_nights`: `save()` deleted a
+  listing's nights and inserted them all again (F03); since ADR 215 it writes only what changed, which changes how much is
+  written, not who may write. Blocked and booked nights are two tables with no constraint between them.
 - **The outbox's order.** `seq` follows the commit order only while commits are one at a time; the relays already reorder (ADR 184).
 - **The comments that name the lock** become wrong: `RequestOwedPayoutsCommandHandler.ts`, `PostgresReceiptNumbers.ts`, ADR 98, ADR
   182 (commands re-decide under the write lock), and `HoldingLimit.ts` with ADR 23 the other way round.
