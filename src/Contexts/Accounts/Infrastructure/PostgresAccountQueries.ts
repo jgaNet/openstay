@@ -117,6 +117,11 @@ export class PostgresAccountQueries implements IAccountQueries {
     return Boolean(row);
   }
 
+  async isTester(id: string): Promise<boolean> {
+    const row = await this.database.get<{ id: string }>('SELECT id FROM accounts WHERE id = ? AND tester = 1', id);
+    return Boolean(row);
+  }
+
   async findOpenAccountIds(): Promise<string[]> {
     const rows = await this.database.all<{ id: string }>(
       'SELECT id FROM accounts WHERE email IS NOT NULL AND demo = 0 ORDER BY id',
