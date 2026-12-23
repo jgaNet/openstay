@@ -74,7 +74,9 @@ describe('a reservation that ends within thirty days owes each account it names,
     };
     await ending.handle(bus.publish(FeatureReservationEndingIntegrationEvent.set(extended), context()));
     expect(
-      (await notices.findOwed()).map(notice => [notice.body.accountId, (notice.body as { until: string }).until]),
+      (await notices.findOwed())
+        .map(notice => notice.body as { accountId: string; until: string })
+        .map(body => [body.accountId, body.until]),
     ).toContainEqual(['solo-1', '2027-05-04T00:00:00.000Z']);
   });
 
