@@ -38,6 +38,9 @@ export class PublishTermsCommandHandler extends CommandHandler<PublishTermsComma
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
 
+    // The name first: it is read under the terms' lock (ADR 217), so the version in force is read after any publication before.
+    if (await this.terms.findByVersion(payload.version)) return Result.fail(new TermsVersionExists(payload.version));
+
     const now = this.clock();
     const inForce = await this.terms.findInForce(now);
     const published = TermsVersion.publish({
@@ -49,8 +52,6 @@ export class PublishTermsCommandHandler extends CommandHandler<PublishTermsComma
       inForce: inForce ? inForce.versionName : null,
     });
     if (published.isFailure()) return published;
-
-    if (await this.terms.findByVersion(payload.version)) return Result.fail(new TermsVersionExists(payload.version));
 
     const saved = await this.terms.save(published.data);
     if (saved.isFailure()) return saved;

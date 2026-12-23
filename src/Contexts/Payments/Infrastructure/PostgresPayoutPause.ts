@@ -13,12 +13,19 @@ type PayoutPauseRow = { id: string; version: number; paused: number; since: stri
  * inserts the row; a later one updates it only while the stored version is still the one read, so a second writer is refused with a
  * ConcurrencyConflict and re-decides from the first writer's state.
  */
+/**
+ * The pause is read by the payout sweep and written by the administrator under one lock (ADR 214, I5; ADR 217): a pause waits for the
+ * sweep running to end, and a sweep that starts after it sees it.
+ */
+const PAUSE_LOCK = 'payout-pause';
+
 export class PostgresPayoutPause implements IPayoutPauseRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('payouts', PAYOUT_PAUSE_SCHEMA);
   }
 
   async current(): Promise<PayoutPause> {
+    await this.database.lock(PAUSE_LOCK);
     const row = await this.database.get<PayoutPauseRow>(
       'SELECT id, version, paused, since, reason FROM payout_pause WHERE singleton = 1',
     );
@@ -33,6 +40,7 @@ export class PostgresPayoutPause implements IPayoutPauseRepository {
   }
 
   async save(pause: PayoutPause): Promise<IResult<undefined>> {
+    await this.database.lock(PAUSE_LOCK);
     const s = pause.toSnapshot();
     try {
       const changes =

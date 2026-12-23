@@ -111,5 +111,28 @@ What it says:
 - **Section B's duplicates** (23505 escaping) are answered the same way: run again, the rule reads the row the other one wrote and
   refuses with its own name. An adapter that answers a unique key itself still reads the code.
 
-I2 to I12 are still held by the global lock alone: until they are held another way (PR 15b), `resources` is taken only for a trial
-(`WRITE_LOCKS_TRIAL=true`), and production keeps `global`.
+Since [ADR 218](../adr/0218-every-rule-the-write-lock-held-has-a-lock-of-its-own.md), I2 to I12 too: the adapter that reads a rule's
+state locks it, always in the order below, and `*Locks.spec.ts` beside each holds it with two transactions (`oneAfterTheOther()`).
+
+| id | lock | taken in |
+| --- | --- | --- |
+| I2, I3, I10 | `payment:<booking>` | `PostgresPayments` (every read in a transaction, the sweep's lists locked then read again, `save`), `PostgresPaymentQueries.findByBooking` |
+| I4 | `payouts-of:<host>:<day>` | `PostgresPayouts.findByHostOn` |
+| I5 | `payout-pause` | `PostgresPayoutPause.current`, `save` |
+| I6, I7 | `invoices-of:<booking>` | `PostgresInvoices.findInvoiceByBooking` |
+| I8, I9 | `invoicing-of:<host>` | `findInvoiceByBooking` (then read again), `findAwaitingByHost`, `PostgresInvoicingDetails.findByHost`, `save`; `RequestInvoice` reads the time after it |
+| I11, I12 | `listing:<listing>` | `PostgresListings.findById`, `PostgresListingQueries.findView` |
+| I12 | `organisation:<organisation>` | `PostgresOrganisationQueries.findRecord`, `findPermission`, `PostgresOrganisations.findById` |
+| I12 | `suspension-of:<host>` | `PostgresSuspendedHosts.isSuspended`, `suspend`, `reinstate` |
+| I12 | `acting-of:<administrator>` | `PostgresActingSessions.findOpenOf` |
+| I12 | `terms` | `PostgresTerms.findByVersion`, read first by `PublishTerms` only |
+
+The order: a listing, then its organisation, then its suspension, then its calendar; a payment, then a stay's invoice, then its host's
+invoicing, then its counter. An order broken is a deadlock, answered as a conflict and run again.
+
+The receipts (I9) need no lock: their counter's row, held by its `UPDATE` until the commit, orders the numbers as the global lock did;
+their dates are the provider's, which the numbers never followed when its messages came out of order.
+
+**Not held, in either way:** closing an account with a stay to come (I12, `CloseAccount`). A booking reads nothing of its traveller's
+or host's account in its transaction: a close that commits first, then a booking, passes even under the global lock. Holding it needs
+a booking to read whether the account is open, under the account's lock: a feature of its own.

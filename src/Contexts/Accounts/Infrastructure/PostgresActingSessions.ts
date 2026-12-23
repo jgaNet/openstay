@@ -52,6 +52,8 @@ export class PostgresActingSessions implements IActingSessions {
   }
 
   async findOpenOf(administratorId: string, at: Date): Promise<ActingSession | null> {
+    // One open session an administrator (ADR 214, I12): two starts at once are decided one after the other (ADR 217).
+    await this.database.lock(`acting-of:${administratorId}`);
     const row = await this.database.get<Row>(
       `SELECT ${COLUMNS} FROM acting_sessions WHERE administrator_id = ? AND ended_at IS NULL AND ends_at > ? ORDER BY seq DESC LIMIT 1`,
       administratorId,

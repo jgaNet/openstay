@@ -9,6 +9,8 @@ import { InvoicingDetailsView } from '@Contexts/Payments/Domain/InvoicingDetails
 import { IInvoicingDetailsQueries } from '@Contexts/Payments/Domain/InvoicingDetails/Ports/IInvoicingDetailsQueries';
 import { IInvoicingDetailsRepository } from '@Contexts/Payments/Domain/InvoicingDetails/Ports/IInvoicingDetailsRepository';
 
+import { invoicingLock } from './PostgresInvoices';
+
 /** One row the invoicing details of a host (traveller invoices): `host_id` is unique, a host has one set. */
 export const INVOICING_DETAILS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS invoicing_details (
@@ -47,6 +49,8 @@ export class PostgresInvoicingDetails implements IInvoicingDetailsRepository, II
   }
 
   async findByHost(hostId: string): Promise<InvoicingDetails | null> {
+    // Read under the host's invoicing lock (ADR 217, ADR 214 I8): declared details and the invoices that await them are one decision.
+    await this.database.lock(invoicingLock(hostId));
     const row = await this.database.get<Row>('SELECT * FROM invoicing_details WHERE host_id = ?', hostId);
     return row ? InvoicingDetails.fromSnapshot(toSnapshot(row)) : null;
   }
@@ -66,6 +70,7 @@ export class PostgresInvoicingDetails implements IInvoicingDetailsRepository, II
 
   async save(details: InvoicingDetails): Promise<IResult<undefined>> {
     const s = details.toSnapshot();
+    await this.database.lock(invoicingLock(s.hostId));
     try {
       const changes =
         details.version === 0

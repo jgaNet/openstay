@@ -43,7 +43,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
 
   async execute(_event: RequestOwedPayoutsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     // While payouts are paused nothing is opened and nothing is asked of the provider (feature 100). The pause is read in the sweep's
-    // own transaction, which holds the database's write lock: a pause answered before this read is seen here, and one that comes after
+    // own transaction, under the pause's lock (ADR 217): a pause answered before this read is seen here, and one that comes after
     // waits for this run to end. What came due meanwhile is found again by the next run after the resume.
     if ((await this.pauses.current()).paused) return Result.ok({ requested: 0, paused: true });
 

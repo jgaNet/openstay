@@ -35,7 +35,9 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
 type Settled = { status: string; result?: { id: string }; error?: { type: string } };
 
 async function settled(operationId: string, token?: string): Promise<Settled> {
-  for (let attempt = 0; attempt < 200; attempt++) {
+  // Read for ten seconds at most, not a number of times: under a whole run, with transactions side by side (ADR 217), a sign-up
+  // can take longer than two hundred quick reads.
+  for (const until = Date.now() + 10_000; Date.now() < until;) {
     const record = (await (
       await fetch(`${api}/operations/${operationId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
     ).json()) as Settled;
