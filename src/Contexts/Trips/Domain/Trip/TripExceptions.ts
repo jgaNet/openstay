@@ -208,3 +208,10 @@ export class InvalidSuggestion extends Exception {
     super(refusal('InvalidSuggestion', `The visit proposed is not valid: ${reason}`, { reason }));
   }
 }
+
+/** A stage moved as its neighbour's arrival or departure keeps a night at least (ADR 228). */
+export class StageTooShort extends Exception {
+  constructor(stageId: string) {
+    super(refusal('StageTooShort', 'A stage keeps at least one night when a neighbour moves', { stageId }));
+  }
+}

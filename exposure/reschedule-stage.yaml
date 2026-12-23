@@ -1,0 +1,20 @@
+operation: RescheduleStage
+context: Trips
+mcp:
+  name: reschedule_trip_stage
+  description: >-
+    Moves a stage of a trip to new dates in one call, the rest of the trip following as asked; whole or refused whole. following:
+    keep (default; the other stages stay, a move onto one is refused StagesOverlap), shift (every later stage moves by as much as
+    its departure moved), adjust (the stage before ends on the new arrival, the stage after starts on the new departure). checkOut
+    left out keeps its number of nights. extendTrip widens the trip's days, otherwise StageOutsideTrip. moveVisits (true by
+    default) moves the visits of the moved stages' nights with them. Give the dates the stage is to have: asked again, it moves
+    nothing. Never moves an Akoste booking (BookingDatesDiffer). Refused StageTooShort, InvalidStage, TripTooLong,
+    NotATripMember. Show preview_stage_move first and ask the person.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

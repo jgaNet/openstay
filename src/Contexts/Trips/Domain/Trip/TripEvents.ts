@@ -14,6 +14,19 @@ export class TripDeletedEvent extends DomainEvent<TripFact> {}
 export class StageAddedEvent extends DomainEvent<TripFact & { stageId: string; checkIn: string; checkOut: string }> {}
 /** A stage's place or dates changed. */
 export class StageChangedEvent extends DomainEvent<TripFact & { stageId: string; checkIn: string; checkOut: string }> {}
+/**
+ * A stage was moved, and with it what the member asked to follow (ADR 228): the stages and visits moved, from and to, and the trip's
+ * days when they widened. One fact for the whole move, recorded in the transaction that saves it.
+ */
+export class StageRescheduledEvent extends DomainEvent<
+  TripFact & {
+    stageId: string;
+    stages: { stageId: string; checkIn: string; checkOut: string }[];
+    visits: { visitId: string; day: string }[];
+    from: string;
+    to: string;
+  }
+> {}
 /** A stage was removed; the visits on its days stay. */
 export class StageRemovedEvent extends DomainEvent<TripFact & { stageId: string }> {}
 /** A booking was attached to a stage, by a member or because it was made for its dates. */

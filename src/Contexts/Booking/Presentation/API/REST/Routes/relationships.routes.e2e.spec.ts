@@ -241,13 +241,13 @@ describe('Listings → Booking', () => {
     ).result!.id;
 
     const before = (await read(`/listings/${listingId}/calendar-link`, host.token)).body.url as string;
-    expect(before).toMatch(/^\/v1\/calendars\//);
+    expect(before).toMatch(/^http:\/\/[^/]+\/v1\/calendars\//);
     const rotated = await request('POST', `/listings/${listingId}/calendar-link/rotate`, undefined, host.token);
     expect(rotated.status).toBe(200);
     const after = ((await rotated.json()) as { url: string }).url;
     expect(after).not.toBe(before);
-    expect((await fetch(`${app.address}${after}`)).status).toBe(200);
-    expect((await fetch(`${app.address}${before}`)).status).toBe(404);
+    expect((await fetch(after)).status).toBe(200);
+    expect((await fetch(before)).status).toBe(404);
   });
 
   it('links and reads the outside calendars of the listing the listing request answered, under that id', async () => {
