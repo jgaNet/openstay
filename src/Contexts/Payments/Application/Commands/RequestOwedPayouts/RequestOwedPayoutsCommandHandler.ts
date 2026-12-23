@@ -2,7 +2,7 @@ import { CommandHandler, ExecutionContext, publishDomainEvents } from '@Architec
 import { IResult, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 
-import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import { IPaymentProvider, ProviderPayout } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IHostDebtRepository } from '@Contexts/Payments/Domain/HostDebt/Ports/IHostDebtRepository';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
@@ -17,16 +17,41 @@ import { RequestOwedPayoutsCommandEvent } from './RequestOwedPayoutsCommandEvent
 /** At most this many payouts are opened, and this many asked of the provider, by one run (ADR 37). */
 export const PAYOUT_BATCH = 20;
 
+/** What the provider was asked for one payout owed, before the transaction opened, and what it answered. */
+type AskedPayout = {
+  account: string;
+  amount: number;
+  currency: string;
+  reference: string;
+  answer: IResult<ProviderPayout>;
+};
+
+/** The payouts asked of the provider by this run, by the idempotency key each was asked under. */
+type AskedPayouts = Map<string, AskedPayout>;
+
 /**
  * Pays the hosts (ADR 37, ADR 38, ADR 49, ADR 88), in two steps of one transaction. First, the paid payments due on the day, of hosts whose
  * payout account is enabled and paid that weekday, are opened as payouts owed: a daily host's payment is one payout, a weekly host's
  * payments on its weekday are one payout per currency that lists them all. A payment disputed, or whose dispute was lost, is left out: its
- * payout is held (ADR 43). Then each payout owed is asked of the provider, to the host's account, under its key for this asking, with its
- * reference (the booking's id for a payout of one booking): the provider's answer is checked by the payout, and recorded in the same
- * transaction. A refusal or a silence leaves the payout owed, and the next run asks again; one payout's failure does not stop the others.
+ * payout is held (ADR 43). Then each payout owed is recorded as asked of the provider, to the host's account, under its key for this asking,
+ * with its reference (the booking's id for a payout of one booking): the provider's answer, asked before the transaction (below), is
+ * checked by the payout, and recorded in the transaction that opens the payouts. A refusal or a silence leaves the payout owed, and the
+ * next run asks again; one payout's failure does not stop the others.
  * What the host owes Akoste in the payout's currency, for a refund made after an earlier payout, is deducted from the payout as it is
  * opened, never below zero, the rest carried over; a payout it takes whole moves no money and is not asked of the provider (ADR 161).
  * While payouts are paused (feature 100, ADR 98) it does nothing. The day and the moment of a request are Akoste's clock's, passed in from the wiring.
+ *
+ * The provider is asked before the transaction opens (ADR 205), so that the write lock never waits on it, and only for a payout that
+ * is owed already: one a transaction opened and committed, whose amount, currency, account and key are fixed. `ask()` reads the pause
+ * and the payouts owed, and asks for each of an enabled account; the transaction decides again on what it reads — the pause, the
+ * payouts it opens, the payouts owed — and records an answer only for a payout still owed under the key it was asked under, for the
+ * amount, the currency, the account and the reference asked. A payout this run opens is not asked by this run: it is owed, and the
+ * next run, a tick later, asks for it before its own transaction. It is never asked before it is opened, because what it pays is
+ * decided in the transaction (the payment as it stands, the host's debt, the one live payout per day: invariants I3 and I4 of
+ * docs/concurrency/write-lock-invariants.md), and money moved on a guess the transaction then decides otherwise would be a payout
+ * nothing records under a key whose next asking answers the wrong amount. A payout whose answer no longer fits, or a run that finds
+ * payouts paused since it asked (I5), records nothing: the payout stays owed, and the next run after the resume asks again under the
+ * same key, which gives the payout the provider already made, never a second one.
  */
 export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwedPayoutsCommandEvent> {
   constructor(
@@ -41,7 +66,27 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
     super();
   }
 
-  async execute(_event: RequestOwedPayoutsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  /** Each payout owed, of an account that is enabled, asked of the provider under its key, outside any transaction; none while paused. */
+  protected override async ask(): Promise<IResult<AskedPayouts>> {
+    const asked: AskedPayouts = new Map();
+    if ((await this.pauses.current()).paused) return Result.ok(asked);
+    for (const payout of await this.payouts.findOwed(PAYOUT_BATCH)) {
+      const account = await this.accounts.findByHost(payout.hostId);
+      if (!account || account.status !== 'enabled') continue;
+
+      const request = {
+        account: payout.providerAccountId,
+        amount: payout.amount,
+        currency: payout.currency,
+        reference: payout.reference,
+        idempotencyKey: payout.idempotencyKey,
+      };
+      asked.set(request.idempotencyKey, { ...request, answer: await this.provider.payout(request) });
+    }
+    return Result.ok(asked);
+  }
+
+  async execute(event: RequestOwedPayoutsCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     // While payouts are paused nothing is opened and nothing is asked of the provider (feature 100). The pause is read in the sweep's
     // own transaction, under the pause's lock (ADR 217): a pause answered before this read is seen here, and one that comes after
     // waits for this run to end. What came due meanwhile is found again by the next run after the resume.
@@ -52,21 +97,29 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
     const opened = await this.open(day, now, context);
     if (opened.isFailure()) return opened;
 
+    const answers = await this.answerOf<AskedPayouts>(event, context);
+    if (answers.isFailure()) return answers;
+
     let requested = 0;
     for (const payout of await this.payouts.findOwed(PAYOUT_BATCH)) {
       const account = await this.accounts.findByHost(payout.hostId);
       if (!account || account.status !== 'enabled') continue;
 
-      const asked = await this.provider.payout({
-        account: payout.providerAccountId,
-        amount: payout.amount,
-        currency: payout.currency,
-        reference: payout.reference,
-        idempotencyKey: payout.idempotencyKey,
-      });
-      if (asked.isFailure()) continue;
+      // Only the answer to this very payout, as it stands now, is recorded: a payout opened by this run, or one asked about another
+      // key, amount, currency, account or reference, waits for the next run.
+      const asked = answers.data.get(payout.idempotencyKey);
+      if (
+        !asked ||
+        asked.account !== payout.providerAccountId ||
+        asked.amount !== payout.amount ||
+        asked.currency !== payout.currency ||
+        asked.reference !== payout.reference
+      ) {
+        continue;
+      }
+      if (asked.answer.isFailure()) continue;
 
-      const pending = payout.requestPayout(asked.data, now);
+      const pending = payout.requestPayout(asked.answer.data, now);
       if (pending.isFailure()) continue;
 
       const saved = await this.payouts.save(payout);
