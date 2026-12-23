@@ -71,9 +71,9 @@ describe('SmtpNoticeService', () => {
   it('carries the welcome stamp inside the welcome email, drawn as the passport draws it, and shows it from there (ADR 145)', async () => {
     const { service, sent } = serviceWith({ 'acc-1': 'camille@example.com' });
 
-    expect(await service.send({ id: 'w-1', kind: 'welcome', accountId: 'acc-1', on: '2026-12-11', lang: 'fr' })).toBe(
-      true,
-    );
+    expect(
+      await service.send({ id: 'w-1', kind: 'welcome', accountId: 'acc-1', on: '2026-12-11', lang: 'fr' }),
+    ).toEqual({ accepted: true });
 
     const [email] = sent;
     expect(email.attachments).toHaveLength(1);
