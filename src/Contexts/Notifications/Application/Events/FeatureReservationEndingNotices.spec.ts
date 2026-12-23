@@ -93,11 +93,13 @@ describe('a reservation that ends within thirty days owes each account it names,
     expect(notificationWordsOf(notice)).toEqual({
       title: 'Reservation ending soon',
       body: '“Quotes for groups” opens to everyone on 4 March 2027.',
-      url: '/en/account/',
+      url: '/en/features/#mine',
     });
     const email = noticeEmail(notice, 'https://akoste.example');
     expect(email.subject).toBe('Your reservation of “Quotes for groups” ends on 4 March 2027');
     expect(email.text).toContain('To extend your reservation, write to us before then.');
+    // The button opens the page of the reservations the account benefits from.
+    expect(email.text).toContain('https://akoste.example/en/features/#mine');
 
     const fr = noticeEmail({ ...notice, lang: 'fr' }, 'https://akoste.example');
     expect(fr.subject).toContain('se termine le 4 mars 2027');

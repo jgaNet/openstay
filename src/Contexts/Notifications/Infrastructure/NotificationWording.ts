@@ -204,7 +204,7 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
           `« ${notice.description} » sera ouverte à tous le ${day}.`,
           `“${notice.description}” opens to everyone on ${day}.`,
         ],
-        page('account/'),
+        page('features/#mine'),
       );
     }
     case 'host-debt-incurred':

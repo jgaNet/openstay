@@ -815,7 +815,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `La fonctionnalité « ${notice.description} » vous est réservée jusqu’au ${day}. À cette date, elle sera ` +
                   `ouverte à toute la communauté Akoste. Pour prolonger votre réservation, écrivez-nous avant cette date.`,
               ),
-              action('Voir mes réservations', page('account/')),
+              action('Voir mes réservations', page('features/#mine')),
             ],
           }
         : {
@@ -825,7 +825,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `The feature “${notice.description}” is reserved to you until ${day}. On that day, it opens to the whole ` +
                   `Akoste community. To extend your reservation, write to us before then.`,
               ),
-              action('See my reservations', page('account/')),
+              action('See my reservations', page('features/#mine')),
             ],
           };
     }
