@@ -5,6 +5,9 @@ import {
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingDatesChangedIntegrationEvent,
+  BookingDeclinedIntegrationEvent,
+  BookingRequestExpiredIntegrationEvent,
+  BookingRequestWithdrawnIntegrationEvent,
   BookingRequestedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
@@ -50,6 +53,9 @@ import { BookingRequestedIntegrationEventHandler } from '@Contexts/Trips/Applica
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingCancelledIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingDatesChangedIntegrationEventHandler';
+import { BookingDeclinedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingDeclinedIntegrationEventHandler';
+import { BookingRequestExpiredIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingRequestExpiredIntegrationEventHandler';
+import { BookingRequestWithdrawnIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingRequestWithdrawnIntegrationEventHandler';
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
@@ -181,6 +187,18 @@ export function tripsWiring(
       {
         event: BookingCancelledIntegrationEvent,
         handlers: [new BookingCancelledIntegrationEventHandler(trips, clock)],
+      },
+      {
+        event: BookingRequestWithdrawnIntegrationEvent,
+        handlers: [new BookingRequestWithdrawnIntegrationEventHandler(trips, clock)],
+      },
+      {
+        event: BookingDeclinedIntegrationEvent,
+        handlers: [new BookingDeclinedIntegrationEventHandler(trips, clock)],
+      },
+      {
+        event: BookingRequestExpiredIntegrationEvent,
+        handlers: [new BookingRequestExpiredIntegrationEventHandler(trips, clock)],
       },
       {
         event: BookingDatesChangedIntegrationEvent,

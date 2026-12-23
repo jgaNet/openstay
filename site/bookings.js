@@ -115,7 +115,7 @@
     offlineCopy(listView, r.offline);
     // Three sections, one under the other: under way and to come (the stay under way, then the settled stays, nearest arrival
     // first); being processed (a request waiting for its host, a confirmed stay still to pay; nearest arrival first); past and
-    // closed (ended, lapsed, cancelled, declined, expired; the latest first). Two of the same nights: the one made latest first.
+    // closed (ended, lapsed, cancelled, declined, expired, withdrawn; the latest first). Two of the same nights: the one made latest first.
     const today = localDay(0);
     const sectionOf = b => {
       if (stayState(b) === 'ongoing') return 'now';
@@ -205,7 +205,8 @@
     let payBlock = '';
     if (b.status === 'requested')
       payBlock = `<p>${T.requested}${b.expiresAt ? ' ' + T.until.replace('{when}', when(b.expiresAt)) : ''}</p>`;
-    else if (b.status === 'declined' || b.status === 'expired') payBlock = `<p>${T.closed[b.status]}</p>`;
+    else if (b.status === 'declined' || b.status === 'expired' || b.status === 'withdrawn')
+      payBlock = `<p>${T.closed[b.status]}</p>`;
     else if (b.status === 'lapsed') payBlock = `<p>${T.closed.lapsed}</p>`;
     else if (b.status === 'cancelled') {
       const c = b.cancellation;

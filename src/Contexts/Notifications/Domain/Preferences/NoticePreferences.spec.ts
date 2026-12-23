@@ -91,12 +91,13 @@ describe('the notice preferences of an account (request 75)', () => {
     const preferences = NoticePreferences.fromSnapshot({
       id: 'preferences-1',
       accountId: 'account-1',
-      values: { 'booking-confirmed': false, 'booking-requested': true, message: false },
+      values: { 'booking-confirmed': false, 'booking-requested': true, message: false, 'booking-withdrawn': false },
       version: 3,
     });
 
     expect(preferences.allows('booking-confirmed')).toBe(false);
     expect(preferences.allows('message')).toBe(false);
+    expect(preferences.allows('booking-withdrawn')).toBe(false);
     expect(preferences.pullDomainEvents()).toEqual([]);
     expect(preferences.toSnapshot().version).toBe(3);
   });

@@ -424,7 +424,10 @@ export class Trip extends AggregateRoot {
     return Result.ok(input.stageId);
   }
 
-  /** Booking said the booking was cancelled: its stage stays, marked so, with its visits. Said twice, recorded once. */
+  /**
+   * Booking said the booking was cancelled, or that a request was withdrawn, declined or expired and will never be a stay (the
+   * withdraw-a-request storm): its stage stays, marked so, with its visits. Said twice, recorded once.
+   */
   bookingCancelled(input: { bookingId: string; at: Date }): boolean {
     const stage = this.#stages.find(s => s.bookingId === input.bookingId && !s.bookingCancelled);
     if (!stage || this.#deleted) return false;

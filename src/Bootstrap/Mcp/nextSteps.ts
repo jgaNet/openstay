@@ -81,10 +81,13 @@ function bookingSteps(booking: Row, reader: 'traveller' | 'host' | undefined): s
         ? [
             `${name} is a request waiting for the host: get_traveller_passport to read the traveller, then accept_booking_request or decline_booking_request (on the host's approval) before it expires.`,
           ]
-        : [`${name} waits for the host's answer: send_message to the host, or search other places meanwhile.`];
+        : [
+            `${name} waits for the host's answer: send_message to the host, or search other places meanwhile; cancel_booking withdraws it (on the traveller's approval).`,
+          ];
     case 'lapsed':
     case 'declined':
     case 'expired':
+    case 'withdrawn':
       return reader === 'host'
         ? []
         : [`${name} did not become a stay: show_search_results to find other places for the same dates.`];

@@ -4,6 +4,7 @@ import {
   BookingAcceptedIntegrationEvent,
   BookingDeclinedIntegrationEvent,
   BookingRequestExpiredIntegrationEvent,
+  BookingRequestWithdrawnIntegrationEvent,
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingLapsedIntegrationEvent,
@@ -59,6 +60,7 @@ import { SetNoticePreferencesCommandHandler } from '@Contexts/Notifications/Appl
 import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingAcceptedIntegrationEventHandler';
 import { BookingDeclinedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingDeclinedIntegrationEventHandler';
 import { BookingRequestExpiredIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestExpiredIntegrationEventHandler';
+import { BookingRequestWithdrawnIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestWithdrawnIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/CalendarConflictFoundIntegrationEventHandler';
 import { BookingLapsedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingLapsedIntegrationEventHandler';
@@ -261,6 +263,10 @@ export function notificationsWiring(
       {
         event: BookingDeclinedIntegrationEvent,
         handlers: [new BookingDeclinedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingRequestWithdrawnIntegrationEvent,
+        handlers: [new BookingRequestWithdrawnIntegrationEventHandler(owing)],
       },
       {
         event: BookingRequestExpiredIntegrationEvent,

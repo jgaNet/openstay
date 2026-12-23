@@ -11,11 +11,19 @@ export const SetNoticePreferencesBodySchema = {
 export const GetNoticePreferencesResSchema = {
   200: {
     type: 'object',
-    required: ['booking-confirmed', 'booking-requested', 'message', 'booking-cancelled', 'email-verification'],
+    required: [
+      'booking-confirmed',
+      'booking-requested',
+      'message',
+      'booking-withdrawn',
+      'booking-cancelled',
+      'email-verification',
+    ],
     properties: {
       'booking-confirmed': { type: 'boolean' },
       'booking-requested': { type: 'boolean' },
       message: { type: 'boolean' },
+      'booking-withdrawn': { type: 'boolean' },
       'booking-cancelled': { type: 'boolean' },
       'email-verification': { type: 'boolean' },
     },

@@ -5,7 +5,7 @@ intent: >-
   A traveller who asked to book a listing that books on request may take the request back while its host has not answered: they
   cancel it as they would cancel a booking, on their approval; nothing is owed or refunded, its nights are free again, the host is
   told by email, and a trip that held the booking shows its stage no longer booked, as it now does for a request declined or expired.
-done: false
+done: true
 hotSpots:
   - question: How does a traveller take back a request that waits for its host?
     decision: >-

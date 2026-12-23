@@ -17,20 +17,27 @@ export interface CancellationBindingContent {
   refundable: number;
 }
 
-/** What cancelling a booking now would refund, for the party cancelling, as the booking itself would decide it. */
+/**
+ * What cancelling a booking now would refund, for the party cancelling, as the booking itself would decide it. A request still
+ * waiting for its host owes nothing, so withdrawing it refunds nothing (the withdraw-a-request storm): `status` is the booking's,
+ * as it is stored, the same in the digest the booking is answered with and in the one the handler recomputes.
+ */
 export function refundableNow({
+  status,
   by,
   cancellationPolicy,
   checkIn,
   lines,
   at,
 }: {
+  status: string;
   by: CancelledBy;
   cancellationPolicy: string;
   checkIn: string;
   lines: QuoteLine[];
   at: Date;
 }): number {
+  if (status === 'requested') return 0;
   return refundableOf({ by, policy: cancellationPolicy, checkIn, lines, at });
 }
 

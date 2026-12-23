@@ -1,13 +1,13 @@
 import { Exception } from '@Architecture/Domain';
 
-/** The change names a kind that is not one of the five kinds of notice. */
+/** The change names a kind that is not one of the six kinds of notice. */
 export class UnknownNoticeKind extends Exception {
   constructor(kind: string) {
     super({
       service: 'Notifications',
       type: 'UnknownNoticeKind',
       message:
-        'A notice kind is booking-confirmed, booking-requested, message, booking-cancelled or email-verification',
+        'A notice kind is booking-confirmed, booking-requested, message, booking-withdrawn, booking-cancelled or email-verification',
       context: { kind },
     });
   }

@@ -104,6 +104,7 @@ function world({ pushKey = null } = {}) {
       'booking-confirmed': true,
       'booking-requested': true,
       message: true,
+      'booking-withdrawn': true,
       'booking-cancelled': true,
       'email-verification': true,
     },
@@ -413,6 +414,7 @@ test('the account page sets the notices the email and the push follow, the alway
       ['message', true, false],
       ['booking-requested', true, false],
       ['booking-confirmed', true, false],
+      ['booking-withdrawn', true, false],
       ['booking-cancelled', true, true],
       ['email-verification', true, true],
     ]);
@@ -420,7 +422,7 @@ test('the account page sets the notices the email and the push follow, the alway
     await page.click('#form-notices button[type="submit"]');
     await page.waitForSelector('#notices-alert.ok');
     assert.deepEqual(w.sent.at(-1), {
-      notices: { message: false, 'booking-requested': true, 'booking-confirmed': true },
+      notices: { message: false, 'booking-requested': true, 'booking-confirmed': true, 'booking-withdrawn': true },
     });
     await page.waitForFunction(() => !/Vérification/.test(document.getElementById('push-state').textContent));
     assert.match(await page.textContent('#push-state'), /pas encore ouvertes/);
