@@ -14,12 +14,13 @@ import { HoldOnCalendar } from '@Contexts/Booking/Domain/Hold/HoldOnCalendar';
 import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldRepository';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { IOpenAccounts } from '@Contexts/Booking/Application/Ports/IOpenAccounts';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { ITesters } from '@Contexts/Booking/Application/Ports/ITesters';
 import { testMarkRefusal } from '@Contexts/Booking/Application/TestListings';
 import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
-import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import { AccountIsClosed, ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
 import { ITravellerCards } from '@Contexts/Booking/Application/Ports/ITravellerCards';
@@ -76,6 +77,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly approvals: IApprovals,
     private readonly cards: ITravellerCards,
     private readonly testers: ITesters,
+    private readonly openAccounts: IOpenAccounts,
   ) {
     super();
   }
@@ -223,6 +225,9 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
     if (await this.demoHosts.isDemo(listing.hostId)) return Result.fail(new ExampleListing());
+    // Both accounts are open, read under their locks before anything else is taken: a closing either waits for this booking and
+    // finds it as a stay to come, or is read here (ADR 224, I12).
+    if (!(await this.openAccounts.areOpen([by.data.value, listing.hostId]))) return Result.fail(new AccountIsClosed());
     const testMark = await testMarkRefusal(this.testers, listing.hostId, by.data.value);
     if (testMark) return Result.fail(testMark);
 

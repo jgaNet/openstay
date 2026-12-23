@@ -64,6 +64,7 @@ import { IListingRatings } from '@Contexts/Booking/Application/Ports/IListingRat
 import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRates';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
+import { IOpenAccounts } from '@Contexts/Booking/Application/Ports/IOpenAccounts';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
@@ -256,6 +257,7 @@ export function bookingWiring(
   travellers: ITravellers,
   contacts: IContactDetails,
   hosts: IHosts,
+  openAccounts: IOpenAccounts,
   collaborators: ICollaborators,
   payments: IPaymentStatus,
   stayPrices: IStayPrices,
@@ -383,6 +385,7 @@ export function bookingWiring(
             approvals,
             cards,
             testers,
+            openAccounts,
           ),
         ],
       },

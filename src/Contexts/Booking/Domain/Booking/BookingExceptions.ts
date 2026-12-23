@@ -66,6 +66,20 @@ export class ListingNoLongerPublished extends Exception {
   }
 }
 
+/**
+ * A stay is not booked for a closed account, as its traveller or as its host (ADR 52, ADR 224): a booking asked while the account was
+ * closing, or by a session the closing has not yet refused, is refused rather than made for an account that keeps no stay to come.
+ */
+export class AccountIsClosed extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'AccountIsClosed',
+      message: 'A stay is not booked for a closed account, as traveller or as host',
+    });
+  }
+}
+
 /** A listing of a suspended host is not quoted, held or booked, and is left out of search (request 66). */
 export class HostSuspended extends Exception {
   constructor() {

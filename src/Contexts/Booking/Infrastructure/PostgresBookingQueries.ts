@@ -17,6 +17,7 @@ import { IBookingQueries, StayNightsView } from '@Contexts/Booking/Domain/Bookin
 import { HouseRules, QuoteLine, QuoteNight, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 import { BookingRow, conditionsOf } from './PostgresBookings';
+import { openAccountLock } from './AccountsOpenAccounts';
 
 /** The nights from one check-in day to one check-out day, both written YYYY-MM-DD: the nights a stay takes (ADR 93). */
 function nightsBetween(checkIn: string, checkOut: string): number {
@@ -169,6 +170,9 @@ export class PostgresBookingQueries implements IBookingQueries {
    * day of `at`. The check-out is a day (YYYY-MM-DD), so it compares as text with the day of `at`.
    */
   async hasStayToCome(accountId: string, at: Date): Promise<boolean> {
+    // Read under the account's lock, the one a booking takes to read the account open (ADR 224): a closing that asks this waits for a
+    // booking being made for the account, and finds it.
+    await this.database.lock(openAccountLock(accountId));
     const row = await this.database.get<{ found: number }>(
       `SELECT 1 AS found FROM bookings
         WHERE (traveller_id = ? OR host_id = ?)

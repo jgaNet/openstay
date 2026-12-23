@@ -35,7 +35,7 @@ const listing: QuotedListing = {
   },
 };
 
-function handler(bookingMode: 'instant' | 'request' = 'instant', keyed = false) {
+function handler(bookingMode: 'instant' | 'request' = 'instant', keyed = false, closed: string[] = []) {
   const quote = Quote.create({
     listing,
     traveller: new Id('traveller-1'),
@@ -70,6 +70,7 @@ function handler(bookingMode: 'instant' | 'request' = 'instant', keyed = false) 
     {} as never,
     { hasVerifiedCard: async () => false } as never,
     { testersAmong: async () => new Set() } as never,
+    { areOpen: async (ids: string[]) => ids.every(id => !closed.includes(id)) } as never,
   );
   return { instance, saved };
 }
@@ -122,6 +123,17 @@ describe('BookStayCommandHandler: where a booking came from (the direct-channel 
     await book(instance, 'widget');
     expect(saved[0].source).toBe('widget');
     expect(saved[0].toSnapshot().status).toBe('requested');
+  });
+});
+
+describe('BookStayCommandHandler: a stay is booked for open accounts only (ADR 224)', () => {
+  it.each([
+    ['traveller-1', 'its traveller'],
+    ['host-1', 'its host'],
+  ])('refuses a stay whose account %s (%s) is closed as AccountIsClosed, and books nothing', async closed => {
+    const { instance, saved } = handler('instant', false, [closed]);
+    expect(refusal(await book(instance, undefined))).toBe('AccountIsClosed');
+    expect(saved).toEqual([]);
   });
 });
 
