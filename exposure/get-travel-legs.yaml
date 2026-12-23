@@ -1,0 +1,17 @@
+operation: GetTravelLegs
+context: Trips
+mcp:
+  name: get_travel_legs
+  description: >-
+    The legs of a journey through points in turn (2 to 10, each { lat, lng }, null when unknown): for each point to the next its
+    distanceKm, minutes, mode, source and estimated. Measured by the route service (source openrouteservice) when it answers for the
+    mode, estimated as the crow flies otherwise (source crowFlies, estimated true): say an estimate is one. plan_trip already gives
+    each stage its leg. Refused InvalidLegs.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

@@ -178,6 +178,26 @@ export const PreviewStageMoveResSchema = {
     },
   },
 } as const;
+/** The points of a journey in turn, `lat,lng` separated by `;`, an unknown point left empty; the mode, driving unless said (ADR 229). */
+export const TravelLegsQuerySchema = {
+  type: 'object',
+  required: ['points'],
+  properties: { points: { type: 'string' }, mode: { type: 'string' } },
+} as const;
+const Leg = {
+  type: 'object',
+  required: ['distanceKm', 'minutes', 'mode', 'source', 'estimated'],
+  properties: {
+    distanceKm: { type: ['number', 'null'] },
+    minutes: { type: ['integer', 'null'] },
+    mode: { type: 'string' },
+    source: { type: 'string' },
+    estimated: { type: 'boolean' },
+  },
+} as const;
+export const TravelLegsResSchema = {
+  200: { type: 'object', required: ['legs'], properties: { legs: { type: 'array', items: Leg } } },
+} as const;
 export const AttachBookingBodySchema = {
   type: 'object',
   required: ['bookingId'],
