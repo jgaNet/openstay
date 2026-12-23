@@ -26,10 +26,8 @@ export class GetCityTouristTaxesQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(
-    query: GetCityTouristTaxesQuery,
-    context: ExecutionContext,
-  ): Promise<IResult<DatedCityTouristTaxRule[]>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Regulations');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) {
@@ -37,6 +35,13 @@ export class GetCityTouristTaxesQueryHandler extends QueryHandler<
         new NotAllowedException('Regulations', "Only an administrator reads a city's tourist tax rules"),
       );
     }
+    return Result.ok();
+  }
+
+  async execute(
+    query: GetCityTouristTaxesQuery,
+    _context: ExecutionContext,
+  ): Promise<IResult<DatedCityTouristTaxRule[]>> {
     return Result.ok(await this.queries.touristTaxRulesOf(query.city));
   }
 }

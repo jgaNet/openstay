@@ -28,12 +28,17 @@ export class ListSettingProposalsQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(_: ListSettingProposalsQuery, context: ExecutionContext): Promise<IResult<SettingProposalToDecide[]>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) {
       return Result.fail(new NotAllowedException('Listings', 'Only an administrator reads the proposed settings'));
     }
+    return Result.ok();
+  }
+
+  async execute(_: ListSettingProposalsQuery, _context: ExecutionContext): Promise<IResult<SettingProposalToDecide[]>> {
     const waiting = await this.queries.waiting();
     return Result.ok(
       waiting.map(each => ({ ...each, digest: digestOfSettingProposal({ id: each.id, decided: null }) })),

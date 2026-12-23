@@ -197,6 +197,15 @@ describe('the avatar a traveller sends their assistant', () => {
       expect(refusal(await call({ url: 'https://intranet.example/me.png' }))).toMatchObject({
         error: 'PassportPhotoUrlNotAllowed',
       });
+      // A public address that redirects to a private one is refused the same, and the private one is never fetched (PR 17).
+      FILES.set(
+        'https://images.example/moved.png',
+        () => new Response(null, { status: 302, headers: { location: 'https://intranet.example/secret.png' } }),
+      );
+      expect(refusal(await call({ url: 'https://images.example/moved.png' }))).toMatchObject({
+        error: 'PassportPhotoUrlNotAllowed',
+      });
+      expect(fetched).not.toContain('https://intranet.example/secret.png');
       // An address Akoste cannot read is answered with an upload link, opened then, where the person sets the photo instead.
       const unreachable = refusal(await call({ url: 'https://images.example/nothing.png' }));
       expect(unreachable).toMatchObject({ error: 'PassportPhotoUnreachable' });
