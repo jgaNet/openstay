@@ -1,14 +1,14 @@
 # Test accounts and their listings
 
 A traveller's side of Akoste is tested in production, on listings nobody else sees (ADR 212). `seed.mjs` makes, through the
-public API like any account, a test host and a test traveller on two aliases of the support mailbox, and about a thousand
+public API like any account, a test host and a test traveller on two mailboxes of `exostic.com`, and about a thousand
 published listings held by the test host, around the chef-lieu of every département of France (`places.mjs`), overseas
 included:
 
 | Account   | Email                                | What it does                                                                       |
 | --------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
-| Host      | `akoste+test-hote@exostic.com`       | Holds the test listings; declares a test booking paid directly                     |
-| Traveller | `akoste+test-voyageur@exostic.com`   | Finds every listing, real and test; quotes, holds and books the test ones only     |
+| Host      | `akoste-hote@exostic.com`            | Holds the test listings; declares a test booking paid directly                     |
+| Traveller | `akoste-voyager@exostic.com`         | Finds every listing, real and test; quotes, holds and books the test ones only     |
 
 Both are listed in `TESTER_EMAILS` ([`config.env`](../k8s/production/config.env)) and marked at each start of the API; an
 administrator can also mark an account (`POST /v1/admin/accounts/{id}/mark-as-tester`) or remove the mark (`…/unmark-as-tester`).
@@ -27,8 +27,7 @@ What a test account changes:
 ## Before the first run
 
 1. **Terms in force.** An account accepts the version in force; with none published the script stops and says so.
-2. **Aliases.** The mailbox must deliver `akoste+…@exostic.com` to `akoste@exostic.com`: the script asks for the 6-digit code
-   each alias receives.
+2. **Mailboxes.** Both addresses must receive mail: the script asks for the 6-digit code each one receives.
 3. **The mark before the listings.** A listing published before its host is marked is everyone's until the mark arrives. Run
    `--accounts` first, deploy with `TESTER_EMAILS` (or mark both accounts by the admin route), then run the listings.
 
@@ -46,4 +45,4 @@ and run again at any time. The same numbers give the same listings, so a second 
 
 The passwords are generated and printed when `TEST_HOST_PASSWORD` and `TEST_TRAVELLER_PASSWORD` are not set; set them on any later
 run. They go in a password manager, never in this repository. `AKOSTE_API` points the script at another server
-(`http://localhost:8080/v1`), `TEST_MAILBOX` at another mailbox.
+(`http://localhost:8080/v1`), `TEST_HOST_EMAIL` and `TEST_TRAVELLER_EMAIL` at other addresses.
