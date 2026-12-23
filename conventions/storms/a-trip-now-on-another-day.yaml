@@ -1,0 +1,30 @@
+# A test account reads a trip's « now » on a day of its choosing, as the MCP trip audit asked on 23 December 2026, so that every
+# phase of a trip can be tried in an assistant without waiting for its days, and the owner chose test accounts only.
+schemaVersion: 1
+feature: a-trip-now-on-another-day
+intent: >-
+  A test account asks what to do on a trip as of another day, the day before it, the day a stage changes or the day after, and is
+  answered as Akoste would answer on that day; the weather of that day is not known, and is never made up. Anyone else is answered
+  on Akoste's today, and asking for another day is refused by name.
+done: true
+hotSpots:
+  - question: Who may read a trip's « now » on another day?
+    decision: >-
+      A test account only (the owner, 23 December 2026, « Comptes testeurs »; ADR 212's mark, read by Trips through a port of its
+      own): anyone else asking is refused AsOfForTestersOnly, and reads Akoste's today without asking.
+  - question: What is the weather on a day asked?
+    decision: >-
+      Missing, named SimulatedDay: a forecast is for today and the days after it, and a made-up one would be taken for true.
+  - question: Does reading another day change Akoste's one clock?
+    decision: >-
+      No. The day asked is a parameter of the read, for one request; every command, sweep and other read keeps the clock the
+      wiring passes (DOMAIN-ONE-CLOCK).
+contexts:
+  - id: Trips
+    commands: []
+    queries:
+      - name: GetTripNow
+        actor: a signed-in account
+        route: GET /trips/{param}/now
+    events: []
+    policies: []

@@ -236,3 +236,17 @@ export class InvalidLegs extends Exception {
     super(refusal('InvalidLegs', `A journey's legs ${reason}`, { reason }));
   }
 }
+
+/** A day other than Akoste's today is read only by a test account (ADR 230, ADR 212): to anyone else, a trip's « now » is today. */
+export class AsOfForTestersOnly extends Exception {
+  constructor() {
+    super(refusal('AsOfForTestersOnly', "Only a test account reads a trip's « now » on another day"));
+  }
+}
+
+/** The day a trip's « now » is read on is a day (YYYY-MM-DD) or a time (YYYY-MM-DDTHH:MM, UTC) (ADR 230). */
+export class InvalidAsOf extends Exception {
+  constructor(asOf: string) {
+    super(refusal('InvalidAsOf', 'The day asked is YYYY-MM-DD, or YYYY-MM-DDTHH:MM in UTC', { asOf }));
+  }
+}

@@ -65,7 +65,14 @@ export const tripRoutes = function (
   );
   fastify.get(
     '/trips/:id/now',
-    { schema: { tags, params: TripParamsSchema, response: GetTripNowResSchema } },
+    {
+      schema: {
+        tags,
+        params: TripParamsSchema,
+        querystring: { type: 'object', properties: { asOf: { type: 'string' } } },
+        response: GetTripNowResSchema,
+      },
+    },
     trips.getTripNow.bind(trips),
   );
   fastify.patch(

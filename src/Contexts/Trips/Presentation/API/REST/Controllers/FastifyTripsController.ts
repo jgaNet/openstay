@@ -254,11 +254,11 @@ export class FastifyTripsController {
   }
 
   /** A trip now, as a member asks what to do: the day, the weather where the trip is, what is left to settle (ADR 188). */
-  async getTripNow(req: FastifyRequest<Id>, reply: FastifyReply) {
+  async getTripNow(req: FastifyRequest<Id & { Querystring: { asOf?: string } }>, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
     const result = await this.#module
       .getQuery(GetTripNowQueryHandler)
-      .handle({ id: req.params.id }, req.executionContext);
+      .handle({ id: req.params.id, asOf: req.query.asOf }, req.executionContext);
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
     return result.data;
   }
@@ -395,7 +395,14 @@ export class FastifyTripsController {
   }
 
   #refuse(reply: FastifyReply, type: string, message: string) {
-    const status = type === 'NotATripMember' ? 403 : type === 'NotFound' ? 404 : type === 'NotAllowed' ? 401 : 400;
+    const status =
+      type === 'NotATripMember' || type === 'AsOfForTestersOnly'
+        ? 403
+        : type === 'NotFound'
+          ? 404
+          : type === 'NotAllowed'
+            ? 401
+            : 400;
     return reply.code(status).send({ error: type, message });
   }
 }
