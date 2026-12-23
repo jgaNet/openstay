@@ -187,7 +187,8 @@ async function signIn(person) {
       stop(
         `${person.email} exists with another password: run again with its password in TEST_${person.roles[0].toUpperCase()}_PASSWORD (${record?.error})`,
       );
-    say(`  account made: ${person.email}`);
+    // Said at once: a run stopped before its end (at a code's prompt) must not lose a password it generated.
+    say(`  account made: ${person.email}  ${person.password}  (keep it: give it in TEST_${person.roles[0].toUpperCase()}_PASSWORD next time)`);
     login = await call('POST', '/accounts/login', { email: person.email, password: person.password });
   }
   if (login.status !== 200) stop(`sign-in of ${person.email}: ${login.status} ${JSON.stringify(login.body)}`);
