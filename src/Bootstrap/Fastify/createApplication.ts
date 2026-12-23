@@ -286,6 +286,8 @@ import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/
 import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 import { NoTravelTimes } from '@Contexts/Booking/Infrastructure/NoTravelTimes';
+import { NoTripRoutes } from '@Contexts/Trips/Infrastructure/NoTripRoutes';
+import { OpenRouteServiceTripRoutes } from '@Contexts/Trips/Infrastructure/OpenRouteServiceTripRoutes';
 import {
   OPENROUTESERVICE_URL,
   OpenRouteServiceTravelTimes,
@@ -939,6 +941,10 @@ export async function createApplication({
       ? new DataTourismeTripSights(dataTourismeApiKey, dataTourismeUrl)
       : (tourismFiles ?? new NoTripSights()),
     wikipediaApiUrl ? new WikipediaTripPictures(wikipediaApiUrl) : new NoTripPictures(),
+    // The legs between stages, by the roads' service when the server has its key (ADR 229); estimated otherwise.
+    openRouteServiceApiKey
+      ? new OpenRouteServiceTripRoutes(openRouteServiceApiKey, openRouteServiceUrl)
+      : new NoTripRoutes(),
   );
   const distribution = distributionWiring(
     database,

@@ -10,6 +10,7 @@ import {
   RescheduleStageCommandEvent,
   RescheduleStagePayload,
 } from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandEvent';
+import { GetTravelLegsQueryHandler } from '@Contexts/Trips/Application/Queries/GetTravelLegs/GetTravelLegsQueryHandler';
 import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
@@ -116,6 +117,15 @@ export class FastifyTripsController {
     return reply.acceptCommand(
       ChangeStageCommandEvent.set({ tripId: req.params.id, stageId: req.params.stageId, ...req.body }),
     );
+  }
+
+  /** The legs of a journey through points in turn, measured or estimated (ADR 229); anyone may ask. */
+  async getTravelLegs(req: FastifyRequest<{ Querystring: { points: string; mode?: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetTravelLegsQueryHandler)
+      .handle({ points: pointsOf(req.query.points), mode: req.query.mode }, req.executionContext);
+    if (result.isFailure()) return reply.code(400).send({ error: result.error.type, message: result.error.message });
+    return { legs: result.data };
   }
 
   /** Moves a stage and what follows it, in one operation (ADR 228). */
@@ -388,4 +398,14 @@ export class FastifyTripsController {
     const status = type === 'NotATripMember' ? 403 : type === 'NotFound' ? 404 : type === 'NotAllowed' ? 401 : 400;
     return reply.code(status).send({ error: type, message });
   }
+}
+
+/** The points of a journey as the address gives them: `lat,lng` separated by `;`, a point that is not one as null. */
+export function pointsOf(text: string): ({ lat: number; lng: number } | null)[] {
+  return String(text ?? '')
+    .split(';')
+    .map(each => {
+      const [lat, lng] = each.split(',').map(part => (part.trim() === '' ? NaN : Number(part)));
+      return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+    });
 }

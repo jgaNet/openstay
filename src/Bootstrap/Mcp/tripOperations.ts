@@ -6,6 +6,7 @@ import { AddVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/AddV
 import { AttachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/AttachBooking/AttachBookingCommandEvent';
 import { ChangeStageCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandEvent';
 import { RescheduleStageCommandEvent } from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandEvent';
+import { GetTravelLegsQueryHandler } from '@Contexts/Trips/Application/Queries/GetTravelLegs/GetTravelLegsQueryHandler';
 import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
@@ -54,6 +55,7 @@ import {
   PreviewStageMoveQuerySchema,
   PreviewStageMoveResSchema,
   RescheduleStageBodySchema,
+  TravelLegsResSchema,
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
   CreateTripBodySchema,
@@ -179,6 +181,45 @@ export const tripOperations: Operation[] = [
       RescheduleStageCommandEvent.set(input as never),
     ),
     idempotent: true,
+  },
+  // The legs between stages, measured or estimated and said so (ADR 229); anyone may ask, it reads no one's trip.
+  {
+    name: 'GetTravelLegs',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: true,
+    idempotent: true,
+    input: {
+      type: 'object',
+      required: ['points'],
+      properties: {
+        points: {
+          type: 'array',
+          minItems: 2,
+          maxItems: 10,
+          items: {
+            type: ['object', 'null'],
+            required: ['lat', 'lng'],
+            properties: { lat: { type: 'number' }, lng: { type: 'number' } },
+          },
+        },
+        mode: { type: 'string', description: 'driving (the default), cycling, walking or transit' },
+      },
+    },
+    output: answer(TravelLegsResSchema as unknown as Answers),
+    async run(input, context, application): Promise<IResult<unknown>> {
+      const result = await application
+        .getModule('Trips')
+        .getQuery(GetTravelLegsQueryHandler)
+        .handle(
+          {
+            points: (Array.isArray(input.points) ? input.points : []) as never,
+            mode: input.mode === undefined ? undefined : String(input.mode),
+          },
+          context,
+        );
+      return result.isFailure() ? result : Result.ok({ legs: result.data });
+    },
   },
   {
     name: 'PreviewStageMove',

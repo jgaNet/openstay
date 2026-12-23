@@ -22,6 +22,8 @@ import {
   PreviewStageMoveQuerySchema,
   PreviewStageMoveResSchema,
   RescheduleStageBodySchema,
+  TravelLegsQuerySchema,
+  TravelLegsResSchema,
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
   CreateTripBodySchema,
@@ -82,6 +84,11 @@ export const tripRoutes = function (
     '/trips/:id/stages/:stageId',
     { schema: { tags, params: StageParamsSchema, body: ChangeStageBodySchema } },
     trips.changeStage.bind(trips),
+  );
+  fastify.get(
+    '/travel-legs',
+    { schema: { tags, querystring: TravelLegsQuerySchema, response: TravelLegsResSchema } },
+    trips.getTravelLegs.bind(trips),
   );
   fastify.post(
     '/trips/:id/stages/:stageId/reschedule',

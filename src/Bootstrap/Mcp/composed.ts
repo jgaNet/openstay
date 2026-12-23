@@ -1161,6 +1161,7 @@ const TRIP: ComposedTool = {
   asks: [
     'search_accommodations',
     'calculate_total_price',
+    'get_travel_legs',
     'get_trip',
     'get_trip_now',
     'get_arrival_instructions',
@@ -1172,7 +1173,7 @@ const TRIP: ComposedTool = {
     name: 'plan_trip',
     title: 'plan trip',
     description:
-      'Plan a trip, one place or several in turn, from `start`: each stage a place as search_places takes it and its nights. Answers each stage’s dates, up to `options` free accommodations with the stay’s full price, the cheapest total, and `keep`. Ask the order and nights when not given. It keeps nothing: once the person agrees, create_trip({ name, ...keep }), then quote and book each stage on its own approval. With `tripId` (get_my_trips), only stages without a booking are searched.',
+      'Plan a trip, one place or several in turn, from `start`: each stage a place as search_places takes it and its nights. Answers each stage’s dates and `leg` (distanceKm, minutes, estimated), up to `options` stays priced in full, the cheapest total, `keep`. Ask the order and nights when not given. It keeps nothing: once the person agrees, create_trip({ name, ...keep }), then quote and book each stage on its own approval. With `tripId` (get_my_trips), only stages without a booking are searched.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1195,6 +1196,12 @@ const TRIP: ComposedTool = {
           },
         },
         options: { type: 'integer', minimum: 1, maximum: MAX_OPTIONS },
+        mode: {
+          type: 'string',
+          enum: ['driving', 'cycling', 'walking', 'transit'],
+          description:
+            'How the legs between stages are travelled, for their distance and duration: driving unless said',
+        },
         widen: { type: 'boolean' },
         guests: { type: 'string' },
         maxPrice: { type: 'string' },
@@ -1237,7 +1244,7 @@ const TRIP: ComposedTool = {
     const guests = String(args.guests ?? '1');
     const criteria = criteriaOf(
       Object.fromEntries(
-        Object.entries(args).filter(([key]) => !['tripId', 'start', 'stages', 'options'].includes(key)),
+        Object.entries(args).filter(([key]) => !['tripId', 'start', 'stages', 'options', 'mode'].includes(key)),
       ),
     );
     /** One stage searched on its dates: a point or an area that finds nothing is widened on its own. */
@@ -1261,7 +1268,8 @@ const TRIP: ComposedTool = {
     };
 
     const tripId = text(args.tripId);
-    if (tripId) return planKept(tripId, ask, guests, plan, today);
+    const mode = text(args.mode) || 'driving';
+    if (tripId) return planKept(tripId, ask, guests, plan, today, mode);
 
     const start = String(args.start ?? '');
     const stages = Array.isArray(args.stages) ? (args.stages as Stage[]) : [];
@@ -1292,7 +1300,7 @@ const TRIP: ComposedTool = {
         end: days[days.length - 1].checkOut,
         nights,
         guests,
-        stages: withRoutes(shown).stages,
+        stages: await withLegs(withRoutes(shown).stages, ask, mode),
         // The whole trip, stage after stage: its route and its map (ADR 191).
         journey: tripJourney(shown as Row[]),
         map: MAP_TILES,
@@ -1351,6 +1359,28 @@ export function withRoutes(stages: Row[], visits?: Row[]): { stages: Row[]; visi
     })),
     ...(visits && { visits: visits.map(visit => ({ ...visit, route: directionsTo(visit.place as Where) })) }),
   };
+}
+
+/**
+ * Each stage after the first its `leg` from the stage before (ADR 229): `{ distanceKm, minutes, mode, source, estimated }`, measured by
+ * the route service when one answers, estimated as the crow flies otherwise. A trip of one stage has no leg; when the legs cannot be
+ * read, the stages are answered without them.
+ */
+export async function withLegs(stages: Row[], ask: Ask, mode: string): Promise<Row[]> {
+  if (stages.length < 2) return stages;
+  const points = stages.map(stage => {
+    const place = stage.place as Where;
+    return place && typeof place.lat === 'number' && typeof place.lng === 'number'
+      ? { lat: place.lat, lng: place.lng }
+      : null;
+  });
+  const answered = await ask('get_travel_legs', { points, mode });
+  if (!('data' in answered)) return stages;
+  const legs = (answered.data as { legs?: unknown }).legs;
+  if (!Array.isArray(legs)) return stages;
+  return stages.map((stage, index) =>
+    index > 0 && legs[index - 1] ? { ...stage, leg: legs[index - 1] as Row } : stage,
+  );
 }
 
 /** A route through several places in turn, on a map: the first the origin, the last the destination, at most 9 in between. */
@@ -1470,7 +1500,14 @@ type Plan = (
  * A kept trip (ADR 179): a stage with its booking, or booked elsewhere, is answered with it, the others are searched, the visits come
  * beside them.
  */
-async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, today: string): Promise<Answer> {
+async function planKept(
+  tripId: string,
+  ask: Ask,
+  guests: string,
+  plan: Plan,
+  today: string,
+  mode: string,
+): Promise<Answer> {
   const read = await ask('get_trip', { tripId });
   if (!('data' in read)) return read;
   const trip = read.data as { id: string; name: string; from: string; to: string; stages: KeptStage[]; visits: Row[] };
@@ -1508,7 +1545,10 @@ async function planKept(tripId: string, ask: Ask, guests: string, plan: Plan, to
       end: trip.to,
       nights: trip.stages.reduce((sum, stage) => sum + stage.nights, 0),
       guests,
-      ...withRoutes(stages as Row[], trip.visits),
+      ...(await (async () => {
+        const routed = withRoutes(stages as Row[], trip.visits);
+        return { ...routed, stages: await withLegs(routed.stages, ask, mode) };
+      })()),
       // Each day with visits in places: its route and its map (ADR 187).
       days: tripDays(stages as Row[], trip.visits),
       // The whole trip, stage after stage: its route and its map (ADR 191).

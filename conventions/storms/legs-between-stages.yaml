@@ -1,0 +1,27 @@
+# The distance and the duration of each leg of a trip, as the MCP trip audit asked on 23 December 2026: plan_trip answered only
+# links to a map, and an assistant guessed the hours between two stages.
+schemaVersion: 1
+feature: legs-between-stages
+intent: >-
+  Anyone planning a trip sees, between each stage and the next, how far it is and how long it takes, by car, bike, on foot or by
+  public transport, measured by a route service when the server has one, estimated as the crow flies otherwise, and always told which.
+done: true
+hotSpots:
+  - question: Where do the figures come from when no route service is configured?
+    decision: >-
+      From the distance as the crow flies, stretched to the way travelled and timed at the mode's average pace, and marked
+      `estimated` with the source `crowFlies`; never presented as a route. A route service's figures are `openrouteservice`, not
+      estimated. A leg with a point unknown has no figure.
+  - question: Which context answers it?
+    decision: >-
+      Trips, through a port of its own (ITripRoutes): Booking's travel times answer a search's minutes only, and a context does not
+      read another's adapters. The same openrouteservice key serves both.
+contexts:
+  - id: Trips
+    commands: []
+    queries:
+      - name: GetTravelLegs
+        actor: anyone
+        route: GET /travel-legs
+    events: []
+    policies: []

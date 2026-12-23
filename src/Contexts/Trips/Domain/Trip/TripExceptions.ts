@@ -215,3 +215,24 @@ export class StageTooShort extends Exception {
     super(refusal('StageTooShort', 'A stage keeps at least one night when a neighbour moves', { stageId }));
   }
 }
+
+/** No route service configured for a mode (`OPENROUTESERVICE_API_KEY` unset, ADR 229): the legs are estimated as the crow flies. */
+export class RoutesNotConfigured extends Exception {
+  constructor(mode: string) {
+    super(refusal('RoutesNotConfigured', 'No route service is configured on this server for this mode', { mode }));
+  }
+}
+
+/** The route service did not answer, or answered what it is not read as: the legs are estimated as the crow flies (ADR 229). */
+export class RoutesUnavailable extends Exception {
+  constructor(reason: string) {
+    super(refusal('RoutesUnavailable', `The route service is unavailable: ${reason}`, { reason }));
+  }
+}
+
+/** A journey between stages names 2 to 10 points, each a latitude and a longitude, and one of the modes (ADR 229). */
+export class InvalidLegs extends Exception {
+  constructor(reason: string) {
+    super(refusal('InvalidLegs', `A journey's legs ${reason}`, { reason }));
+  }
+}

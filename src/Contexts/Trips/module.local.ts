@@ -22,6 +22,9 @@ import { AddStageCommandHandler } from '@Contexts/Trips/Application/Commands/Add
 import { ChangeStageCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandEvent';
 import { RescheduleStageCommandEvent } from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandEvent';
 import { RescheduleStageCommandHandler } from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandHandler';
+import { GetTravelLegsQueryHandler } from '@Contexts/Trips/Application/Queries/GetTravelLegs/GetTravelLegsQueryHandler';
+import { ITripRoutes } from '@Contexts/Trips/Application/Ports/ITripRoutes';
+import { NoTripRoutes } from '@Contexts/Trips/Infrastructure/NoTripRoutes';
 import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeStageCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandHandler';
 import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
@@ -99,7 +102,7 @@ import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecr
 
 /**
  * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
- * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), the events and the places to visit around a stage through `events` and `sights` (ADR 189), and
+ * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), the events and the places to visit around a stage through `events` and `sights` (ADR 189), the legs between stages through `routes` (ADR 229), and
  * follows Booking's published facts. Beside the trips, each account's own agenda (ADR 193): the things to do kept without a trip,
  * attached to a trip and detached back.
  */
@@ -113,6 +116,7 @@ export function tripsWiring(
   events: ITripEvents,
   sights: ITripSights,
   pictures: ITripPictures,
+  routes: ITripRoutes = new NoTripRoutes(),
 ) {
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
@@ -165,6 +169,7 @@ export function tripsWiring(
       new GetTripInvitationQueryHandler(queries),
       new GetTripCalendarLinkQueryHandler(queries),
       new PreviewStageMoveQueryHandler(queries),
+      new GetTravelLegsQueryHandler(routes),
       new ExportTripCalendarQueryHandler(queries, clock),
       new GetTripNowQueryHandler(queries, bookings, weather, clock),
       new GetStageEventsQueryHandler(queries, events, pictures, clock),
