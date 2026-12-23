@@ -7,9 +7,9 @@ import {
   BookingDatesChangedIntegrationEvent,
   BookingDeclinedIntegrationEvent,
   BookingRequestExpiredIntegrationEvent,
-  BookingRequestWithdrawnIntegrationEvent,
   BookingRequestedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { BookingRequestWithdrawnIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingRequestWithdrawnIntegrationEvents';
 
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
 import { CreateTripCommandHandler } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandHandler';

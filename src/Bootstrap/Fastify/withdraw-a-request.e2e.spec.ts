@@ -4,7 +4,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * A request withdrawn by its traveller before its host answered, over HTTP (the withdraw-a-request storm): the host is told in the
  * inbox (and by email, which goes nowhere here), by the booking id Booking answered, and the traveller is not; a trip that held the
- * request shows its stage no longer booked, as it now does for a request its host declined.
+ * request shows its stage no longer booked, as it now does for a request its host declined; and the host the traveller no longer asks
+ * to stay with no longer reads their passport.
  */
 let app: FastifyApplication;
 let api: string;
@@ -168,5 +169,22 @@ describe('Booking → Trips', () => {
       trip => trip.stages[0].booking?.cancelled === true,
     );
     expect(after.stages[0].booking).toMatchObject({ id: bookingId, cancelled: true });
+  });
+});
+
+describe('Booking → Accounts', () => {
+  it('no longer shows the traveller’s passport to the host of a request they withdrew', async () => {
+    const host = await account('withdraw-passport-host@example.com', ['host']);
+    const traveller = await account('withdraw-passport-traveller@example.com', ['traveller']);
+    const travellerId = ((await (await request('GET', '/accounts/me', undefined, traveller)).json()) as { id: string })
+      .id;
+    const bookingId = await requested(traveller, await onRequest(host), '2027-11-02', '2027-11-05');
+
+    // A request waiting: its host reads the passport of the traveller who asked (ADR 145).
+    expect((await request('GET', `/accounts/${travellerId}/passport`, undefined, host)).status).toBe(200);
+
+    expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, traveller)).status).toBe('SUCCESS');
+    expect((await request('GET', `/bookings/${bookingId}`, undefined, traveller)).status).toBe(200);
+    expect((await request('GET', `/accounts/${travellerId}/passport`, undefined, host)).status).toBe(403);
   });
 });

@@ -10,8 +10,8 @@ import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/Postgr
 import {
   BookingDeclinedIntegrationEvent,
   BookingRequestExpiredIntegrationEvent,
-  BookingRequestWithdrawnIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { BookingRequestWithdrawnIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingRequestWithdrawnIntegrationEvents';
 
 import { BookingDeclinedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingDeclinedIntegrationEventHandler';
 import { BookingRequestExpiredIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingRequestExpiredIntegrationEventHandler';

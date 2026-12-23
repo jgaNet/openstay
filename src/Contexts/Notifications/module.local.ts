@@ -4,7 +4,6 @@ import {
   BookingAcceptedIntegrationEvent,
   BookingDeclinedIntegrationEvent,
   BookingRequestExpiredIntegrationEvent,
-  BookingRequestWithdrawnIntegrationEvent,
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingLapsedIntegrationEvent,
@@ -13,6 +12,7 @@ import {
   StayPaidIntegrationEvent,
   ArrivalInstructionsDueIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { BookingRequestWithdrawnIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingRequestWithdrawnIntegrationEvents';
 import { StayPaidIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/StayPaidIntegrationEventHandler';
 import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/ArrivalInstructionsDueIntegrationEventHandler';
 import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';

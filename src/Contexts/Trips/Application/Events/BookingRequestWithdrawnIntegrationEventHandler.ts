@@ -1,7 +1,7 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
-import { BookingRequestWithdrawnIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { BookingRequestWithdrawnIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingRequestWithdrawnIntegrationEvents';
 
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 

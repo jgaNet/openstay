@@ -135,23 +135,6 @@ export interface BookingRequestEndedPayload {
 
 export class BookingDeclinedIntegrationEvent extends IntegrationEvent<BookingRequestEndedPayload> {}
 
-/**
- * A traveller took back a request still waiting for its host (the withdraw-a-request storm): its nights are free again and nothing was
- * owed for it, so nothing is refunded. It is not a cancellation. `hostId` is the account a notice of it is for; `checkIn` and
- * `checkOut` are the stay's first night and day of departure (YYYY-MM-DD); `withdrawnAt` is when it was withdrawn, an ISO instant.
- */
-export interface BookingRequestWithdrawnPayload {
-  bookingId: string;
-  listingId: string;
-  travellerId: string;
-  hostId: string;
-  checkIn: string;
-  checkOut: string;
-  withdrawnAt: string;
-}
-
-export class BookingRequestWithdrawnIntegrationEvent extends IntegrationEvent<BookingRequestWithdrawnPayload> {}
-
 export class BookingRequestExpiredIntegrationEvent extends IntegrationEvent<BookingRequestEndedPayload> {}
 
 export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<BookingDatesChangedPayload> {}

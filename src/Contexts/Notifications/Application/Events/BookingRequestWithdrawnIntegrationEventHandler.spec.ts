@@ -6,7 +6,7 @@ import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemory
 import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
-import { BookingRequestWithdrawnIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { BookingRequestWithdrawnIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingRequestWithdrawnIntegrationEvents';
 
 import { BookingRequestWithdrawnIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestWithdrawnIntegrationEventHandler';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
