@@ -138,6 +138,6 @@ Tested by hand, by the owner. A client is marked tested once the nine journeys w
 | Claude, web | not tested |
 | Claude, mobile | not tested |
 | ChatGPT, web | not tested |
-| ChatGPT, mobile | not tested |
+| ChatGPT, mobile | views render, tried by the owner on 2026-12-23 (a trip planned in Provence): the trip and the comparison drawn; the comparison's cover was held to no frame, fixed (ADR 226) |
 | Gemini | not tested |
 | Muse | not tested (which product this names is still to be said) |

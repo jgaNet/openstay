@@ -403,6 +403,19 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(JSON.parse(read.contents[0].text)).toMatchObject({ id: listingId, arrivalInstructions: INSTRUCTIONS });
   });
 
+  it('serves an earlier address of a view the view as it is now, under the address asked: a host keeps the tools it listed (ADR 226)', async () => {
+    const now = (await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v6.html' })).result as {
+      contents: { uri: string; text: string }[];
+    };
+    const earlier = (await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v5.html' })).result as {
+      contents: { uri: string; mimeType: string; text: string }[];
+    };
+    expect(earlier.contents[0].uri).toBe('ui://akoste/listing-preview-v5.html');
+    expect(earlier.contents[0].mimeType).toBe(UI_MIME_TYPE);
+    expect(earlier.contents[0].text).toBe(now.contents[0].text);
+    expect((await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v7.html' })).error).toBeDefined();
+  });
+
   it('refuses a resource no view is served at', async () => {
     const answer = await rpc('resources/read', { uri: 'ui://akoste/nothing.html' });
     expect(answer.error).toBeDefined();
