@@ -1,0 +1,15 @@
+operation: GetMyReservedFeatures
+context: Activations
+mcp:
+  name: get_my_reserved_features
+  description: >-
+    The features reserved to the signed-in account, or to an organisation it belongs to: what each does, the day it
+    opens to everyone, and which of its own organisations or account the reservation names. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:read]
+execution:
+  idempotent: true

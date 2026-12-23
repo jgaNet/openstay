@@ -98,7 +98,12 @@ export type AdministratorAction =
   | 'provider-request-released'
   | 'acting-started'
   | 'acting-ended'
-  | 'accounts-messaged';
+  | 'accounts-messaged'
+  | 'feature-reserved'
+  | 'feature-beneficiary-added'
+  | 'feature-beneficiary-removed'
+  | 'feature-reservation-extended'
+  | 'feature-opened';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;

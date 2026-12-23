@@ -1,9 +1,9 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
-import { IResult, Result } from '@Architecture/Domain';
+import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { BookingLapsedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { Clock } from '@SharedKernel/Application/Clock';
 
-import { releaseAtProvider } from '@Contexts/Payments/Application/DepositHolds';
+import { ReleaseAsked, askRelease, releaseAsAsked } from '@Contexts/Payments/Application/DepositHolds';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IDepositRepository } from '@Contexts/Payments/Domain/Deposit/Ports/IDepositRepository';
 
@@ -11,6 +11,11 @@ import { IDepositRepository } from '@Contexts/Payments/Domain/Deposit/Ports/IDep
  * The anti-corruption reaction to Booking's word that an event venue's booking lapsed unpaid (the event-venues storm): there is no event,
  * so its deposit is let go of, as a cancellation lets it go. A provider's silence leaves it held, for the release sweep on its day. It runs
  * in a transaction of its own.
+ *
+ * The provider is asked to release the hold before that transaction opens (ADR 205); the transaction lets go of the deposit only when the
+ * hold it would release now is the one released. A deposit held, or created, in between is a conflict: the fact is tried again from the
+ * outbox, and the hold it has then is released — letting go of it without would leave the traveller's card held, and no sweep comes
+ * for a deposit let go of.
  */
 export class BookingLapsedDepositHandler extends EventHandler<BookingLapsedIntegrationEvent> {
   constructor(
@@ -21,11 +26,26 @@ export class BookingLapsedDepositHandler extends EventHandler<BookingLapsedInteg
     super();
   }
 
+  /** The release asked for the booking's deposit; null when it has none. */
+  protected override async ask(event: BookingLapsedIntegrationEvent): Promise<IResult<ReleaseAsked | null>> {
+    const deposit = await this.deposits.findByBooking(event.payload.bookingId);
+    return Result.ok(deposit ? await askRelease(deposit, this.provider) : null);
+  }
+
   async execute(event: BookingLapsedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const deposit = await this.deposits.findByBooking(event.payload.bookingId);
     if (!deposit) return Result.ok();
 
-    const released = await releaseAtProvider(deposit, this.provider);
+    const asked = await this.answerOf<ReleaseAsked | null>(event, context);
+    if (asked.isFailure()) return asked;
+    const released = releaseAsAsked(deposit, asked.data ?? undefined);
+    if (!released) {
+      return Result.fail(
+        new ConcurrencyConflictException('Payments', 'The deposit changed while its hold was released', {
+          bookingId: deposit.bookingId,
+        }),
+      );
+    }
     if (released.isFailure()) return Result.ok();
     const letGo = deposit.letGoOfHold(this.clock());
     if (letGo.isFailure()) return Result.ok();

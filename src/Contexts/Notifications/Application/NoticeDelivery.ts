@@ -19,8 +19,10 @@ export interface NoticePushing {
  * retry comes as soon as its own attempt has ended. The service is called outside any transaction, so no write waits
  * on the network; the acceptance is recorded in a transaction of its own, which re-reads the notice first.
  *
- * A notice the service did not accept stays owed and is offered again by the next round. A notice accepted and then
- * not recorded (a crash in between) is offered again too, under the same id, which the service recognises.
+ * A notice the service did not accept stays owed and is offered again by the next round; the round logs why, once for each
+ * reason the service gave, with how many notices it kept and the first of their ids (never an address): a mailbox whose password
+ * changed reads `535 5.7.1 Authentication failed` in the log at the next round. A notice accepted and then not recorded (a crash in
+ * between) is offered again too, under the same id, which the service recognises.
  *
  * With `pushing`, the round that records a notice's acceptance also pushes it to its recipient's devices, once (ADR 129): a notice
  * is pushed after its email is accepted, so it is pushed only when it is owed, and a kind its account turned off is owed nothing,
@@ -36,13 +38,25 @@ export class NoticeDelivery {
 
   async deliverOwed(context: ExecutionContext): Promise<void> {
     const owed = await this.notices.findOwed();
-    await Promise.all(owed.map(notice => this.deliver(notice, context)));
+    const refused = new Map<string, string[]>();
+    await Promise.all(
+      owed.map(async notice => {
+        const why = await this.deliver(notice, context);
+        if (why !== null) refused.set(why, [...(refused.get(why) ?? []), notice._id.value]);
+      }),
+    );
+    for (const [why, ids] of refused)
+      context.logger?.warn(`${ids.length} notice(s) not accepted by the notice service, offered again: ${why}`, {
+        traceId: context.traceId,
+        notices: ids.slice(0, 5),
+      });
   }
 
-  private async deliver(notice: Notice, context: ExecutionContext): Promise<void> {
+  /** Offers one notice; answers why it was not accepted, or null once it was. */
+  private async deliver(notice: Notice, context: ExecutionContext): Promise<string | null> {
     const sent = { id: notice._id.value, ...notice.body };
-    const accepted = await this.service.send(sent);
-    if (!accepted) return;
+    const offered = await this.service.send(sent);
+    if (!offered.accepted) return offered.why;
 
     let recorded = false;
     const reaction = context.forReaction();
@@ -60,6 +74,7 @@ export class NoticeDelivery {
     });
 
     if (recorded && this.pushing) await this.push(sent, context, this.pushing);
+    return null;
   }
 
   private async push(
