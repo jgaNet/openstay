@@ -32,7 +32,13 @@ export class PostgresAccountWatches implements IAccountWatchRepository {
     for (const [id, sql] of MODERATION_MIGRATIONS) database.migration(id, 'moderation', sql);
   }
 
+  /**
+   * Within a transaction, an account's watch read is the reader's until the commit (ADR 217): the facts it notes arrive at once
+   * from many reactions on many servers (eight first messages sent together), and each must be noted on what the one before
+   * wrote, never lost to conflicts that outnumber the reaction's three attempts.
+   */
   async findByAccount(accountId: string): Promise<AccountWatch | null> {
+    await this.database.lock(`account-watch:${accountId}`);
     const row = await this.database.get<WatchRow>(
       'SELECT * FROM moderation_account_watches WHERE account_id = ?',
       accountId,
