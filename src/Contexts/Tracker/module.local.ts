@@ -30,5 +30,5 @@ export function trackerWiring(database: PostgresDatabase, clock: Clock, administ
     ],
   });
 
-  return { module, eventBus };
+  return { module, eventBus, operationRecords };
 }
