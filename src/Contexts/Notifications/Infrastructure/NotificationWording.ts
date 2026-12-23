@@ -44,6 +44,7 @@ export const LISTED_KINDS = [
   'invoice-issued',
   'deposit-hold-failed',
   'telling-given-up',
+  'feature-reservation-ending',
   'host-debt-incurred',
   'welcome',
   'terms-announced',
@@ -192,6 +193,20 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
         ],
         page('hotels/'),
       );
+    case 'feature-reservation-ending': {
+      const day = new Date(notice.until).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      });
+      return say(
+        ['Réservation bientôt terminée', 'Reservation ending soon'],
+        [
+          `« ${notice.description} » sera ouverte à tous le ${day}.`,
+          `“${notice.description}” opens to everyone on ${day}.`,
+        ],
+        page('account/'),
+      );
+    }
     case 'host-debt-incurred':
       return say(
         ['Remboursement à retenir', 'Refund to deduct'],

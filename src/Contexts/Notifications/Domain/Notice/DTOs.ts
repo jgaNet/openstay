@@ -342,6 +342,21 @@ export interface TellingGivenUpNoticeBody {
 }
 
 /**
+ * The notice that a feature reserved to the account, or to an organisation it owns or manages, opens to everyone on `until`, an ISO
+ * instant, thirty days from now or less (the feature-reservations storm): told once per reservation, end date and account, to extend it
+ * if it wishes. `feature` is the feature's public name and `description` what it is. It cannot be turned off: the client paid for the
+ * reservation.
+ */
+export interface FeatureReservationEndingNoticeBody {
+  kind: 'feature-reservation-ending';
+  accountId: string;
+  feature: string;
+  description: string;
+  until: string;
+  lang: string;
+}
+
+/**
  * The notice that the provider could not hold an event venue's deposit (the event-venues storm): told to the traveller (`side`
  * `traveller`), who may have another card verified and ask again, and to the host (`host`), who may cancel or keep the event without it;
  * once each per failed hold. `amount` is in the minor unit of `currency`.
@@ -486,6 +501,7 @@ export type NoticeBody =
   | InvoiceIssuedNoticeBody
   | DepositHoldFailedNoticeBody
   | TellingGivenUpNoticeBody
+  | FeatureReservationEndingNoticeBody
   | WelcomeNoticeBody
   | TermsAnnouncedNoticeBody
   | ModerationDecidedNoticeBody

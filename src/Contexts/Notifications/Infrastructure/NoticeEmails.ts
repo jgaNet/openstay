@@ -802,6 +802,34 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'feature-reservation-ending': {
+      const day = new Date(notice.until).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      });
+      return lang === 'fr'
+        ? {
+            subject: `Votre réservation de « ${notice.description} » se termine le ${day}`,
+            blocks: [
+              paragraph(
+                `La fonctionnalité « ${notice.description} » vous est réservée jusqu’au ${day}. À cette date, elle sera ` +
+                  `ouverte à toute la communauté Akoste. Pour prolonger votre réservation, écrivez-nous avant cette date.`,
+              ),
+              action('Voir mes réservations', page('account/')),
+            ],
+          }
+        : {
+            subject: `Your reservation of “${notice.description}” ends on ${day}`,
+            blocks: [
+              paragraph(
+                `The feature “${notice.description}” is reserved to you until ${day}. On that day, it opens to the whole ` +
+                  `Akoste community. To extend your reservation, write to us before then.`,
+              ),
+              action('See my reservations', page('account/')),
+            ],
+          };
+    }
+
     case 'invoice-awaiting-host': {
       const details = page('host/#invoicing');
       return lang === 'fr'
@@ -1540,6 +1568,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'invoice-issued':
     case 'deposit-hold-failed':
     case 'telling-given-up':
+    case 'feature-reservation-ending':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':
