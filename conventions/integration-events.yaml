@@ -1,0 +1,860 @@
+# The published language (ADR 44 of the reference, CTX-PUBLISHED-LANGUAGE): every integration event a context
+# publishes, declared once — its public name, the context that publishes it, the thing it announces when it
+# announces one, and the payload of each version it has been published in, oldest first. A version once merged is
+# changed only by an added optional field. `clean-ddd rule CTX-PUBLISHED-LANGUAGE` explains the rule.
+events:
+  AccountClosed:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+  AccountMarkedAsDemo:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+  AccountMarkedAsTester:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+  AccountReinstated:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          at: string?
+          note: string?
+  AccountSuspended:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          at: string?
+          reason: string?
+  AccountUnmarkedAsDemo:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+  AccountUnmarkedAsTester:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+  AccountWelcomed:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          id: string
+          'on': string
+  AdministratorActingStarted:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          endsAt: string
+          id: string
+          reason: string
+          startedAt: string
+  AdministratorDecided:
+    publishers:
+      - Accounts
+      - Listings
+      - Messaging
+      - Moderation
+      - Payments
+      - Pricing
+      - Regulations
+      - Support
+      - Sustainability
+    versions:
+      - version: 1
+        payload:
+          action: string
+          adminId: string
+          at: string
+          note: string?
+          subjectId: string
+  ApprovalGranted:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          approvalId: string
+          arguments: object
+          clientId: string?
+          intentionId: string
+          operation: string
+  ArrivalConfirmed:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          at: string
+          bookingId: string
+          presumed: boolean
+  ArrivalInstructionsDue:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          arrivesAt: string
+          bookingId: string
+          checkIn: string
+          hostId: string
+          instructions: string?
+          listingId: string
+          timeZone: string
+          travellerId: string
+  BankDetailsChanged:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          changedAt: string
+          changeId: string
+          hostId: string
+          ibanEnding: string
+  BookingAccepted:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          cardFee: number?
+          checkIn: string
+          checkOut: string
+          city: string?
+          currency: string?
+          deposit: number?
+          dueBy: string
+          hostId: string
+          listingId: string
+          timeZone: string?
+          total: number
+          touristTax: number
+          travellerId: string
+  BookingCancelled:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          by: string
+          cancelledAt: string
+          checkIn: string?
+          checkOut: string?
+          hostId: string?
+          refundable: number
+          travellerId: string
+  BookingConfirmed:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          cardFee: number?
+          checkIn: string
+          checkOut: string
+          city: string?
+          currency: string?
+          dueBy: string
+          hostId: string
+          listingId: string
+          timeZone: string?
+          total: number
+          touristTax: number
+          travellerId: string
+  BookingDatesChanged:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          cardFee: number?
+          checkIn: string
+          checkOut: string?
+          total: number
+          touristTax: number
+  BookingDeclaredPaid:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+  BookingDeclined:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          listingId: string
+          travellerId: string
+  BookingLapsed:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          hostId: string?
+          travellerId: string?
+  BookingPaid:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+  BookingPaymentFailed:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          failedAt: string
+          paymentId: string
+  BookingPaymentStarted:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          paymentId: string
+          startedAt: string
+  BookingRequested:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          cardFee: number?
+          checkIn: string
+          checkOut: string
+          city: string?
+          currency: string?
+          expiresAt: string
+          hostId: string
+          listingId: string
+          total: number
+          touristTax: number
+          travellerId: string
+  BookingRequestExpired:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          listingId: string
+          travellerId: string
+  BookingRequestWithdrawn:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          checkIn: string
+          checkOut: string
+          hostId: string
+          listingId: string
+          travellerId: string
+          withdrawnAt: string
+  CalendarConflictFound:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          from: string
+          hostId: string
+          id: string
+          listingId: string
+          to: string
+          uid: string
+          url: string
+  ChannelAvailabilityReceived:
+    publisher: Distribution
+    versions:
+      - version: 1
+        payload:
+          at: string
+          connectionId: string
+          establishmentId: string
+          nights: array
+          roomTypeId: string
+  ChannelRatesReceived:
+    publisher: Distribution
+    versions:
+      - version: 1
+        payload:
+          at: string
+          connectionId: string
+          currency: string
+          establishmentId: string
+          nights: array
+          roomTypeId: string
+  ChannelRestrictionsReceived:
+    publisher: Distribution
+    versions:
+      - version: 1
+        payload:
+          at: string
+          connectionId: string
+          establishmentId: string
+          nights: array
+          roomTypeId: string
+  ClaimDecided:
+    publisher: Support
+    versions:
+      - version: 1
+        payload:
+          at: string
+          bookingId: string
+          claimId: string
+          outcome: string
+  ClaimOpened:
+    publisher: Support
+    versions:
+      - version: 1
+        payload:
+          at: string
+          bookingId: string
+          claimId: string
+          kind: string?
+          openedBy: string
+  ClaimRefundDecided:
+    publisher: Support
+    versions:
+      - version: 1
+        payload:
+          amount: number
+          at: string
+          bookingId: string
+          by: string
+          claimId: string
+          note: string
+  ConversationStarted:
+    publisher: Messaging
+    versions:
+      - version: 1
+        payload:
+          conversationId: string
+          hostId: string
+          listingId: string
+          startedAt: string
+          text: string
+          travellerId: string
+  DepositCaptureDecided:
+    publisher: Support
+    versions:
+      - version: 1
+        payload:
+          amount: number
+          at: string
+          bookingId: string
+          claimId: string
+  DepositHoldFailed:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          amount: number
+          attempt: number
+          bookingId: string
+          currency: string
+          depositId: string
+          hostId: string
+          reason: string
+          travellerId: string
+  DonationFailed:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          donationId: string
+          reason: string
+  DonationPaid:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          amount: number
+          donationId: string
+          fee: number
+  DonationPledged:
+    publisher: Sustainability
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          amount: number
+          at: string
+          bookingId: string?
+          donationId: string
+  EmailChanged:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          at: string
+          email: string
+          id: string
+          previousEmail: string
+  EmailVerificationRequested:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          code: string
+          email: string
+          id: string
+  EstablishmentDisconnected:
+    publisher: Distribution
+    versions:
+      - version: 1
+        payload:
+          at: string
+          connectionId: string
+          establishmentId: string
+  EstablishmentLocated:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          establishmentId: string
+          latitude: number
+          longitude: number
+          unitIds: array
+  HostDebtIncurred:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          amount: number
+          bookingId: string
+          currency: string
+          hostId: string
+          incurredAt: string
+          movementId: string
+          owed: number
+  InvoiceAwaitingHost:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          hostId: string
+          invoiceId: string
+          travellerId: string
+  InvoiceIssued:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          hostId: string
+          invoiceId: string
+          number: string
+          travellerId: string
+  ListingReinstated:
+    publisher: Listings
+    versions:
+      - version: 1
+        payload:
+          at: string
+          hostId: string
+          listingId: string
+          note: string
+          title: string
+  MessageReported:
+    publisher: Messaging
+    versions:
+      - version: 1
+        payload:
+          conversationId: string
+          messageId: string
+          reason: string
+          reportedAt: string
+          reporterId: string
+          reportId: string
+          senderId: string
+  MessageSent:
+    publisher: Messaging
+    versions:
+      - version: 1
+        payload:
+          conversationId: string
+          hostId: string
+          messageId: string
+          senderId: string
+          travellerId: string
+  ModerationDecided:
+    publisher: Moderation
+    versions:
+      - version: 1
+        payload:
+          appealUntil: string?
+          at: string
+          kind: string
+          note: string
+          outcome: string
+          ownerId: string?
+          reporterIds: array
+          reportId: string
+          subjectId: string
+  MonthlyDonationAmountChanged:
+    publisher: Sustainability
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          amount: number
+          at: string
+          monthlyDonationId: string
+  MonthlyDonationCharged:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          amount: number
+          chargeId: string
+          fee: number
+          monthlyDonationId: string
+  MonthlyDonationInterrupted:
+    publisher: Sustainability
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          amount: number
+          at: string
+          monthlyDonationId: string
+  MonthlyDonationLapsed:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          monthlyDonationId: string
+          reason: string
+  MonthlyDonationPledged:
+    publisher: Sustainability
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          amount: number
+          at: string
+          monthlyDonationId: string
+  MonthlyDonationStopped:
+    publisher: Sustainability
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          at: string
+          monthlyDonationId: string
+  OperationComplete:
+    publisher: Tracker
+    versions:
+      - version: 1
+        payload:
+          error: string?
+          operationId: string
+          result: any?
+          status: string
+          type: string
+          userId: string
+  OutsideCalendarAnsweringAgain:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          hostId: string
+          id: string
+          lastAnsweredAt: string?
+          listingId: string
+          reason: string
+          url: string
+  OutsideCalendarStoppedAnswering:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          hostId: string
+          id: string
+          lastAnsweredAt: string?
+          listingId: string
+          reason: string
+          url: string
+  PassportPhotoReported:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          photoId: string
+          reason: string
+          reportedAt: string
+          reporterId: string
+          reportId: string
+  PasswordChanged:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          at: string
+          id: string
+  PasswordResetRequested:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          expiresAt: string
+          id: string
+          token: string
+  PaymentReminderDue:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          dueBy: string
+          hostId: string
+          travellerId: string
+  ReportReversed:
+    publisher: Moderation
+    versions:
+      - version: 1
+        payload:
+          kind: string
+          reportId: string
+          subjectId: string
+  ReportUpheld:
+    publisher: Moderation
+    versions:
+      - version: 1
+        payload:
+          kind: string
+          reportId: string
+          subjectId: string
+  ReviewReported:
+    publisher: Reviews
+    versions:
+      - version: 1
+        payload:
+          authorId: string
+          bookingId: string
+          reason: string
+          reportedAt: string
+          reporterId: string
+          reportId: string
+          reviewId: string
+          reviewKind: string
+  RoomTypeDescribed:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          capacity: number
+          description: string
+          establishmentId: string
+          name: string
+          roomTypeId: string
+          unitIds: array
+  RoomTypePriceSet:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          currency: string
+          nightlyPrice: number
+          roomTypeId: string
+          unitIds: array
+  RoomTypeRatesSet:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          currency: string
+          nights: array
+          roomTypeId: string
+          unitIds: array
+  RoomTypeRestrictionsSet:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          nights: array
+          roomTypeId: string
+          unitIds: array
+  RoomTypeTranslated:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          description: string
+          language: string
+          name: string
+          roomTypeId: string
+          unitIds: array
+  SettingProposalDecided:
+    publisher: Listings
+    versions:
+      - version: 1
+        payload:
+          hostId: string
+          id: string
+          labels: object?
+          listingId: string
+          outcome: string
+          reason: string?
+          setting: string?
+          title: string
+          wording: string
+  StayPaid:
+    publisher: Booking
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          checkIn: string
+          checkOut: string
+          currency: string
+          hostId: string
+          listingId: string
+          method: string
+          paidAt: string?
+          payoutReleasedBy: string?
+          timeZone: string?
+          total: number
+          travellerId: string
+  TeamMessageSent:
+    publisher: Messaging
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          conversationId: string
+          fromTeam: boolean
+          messageId: string
+          senderId: string
+  TellingGivenUp:
+    publisher: Distribution
+    versions:
+      - version: 1
+        payload:
+          at: string
+          bookingId: string
+          connectionId: string
+          establishmentId: string
+          organisationId: string
+          subject: string
+  TermsAnnounced:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          effectiveAt: string
+          termsId: string
+          version: string
+  TransferContested:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          contestedAt: string
+          proofId: string
+          reason: string
+  TransferProofSent:
+    publisher: Payments
+    versions:
+      - version: 1
+        payload:
+          bookingId: string
+          proofId: string
+          sentAt: string
+  UnitAttached:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          listingId: string
+          location: object?
+          roomTypeId: string
+  UnitDetached:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          listingId: string
+          roomTypeId: string
+  UnitsAdded:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          addedBy: string
+          at: string
+          capacity: number
+          city: string
+          country: string
+          currency: string
+          description: string
+          establishmentId: string
+          hostId: string
+          language: string?
+          location: object?
+          nightlyPrice: number
+          organisationId: string
+          roomTypeId: string
+          title: string
+          translations: array?
+          unitIds: array
+  UnitsBlocked:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          from: string
+          roomTypeId: string
+          to: string
+          unitIds: array
+  UnitsClosedByChannel:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          roomTypeId: string
+          units: array
+  UnitsOpenedByChannel:
+    publisher: Hotels
+    versions:
+      - version: 1
+        payload:
+          at: string
+          roomTypeId: string
+          units: array

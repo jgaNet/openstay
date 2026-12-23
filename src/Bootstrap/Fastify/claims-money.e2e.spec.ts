@@ -336,7 +336,7 @@ describe('Payments → Support', () => {
     ]);
 
     // The claim shows its refund, found by the claim's id, as Payments answers it: owed until the sweep's transaction records the
-    // provider's answer, which it asked before that transaction opened (ADR 222), then pending.
+    // provider's answer, which it asked before that transaction opened (ADR 223), then pending.
     const pending = await waitFor(
       () => readClaim(claimId, traveller.token),
       claim => claim.refund?.status === 'pending',
