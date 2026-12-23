@@ -6,7 +6,8 @@ with that tag. What runs:
 
 | Object                     | What it is                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------- |
-| `Deployment/akoste-api`  | The API server, MCP over HTTP at `/mcp` included; one replica (the sweeps run inside, in the replica that leads: ADR 182) |
+| `Deployment/akoste-api`  | The API server, MCP over HTTP at `/mcp` included; two replicas, updated one at a time (ADR 219; the sweeps run in the replica that leads: ADR 182) |
+| `PodDisruptionBudget/akoste-api` | A node drained evicts one replica at a time: one always answers (ADR 219) |
 | `StatefulSet/postgres`     | PostgreSQL 16, 10 GiB volume, reached at `postgres:5432`                              |
 | `Ingress/akoste-api`     | One host for the API and `/mcp`, TLS by cert-manager                                  |
 | `ConfigMap/akoste-config`| [`production/config.env`](production/config.env): everything that is not a secret      |
@@ -312,8 +313,27 @@ A destructive migration is withheld unless `ALLOW_DESTRUCTIVE_MIGRATIONS=true`: 
 `The destructive migration <id> is withheld`. To apply it:
 
 1. Take a backup (see *Backups*) and check it was written.
-2. Set `ALLOW_DESTRUCTIVE_MIGRATIONS=true` in `production/config.env`, deploy, and check the log says the step was taken.
-3. Set it back to `false` and deploy again.
+2. Stop every replica: `kubectl -n akoste scale deployment/akoste-api --replicas=0`. A destructive migration refuses to run while
+   another copy of the API serves (ADR 219): during a rolling update the old replicas would read what it removes. Refused, the new
+   replica does not start (`The destructive migrations … run only when no other copy of the API serves`), and the old ones keep
+   serving: nothing is lost, the deploy waits.
+3. Set `ALLOW_DESTRUCTIVE_MIGRATIONS=true` in `production/config.env` and deploy: the deploy brings back the two replicas, and the
+   first to start applies the step. Check the log says the step was taken.
+4. Set it back to `false` and deploy again.
+
+## Two replicas
+
+The API runs as two replicas (ADR 219), updated one at a time: a new one starts, migrates and is ready before an old one stops
+(`maxSurge: 1`, `maxUnavailable: 0`), and a node drained evicts one at a time (the disruption budget). They are spread over the
+nodes when the cluster has several. What one request leaves for the next is in PostgreSQL, so either replica answers it: the
+interaction and the pending second factor of a sign-in, the operation a 202 named (stored before the 202 is answered), what an
+assistant's client said of the views, the expiry a Checkout Session was first asked with, the rate limits. The sweeps run in the
+replica that leads (ADR 182), each replica relays the outbox entries it claims (ADR 184). Each replica opens 11 connections to
+PostgreSQL (its pool of 10 and its leadership's): 33 during an update, of the 100 PostgreSQL allows.
+
+**Once, by an administrator, before the first deploy with two replicas**: the deploy's account may change the disruption budget,
+never create it, so apply the access and the overlay once:
+`kubectl apply -f deployments/k8s/access/github-deployer.yaml && kubectl apply -k deployments/k8s/production`.
 
 ## Write locks
 
