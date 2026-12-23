@@ -10,7 +10,7 @@ intent: >-
   their approval from the assistant, each one audit entry. Thirty days before a reservation ends, its beneficiaries are told;
   at its date the feature opens to everyone. Anyone reads the reserved features and when each opens, never to whom; a signed-in
   account reads the reservations it benefits from.
-done: false
+done: true
 hotSpots:
 - question: To whom may a feature be reserved?
   decision: >-
@@ -125,15 +125,12 @@ contexts:
   - FeatureOpened
   - FeatureReservationEnding
   policies:
+  # The reaction runs the context's own command with the approval, as every context deciding on an approval
+  # (approval-executes.yaml): the command records the decision's fact, so the reaction records none of its own.
   - 'on': ApprovalGranted
     kind: integration-event
     publishes: []
-    events:
-    - FeatureReserved
-    - FeatureBeneficiaryAdded
-    - FeatureBeneficiaryRemoved
-    - FeatureReservationExtended
-    - FeatureOpened
+    events: []
   - 'on': FeatureReserved
     kind: domain-event
     publishes:
