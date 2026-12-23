@@ -335,10 +335,11 @@ describe('Payments → Support', () => {
       { payment: 'pay_1', amount: 3000, reference: bookingId },
     ]);
 
-    // The claim shows its refund, found by the claim's id, as Payments answers it.
+    // The claim shows its refund, found by the claim's id, as Payments answers it: owed until the sweep's transaction records the
+    // provider's answer, which it asked before that transaction opened (ADR 222), then pending.
     const pending = await waitFor(
       () => readClaim(claimId, traveller.token),
-      claim => claim.refund !== null,
+      claim => claim.refund?.status === 'pending',
     );
     expect(pending.refund).toEqual({ amount: 3000, currency: 'EUR', status: 'pending' });
     expect(pending.decision).toMatchObject({ outcome: 'traveller', amount: 3000 });
