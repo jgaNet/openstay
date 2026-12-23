@@ -81,6 +81,16 @@ const ARCHITECTURE_DDL = `
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS commands (
+    seq BIGSERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    payload BYTEA NOT NULL,
+    trace_id TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    claimed_by TEXT NOT NULL,
+    claimed_until TIMESTAMPTZ NOT NULL
+  );
 `;
 
 /** A `?` outside a quoted string or identifier becomes `$n`, so the adapters keep their SQL as written. */
@@ -191,7 +201,7 @@ export class PostgresTransaction {
  * refusal must not undo.
  *
  * Each context declares its tables in its own schema (`declare(schema, ddl)`); the building blocks'
- * own tables (the outbox, the inbox, the settings) are in the `architecture` schema. Adapters write
+ * own tables (the outbox, the inbox, the settings, the commands) are in the `architecture` schema. Adapters write
  * unqualified table names, and `migrate()` puts every declared schema on each connection's search path.
  * Table names are therefore unique across the contexts.
  */

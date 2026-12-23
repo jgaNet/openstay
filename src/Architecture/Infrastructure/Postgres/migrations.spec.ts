@@ -46,7 +46,7 @@ describe('Declarations and migrations (ADR 209)', () => {
       database.migration('2026-12-22-things-without-a-name', 'things', RELAX);
     };
     const first = await start(keep);
-    // The building blocks' own tables (the outbox, the inbox, the settings) are a declaration too, applied first.
+    // The building blocks' own tables (the outbox, the inbox, the settings, the commands) are a declaration too, applied first.
     expect((await first.migrate()).applied).toEqual([
       expect.stringMatching(/^architecture:/),
       expect.stringMatching(/^things:/),
