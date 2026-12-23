@@ -155,7 +155,7 @@
     a.className = 'booking-row';
     a.href = '#' + b.id;
     a.innerHTML = `<div><b>${esc(name)}</b><div class="muted">${day(b.checkIn)} → ${day(b.checkOut)} · ${plural(nights(b.checkIn, b.checkOut), T.nights)} · ${plural(b.guests, T.guests)}</div>${b.madeAt ? `<div class="muted small">${esc(T.madeOn.replace('{when}', when(b.madeAt)))}</div>` : ''}</div>
-        <div class="row-right"><b class="tabular">${money(b.total, b.currency)}</b><div>${statusPill(b.status)}${paid ? ' ' + statusPill(paid, 'pay-' + paid) : ''}${stay ? ' ' + statusPill(stay, 'stay-' + stay) : ''}</div></div>`;
+        <div class="row-right"><b class="tabular">${money(b.total, b.currency)}</b><div>${statusPill(shownStatus(b))}${paid ? ' ' + statusPill(paid, 'pay-' + paid) : ''}${stay ? ' ' + statusPill(stay, 'stay-' + stay) : ''}</div></div>`;
     return a;
   }
 
@@ -173,6 +173,19 @@
     if (b.checkIn <= today && today < b.checkOut) return 'ongoing';
     if (b.checkIn === localDay(1)) return 'soon';
     return '';
+  }
+
+  /**
+   * The status a booking reads as: a confirmed stay whose last day has come, and that went well — paid, declared paid by the host,
+   * or free — reads `ended`; a confirmed stay left unpaid keeps `confirmed`, beside what it still owes. Every other status is the API's.
+   */
+  /** Whether the stay is in its review window, as the page reads it: confirmed, from its check-out day up to 14 days after it. The API decides. */
+  const reviewable = b => b.status === 'confirmed' && b.checkOut <= localDay(0) && b.checkOut >= localDay(-14);
+
+  function shownStatus(b) {
+    if (b.status !== 'confirmed' || b.checkOut > localDay(0)) return b.status;
+    const settled = !(b.total > 0) || ['paid', 'declared'].includes(payState(b));
+    return settled ? 'ended' : b.status;
   }
 
   /** Where a confirmed booking's payment is, as the list reads it: paid, declared paid by the host, or still to pay; '' otherwise. */
@@ -232,9 +245,9 @@
     box.innerHTML = `
       <div class="one-head">
         <div><h2>${esc(name)}</h2><p class="muted">${day(b.checkIn)} → ${day(b.checkOut)} · ${plural(nights(b.checkIn, b.checkOut), T.nights)} · ${plural(b.guests, T.guests)}${b.children ? ` (${b.children} ${T.children})` : ''}</p></div>
-        <div>${statusPill(b.status)}${p && b.status === 'confirmed' ? ' ' + statusPill(p.status, 'pay-' + p.status) : ''}</div>
+        <div>${statusPill(shownStatus(b))}${p && b.status === 'confirmed' ? ' ' + statusPill(p.status, 'pay-' + p.status) : ''}</div>
       </div>
-      <div class="actions"><a class="pill-btn" href="../listing/${S.keep}#${encodeURIComponent(b.listingId)}">${esc(T.seeListing)}</a><a class="pill-btn" href="../listing-history/${S.keep}#${encodeURIComponent(b.listingId)}" data-history>${esc(T.listingHistory)}</a><a class="pill-btn" href="../messages/?listing=${encodeURIComponent(b.listingId)}&booking=${encodeURIComponent(b.id)}${S.keep ? '&' + S.keep.slice(1) : ''}">${esc(T.writeHost)}</a></div>
+      <div class="actions">${reviewable(b) ? `<a class="pill-btn primary" href="../review/${S.keep}#${encodeURIComponent(b.id)}" data-review>${esc(T.reviewStay)}</a>` : ''}<a class="pill-btn" href="../listing/${S.keep}#${encodeURIComponent(b.listingId)}">${esc(T.seeListing)}</a><a class="pill-btn" href="../listing-history/${S.keep}#${encodeURIComponent(b.listingId)}" data-history>${esc(T.listingHistory)}</a><a class="pill-btn" href="../messages/?listing=${encodeURIComponent(b.listingId)}&booking=${encodeURIComponent(b.id)}${S.keep ? '&' + S.keep.slice(1) : ''}">${esc(T.writeHost)}</a></div>
       <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
         <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
       ${b.introduction ? `<section class="auth-card"><h3>${T.introduction}</h3><p>${esc(b.introduction)}</p></section>` : ''}

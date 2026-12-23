@@ -105,10 +105,22 @@
     if (e.elsewhere) return typeof e.amount === 'number' && e.currency ? money(e.amount, e.currency) : '—';
     return money(e.total, e.currency);
   };
-  const action = e =>
-    !e.elsewhere && e.status === 'requested'
-      ? `<a class="pill-btn primary" href="../request/${S.keep}#${encodeURIComponent(e.id)}">${T.answer}</a>`
-      : '';
+  // The reader's own day, as an ISO date: a stay booked here is reviewed from its check-out day up to 14 days after it (the API
+  // decides; the page only offers the link in that window).
+  const localDay = offset => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const reviewable = e =>
+    !e.elsewhere && e.status === 'confirmed' && e.checkOut <= localDay(0) && e.checkOut >= localDay(-14);
+  const action = e => {
+    if (!e.elsewhere && e.status === 'requested')
+      return `<a class="pill-btn primary" href="../request/${S.keep}#${encodeURIComponent(e.id)}">${T.answer}</a>`;
+    if (reviewable(e))
+      return `<a class="pill-btn" href="../review/${S.keep}#${encodeURIComponent(e.id)}" data-review>${T.reviewGuest}</a>`;
+    return '';
+  };
 
   // The booking the address names, if any: the one a notice is about.
   const named = decodeURIComponent(location.hash.replace(/^#/, ''));

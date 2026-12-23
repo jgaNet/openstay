@@ -30,6 +30,7 @@ const PAGES = [
   'room/',
   'h/',
   'request/',
+  'review/',
   'bookings/',
   'trips/',
   'trips/join/',
@@ -265,7 +266,12 @@ const CHEVRON =
  */
 const ACCOUNT = [
   { key: 'account', path: 'account/', when: 'in', current: ['account/'] },
-  { key: 'bookings', path: 'bookings/', when: 'in', current: ['bookings/', 'invoice/', 'request/', 'host-bookings/'] },
+  {
+    key: 'bookings',
+    path: 'bookings/',
+    when: 'in',
+    current: ['bookings/', 'invoice/', 'request/', 'review/', 'host-bookings/'],
+  },
   { key: 'trips', path: 'trips/', when: 'in', current: ['trips/', 'trips/join/'] },
   { key: 'calendar', path: 'calendar/', when: 'in', current: ['calendar/'] },
   { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
