@@ -2408,6 +2408,71 @@ const TRIP_INPUT = {
   guests: '2',
 };
 
+// ---- The full screen on a phone (ADR 226): seen in ChatGPT, the trip's title under the host's bar, its end under the message field. ----
+const clearOfHost = async (frame, view, { top, bottom }) => {
+  await frame.locator('section.leg').nth(1).waitFor();
+  const title = await frame.locator('h1').first().boundingBox();
+  assert.ok(title.y >= top, `the title starts at ${title.y}px, under the host's ${top}px`);
+  const room = await view.evaluate(() => {
+    const body = getComputedStyle(document.body);
+    return {
+      bottom: parseFloat(body.paddingBottom),
+      height: document.body.getBoundingClientRect().height,
+      screen: innerHeight,
+    };
+  });
+  assert.ok(room.bottom >= bottom, `the page keeps ${room.bottom}px clear at its end, the host covers ${bottom}px`);
+  assert.ok(room.height >= room.screen, 'the full screen is filled to its bottom, in the view’s own background');
+};
+
+test('the trip in full screen on a phone keeps clear of the host’s controls, as MCP Apps says where they are', async () => {
+  const { page, frame, view, context } = await open(
+    {
+      view: 'trip',
+      context: {
+        theme: 'dark',
+        locale: 'fr-FR',
+        displayMode: 'fullscreen',
+        availableDisplayModes: ['inline', 'fullscreen'],
+        safeAreaInsets: { top: 72, right: 0, bottom: 140, left: 0 },
+      },
+      result: answered(plannedTrip()),
+      input: TRIP_INPUT,
+    },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  await clearOfHost(frame, view, { top: 72, bottom: 140 });
+  await shot(page, 'trip-fullscreen-phone-dark');
+  await context.close();
+});
+
+test('the trip in full screen on a phone keeps clear of ChatGPT’s bar and message field, even with no safe area given', async () => {
+  // ChatGPT gives its globals on window.openai; a host that says nothing of its controls still has them over the frame on a phone.
+  const { frame, view, context } = await open(
+    {
+      view: 'trip',
+      context: { theme: 'dark', locale: 'fr-FR' },
+      openai: { displayMode: 'fullscreen', safeArea: { insets: { top: 0, right: 0, bottom: 0, left: 0 } } },
+      result: answered(plannedTrip()),
+      input: TRIP_INPUT,
+    },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  await clearOfHost(frame, view, { top: 56, bottom: 120 });
+  await context.close();
+});
+
+test('the trip in its place in the conversation keeps no room for controls it is not under', async () => {
+  const { frame, view, context } = await open(
+    { view: 'trip', context: { theme: 'light', locale: 'fr-FR' }, result: answered(plannedTrip()), input: TRIP_INPUT },
+    { device: devices['iPhone 13'] },
+  );
+  await frame.locator('section.leg').nth(1).waitFor();
+  assert.equal(await view.evaluate(() => getComputedStyle(document.body).paddingTop), '0px');
+  assert.equal(await view.evaluate(() => getComputedStyle(document.body).paddingBottom), '0px');
+  await context.close();
+});
+
 test('the trip shows its nights as a calendar in each stage’s colour, each stage’s options priced, and the cheapest total', async () => {
   const { page, frame, view, context } = await open({
     view: 'trip',

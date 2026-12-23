@@ -89,14 +89,31 @@ globalThis.akosteView = function akosteView({
     }
   });
 
+  /**
+   * Where the host's own controls cover the frame (its safe area): MCP Apps' `safeAreaInsets`, ChatGPT's `safeArea.insets`, in pixels.
+   * They become the page's padding, so that nothing the view draws is under the host's buttons or its message field (ADR 226).
+   */
+  function inset(insets) {
+    if (!insets || typeof insets !== 'object') return;
+    for (const side of ['top', 'right', 'bottom', 'left'])
+      if (Number.isFinite(insets[side])) root.style.setProperty(`--os-inset-${side}`, `${Math.max(0, insets[side])}px`);
+  }
+
+  /** The mode the view is shown in, on the page: the full screen fills the frame and keeps clear of the host's controls. */
+  function displayed(mode) {
+    displayMode = mode;
+    root.dataset.display = mode;
+  }
+
   function applyContext(context) {
+    inset(context.safeAreaInsets);
     if (context.theme === 'light' || context.theme === 'dark') root.dataset.theme = context.theme;
     const variables = context.styles && context.styles.variables;
     if (variables)
       for (const [name, value] of Object.entries(variables))
         if (name.startsWith('--') && typeof value === 'string') root.style.setProperty(name, value);
     if (Array.isArray(context.availableDisplayModes)) displayModes = context.availableDisplayModes;
-    if (typeof context.displayMode === 'string') displayMode = context.displayMode;
+    if (typeof context.displayMode === 'string') displayed(context.displayMode);
     if (!stateKnown && context.viewState && typeof context.viewState === 'object') restore(context.viewState);
     if (typeof context.locale === 'string') {
       locale = context.locale;
@@ -127,6 +144,8 @@ globalThis.akosteView = function akosteView({
   function fromOpenAi() {
     const openai = window.openai;
     if (!openai) return;
+    inset(openai.safeArea && openai.safeArea.insets);
+    if (typeof openai.displayMode === 'string') displayed(openai.displayMode);
     if (!inputKnown && openai.toolInput && typeof openai.toolInput === 'object') given(openai.toolInput);
     if (!stateKnown && openai.widgetState && typeof openai.widgetState === 'object') {
       const kept = openai.widgetState.privateContent;
@@ -281,7 +300,7 @@ globalThis.akosteView = function akosteView({
       const answer = await request('ui/request-display-mode', {
         mode: typeof mode === 'string' ? mode : displayMode === 'fullscreen' ? 'inline' : 'fullscreen',
       });
-      if (answer && typeof answer.mode === 'string') displayMode = answer.mode;
+      if (answer && typeof answer.mode === 'string') displayed(answer.mode);
       if (data) draw();
     } catch {
       // The host keeps the mode it has: nothing to say.
@@ -292,7 +311,7 @@ globalThis.akosteView = function akosteView({
   async function inline() {
     try {
       const answer = await request('ui/request-display-mode', { mode: 'inline' });
-      if (answer && typeof answer.mode === 'string') displayMode = answer.mode;
+      if (answer && typeof answer.mode === 'string') displayed(answer.mode);
       if (data) draw();
     } catch {
       // The message is sent all the same.
