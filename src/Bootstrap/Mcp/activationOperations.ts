@@ -31,7 +31,7 @@ const APPROVAL = (ReserveFeatureBodySchema as unknown as { properties: { approva
   .approvalId;
 
 /**
- * The feature reservations over MCP (the feature-reservations storm, ADR 222), as the administrators' decisions of Moderation are
+ * The feature reservations over MCP (the feature-reservations storm, ADR 223), as the administrators' decisions of Moderation are
  * (ADR 117): the reservable features and one of them with the digest an approval of a decision on it binds, read by an administrator;
  * each decision — reserve, add or take out a beneficiary, extend, open to everyone — on the administrator's approval, with the
  * feature's name as the intention and the arguments the approval carries beside it. Anyone reads the features reserved now, never to

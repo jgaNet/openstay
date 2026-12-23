@@ -660,7 +660,7 @@ export async function createApplication({
    */
   background?: boolean;
   /**
-   * The features the code declares reservable (ADR 222): the release's own catalogue, which is empty until a feature is written for a
+   * The features the code declares reservable (ADR 223): the release's own catalogue, which is empty until a feature is written for a
    * client; a test gives one of its own.
    */
   reservableFeatures?: ReservableFeatures;
@@ -1080,7 +1080,7 @@ export async function createApplication({
     // An administrator's decision an agent asks for runs on their approval, used once in a transaction of Accounts' own (ADR 117).
     new ModerationAccountsApprovals(new PostgresApprovalUses(database)),
   );
-  // Activations keeps the reservable features' activations (ADR 222): Accounts says who the administrators are, whether a beneficiary
+  // Activations keeps the reservable features' activations (ADR 223): Accounts says who the administrators are, whether a beneficiary
   // exists and whom an account answers for, and an administrator's decision an agent asks for runs on their approval (ADR 117).
   const activations = activationsWiring(
     database,

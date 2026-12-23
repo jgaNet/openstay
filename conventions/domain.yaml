@@ -162,7 +162,7 @@ subdomains:
     name: Activations
     kind: supporting
     why: >-
-      Saying, for a feature a client paid for, whether it is open to everyone or reserved to that client for a time (ADR 222): it
+      Saying, for a feature a client paid for, whether it is open to everyone or reserved to that client for a time (ADR 223): it
       lets Akoste earn from development asked by clients while the code stays the community's, and has no rule worth competing on.
     contexts:
       - Activations
@@ -532,7 +532,7 @@ contexts:
       The features a client paid for that may be reserved, as the code declares them, and the activation of each: open to everyone,
       or reserved to some organisations and accounts until a date of at most twelve months from the decision, after which it opens
       to everyone with nothing to do. An administrator decides each reservation, on their approval; the context of a feature asks,
-      through a port it owns, whether the feature is open to the organisation or the account that owns the subject (ADR 222).
+      through a port it owns, whether the feature is open to the organisation or the account that owns the subject (ADR 223).
     language:
       - term: Reservable feature
         meaning: >-
@@ -1450,7 +1450,7 @@ relationships:
     why: >-
       Only an administrator reserves a feature, on their approval, and only to an organisation or an account that exists: Activations
       asks Accounts, through ports it owns, who the administrators are, for the approval of an assistant's call, and whether a
-      beneficiary exists (ADR 222).
+      beneficiary exists (ADR 223).
   - upstream: Accounts
     downstream: Activations
     patterns: [published-language, anti-corruption-layer]
@@ -1458,7 +1458,7 @@ relationships:
     planned: true
     why: >-
       An administrator's decision asked by their assistant runs once the administrator grants it: Activations hears ApprovalGranted
-      for its own operations, as every context that decides on an approval (ADR 117, ADR 222).
+      for its own operations, as every context that decides on an approval (ADR 117, ADR 223).
   - upstream: Activations
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
@@ -1466,7 +1466,7 @@ relationships:
     planned: true
     why: >-
       A reservation is an administrator's decision a client and the community will ask about: Activations says each one as
-      AdministratorDecided, and Backoffice writes one audit entry for it (ADR 70, ADR 222).
+      AdministratorDecided, and Backoffice writes one audit entry for it (ADR 70, ADR 223).
   - upstream: Activations
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
@@ -1475,4 +1475,4 @@ relationships:
     why: >-
       A client must hear thirty days before its reservation ends, to extend it if it wishes: Activations says that a reservation
       ends soon, with its feature, its beneficiaries and its date; Notifications tells the account, or the organisation's owners and
-      managers, by email and notice (ADR 222).
+      managers, by email and notice (ADR 223).

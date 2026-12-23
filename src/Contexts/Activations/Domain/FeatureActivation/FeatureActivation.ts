@@ -42,7 +42,7 @@ export interface Reservation extends Decision {
 }
 
 /**
- * The activation of one reservable feature (ADR 222), keyed by the feature's name, which the code declared it by: there is one per
+ * The activation of one reservable feature (ADR 223), keyed by the feature's name, which the code declared it by: there is one per
  * feature, made when an administrator first reserves it (or opens it for good). It is reserved to some organisations and accounts
  * until one end date they share, at most twelve months after the decision that set or extended it; at that date it is open to
  * everyone with nothing to do, and an administrator may open it earlier. Open is for good: an open feature is never reserved again.

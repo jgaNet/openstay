@@ -11,7 +11,7 @@ import { operations } from './operations';
 import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
 
 /**
- * The feature reservations through an assistant (the feature-reservations storm, ADR 222), as the administrators' decisions of
+ * The feature reservations through an assistant (the feature-reservations storm, ADR 223), as the administrators' decisions of
  * Moderation are (ADR 117), on a catalogue the suite declares (the release's is empty): the reservable features read under
  * moderation:read with the digest an approval binds, the same digest REST answers; each decision refused without the administrator's
  * approval, run once with it on the page, and answered again from it; a host's assistant, even with the scopes, refused by the
@@ -111,7 +111,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 
 type Feature = { feature: string; state: string; until: string | null; beneficiaries: unknown[]; digest: string };
 
-describe('the feature reservations over MCP (ADR 222)', () => {
+describe('the feature reservations over MCP (ADR 223)', () => {
   let admin: { token: string; id: string };
   let owner: { token: string; id: string };
   let solo: { token: string; id: string };

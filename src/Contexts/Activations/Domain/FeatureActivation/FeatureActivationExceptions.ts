@@ -104,7 +104,7 @@ export class FeatureAlreadyReserved extends Exception {
   }
 }
 
-/** The feature is open to everyone, for good (ADR 222): opened early, or its reservation's date passed. */
+/** The feature is open to everyone, for good (ADR 223): opened early, or its reservation's date passed. */
 export class FeatureAlreadyOpen extends Exception {
   constructor(feature: string) {
     super({

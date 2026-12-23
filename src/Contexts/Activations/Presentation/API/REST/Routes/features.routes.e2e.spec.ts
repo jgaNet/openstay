@@ -3,7 +3,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 
 /**
- * The feature reservations over HTTP (the feature-reservations storm, ADR 222), on a catalogue the suite declares (the release's is
+ * The feature reservations over HTTP (the feature-reservations storm, ADR 223), on a catalogue the suite declares (the release's is
  * empty): an administrator reserves a feature to an organisation and an account until a date, adds, takes out, extends and opens; each
  * decision answered at once, refused by its rule's name, and kept in the audit log; anyone reads the reserved features without their
  * beneficiaries, and a signed-in account its own. The leader's sweep runs every second: a reservation ending within thirty days is told

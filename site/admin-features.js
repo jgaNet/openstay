@@ -1,4 +1,4 @@
-// The administrators' page of the reservable features (the feature-reservations storm, ADR 222): each feature the code declares
+// The administrators' page of the reservable features (the feature-reservations storm, ADR 223): each feature the code declares
 // reservable (GET /admin/features), how it stands — never reserved and open to everyone, reserved until a date to its
 // beneficiaries, or open to everyone for good — and the decisions on it, each answered at once by the API: reserve it to accounts
 // (found by their email, GET /admin/accounts?email=) and organisations (by their id) until a date at most twelve months away

@@ -1,4 +1,4 @@
-// The features reserved now (the feature-reservations storm, ADR 222), as anyone reads them (GET /features/reserved): what each
+// The features reserved now (the feature-reservations storm, ADR 223), as anyone reads them (GET /features/reserved): what each
 // does and the day it opens to everyone, never who funded it. Signed in, the page also says which of them are reserved to the
 // account or to an organisation it belongs to (GET /features/mine), under #mine, where a reservation's notice sends its
 // beneficiaries thirty days before its end.

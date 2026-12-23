@@ -11,7 +11,7 @@ export interface IFeatureActivationQueries {
   /** The activation of `feature`, or undefined while it was never reserved nor opened. */
   byFeature(feature: string): Promise<ActivationRecord | undefined>;
   /**
-   * Whether `feature` is open to `beneficiary` (the organisation, or the account, that owns the subject) at `at` (ADR 222): a feature
+   * Whether `feature` is open to `beneficiary` (the organisation, or the account, that owns the subject) at `at` (ADR 223): a feature
    * never reserved, opened, or whose reservation's date passed is open to everyone; a running reservation is open to the beneficiaries
    * it names, and to nobody else. Nothing in Activations asks it: a reservable feature's context adapts its own port over it.
    */

@@ -45,7 +45,7 @@ import { PostgresFeatureActivationQueries } from '@Contexts/Activations/Infrastr
 import { PostgresFeatureActivations } from '@Contexts/Activations/Infrastructure/PostgresFeatureActivations';
 
 /**
- * The Activations context, wired to the database (ADR 222, the feature-reservations storm): the features the code declares reservable
+ * The Activations context, wired to the database (ADR 223, the feature-reservations storm): the features the code declares reservable
  * (`features`, the release's own catalogue unless a test gives another) and the activation of each — open to everyone, or reserved to
  * some organisations and accounts until a date. An administrator, whom `administrators` answers from Accounts, reserves a feature,
  * adds or takes out a beneficiary, extends the date or opens it early, each on their approval when an assistant asks for it
@@ -54,7 +54,7 @@ import { PostgresFeatureActivations } from '@Contexts/Activations/Infrastructure
  * its date.
  *
  * `queries` is the read side a reservable feature's context adapts its own port over: whether a feature is open to an organisation or
- * an account at a time (ADR 222). Nothing consumes it yet.
+ * an account at a time (ADR 223). Nothing consumes it yet.
  */
 export function activationsWiring(
   database: PostgresDatabase,

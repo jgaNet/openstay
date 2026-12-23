@@ -6,7 +6,7 @@ import { InvalidBeneficiary } from './FeatureActivationExceptions';
 export type BeneficiaryKind = 'organisation' | 'account';
 
 /**
- * An organisation or an account a reservation names (ADR 222): what it owns (its listings, its experiences) has the feature, whoever
+ * An organisation or an account a reservation names (ADR 223): what it owns (its listings, its experiences) has the feature, whoever
  * uses it. It is known by its kind and its id, written `organisation:<id>` or `account:<id>` where one string says it (a path).
  */
 export interface Beneficiary {
