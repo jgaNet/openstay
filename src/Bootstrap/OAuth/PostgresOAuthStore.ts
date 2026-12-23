@@ -179,10 +179,15 @@ class ModelAdapter implements Adapter {
     );
   }
 
+  /**
+   * The library revokes a grant model by model, on a reuse it sees itself (a code read already spent): its epoch goes with the
+   * first, so the access tokens the grant issued prove nothing more at the resource either, whichever request spent it.
+   */
   async revokeByGrantId(grantId: string): Promise<void> {
-    await this.database.exclusive(() =>
-      this.database.run('DELETE FROM oauth_records WHERE model = ? AND grant_id = ?', this.model, grantId),
-    );
+    await this.database.exclusive(async () => {
+      await this.database.run('DELETE FROM oauth_records WHERE model = ? AND grant_id = ?', this.model, grantId);
+      await this.database.run('DELETE FROM oauth_grant_epochs WHERE grant_id = ?', grantId);
+    });
   }
 
   private async read(where: string, value: string): Promise<AdapterPayload | undefined> {
