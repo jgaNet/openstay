@@ -12,12 +12,17 @@ export class PostgresNoticePreferenceQueries implements INoticePreferenceQueries
       booking_confirmed: boolean;
       booking_requested: boolean;
       message: boolean;
-    }>('SELECT booking_confirmed, booking_requested, message FROM notice_preferences WHERE account_id = ?', accountId);
+      booking_withdrawn: boolean;
+    }>(
+      'SELECT booking_confirmed, booking_requested, message, booking_withdrawn FROM notice_preferences WHERE account_id = ?',
+      accountId,
+    );
     if (!row) return null;
     return noticePreferencesView({
       'booking-confirmed': row.booking_confirmed,
       'booking-requested': row.booking_requested,
       message: row.message,
+      'booking-withdrawn': row.booking_withdrawn,
     });
   }
 }

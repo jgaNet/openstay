@@ -7,7 +7,7 @@ export const LEADER_LOCK = 7102;
 
 /**
  * The name the leadership's connection gives itself (`application_name`): every process that serves holds one from its first jobs
- * tick to its stop, leader or not, so that a destructive migration can see a copy still serving (ADR 219).
+ * tick to its stop, leader or not, so that a destructive migration can see a copy still serving (ADR 220).
  */
 export const SERVING_CONNECTION = 'akoste-serving';
 

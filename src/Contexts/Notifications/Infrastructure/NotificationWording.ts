@@ -26,6 +26,7 @@ export const LISTED_KINDS = [
   'payment-reminder',
   'booking-cancelled',
   'host-booking-cancelled',
+  'booking-withdrawn',
   'booking-accepted',
   'booking-declined',
   'booking-expired',
@@ -94,6 +95,15 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
           'Your request was not answered in time. Nothing was charged.',
         ],
         page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
+      );
+    case 'booking-withdrawn':
+      return say(
+        ['Demande retirée', 'Request withdrawn'],
+        [
+          'Le voyageur a retiré sa demande avant votre réponse : ses nuits sont de nouveau libres.',
+          'The traveller withdrew their request before you answered: its nights are free again.',
+        ],
+        page(hostBookingsPath(notice)),
       );
     case 'calendar-conflict':
       return say(

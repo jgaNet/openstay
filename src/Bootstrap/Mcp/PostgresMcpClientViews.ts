@@ -12,7 +12,7 @@ const MCP_CLIENT_VIEWS_DDL = `
 
 /**
  * What each agent client said of the views at its last initialisation (ADR 217), by its OAuth client id, in the transport's schema:
- * read by every copy of the API (ADR 219). Written on a connection of its own, outside any transaction: it is not a business fact.
+ * read by every copy of the API (ADR 220). Written on a connection of its own, outside any transaction: it is not a business fact.
  */
 export class PostgresMcpClientViews implements McpClientViewsStore {
   constructor(private readonly database: PostgresDatabase) {

@@ -85,6 +85,20 @@ export interface HostBookingCancelledNoticeBody {
 }
 
 /**
+ * A request its traveller took back before its host answered, told to the host of its listing (the withdraw-a-request storm): its
+ * nights are free again and nothing is to be done. `checkIn` and `checkOut` are the stay's days, YYYY-MM-DD. Owed once per booking;
+ * the host may turn it off. It is not pushed, and the traveller who withdrew it is not told.
+ */
+export interface BookingWithdrawnNoticeBody {
+  kind: 'booking-withdrawn';
+  hostId: string;
+  bookingId: string;
+  checkIn: string;
+  checkOut: string;
+  lang: string;
+}
+
+/**
  * What became of a request, told to its traveller (ADR 120): accepted (the stay is theirs once they pay it, before it lapses),
  * declined by its host, or expired undecided. The account is the traveller's, the booking is the request. Owed once per booking
  * and kind; it cannot be turned off: an accepted request lapses unpaid, and a traveller left waiting does not book elsewhere.
@@ -453,6 +467,7 @@ export type NoticeBody =
   | PaymentReminderNoticeBody
   | BookingCancelledNoticeBody
   | HostBookingCancelledNoticeBody
+  | BookingWithdrawnNoticeBody
   | RequestOutcomeNoticeBody
   | MessageNoticeBody
   | EmailVerificationNoticeBody

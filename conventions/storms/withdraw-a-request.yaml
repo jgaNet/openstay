@@ -1,0 +1,89 @@
+# A traveller withdraws a request to book before its host answers, as the owner decided it on 23 December 2026.
+schemaVersion: 1
+feature: withdraw-a-request
+intent: >-
+  A traveller who asked to book a listing that books on request may take the request back while its host has not answered: they
+  cancel it as they would cancel a booking, on their approval; nothing is owed or refunded, its nights are free again, the host is
+  told by email, and a trip that held the booking shows its stage no longer booked, as it now does for a request declined or expired.
+done: true
+hotSpots:
+  - question: How does a traveller take back a request that waits for its host?
+    decision: >-
+      By cancelling it (the owner, 23 December 2026): CancelBooking on a booking still requested records a fact of its own,
+      BookingRequestWithdrawn, never BookingCancelled — nothing was owed, nothing is refunded, and a subscriber to cancellations
+      hears nothing. Its nights are released in the same transaction, as declining a request releases them. Only the traveller who
+      asked may withdraw it; the host still answers a request with DeclineBookingRequest. One intention for an agent: on the booking
+      benchmark (B02) an agent asked to cancel a request was refused BookingNotConfirmed and left two bookings behind.
+  - question: Does the decision that a second cancellation is refused by name (the engaging-operations storm) still stand?
+    decision: >-
+      It stands: a request already withdrawn, declined or expired is no longer requested nor confirmed, and cancelling it again is
+      refused BookingNotConfirmed, as before.
+  - question: Is withdrawing a request an engaging operation?
+    decision: >-
+      Yes, as cancelling is (the owner, 23 December 2026): it runs on the person's approval, with the cancellation's intention and
+      digest; for a request, what cancelling it would refund is nothing. The decision of the approval-executes storm, CancelBooking
+      run at the approval, stands and now covers it.
+  - question: Who is told?
+    decision: >-
+      The host, by email and in the inbox, under a kind of its own that the host may turn off (the owner, 23 December 2026); the
+      traveller who withdrew it is not told, since the page answered them. It is not pushed: the push-notices storm's four pushed
+      notices stand.
+  - question: What does a trip do with a request withdrawn, declined or expired?
+    decision: >-
+      Its stage shows the booking no longer booked, as for a cancellation (StageBookingCancelled), on each of the three (the owner,
+      23 December 2026). Until now a trip heard a cancellation and neither a decline nor an expiry, and kept showing a request that
+      would never be a stay.
+  - question: Does a withdrawn request count among an account's cancellations for moderation?
+    decision: >-
+      No (the owner, 23 December 2026): a request taken back before its host answered costs the host nothing; the
+      many-cancellations watch counts BookingCancelled alone, as it does today.
+contexts:
+  - id: Booking
+    commands:
+      - name: CancelBooking
+        actor: a signed-in account
+        route: POST /bookings/{param}/cancel
+        aggregate: Booking
+        events: [BookingCancelled, BookingRequestWithdrawn, HoldUsed, NightsReleased]
+    queries: []
+    events: [BookingRequestWithdrawn]
+    policies:
+      - 'on': BookingRequestWithdrawn
+        kind: domain-event
+        publishes: [BookingRequestWithdrawn]
+        events: []
+  - id: Notifications
+    commands: []
+    queries: []
+    events: []
+    policies:
+      - 'on': BookingRequestWithdrawn
+        kind: integration-event
+        publishes: []
+        events: [NoticeOwed]
+  - id: Trips
+    commands: []
+    queries: []
+    events: []
+    policies:
+      - 'on': BookingRequestWithdrawn
+        kind: integration-event
+        publishes: []
+        events: [StageBookingCancelled]
+      - 'on': BookingDeclined
+        kind: integration-event
+        publishes: []
+        events: [StageBookingCancelled]
+      - 'on': BookingRequestExpired
+        kind: integration-event
+        publishes: []
+        events: [StageBookingCancelled]
+links:
+  - mechanism: integration-event
+    upstream: Booking
+    downstream: Notifications
+    contracts: [BookingRequestWithdrawn]
+  - mechanism: integration-event
+    upstream: Booking
+    downstream: Trips
+    contracts: [BookingRequestWithdrawn, BookingDeclined, BookingRequestExpired]

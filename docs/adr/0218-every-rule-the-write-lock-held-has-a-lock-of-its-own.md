@@ -21,8 +21,8 @@ other rules ADR 214 lists, I2 to I12, were still held by the global lock alone, 
 - **Two orders change.** `RequestInvoice` reads the time once its host's invoicing is locked, so an invoice's number follows its
   date (I9). `PublishTerms` reads whether its version exists, under the terms' lock, before the version in force.
 - **The receipts take no lock**: their counter's row orders their numbers as the global lock did.
-- **`resources` is taken without a trial's flag.** `WRITE_LOCKS_TRIAL` is gone. Production keeps `WRITE_LOCKS=global` until the
-  maintainer sets `resources`, and goes back the same way.
+- **`resources` is taken without a trial's flag.** `WRITE_LOCKS_TRIAL` is gone. The maintainer switched production to
+  `WRITE_LOCKS=resources` with this change; `global` takes it back, with nothing stored differently.
 
 ## Consequences
 

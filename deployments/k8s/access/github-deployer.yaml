@@ -46,7 +46,7 @@ rules:
   - apiGroups: [apps]
     resources: [replicasets, controllerrevisions]
     verbs: [get, list, watch]
-  # The API's disruption budget (ADR 219): applied once by an administrator, then changed by name.
+  # The API's disruption budget (ADR 220): applied once by an administrator, then changed by name.
   - apiGroups: [policy]
     resources: [poddisruptionbudgets]
     verbs: [get, list, watch]

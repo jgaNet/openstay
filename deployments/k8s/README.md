@@ -6,8 +6,8 @@ with that tag. What runs:
 
 | Object                     | What it is                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------- |
-| `Deployment/akoste-api`  | The API server, MCP over HTTP at `/mcp` included; two replicas, updated one at a time (ADR 219; the sweeps run in the replica that leads: ADR 182) |
-| `PodDisruptionBudget/akoste-api` | A node drained evicts one replica at a time: one always answers (ADR 219) |
+| `Deployment/akoste-api`  | The API server, MCP over HTTP at `/mcp` included; two replicas, updated one at a time (ADR 220; the sweeps run in the replica that leads: ADR 182) |
+| `PodDisruptionBudget/akoste-api` | A node drained evicts one replica at a time: one always answers (ADR 220) |
 | `StatefulSet/postgres`     | PostgreSQL 16, 10 GiB volume, reached at `postgres:5432`                              |
 | `Ingress/akoste-api`     | One host for the API and `/mcp`, TLS by cert-manager                                  |
 | `ConfigMap/akoste-config`| [`production/config.env`](production/config.env): everything that is not a secret      |
@@ -314,7 +314,7 @@ A destructive migration is withheld unless `ALLOW_DESTRUCTIVE_MIGRATIONS=true`: 
 
 1. Take a backup (see *Backups*) and check it was written.
 2. Stop every replica: `kubectl -n akoste scale deployment/akoste-api --replicas=0`. A destructive migration refuses to run while
-   another copy of the API serves (ADR 219): during a rolling update the old replicas would read what it removes. Refused, the new
+   another copy of the API serves (ADR 220): during a rolling update the old replicas would read what it removes. Refused, the new
    replica does not start (`The destructive migrations … run only when no other copy of the API serves`), and the old ones keep
    serving: nothing is lost, the deploy waits.
 3. Set `ALLOW_DESTRUCTIVE_MIGRATIONS=true` in `production/config.env` and deploy: the deploy brings back the two replicas, and the
@@ -323,7 +323,7 @@ A destructive migration is withheld unless `ALLOW_DESTRUCTIVE_MIGRATIONS=true`: 
 
 ## Two replicas
 
-The API runs as two replicas (ADR 219), updated one at a time: a new one starts, migrates and is ready before an old one stops
+The API runs as two replicas (ADR 220), updated one at a time: a new one starts, migrates and is ready before an old one stops
 (`maxSurge: 1`, `maxUnavailable: 0`), and a node drained evicts one at a time (the disruption budget). They are spread over the
 nodes when the cluster has several. What one request leaves for the next is in PostgreSQL, so either replica answers it: the
 interaction and the pending second factor of a sign-in, the operation a 202 named (stored before the 202 is answered), what an
@@ -337,10 +337,10 @@ never create it, so apply the access and the overlay once:
 
 ## Write locks
 
-Write transactions run one at a time under one database lock (`WRITE_LOCKS=global`, in [`production/config.env`](production/config.env)),
-or side by side, each locking the listing or the traveller it decides about (`resources`, ADR 217). Every rule ADR 214 lists is held by a
-lock of its own since ADR 218. To switch, set `resources` in `production/config.env` and deploy, watching the write and conflict
-metrics (ADR 211); to go back, set `global` and deploy: nothing is stored differently.
+Write transactions run side by side, each locking the listing or the traveller it decides about (`WRITE_LOCKS=resources`, ADR 217, in
+[`production/config.env`](production/config.env) since 23 December 2026), or one at a time under one database lock (`global`). Every
+rule ADR 214 lists is held by a lock of its own since ADR 218. After a deploy, watch the write metrics (ADR 211) and the log's
+`lost a race` lines; to go back, set `global` and deploy: nothing is stored differently.
 
 ## Akoste's own authorization server
 

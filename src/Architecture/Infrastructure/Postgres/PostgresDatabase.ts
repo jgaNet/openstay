@@ -81,6 +81,16 @@ const ARCHITECTURE_DDL = `
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS commands (
+    seq BIGSERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    payload BYTEA NOT NULL,
+    trace_id TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    claimed_by TEXT NOT NULL,
+    claimed_until TIMESTAMPTZ NOT NULL
+  );
 `;
 
 /** A `?` outside a quoted string or identifier becomes `$n`, so the adapters keep their SQL as written. */
@@ -191,7 +201,7 @@ export class PostgresTransaction {
  * refusal must not undo.
  *
  * Each context declares its tables in its own schema (`declare(schema, ddl)`); the building blocks'
- * own tables (the outbox, the inbox, the settings) are in the `architecture` schema. Adapters write
+ * own tables (the outbox, the inbox, the settings, the commands) are in the `architecture` schema. Adapters write
  * unqualified table names, and `migrate()` puts every declared schema on each connection's search path.
  * Table names are therefore unique across the contexts.
  */
@@ -568,7 +578,7 @@ export class PostgresDatabase {
 }
 
 /**
- * A destructive migration runs only when no other copy of the API is serving (ADR 219): a rolling update keeps the old copies serving
+ * A destructive migration runs only when no other copy of the API is serving (ADR 220): a rolling update keeps the old copies serving
  * while the new one migrates, and an old copy must never read a table the migration drops or renames. A copy serves from its first
  * jobs tick, on its leadership's connection; one that is starting holds none. Refused, the new copy does not start, and the old ones
  * keep serving: the deploy of a destructive migration stops every copy first (deployments/k8s/README.md).

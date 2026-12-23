@@ -11,7 +11,7 @@ import { OAUTH_SCHEMA } from './PostgresOAuthStore';
 /**
  * The sign-ins waiting for their second factor (ADR 137), by interaction: the email and the password the person gave at the
  * first step, which the account accepted, held so that the second step asks for the code alone. Held in the database, so that
- * the second step finds them whichever copy of the API it reaches (ADR 219), for `ttlMs` at most, and dropped when the sign-in
+ * the second step finds them whichever copy of the API it reaches (ADR 220), for `ttlMs` at most, and dropped when the sign-in
  * ends either way. They are never stored in the clear nor sent back in a page: sealed with AES-256-GCM under a key derived from
  * the authorization server's signing key, which is configuration and never stored, so the database alone opens none of them.
  * A step that came too late, or after the signing key changed, asks for the password again.
@@ -41,7 +41,7 @@ export class PendingSignIns {
     database.declare(OAUTH_SCHEMA, PENDING_SIGN_INS_DDL);
     const secret = String(signingKey.d ?? '');
     if (!secret) throw new Error('The signing key has no private part to seal the pending sign-ins with');
-    this.#key = Buffer.from(hkdfSync('sha256', secret, 'akoste', 'pending sign-ins (ADR 219)', 32));
+    this.#key = Buffer.from(hkdfSync('sha256', secret, 'akoste', 'pending sign-ins (ADR 220)', 32));
   }
 
   /** Holds the first step of `uid`'s sign-in, in place of any it held; the ones past their time are cleared. */

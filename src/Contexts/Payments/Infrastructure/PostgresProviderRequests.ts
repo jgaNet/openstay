@@ -86,7 +86,7 @@ export class PostgresProviderRequests
 
   /**
    * The expiry of the Checkout Session asked under `key` (ADR 199), kept beside the journal so that every copy of the API asks a key
-   * again with the one it was first asked with (ADR 219). The first asking wins, in one statement, and is kept while its session is
+   * again with the one it was first asked with (ADR 220). The first asking wins, in one statement, and is kept while its session is
    * open; one that expired is replaced. Written on a connection of its own, as the journal is: Stripe was asked, whatever the
    * transaction around it does.
    */

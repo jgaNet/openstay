@@ -103,7 +103,7 @@ describe('PostgresProviderRequests', () => {
     expect((await journal.save(request)).error).toMatchObject({ type: 'ConcurrencyConflict' });
   });
 
-  describe('the expiry a Checkout Session key was first asked with (ADR 199, ADR 219)', () => {
+  describe('the expiry a Checkout Session key was first asked with (ADR 199, ADR 220)', () => {
     const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
     const first = Math.floor(NOW.getTime() / 1000) + 3600;
 

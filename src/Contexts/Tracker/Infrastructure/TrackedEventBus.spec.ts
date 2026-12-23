@@ -115,7 +115,7 @@ describe('TrackedEventBus', () => {
     expect([...store.collection.values()].map(record => record.name)).toEqual(['Greet']);
   });
 
-  it('says an operation is recorded only once its first record is stored, so a 202 can wait for it (ADR 219)', async () => {
+  it('says an operation is recorded only once its first record is stored, so a 202 can wait for it (ADR 220)', async () => {
     const held: (() => void)[] = [];
     const store = () => held.splice(0).forEach(release => release());
     const slow = new InMemoryOperationRecords(new InMemoryDataSource<OperationRecord>());

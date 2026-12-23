@@ -9,7 +9,7 @@ import { PendingSignIns } from './pendingSignIns';
 
 const key = (): JWK => generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' }) as JWK;
 
-describe('The sign-ins waiting for their second factor (ADR 137, ADR 219)', () => {
+describe('The sign-ins waiting for their second factor (ADR 137, ADR 220)', () => {
   let database: PostgresDatabase;
   const signingKey = key();
 

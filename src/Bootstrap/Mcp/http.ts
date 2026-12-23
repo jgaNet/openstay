@@ -35,7 +35,7 @@ export interface McpOverHttpOptions {
   clock?: AkosteMcpServerOptions['clock'];
   /** Where the calls are counted for the administrators (ADR 172). */
   journal?: AkosteMcpServerOptions['journal'];
-  /** Where what each agent client said of the views is kept, for every copy of the API (ADR 219); the process's memory without it. */
+  /** Where what each agent client said of the views is kept, for every copy of the API (ADR 220); the process's memory without it. */
   clientViews?: McpClientViewsStore;
 }
 

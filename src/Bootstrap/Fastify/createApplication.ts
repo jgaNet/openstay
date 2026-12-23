@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { awaitOperation, Logger, OperationStatus, relayOutbox } from '@Architecture/Application';
+import { awaitOperation, ExecutionContext, Logger, OperationStatus, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
 import { PostgresDatabase, WriteLocks } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { PostgresOutbox } from '@Architecture/Infrastructure/Postgres/PostgresOutbox';
+import { PostgresCommandStore } from '@Architecture/Infrastructure/Postgres/PostgresCommandStore';
+import { DurableCommandBus } from '@Architecture/Infrastructure/EventBus/DurableCommandBus';
 import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
@@ -663,6 +665,15 @@ export async function createApplication({
   const rateLimitCounts = new PostgresRateLimits(database, clock);
   // Who follows every operation is an administrator, whom Accounts decides (ADR 155): Accounts is wired below, on the Tracker's bus.
   const tracker = trackerWiring(database, clock, new TrackerAccountsAdministrators(() => accounts.accountQueries));
+  // Every command is stored before it runs, and forgotten once decided (ADR 219): one whose process stopped is run again, under the
+  // same id, by the process that recovers it. The context it runs in is one its request would have had.
+  const durable: DurableCommandBus = new DurableCommandBus(tracker.eventBus, new PostgresCommandStore(database), {
+    contextOf: (traceId, auth): ExecutionContext => app.executionContext(traceId, auth),
+    decided: async id => {
+      const record = await tracker.operationRecords.findById(id);
+      return record?.status === OperationStatus.SUCCESS || record?.status === OperationStatus.ERROR;
+    },
+  });
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
   if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
     throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
@@ -1179,7 +1190,7 @@ export async function createApplication({
     ...(trustProxy !== undefined ? { trustProxy } : {}),
     ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix, rateLimitCounts.store()) } : {}),
   })
-    .setEventBus(tracker.eventBus)
+    .setEventBus(durable)
     .registerModule(tracker.module)
     .registerModule(accounts.module)
     .registerModule(listings.module)
@@ -1275,7 +1286,7 @@ export async function createApplication({
     clock,
     // How assistants use the tools, counted anonymously for the administrators (ADR 172).
     journal: new PostgresAssistantJournal(database, clock, id => accounts.accountQueries.isAdministrator(id)),
-    // What each assistant's client said of the views, read by every copy of the API (ADR 219).
+    // What each assistant's client said of the views, read by every copy of the API (ADR 220).
     clientViews: new PostgresMcpClientViews(database),
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
@@ -1381,6 +1392,8 @@ export async function createApplication({
   const jobs = setInterval(() => {
     void leadership.leads().then(leads => {
       if (leads) sweep();
+      // The commands whose process stopped are run again by whichever process sees them first: each takes its own (ADR 219).
+      durable.recover().catch(error => logger.error('The stored commands could not be recovered', error));
     });
   }, jobsIntervalSeconds * 1000);
   const sweep = () => {
@@ -1432,6 +1445,8 @@ export async function createApplication({
   // database holds as pending. The context is one a request would get, with a unit of work of its
   // own, so that each reaction it delivers runs in a transaction of its own.
   await relayOutbox(new PostgresOutbox(database), app.getEventBus(), app.executionContext('startup'));
+  // And the commands a stopped process accepted and did not decide are run again, now that every handler is subscribed (ADR 219).
+  await durable.recover().catch(error => logger.error('The stored commands could not be recovered', error));
   // The demo accounts the configuration names are marked now, as the sweeps' commands are sent: as nobody, in a context of its own.
   // Its outcome is logged; nothing in it stops the start.
   const emails = demoEmails

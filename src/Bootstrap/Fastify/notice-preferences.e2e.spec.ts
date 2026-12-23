@@ -102,6 +102,7 @@ const ALL_ON = {
   'booking-confirmed': true,
   'booking-requested': true,
   message: true,
+  'booking-withdrawn': true,
   'booking-cancelled': true,
   'email-verification': true,
 };

@@ -46,7 +46,7 @@ describe('Declarations and migrations (ADR 209)', () => {
       database.migration('2026-12-22-things-without-a-name', 'things', RELAX);
     };
     const first = await start(keep);
-    // The building blocks' own tables (the outbox, the inbox, the settings) are a declaration too, applied first.
+    // The building blocks' own tables (the outbox, the inbox, the settings, the commands) are a declaration too, applied first.
     expect((await first.migrate()).applied).toEqual([
       expect.stringMatching(/^architecture:/),
       expect.stringMatching(/^things:/),
@@ -123,7 +123,7 @@ describe('Declarations and migrations (ADR 209)', () => {
     expect(allowed).toEqual({ applied: ['2026-12-22-things-forget-their-name'], withheld: [] });
   });
 
-  it('runs a destructive migration only once no other copy of the API serves (ADR 219)', async () => {
+  it('runs a destructive migration only once no other copy of the API serves (ADR 220)', async () => {
     const keep = (database: PostgresDatabase) => {
       database.declare('things', THINGS);
       database.migration('2026-12-22-things-forget-their-name', 'things', DROP_NAME, { destructive: true });

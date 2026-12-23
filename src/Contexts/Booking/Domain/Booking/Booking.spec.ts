@@ -250,9 +250,13 @@ describe('A confirmed booking is cancelled once, by its traveller or its host', 
     expect(booking.toSnapshot()).toEqual(once);
   });
 
-  it('is refused for a request still waiting for its host', () => {
+  it('is refused to the host for a request still waiting for them: they decline it', () => {
     const request = made(onRequest);
-    expect(request.cancel({ id: traveller, managesOrganisation: false }, at).error).toBeInstanceOf(BookingNotConfirmed);
+    expect(request.cancel({ id: host, managesOrganisation: false }, at).error).toBeInstanceOf(BookingNotConfirmed);
+    expect(request.cancel({ id: new Id('manager-1'), managesOrganisation: true }, at).error).toBeInstanceOf(
+      BookingNotConfirmed,
+    );
+    expect(request.toSnapshot().status).toBe('requested');
   });
 
   it('keeps the cancellation it was stored with, and records nothing when rebuilt', () => {
@@ -261,6 +265,74 @@ describe('A confirmed booking is cancelled once, by its traveller or its host', 
     const rebuilt = Booking.fromSnapshot({ ...booking.toSnapshot(), version: 2 });
     expect(rebuilt.pullDomainEvents()).toEqual([]);
     expect(rebuilt.toSnapshot().cancellation).toEqual(booking.toSnapshot().cancellation);
+  });
+});
+
+describe('A request still waiting for its host is withdrawn by its traveller (the withdraw-a-request storm)', () => {
+  const later = new Date(at.getTime() + 60_000);
+
+  it('is withdrawn by its traveller: it no longer expires, refunds nothing, and records its own fact, never a cancellation', () => {
+    const request = made(onRequest);
+    request.pullDomainEvents();
+    expect(request.cancel({ id: traveller, managesOrganisation: false }, later).isSuccess()).toBe(true);
+
+    expect(request.toSnapshot()).toMatchObject({ status: 'withdrawn', expiresAt: null, cancellation: null });
+    expect(request.statusAt(new Date(at.getTime() + DAY * 1000 * 2))).toBe('withdrawn');
+    expect(request.changes()).toContainEqual({ status: 'withdrawn', by: traveller.value, at: later.toISOString() });
+    const events = request.pullDomainEvents();
+    expect(events.map(event => event.constructor.name)).toEqual(['BookingRequestWithdrawnEvent']);
+    expect(events[0].payload).toEqual({
+      bookingId: request.id,
+      listingId: 'listing-1',
+      travellerId: traveller.value,
+      hostId: host.value,
+      checkIn: '2027-03-02',
+      checkOut: '2027-03-05',
+      withdrawnAt: later.toISOString(),
+    });
+  });
+
+  it('is refused once it reads as expired, and changes nothing', () => {
+    const request = made(onRequest);
+    request.pullDomainEvents();
+    const late = new Date(at.getTime() + DAY * 1000);
+    const refused = request.cancel({ id: traveller, managesOrganisation: false }, late);
+    expect(refused.error).toBeInstanceOf(BookingNotConfirmed);
+    expect(request.toSnapshot().status).toBe('requested');
+    expect(request.pullDomainEvents()).toEqual([]);
+  });
+
+  it('is withdrawn once only: a second cancellation is refused, as is one of a request declined or expired', () => {
+    const request = made(onRequest);
+    request.cancel({ id: traveller, managesOrganisation: false }, later);
+    request.pullDomainEvents();
+    const once = request.toSnapshot();
+    expect(request.cancel({ id: traveller, managesOrganisation: false }, later).error).toBeInstanceOf(
+      BookingNotConfirmed,
+    );
+    expect(request.toSnapshot()).toEqual(once);
+    expect(request.pullDomainEvents()).toEqual([]);
+
+    const declined = made(onRequest);
+    declined.decline({ id: host, managesOrganisation: false }, at);
+    expect(declined.cancel({ id: traveller, managesOrganisation: false }, later).error).toBeInstanceOf(
+      BookingNotConfirmed,
+    );
+
+    const expired = made(onRequest);
+    expired.expire(new Date(at.getTime() + DAY * 1000));
+    expect(expired.cancel({ id: traveller, managesOrganisation: false }, later).error).toBeInstanceOf(
+      BookingNotConfirmed,
+    );
+  });
+
+  it('is decided by the host no more once withdrawn', () => {
+    const request = made(onRequest);
+    request.cancel({ id: traveller, managesOrganisation: false }, later);
+    expect(request.decline({ id: host, managesOrganisation: false }, later).error).toBeInstanceOf(BookingNotRequested);
+    expect(request.accept({ id: host, managesOrganisation: false }, later, PAY).error).toBeInstanceOf(
+      BookingNotRequested,
+    );
   });
 });
 

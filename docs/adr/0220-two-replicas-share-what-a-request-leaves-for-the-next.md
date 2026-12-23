@@ -1,4 +1,4 @@
-# 219. Two replicas share, in PostgreSQL, what a request leaves for the next
+# 220. Two replicas share, in PostgreSQL, what a request leaves for the next
 
 Date: 2026-12-23. **Accepted**, by the maintainer, who validated the production hardening plan and its phase G (PR 16: two
 replicas, a rolling update, a failure test), and chose 2 copies of the API within 100 PostgreSQL connections, and a disruption
@@ -35,7 +35,7 @@ the outbox, the provider requests, the photo upload links. The MCP transport kee
     winning in one statement, on a connection of its own.
   - What each client said of the views is kept by its OAuth client id (`mcp_client_views`); the transport reads it again
     before each request and waits for an initialisation's to be stored before it answers.
-- **A 202 waits for its operation's first record** (`EventBus.recorded()`): the operation is found on whichever replica the client
+- **A 202 waits for its operation's first record** (`EventBus.recorded()`), after the command itself is stored (ADR 219): the operation is found on whichever replica the client
   reaches next. The record is written on a connection of its own, outside the write turn, and never goes back to an earlier
   status (#250), so it waits behind no write.
 - **A destructive migration runs only when no other replica serves.** A replica serves from its first jobs tick, on its

@@ -6,7 +6,7 @@ import { createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 import { LEADER_LOCK } from '@Architecture/Infrastructure/Postgres/PostgresLeadership';
 
 /**
- * Two replicas of the API on one database, as production runs them (ADR 219): a request may reach either, so what one leaves for the
+ * Two replicas of the API on one database, as production runs them (ADR 220): a request may reach either, so what one leaves for the
  * next is in the database; when one stops mid-flow — a rolling update, a node lost — the other answers, leads the sweeps and relays
  * what is left. Each replica is a whole application: its own pool, its own bus, its own leadership.
  */
@@ -145,7 +145,7 @@ it('leads with one replica at a time, and with the other once the leader stops m
   expect((await signUp(second, second)).status).toBe('SUCCESS');
 });
 
-/** How many replicas serve, by their leadership's connection (ADR 219). */
+/** How many replicas serve, by their leadership's connection (ADR 220). */
 async function serving(): Promise<number> {
   const client = new Client({ connectionString: databaseUrl });
   await client.connect();

@@ -32,7 +32,7 @@
       dl.facts dt { color: var(--os-muted); }
       dl.facts dd { margin: 0; }
       .badge[data-status='cancelled'], .badge[data-status='declined'], .badge[data-status='expired'],
-      .badge[data-status='lapsed'], .badge[data-status='disputed'] {
+      .badge[data-status='lapsed'], .badge[data-status='withdrawn'], .badge[data-status='disputed'] {
         background: var(--os-error-bg); color: var(--os-error-text); border-color: transparent;
       }
       .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -99,6 +99,7 @@
               expired: 'Expirée sans réponse',
               cancelled: 'Annulée',
               lapsed: 'Annulée faute de paiement',
+              withdrawn: 'Demande retirée',
             },
             payment: 'Paiement',
             paymentStatus: {
@@ -198,6 +199,7 @@
               expired: 'Expired unanswered',
               cancelled: 'Cancelled',
               lapsed: 'Cancelled, not paid in time',
+              withdrawn: 'Request withdrawn',
             },
             payment: 'Payment',
             paymentStatus: {

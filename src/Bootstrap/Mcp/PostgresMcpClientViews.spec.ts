@@ -4,7 +4,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { McpClientViews } from './AkosteMcpServer';
 import { PostgresMcpClientViews } from './PostgresMcpClientViews';
 
-/** What an assistant's client said of the views at its initialisation, read by the copy of the API that lists its tools (ADR 219). */
+/** What an assistant's client said of the views at its initialisation, read by the copy of the API that lists its tools (ADR 220). */
 describe('PostgresMcpClientViews', () => {
   let database: PostgresDatabase;
   let store: PostgresMcpClientViews;

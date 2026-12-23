@@ -3,7 +3,7 @@ export interface TravellerStay {
   bookingId: string;
   listingId: string;
   hostId: string;
-  status: 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'lapsed';
+  status: 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'lapsed' | 'withdrawn';
   checkIn: string;
   checkOut: string;
 }

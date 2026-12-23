@@ -37,7 +37,7 @@ export interface StripePaymentProviderOptions {
    */
   machineClock?: () => Date;
   /**
-   * Where the expiry each Checkout Session key was first asked with is kept (ADR 199, ADR 219): shared by every copy of the API, so
+   * Where the expiry each Checkout Session key was first asked with is kept (ADR 199, ADR 220): shared by every copy of the API, so
    * that a request made again on another copy carries the same parameters. Without it, the process's memory keeps them.
    */
   checkoutExpiries?: CheckoutExpiries;

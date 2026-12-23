@@ -47,7 +47,7 @@ export class PostgresOperationRecords implements IOperationRecords {
 
   /**
    * Written on a connection of its own, committed at once (`autonomous()`), outside the write turn and any transaction: the 202 waits
-   * for the PENDING (ADR 219), and must not wait behind a write. The saves of one operation are therefore not ordered: a record is
+   * for the PENDING (ADR 220), and must not wait behind a write. The saves of one operation are therefore not ordered: a record is
    * never taken back to an earlier status, so a PENDING that arrives after the outcome leaves the outcome as it is.
    */
   async save(record: OperationRecord): Promise<void> {

@@ -11,6 +11,7 @@
  * 5. retry      - a concurrency conflict is re-read and re-decided in a new transaction, up to
  *                 CONFLICT_ATTEMPTS times; the last conflict is the refusal (ADR 25)
  * 6. asking     - what `ask()` asks another system is asked before the transaction opens, once (ADR 205)
+ * 7. once       - a command the bus stored runs once under its operation's id, even run again after a stop (ADR 219)
  *
  * The handler is subscribed to its command on the event bus by the Module, so `handle()`
  * receives an Operation (the command plus its execution context) and marks it done.
@@ -59,7 +60,10 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
 
     context.logger?.info(`Executing ${event.name}`, { traceId: context.traceId });
 
-    const result = await this.askedOutside(event, context, () => this.executeUntilUncontended(event, context));
+    // A stored command runs once under its operation's id (ADR 219): one run again after its process stopped, whose first run had
+    // committed, finds its record and changes nothing.
+    const stored = operation.stored ? operation.id : null;
+    const result = await this.askedOutside(event, context, () => this.executeUntilUncontended(event, context, stored));
 
     if (result.isFailure()) {
       context.logger?.warn(`${event.name} failed: ${result.error.message}`, { traceId: context.traceId });
@@ -105,7 +109,11 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
    * other writer left; nothing is re-applied blindly. A failed attempt rolled back and dropped
    * its events, like any failed Result.
    */
-  private async executeUntilUncontended(event: T, context: ExecutionContext): Promise<IResult<unknown>> {
+  private async executeUntilUncontended(
+    event: T,
+    context: ExecutionContext,
+    storedId: string | null = null,
+  ): Promise<IResult<unknown>> {
     const attempts = (this.constructor as typeof CommandHandler).CONFLICT_ATTEMPTS;
     for (let attempt = 1; ; attempt++) {
       const result = await context.withTransaction(async () => {
@@ -113,6 +121,17 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
         const unitOfWork = context.unitOfWork;
         if (key !== null && unitOfWork && !(await unitOfWork.receive(`ran:${event.name}`, key))) {
           context.logger?.info(`${event.name} ran already under its key; nothing to do`, { traceId: context.traceId });
+          return Result.ok(undefined);
+        }
+        if (
+          key === null &&
+          storedId !== null &&
+          unitOfWork &&
+          !(await unitOfWork.receive(`command:${event.name}`, storedId))
+        ) {
+          context.logger?.info(`${event.name} ran already under its operation; nothing to do`, {
+            traceId: context.traceId,
+          });
           return Result.ok(undefined);
         }
         return this.safeExecute(event, context);
