@@ -1,3 +1,4 @@
+import { OperationStatus } from '@Architecture/Application';
 import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
@@ -21,7 +22,7 @@ describe('PostgresOperationRecords', () => {
   afterEach(() => database.close());
 
   const createdAt = new Date('2027-01-04T08:00:00.000Z');
-  const record = (status: OperationRecord['status'], extra: Partial<OperationRecord> = {}): OperationRecord => ({
+  const record = (status: OperationStatus, extra: Partial<OperationRecord> = {}): OperationRecord => ({
     id: 'op_1',
     name: 'HoldNights',
     status,
@@ -31,26 +32,26 @@ describe('PostgresOperationRecords', () => {
   });
 
   it('keeps an outcome when the PENDING of the same operation is saved after it', async () => {
-    await records.save(record('SUCCESS', { result: { id: 'hold_1' }, finishedAt: createdAt }));
-    await records.save(record('PENDING'));
+    await records.save(record(OperationStatus.SUCCESS, { result: { id: 'hold_1' }, finishedAt: createdAt }));
+    await records.save(record(OperationStatus.PENDING));
 
     expect(await records.findById('op_1')).toMatchObject({ status: 'SUCCESS', result: { id: 'hold_1' } });
   });
 
   it('keeps an outcome when a SENT arrives after it, and SENT when a PENDING does', async () => {
-    await records.save(record('SENT'));
-    await records.save(record('PENDING'));
+    await records.save(record(OperationStatus.SENT));
+    await records.save(record(OperationStatus.PENDING));
     expect((await records.findById('op_1'))!.status).toBe('SENT');
 
-    await records.save(record('ERROR', { error: 'TooManyHolds', finishedAt: createdAt }));
-    await records.save(record('SENT'));
+    await records.save(record(OperationStatus.ERROR, { error: 'TooManyHolds', finishedAt: createdAt }));
+    await records.save(record(OperationStatus.SENT));
     expect(await records.findById('op_1')).toMatchObject({ status: 'ERROR', error: 'TooManyHolds' });
   });
 
   it('goes forward: PENDING, then SENT, then the outcome', async () => {
-    await records.save(record('PENDING'));
-    await records.save(record('SENT'));
-    await records.save(record('SUCCESS', { result: { id: 'hold_1' }, finishedAt: createdAt }));
+    await records.save(record(OperationStatus.PENDING));
+    await records.save(record(OperationStatus.SENT));
+    await records.save(record(OperationStatus.SUCCESS, { result: { id: 'hold_1' }, finishedAt: createdAt }));
 
     expect(await records.findById('op_1')).toMatchObject({ status: 'SUCCESS', result: { id: 'hold_1' } });
   });
