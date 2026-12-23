@@ -228,6 +228,7 @@ why, what it costs, and when to revisit it.
 | [220](0220-two-replicas-share-what-a-request-leaves-for-the-next.md) | Two replicas share, in PostgreSQL, what a request leaves for the next |
 | [221](0221-the-processes-wake-each-other-with-listen-notify.md) | The processes wake each other with LISTEN/NOTIFY |
 | [222](0222-the-integration-events-are-declared-in-the-published-language-and-the-decision-index-is-rendered.md) | The integration events are declared in the published language, and the decision index is rendered from the records |
+| [224](0224-a-stay-is-booked-for-open-accounts-under-their-lock.md) | A stay is booked for open accounts only, read under their lock, which closing an account takes too |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

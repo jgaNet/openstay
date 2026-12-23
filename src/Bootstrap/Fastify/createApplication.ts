@@ -269,6 +269,7 @@ import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
 import { AccountsCollaborators as BookingAccountsCollaborators } from '@Contexts/Booking/Infrastructure/AccountsCollaborators';
+import { AccountsOpenAccounts } from '@Contexts/Booking/Infrastructure/AccountsOpenAccounts';
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { AccountsTermsAcceptances as BookingAccountsTermsAcceptances } from '@Contexts/Booking/Infrastructure/AccountsTermsAcceptances';
 import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@Contexts/Listings/Infrastructure/AccountsTermsAcceptances';
@@ -955,6 +956,8 @@ export async function createApplication({
     new AccountsTravellers(accounts.accountQueries),
     new AccountsContactDetails(accounts.accountQueries),
     new BookingAccountsHosts(accounts.accountQueries),
+    // A stay is booked for open accounts only, read under each account's lock, which closing it takes too (ADR 224).
+    new AccountsOpenAccounts(database, accounts.accountQueries),
     new BookingAccountsCollaborators(accounts.organisationQueries),
     // Booking shows a booking's payment from Payments' read model, which is stateless over the one database (ADR 32).
     new PaymentsOfBookings(new PostgresPaymentQueries(database, clock, transferConfirmDays)),

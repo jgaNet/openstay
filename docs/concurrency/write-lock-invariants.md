@@ -124,17 +124,17 @@ state locks it, always in the order below, and `*Locks.spec.ts` beside each hold
 | I8, I9 | `invoicing-of:<host>` | `findInvoiceByBooking` (then read again), `findAwaitingByHost`, `PostgresInvoicingDetails.findByHost`, `save`; `RequestInvoice` reads the time after it |
 | I11, I12 | `listing:<listing>` | `PostgresListings.findById`, `PostgresListingQueries.findView` |
 | I12 | `organisation:<organisation>` | `PostgresOrganisationQueries.findRecord`, `findPermission`, `PostgresOrganisations.findById` |
+| I12 | `account-open:<account>` | `AccountsOpenAccounts.areOpen` (a booking's traveller and host, ADR 224), `PostgresBookingQueries.hasStayToCome` |
 | I12 | `suspension-of:<host>` | `PostgresSuspendedHosts.isSuspended`, `suspend`, `reinstate` |
 | I12 | `acting-of:<administrator>` | `PostgresActingSessions.findOpenOf` |
 | I12 | `terms` | `PostgresTerms.findByVersion`, read first by `PublishTerms` only |
 | I13 | `account-watch:<account>` | `PostgresAccountWatches.findByAccount` |
 
-The order: a listing, then its organisation, then its suspension, then its calendar; a payment, then a stay's invoice, then its host's
+The order: a listing, then its organisation, then its suspension, then its accounts, then its calendar; a payment, then a stay's invoice, then its host's
 invoicing, then its counter. An order broken is a deadlock, answered as a conflict and run again.
 
 The receipts (I9) need no lock: their counter's row, held by its `UPDATE` until the commit, orders the numbers as the global lock did;
 their dates are the provider's, which the numbers never followed when its messages came out of order.
 
-**Not held, in either way:** closing an account with a stay to come (I12, `CloseAccount`). A booking reads nothing of its traveller's
-or host's account in its transaction: a close that commits first, then a booking, passes even under the global lock. Holding it needs
-a booking to read whether the account is open, under the account's lock: a feature of its own.
+Closing an account with a stay to come (I12, `CloseAccount`) was held in neither way: a booking read nothing of its accounts. Since
+ADR 224 a booking reads its traveller and its host open, under the lock the closing takes.
