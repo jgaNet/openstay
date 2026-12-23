@@ -1,0 +1,209 @@
+# Feature reservations, as the session of 23 December 2026 decided it, on top of ADR 219: a feature a client paid for is
+# written once for the community; the code declares it reservable, and an administrator reserves it to some organisations
+# and accounts until a date of at most twelve months, after which it opens to everyone with nothing to do. The context of a
+# reservable feature asks Activations, through a port it owns, when that feature comes; no feature is reservable yet.
+schemaVersion: 1
+feature: feature-reservations
+intent: >-
+  An administrator reads the features the code declares reservable, reserves one to organisations or accounts until a date at
+  most twelve months away, adds or removes a beneficiary, extends the date, or opens the feature to everyone early, each on
+  their approval from the assistant, each one audit entry. Thirty days before a reservation ends, its beneficiaries are told;
+  at its date the feature opens to everyone. Anyone reads the reserved features and when each opens, never to whom; a signed-in
+  account reads the reservations it benefits from.
+done: false
+hotSpots:
+- question: To whom may a feature be reserved?
+  decision: >-
+    To organisations or accounts (the maintainer: « Organisation ou compte »): an independent host or an organiser with no
+    organisation may be a client. What a beneficiary owns (its listings, its experiences) has the feature, whoever uses it
+    (ADR 219). Activations asks Accounts, through a port it owns (Beneficiaries), whether each exists; an unknown one is refused
+    by name, UnknownBeneficiary.
+- question: How long may a reservation last?
+  decision: >-
+    Twelve months at most (the maintainer: « 12 mois »), from the decision that sets or extends the date, read at the one clock;
+    a date past that is refused, ReservationTooLong, and a date not in the future, ReservationEndNotInFuture. An extension is a
+    new decision, itself held to twelve months from its own date.
+- question: What does the community see of a reserved feature?
+  decision: >-
+    A public list without the client (the maintainer: « Liste publique sans client »): each reserved feature, its description and
+    the date it opens to everyone; never its beneficiaries. The list a signed-in account reads of its own reservations names only
+    those it benefits from.
+- question: Is the client told of the end?
+  decision: >-
+    Yes, thirty days before (the maintainer: « Oui, 30 jours avant »): Activations says FeatureReservationEnding once per
+    reservation and date, on the leader's sweep; Notifications tells the account, or the organisation's owners and managers, by
+    email and notice. A date extended after the notice is noticed again thirty days before the new date.
+- question: Where does the list of reservable features come from?
+  decision: >-
+    The code declares it (the maintainer: « Le code la déclare »): each reservable feature with its public name and description.
+    A feature the code does not declare is refused, UnknownFeature, so that no reservation names a feature no code checks.
+- question: Several clients fund one feature?
+  decision: >-
+    One reservation per feature, one end date shared by its beneficiaries (the maintainer: « Une date de fin commune »): a client
+    added later joins the same date (AddFeatureBeneficiary), and a beneficiary already named is refused, AlreadyBeneficiary.
+- question: May an administrator end a reservation early?
+  decision: >-
+    Both ways (the maintainer: « Ouvrir à tous plus tôt, Retirer un bénéficiaire »). OpenFeature opens it to everyone at once, for
+    every beneficiary. RemoveFeatureBeneficiary takes one out (a contract broken); the last one taken out leaves the reservation
+    with no beneficiary, and the feature is open to nobody until its date (the maintainer: « Ouverte à personne »), unless an
+    administrator opens it or adds a beneficiary.
+- question: May an open feature be reserved again?
+  decision: >-
+    No: open to everyone is for good (ADR 219), refused FeatureAlreadyOpen, and the feature's check is then removed from the code.
+    Reserving a feature already reserved is refused too, FeatureAlreadyReserved: a second client is added, the date extended.
+- question: A beneficiary closes its account or its organisation?
+  decision: >-
+    Nothing (the maintainer: « Rien »): the reservation stays as it is until its date; a closed account uses nothing anyway. No
+    reaction to AccountClosed.
+- question: Through which channel does the administrator decide?
+  decision: >-
+    The site and the assistant (the maintainer: « Site et assistant »): an administration page, and MCP tools for the
+    administrator's assistant, each decision on their approval (ADR 117); Activations runs its own command when Accounts says
+    ApprovalGranted for it. Each decision is AdministratorDecided, one audit entry in Backoffice (ADR 70).
+- question: What is the context called?
+  decision: >-
+    Activations (the maintainer: « Activations »), declared with its subdomain and its relationships before this storm.
+- question: How does a feature's context ask?
+  decision: >-
+    Through a port it owns, answered by an adapter over Activations' read model: is this feature open to this organisation or
+    account at this time; it refuses with FeatureNotEnabled when not (ADR 219). No feature is reservable yet: the first one's storm
+    declares its relationship with Activations (CTX-MAP-DECLARED) and its port.
+contexts:
+- id: Activations
+  # The leader's sweep, sent by its timer and by no client, records FeatureReservationEnding thirty days before a reservation's
+  # date and FeatureOpened at that date, on the one clock; the queries read the activation at the clock's now, so a date
+  # passed is open before the sweep has run.
+  commands:
+  - name: ReserveFeature
+    actor: an administrator
+    route: POST /admin/features/{feature}/reserve
+    aggregate: FeatureActivation
+    events:
+    - FeatureReserved
+  - name: AddFeatureBeneficiary
+    actor: an administrator
+    route: POST /admin/features/{feature}/beneficiaries
+    aggregate: FeatureActivation
+    events:
+    - FeatureBeneficiaryAdded
+  - name: RemoveFeatureBeneficiary
+    actor: an administrator
+    route: POST /admin/features/{feature}/beneficiaries/{beneficiary}/remove
+    aggregate: FeatureActivation
+    events:
+    - FeatureBeneficiaryRemoved
+  - name: ExtendFeatureReservation
+    actor: an administrator
+    route: POST /admin/features/{feature}/extend
+    aggregate: FeatureActivation
+    events:
+    - FeatureReservationExtended
+  - name: OpenFeature
+    actor: an administrator
+    route: POST /admin/features/{feature}/open
+    aggregate: FeatureActivation
+    events:
+    - FeatureOpened
+  queries:
+  - name: ListFeatures
+    actor: an administrator
+    route: GET /admin/features
+  - name: GetFeature
+    actor: an administrator
+    route: GET /admin/features/{feature}
+  - name: ListReservedFeatures
+    actor: anyone
+    route: GET /features/reserved
+  - name: GetMyReservedFeatures
+    actor: a signed-in account
+    route: GET /features/mine
+  events:
+  - FeatureReserved
+  - FeatureBeneficiaryAdded
+  - FeatureBeneficiaryRemoved
+  - FeatureReservationExtended
+  - FeatureOpened
+  - FeatureReservationEnding
+  policies:
+  - 'on': ApprovalGranted
+    kind: integration-event
+    publishes: []
+    events:
+    - FeatureReserved
+    - FeatureBeneficiaryAdded
+    - FeatureBeneficiaryRemoved
+    - FeatureReservationExtended
+    - FeatureOpened
+  - 'on': FeatureReserved
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+  - 'on': FeatureBeneficiaryAdded
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+  - 'on': FeatureBeneficiaryRemoved
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+  - 'on': FeatureReservationExtended
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+  - 'on': FeatureOpened
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+  - 'on': FeatureReservationEnding
+    kind: domain-event
+    publishes:
+    - FeatureReservationEnding
+    events: []
+- id: Backoffice
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': AdministratorDecided
+    kind: integration-event
+    publishes: []
+    events:
+    - AuditEntryRecorded
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': FeatureReservationEnding
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Activations
+  contracts:
+  - Administrators
+  - Approvals
+  - Beneficiaries
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Activations
+  contracts:
+  - ApprovalGranted
+- mechanism: integration-event
+  upstream: Activations
+  downstream: Backoffice
+  contracts:
+  - AdministratorDecided
+- mechanism: integration-event
+  upstream: Activations
+  downstream: Notifications
+  contracts:
+  - FeatureReservationEnding
