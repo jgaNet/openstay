@@ -65,6 +65,9 @@ is a business rule, and it belongs to the domain.
 - The repository shows that a feature may be reserved, never to whom; the list of reservations lives in the instance's data.
 - The exclusivity holds on Akoste's instance only: under the AGPL anyone who runs their own instance may open every feature. It is
   a commercial promise, written in the client's contract, not a lock in the code.
+- The shared kernel's AdministratorDecided gains five actions — `feature-reserved`, `feature-beneficiary-added`,
+  `feature-beneficiary-removed`, `feature-reservation-extended`, `feature-opened` — added values only: the pairs that already
+  carry it are not changed. The end of a reservation is told as a new integration event, FeatureReservationEnding.
 - Each reservable feature costs a port, a refusal and a test until its reservation ends, then a removal; a feature that is not
   reserved costs nothing.
 - Left to the storm of the new context: its name; the longest reservation allowed; whether an organisation's members, its listings
