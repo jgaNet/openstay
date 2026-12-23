@@ -1,6 +1,11 @@
 import { createTransport } from 'nodemailer';
 
-import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import {
+  INoticeService,
+  NoticeOffered,
+  NoticeToSend,
+  whyRefused,
+} from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { IRecipientAddresses } from '@Contexts/Notifications/Application/Ports/IRecipientAddresses';
 import { INotificationSubjects } from '@Contexts/Notifications/Application/Ports/INotificationSubjects';
 import {
@@ -100,10 +105,10 @@ export class SmtpNoticeService implements INoticeService {
     return null;
   }
 
-  async send(notice: NoticeToSend): Promise<boolean> {
+  async send(notice: NoticeToSend): Promise<NoticeOffered> {
     const recipient = recipientOf(notice);
     const to = recipient.address ?? (await this.addresses.addressOf(recipient.accountId));
-    if (!to) return true;
+    if (!to) return { accepted: true };
 
     const domain =
       this.from
@@ -135,9 +140,10 @@ export class SmtpNoticeService implements INoticeService {
         ...(root ? { inReplyTo: root, references: root } : {}),
         ...(attachments.length ? { attachments } : {}),
       });
-      return true;
-    } catch {
-      return false;
+      return { accepted: true };
+    } catch (refusal) {
+      // The server's reply (`535 5.7.1 Authentication failed`, `421 try again later`), for the log NoticeDelivery writes.
+      return { accepted: false, why: whyRefused(refusal) };
     }
   }
 }
