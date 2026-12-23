@@ -117,7 +117,7 @@ const flags = async (token: string): Promise<Flag[]> =>
  * awaited for a time, not a number of reads: under the whole suite's load the reaction comes later than 400 reads.
  */
 async function flagsOf(admin: Person, accountId: string, count: number): Promise<Flag[]> {
-  for (const until = Date.now() + 30_000; Date.now() < until; ) {
+  for (const until = Date.now() + 30_000; Date.now() < until;) {
     const mine = (await flags(admin.token)).filter(each => each.accountId === accountId);
     if (mine.length >= count) return mine;
     await new Promise(resolve => setTimeout(resolve, 10));
