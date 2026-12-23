@@ -267,7 +267,9 @@ describe('Trips', () => {
     const link = (await (await request('GET', `/trips/${tripId}/calendar-link`, undefined, friend.token)).json()) as {
       url: string;
     };
-    const calendar = await fetch(`${app.address}${link.url}`);
+    // The address is whole (ADR 227): a calendar application opens it as it is.
+    expect(link.url.startsWith(`${app.address}/${app.apiPrefix}/trip-calendars/`)).toBe(true);
+    const calendar = await fetch(link.url);
     expect(calendar.status).toBe(200);
     expect(calendar.headers.get('content-type')).toContain('text/calendar');
     const ics = await calendar.text();
@@ -287,7 +289,7 @@ describe('Trips', () => {
 
     expect((await command('POST', `/trips/${tripId}/leave`, undefined, owner.token)).error).toBe('OwnerCannotLeave');
     expect((await command('POST', `/trips/${tripId}/leave`, undefined, friend.token)).status).toBe('SUCCESS');
-    expect((await fetch(`${app.address}${link.url}`)).status).toBe(404);
+    expect((await fetch(link.url)).status).toBe(404);
     expect((await (await request('GET', '/trips/mine', undefined, friend.token)).json()) as unknown[]).toEqual([]);
     expect((await (await request('GET', '/trips/mine', undefined, owner.token)).json()) as unknown[]).toEqual([
       expect.objectContaining({ id: tripId, stages: 2, visits: 2, members: 1 }),

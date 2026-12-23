@@ -70,9 +70,6 @@ async function publishedListing(token: string): Promise<string> {
   return id;
 }
 
-/** The address as a path from the server root, without the API prefix the test client adds. */
-const pathOf = (url: string) => url.replace(`/${app.apiPrefix}`, '');
-
 async function linkOf(id: string, token: string): Promise<string> {
   const response = await request('GET', `/listings/${id}/calendar-link`, undefined, token);
   expect(response.status).toBe(200);
@@ -80,13 +77,15 @@ async function linkOf(id: string, token: string): Promise<string> {
 }
 
 describe('The calendar address of a listing', () => {
-  it('is made the first time it is read, is the same on every later read, and is at least 32 letters and digits', async () => {
+  it('is made the first time it is read, is the same on every later read, whole, and at least 32 letters and digits', async () => {
     const host = await account('host-calendar-link-1@example.com', ['host']);
     const id = await publishedListing(host);
 
+    // The address is whole, under the API's public address (ADR 227): a calendar application is given it to open as it is.
     const url = await linkOf(id, host);
-    const secret = url.replace(`/${app.apiPrefix}/calendars/`, '').replace('.ics', '');
-    expect(url).toMatch(new RegExp(`^/${app.apiPrefix}/calendars/[A-Za-z0-9]{32,}\\.ics$`));
+    expect(url.startsWith(`${api}/calendars/`)).toBe(true);
+    const secret = url.slice(`${api}/calendars/`.length).replace('.ics', '');
+    expect(secret).toMatch(/^[A-Za-z0-9]{32,}$/);
     expect(secret.includes(id)).toBe(false);
     expect(await linkOf(id, host)).toBe(url);
   });
@@ -108,7 +107,7 @@ describe('The calendar address of a listing', () => {
       (await command('POST', `/listings/${id}/block`, { from: '2027-03-01', to: '2027-03-03' }, host)).status,
     ).toBe('SUCCESS');
 
-    const response = await fetch(`${api}${pathOf(await linkOf(id, host))}`);
+    const response = await fetch(await linkOf(id, host));
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/calendar');
 
@@ -131,8 +130,8 @@ describe('The calendar address of a listing', () => {
     expect(after).not.toBe(before);
     expect(await linkOf(id, host)).toBe(after);
 
-    expect((await fetch(`${api}${pathOf(after)}`)).status).toBe(200);
-    expect((await fetch(`${api}${pathOf(before)}`)).status).toBe(404);
+    expect((await fetch(after)).status).toBe(200);
+    expect((await fetch(before)).status).toBe(404);
   });
 
   it('is replaced only by the host: a stranger is answered 404, and the address stays', async () => {

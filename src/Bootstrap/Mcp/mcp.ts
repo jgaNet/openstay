@@ -33,6 +33,8 @@ try {
     logger,
     // Akoste's date, as the API server reads it: the machine's time plus CLOCK_OFFSET_DAYS days (ADR 59), for the composed tools.
     clock: akosteClock(Number(process.env.CLOCK_OFFSET_DAYS || 0), systemClock),
+    // A calendar's address is handed out whole when the public URL is named (ADR 227); from the API's root otherwise.
+    api: () => `${process.env.PUBLIC_URL ?? ''}/${process.env.API_PREFIX || 'v1'}`,
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     // The photos as the application stores them: the bucket's address, or the stand-in's at the public address (ADR 135).
     apps: {

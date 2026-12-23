@@ -33,6 +33,8 @@ export interface McpOverHttpOptions {
   apps?: AkosteMcpServerOptions['apps'];
   /** Akoste's one clock, for the composed tools (ADR 171). */
   clock?: AkosteMcpServerOptions['clock'];
+  /** The API's public address, for an answer that hands out an address (ADR 227). */
+  api?: AkosteMcpServerOptions['api'];
   /** Where the calls are counted for the administrators (ADR 172). */
   journal?: AkosteMcpServerOptions['journal'];
   /** Where what each agent client said of the views is kept, for every copy of the API (ADR 220); the process's memory without it. */
@@ -53,7 +55,7 @@ export interface McpOverHttpOptions {
  * delegation hold inside the server, as over any transport (ADR 104). The catalogue is the same one STDIO serves.
  */
 export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpOptions): void {
-  const { application, exposures, operations, logger, info, webOrigins, protectedResource, apps, clock, journal } =
+  const { application, exposures, operations, logger, info, webOrigins, protectedResource, apps, clock, api, journal } =
     options;
   // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101). The
   // validators, the projectors and the views' HTML are built here, once (H2): a request builds only what is bound to its caller.
@@ -102,6 +104,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       session,
       resourceMetadataUrl: metadataUrl(),
       clock,
+      api,
       journal,
       clientViews,
     });

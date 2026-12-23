@@ -254,7 +254,8 @@ function answer(w, method, url, body) {
   if (method === 'GET' && path === '/agenda/calendar-link') return json(200, { url: w.link });
   if (method === 'POST' && path === '/agenda/calendar-link/renew') {
     w.sent.push({ path });
-    w.link = `/v1/agenda-calendars/secret-${w.sent.length}.ics`;
+    // The API answers the address whole (ADR 227).
+    w.link = `https://api.akoste.exostic.com/v1/agenda-calendars/secret-${w.sent.length}.ics`;
     return json(200, { url: w.link });
   }
   return json(404, { message: 'Not found' });

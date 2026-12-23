@@ -14,6 +14,7 @@ import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetCalendarConflictsQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarConflicts/GetCalendarConflictsQueryHandler';
+import { calendarUrl } from '@Contexts/Booking/Presentation/API/REST/Controllers/FastifyCalendarLinkController';
 import { GetCalendarLinkQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarLink/GetCalendarLinkQueryHandler';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
@@ -280,9 +281,9 @@ export const hostOperations: Operation[] = [
     input: { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
     output: answer(RotateCalendarLinkResSchema as unknown as Answers),
     command: input => RotateCalendarLinkCommandEvent.set({ listingId: String(input.listingId) }),
-    async run(input, context) {
+    async run(input, context, _application, served) {
       return publishThen(this.command!, input, context, async result =>
-        Result.ok({ url: `/v1/calendars/${(result as { secret: string }).secret}.ics` }),
+        Result.ok({ url: calendarUrl(served.api, (result as { secret: string }).secret) }),
       );
     },
   },
@@ -291,12 +292,12 @@ export const hostOperations: Operation[] = [
     'Booking',
     { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
     GetCalendarLinkResSchema as unknown as Answers,
-    async (input, context, application) => {
+    async (input, context, application, served) => {
       const result = await application
         .getModule('Booking')
         .getQuery(GetCalendarLinkQueryHandler)
         .handle({ listingId: String(input.listingId) }, context);
-      return result.isFailure() ? result : Result.ok({ url: `/v1/calendars/${result.data.secret}.ics` });
+      return result.isFailure() ? result : Result.ok({ url: calendarUrl(served.api, result.data.secret) });
     },
   ),
   query(

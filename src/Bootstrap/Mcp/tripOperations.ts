@@ -319,12 +319,12 @@ export const tripOperations: Operation[] = [
     idempotent: true,
     input: TRIP_ID,
     output: CALENDAR,
-    async run(input, context, application): Promise<IResult<unknown>> {
+    async run(input, context, application, served): Promise<IResult<unknown>> {
       const result = await application
         .getModule('Trips')
         .getQuery(GetTripCalendarLinkQueryHandler)
         .handle({ id: tripId(input) }, context);
-      return result.isFailure() ? result : Result.ok({ url: tripCalendarUrl(result.data.secret) });
+      return result.isFailure() ? result : Result.ok({ url: tripCalendarUrl(served.api, result.data.secret) });
     },
   },
   {
@@ -336,11 +336,11 @@ export const tripOperations: Operation[] = [
     input: TRIP_ID,
     output: CALENDAR,
     command: input => RenewTripCalendarLinkCommandEvent.set({ tripId: tripId(input) }),
-    async run(input, context) {
+    async run(input, context, _application, served) {
       const outcome = await outcomeOf(RenewTripCalendarLinkCommandEvent.set({ tripId: tripId(input) }), context);
       return outcome.isFailure()
         ? outcome
-        : Result.ok({ url: tripCalendarUrl((outcome.data as { secret: string }).secret) });
+        : Result.ok({ url: tripCalendarUrl(served.api, (outcome.data as { secret: string }).secret) });
     },
   },
 ];
@@ -469,14 +469,14 @@ export const agendaOperations: Operation[] = [
     idempotent: true,
     input: { type: 'object', properties: {} },
     output: answer(AgendaCalendarLinkResSchema as unknown as Answers),
-    async run(_input, context, application): Promise<IResult<unknown>> {
+    async run(_input, context, application, served): Promise<IResult<unknown>> {
       const result = await application
         .getModule('Trips')
         .getQuery(GetAgendaCalendarLinkQueryHandler)
         .handle({}, context);
       return result.isFailure()
         ? result
-        : Result.ok({ url: result.data.secret ? agendaCalendarUrl(result.data.secret) : null });
+        : Result.ok({ url: result.data.secret ? agendaCalendarUrl(served.api, result.data.secret) : null });
     },
   },
   {
@@ -488,11 +488,11 @@ export const agendaOperations: Operation[] = [
     input: { type: 'object', properties: {} },
     output: CALENDAR,
     command: () => RenewAgendaCalendarLinkCommandEvent.set({}),
-    async run(_input, context) {
+    async run(_input, context, _application, served) {
       const outcome = await outcomeOf(RenewAgendaCalendarLinkCommandEvent.set({}), context);
       return outcome.isFailure()
         ? outcome
-        : Result.ok({ url: agendaCalendarUrl((outcome.data as { secret: string }).secret) });
+        : Result.ok({ url: agendaCalendarUrl(served.api, (outcome.data as { secret: string }).secret) });
     },
   },
 ];

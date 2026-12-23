@@ -80,6 +80,7 @@ async function mcp(
     logger: new ConsoleLogger({ debug: false }),
     session,
     info: { name: 'akoste', version: 'test' },
+    api: () => api,
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
@@ -876,8 +877,11 @@ describe('the MCP channel', () => {
     const rotated = structured(
       await hostAgent.client.callTool({ name: 'rotate_calendar_link', arguments: { listingId: drafted.id } }),
     ) as { url: string };
-    expect(rotated.url).toMatch(/^\/v1\/calendars\/.+\.ics$/);
+    // The address is whole, under the API's public address, and a calendar application opens it as it is (ADR 227).
+    expect(rotated.url.startsWith(`${api}/calendars/`)).toBe(true);
+    expect(rotated.url).toMatch(/\.ics$/);
     expect(rotated.url).not.toBe(link.url);
+    expect((await fetch(rotated.url)).status).toBe(200);
     const imported = await hostAgent.client.callTool({
       name: 'link_outside_calendars',
       arguments: { listingId: drafted.id, urls: ['https://other.example/cal.ics'] },
@@ -1509,7 +1513,9 @@ describe('the MCP channel', () => {
     const joined = await call(asFriend.client, 'join_trip', { invitation });
     expect((joined.members as unknown[]).length).toBe(2);
     const link = await call(asFriend.client, 'get_trip_calendar_link', { tripId });
-    expect(link.url).toMatch(/^\/v1\/trip-calendars\/[^/]+\.ics$/);
+    // The address is whole (ADR 227): a calendar application opens it as it is.
+    expect(String(link.url).startsWith(`${api}/trip-calendars/`)).toBe(true);
+    expect((await fetch(String(link.url))).status).toBe(200);
 
     const planned = await call(asFriend.client, 'plan_trip', { tripId });
     expect(planned.trip).toEqual({ id: tripId, name: 'Au bord du fleuve' });
