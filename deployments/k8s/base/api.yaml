@@ -1,9 +1,10 @@
-# The API server, which also serves MCP over HTTP at /mcp (src/Bootstrap/Mcp/http.ts). One replica for now: the sweeps
-# that expire quotes, requests and unpaid bookings, and the sending of the owed notices, run inside the process every
-# JOBS_INTERVAL_SECONDS, but only in the replica that holds the PostgreSQL leader lock (ADR 182), so a second replica
-# would not run them twice; each replica relays the outbox entries it claims (ADR 184), and the writes are serialized in
-# PostgreSQL either way. Its settings are the ConfigMap akoste-config (in the overlay) and the Secret akoste-secrets
-# (created by hand, see README.md); DATABASE_URL is built here from the in-cluster PostgreSQL's password.
+# The API server, which also serves MCP over HTTP at /mcp (src/Bootstrap/Mcp/http.ts). Two replicas (ADR 220), updated one at a
+# time: a new one starts and is ready before an old one stops, so one always answers. The sweeps that expire quotes, requests and
+# unpaid bookings, and the sending of the owed notices, run inside the process every JOBS_INTERVAL_SECONDS, but only in the replica
+# that holds the PostgreSQL leader lock (ADR 182); each replica relays the outbox entries it claims (ADR 184); the writes keep out
+# of each other's way in PostgreSQL (ADR 217); what a request leaves for the next one is in PostgreSQL, never in one process
+# (ADR 220), so either replica answers it. Its settings are the ConfigMap akoste-config (in the overlay) and the Secret
+# akoste-secrets (created by hand, see README.md); DATABASE_URL is built here from the in-cluster PostgreSQL's password.
 apiVersion: v1
 kind: Service
 metadata:
@@ -25,10 +26,15 @@ metadata:
   labels:
     app.kubernetes.io/name: akoste-api
 spec:
-  replicas: 1
+  replicas: 2
   strategy:
-    # Never two servers at once, for the same reason as one replica.
-    type: Recreate
+    # One more replica while updating, never one fewer: the old ones answer until the new one is ready (ADR 220). The old code then
+    # runs beside the new schema for a moment, which only adds (ADR 209); a destructive migration refuses to run while an old
+    # replica serves, and its deploy stops them first (README.md, "A destructive migration").
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: akoste-api
@@ -45,6 +51,14 @@ spec:
       # answered, the write transactions under way ended (10 s at most) — and ends; it ends anyway after SHUTDOWN_FORCE_SECONDS (30),
       # below this grace period (ADR 200).
       terminationGracePeriodSeconds: 45
+      # On two nodes when the cluster has them, so that a node lost leaves one replica; on one node all the same when it has one.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: akoste-api
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -132,3 +146,16 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+---
+# A node drained by OVH (an upgrade, a repair) evicts the replicas one at a time: one always answers (ADR 220).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: akoste-api
+  labels:
+    app.kubernetes.io/name: akoste-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: akoste-api

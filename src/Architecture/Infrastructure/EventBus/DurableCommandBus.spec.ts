@@ -198,4 +198,26 @@ describe('DurableCommandBus', () => {
     expect(handler.runs).toBe(1);
     expect([...greetings.collection.values()]).toEqual(['erin']);
   });
+
+  it('answers that an operation is recorded when the bus it wraps says so, so that a 202 waits for it (ADR 220)', async () => {
+    let record: () => void = () => undefined;
+    const inner = new InMemoryEventBus({
+      eventEmitter: new EventEmitter(),
+      clock: () => new Date('2026-12-23T10:00:00Z'),
+    });
+    const recording = Object.assign(inner, {
+      recorded: (_id: string) => new Promise<void>(resolve => (record = resolve)),
+    });
+    const wrapping = new DurableCommandBus(recording, store, {
+      contextOf: (traceId, auth) => context(traceId, auth),
+      decided: async () => false,
+    });
+    let recorded = false;
+    const waiting = wrapping.recorded('op-1').then(() => (recorded = true));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(recorded).toBe(false);
+    record();
+    await waiting;
+    expect(recorded).toBe(true);
+  });
 });

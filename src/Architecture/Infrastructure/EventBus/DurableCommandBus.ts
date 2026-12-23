@@ -64,6 +64,11 @@ export class DurableCommandBus implements EventBus {
     return this.bus.idle?.() ?? Promise.resolve();
   }
 
+  /** The bus it wraps records the operations: a 202 waits for the first record through it (ADR 220). */
+  recorded(operationId: string): Promise<void> {
+    return this.bus.recorded?.(operationId) ?? Promise.resolve();
+  }
+
   publish<T>(event: Event<T>, context: ExecutionContext, messageId?: string): IOperation<Event<T>> {
     if (messageId !== undefined || !this.#commands.has(event.name) || carriesSecret(event))
       return this.bus.publish(event, context, messageId);

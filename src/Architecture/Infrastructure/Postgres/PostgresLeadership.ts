@@ -6,6 +6,12 @@ import { Client } from 'pg';
 export const LEADER_LOCK = 7102;
 
 /**
+ * The name the leadership's connection gives itself (`application_name`): every process that serves holds one from its first jobs
+ * tick to its stop, leader or not, so that a destructive migration can see a copy still serving (ADR 220).
+ */
+export const SERVING_CONNECTION = 'akoste-serving';
+
+/**
  * Which one of the processes that share the database leads (docs/adr/0182): the one that holds a session advisory lock, on a
  * connection of its own, for as long as that connection lives. What must run once however many processes serve the application —
  * the sweeps, the sending of the owed notices — runs only where `leads()` answers true.
@@ -56,7 +62,7 @@ export class PostgresLeadership {
 
   async #connection(): Promise<Client> {
     if (this.#client) return this.#client;
-    const client = new Client({ connectionString: this.#url });
+    const client = new Client({ connectionString: this.#url, application_name: SERVING_CONNECTION });
     // A connection lost ends the lead: its lock is let go with it, and the next call opens another and asks again.
     client.on('error', () => this.#lose(client));
     client.on('end', () => this.#lose(client));

@@ -43,6 +43,7 @@ import { EachDelegatedTokens, AkosteDelegatedTokens } from '@Contexts/Accounts/I
 import { serveAuthorizationServer } from '@Bootstrap/OAuth/authorizationServer';
 import { PostgresOAuthStore } from '@Bootstrap/OAuth/PostgresOAuthStore';
 import { publicHalf, signingKeysOf } from '@Bootstrap/OAuth/signingKeys';
+import { PostgresMcpClientViews } from '@Bootstrap/Mcp/PostgresMcpClientViews';
 import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
 import { loadExposures } from '@Bootstrap/Mcp/exposure';
 import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
@@ -875,6 +876,7 @@ export async function createApplication({
         feePercent: stripeFeePercent,
         feeFixed: stripeFeeFixed,
         machineClock: systemClock,
+        checkoutExpiries: providerRequests,
       })
     : paymentProviderUrl
       ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
@@ -1284,6 +1286,8 @@ export async function createApplication({
     clock,
     // How assistants use the tools, counted anonymously for the administrators (ADR 172).
     journal: new PostgresAssistantJournal(database, clock, id => accounts.accountQueries.isAdministrator(id)),
+    // What each assistant's client said of the views, read by every copy of the API (ADR 220).
+    clientViews: new PostgresMcpClientViews(database),
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
     protectedResource,

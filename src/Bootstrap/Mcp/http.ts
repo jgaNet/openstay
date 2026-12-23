@@ -7,7 +7,14 @@ import { ProtectedResource, protectedResourceMetadataUrl, wwwAuthenticate } from
 
 import { Exposure } from './exposure';
 import { Operation } from './operations';
-import { McpSession, AkosteMcpServer, AkosteMcpServerOptions, McpCatalogue, McpClientViews } from './AkosteMcpServer';
+import {
+  McpSession,
+  AkosteMcpServer,
+  AkosteMcpServerOptions,
+  McpCatalogue,
+  McpClientViews,
+  McpClientViewsStore,
+} from './AkosteMcpServer';
 
 /** The one endpoint the remote transport is served at, outside the API's prefix: it is not a REST resource (ADR 105). */
 export const MCP_PATH = '/mcp';
@@ -28,6 +35,8 @@ export interface McpOverHttpOptions {
   clock?: AkosteMcpServerOptions['clock'];
   /** Where the calls are counted for the administrators (ADR 172). */
   journal?: AkosteMcpServerOptions['journal'];
+  /** Where what each agent client said of the views is kept, for every copy of the API (ADR 220); the process's memory without it. */
+  clientViews?: McpClientViewsStore;
 }
 
 /**
@@ -50,7 +59,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
   // validators, the projectors and the views' HTML are built here, once (H2): a request builds only what is bound to its caller.
   const catalogue = new McpCatalogue({ exposures, operations, apps });
   // What each agent client said of the views at its last initialisation, for the requests after it (ADR 217).
-  const clientViews = new McpClientViews();
+  const clientViews = new McpClientViews(options.clientViews);
 
   const metadataUrl = (): string | undefined =>
     protectedResource ? protectedResourceMetadataUrl(protectedResource.resource) : undefined;
@@ -84,6 +93,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       // The request's trace (ADR 158): the one it came with when the transport keeps it, a new one otherwise.
       traceId: request.id,
     };
+    if (session.agent) await clientViews.refresh(session.agent.clientId);
     const server = new AkosteMcpServer({
       application,
       catalogue,
@@ -101,6 +111,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
     const message = request.body as { method?: string; params?: InitializeRequest['params'] } | undefined;
     if (message?.method === 'initialize' && message.params?.capabilities)
       server.introduced(message.params.capabilities, message.params.clientInfo);
+    await clientViews.settled();
     reply.hijack();
     reply.raw.on('close', () => {
       void server.close().catch(error => logger.error('The MCP server did not close cleanly', error));

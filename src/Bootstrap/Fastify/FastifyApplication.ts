@@ -433,7 +433,8 @@ export class FastifyApplication extends Application {
    * A command whose outcome is read later: a caller who may not reach it is answered `401` at once
    * and nothing is published; otherwise it is published and answered `202 { operationId }`, and the
    * outcome is read at `GET /operations/:id`. A command the bus stores (ADR 219) is answered once it
-   * is stored: a `202` promises an outcome, which a stop of this process no longer takes away.
+   * is stored: a `202` promises an outcome, which a stop of this process no longer takes away. And once its operation's first record
+   * is stored, so that the client's next request finds it on whichever copy of the API it reaches (ADR 220).
    */
   async acceptCommand(
     request: FastifyRequest,
@@ -442,8 +443,11 @@ export class FastifyApplication extends Application {
   ): Promise<FastifyReply> {
     if (!this.mayReach(request, command)) return reply.code(401).send(AUTHENTICATION_REQUIRED);
 
-    const operation = request.executionContext.eventBus.publish(command, request.executionContext);
+    const { eventBus } = request.executionContext;
+    const operation = eventBus.publish(command, request.executionContext);
     await operation.stored;
+    // And its operation recorded, so that the client's next request finds it on whichever copy it reaches (ADR 220).
+    await eventBus.recorded?.(operation.id);
     return reply.code(202).send({ operationId: operation.id });
   }
 

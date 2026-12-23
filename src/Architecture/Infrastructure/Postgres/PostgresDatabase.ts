@@ -5,7 +5,7 @@ import { Pool, PoolClient, QueryResult, types } from 'pg';
 import { ConcurrencyConflictException } from '@Architecture/Domain';
 
 import { declaration, migration, SchemaStep } from './Migrations';
-import { PostgresLeadership } from './PostgresLeadership';
+import { PostgresLeadership, SERVING_CONNECTION } from './PostgresLeadership';
 
 // COUNT and SUM are int8 in PostgreSQL: read them as numbers, as SQLite did. Every value the
 // application stores is far below 2^53.
@@ -312,6 +312,14 @@ export class PostgresDatabase {
         for (const schema of schemas) {
           await client.query(`CREATE SCHEMA IF NOT EXISTS ${identifier(schema)}`);
         }
+        const destructive = this.#steps.filter(
+          step => step.kind === 'migration' && step.destructive && runs(step) && !recorded.has(step.id),
+        );
+        if (destructive.length > 0)
+          await refuseBesideServingCopies(
+            client,
+            destructive.map(step => step.id),
+          );
         for (const step of this.#steps) {
           if (recorded.has(step.id) || !runs(step)) continue;
           const path = [step.schema, ...schemas.filter(each => each !== step.schema)].map(identifier).join(', ');
@@ -566,5 +574,24 @@ export class PostgresDatabase {
       }
     }
     return client;
+  }
+}
+
+/**
+ * A destructive migration runs only when no other copy of the API is serving (ADR 220): a rolling update keeps the old copies serving
+ * while the new one migrates, and an old copy must never read a table the migration drops or renames. A copy serves from its first
+ * jobs tick, on its leadership's connection; one that is starting holds none. Refused, the new copy does not start, and the old ones
+ * keep serving: the deploy of a destructive migration stops every copy first (deployments/k8s/README.md).
+ */
+async function refuseBesideServingCopies(client: PoolClient, steps: string[]): Promise<void> {
+  const { rows } = await client.query<{ serving: string }>(
+    `SELECT count(*) AS serving FROM pg_stat_activity WHERE datname = current_database() AND application_name = $1`,
+    [SERVING_CONNECTION],
+  );
+  const serving = Number(rows[0]?.serving ?? 0);
+  if (serving > 0) {
+    throw new Error(
+      `The destructive migrations ${steps.join(', ')} run only when no other copy of the API serves, and ${serving} does: stop them first`,
+    );
   }
 }

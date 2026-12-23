@@ -123,6 +123,32 @@ describe('Declarations and migrations (ADR 209)', () => {
     expect(allowed).toEqual({ applied: ['2026-12-22-things-forget-their-name'], withheld: [] });
   });
 
+  it('runs a destructive migration only once no other copy of the API serves (ADR 220)', async () => {
+    const keep = (database: PostgresDatabase) => {
+      database.declare('things', THINGS);
+      database.migration('2026-12-22-things-forget-their-name', 'things', DROP_NAME, { destructive: true });
+    };
+    const before = (database: PostgresDatabase) => database.declare('things', THINGS);
+    const old = await start(before);
+    await old.migrate();
+    // The old copy serves: its leadership's connection is open, as from its first jobs tick.
+    const leadership = old.leadership();
+    await leadership.leads();
+
+    const updated = await start(keep);
+    await expect(updated.migrate({ allowDestructive: true })).rejects.toThrow(
+      /no other copy of the API serves, and 1 does/,
+    );
+    expect((await steps()).map(row => row.kind)).toEqual(['declaration']);
+
+    await leadership.close();
+    const again = await start(keep);
+    expect(await again.migrate({ allowDestructive: true })).toEqual({
+      applied: ['2026-12-22-things-forget-their-name'],
+      withheld: [],
+    });
+  });
+
   it('applies the steps once when two processes start together on an empty database', async () => {
     const keep = (database: PostgresDatabase) => {
       database.declare('things', THINGS);
