@@ -1,4 +1,9 @@
-import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import {
+  INoticeService,
+  NoticeOffered,
+  NoticeToSend,
+  whyRefused,
+} from '@Contexts/Notifications/Application/Ports/INoticeService';
 
 /**
  * The outside service over HTTP: `POST {url}` with the notice as JSON, its id and the fields its kind says (a booking notice's
@@ -11,7 +16,7 @@ export class HttpNoticeService implements INoticeService {
     private readonly timeoutMs = 2000,
   ) {}
 
-  async send(notice: NoticeToSend): Promise<boolean> {
+  async send(notice: NoticeToSend): Promise<NoticeOffered> {
     try {
       const response = await fetch(this.url, {
         method: 'POST',
@@ -21,9 +26,9 @@ export class HttpNoticeService implements INoticeService {
       });
       const accepted = response.status >= 200 && response.status < 300;
       await response.body?.cancel().catch(() => undefined);
-      return accepted;
-    } catch {
-      return false;
+      return accepted ? { accepted: true } : { accepted: false, why: `HTTP ${response.status}` };
+    } catch (failure) {
+      return { accepted: false, why: whyRefused(failure) };
     }
   }
 }

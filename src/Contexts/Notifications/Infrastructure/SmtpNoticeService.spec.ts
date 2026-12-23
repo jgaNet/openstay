@@ -35,7 +35,7 @@ describe('SmtpNoticeService', () => {
   it("sends a verification code to the address to verify, not the account's current one, under the notice's id", async () => {
     const { service, sent } = serviceWith({ 'acc-1': 'old@example.com' });
 
-    expect(await service.send(verification)).toBe(true);
+    expect(await service.send(verification)).toEqual({ accepted: true });
 
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -62,7 +62,7 @@ describe('SmtpNoticeService', () => {
       lang: 'en',
     });
 
-    expect(accepted).toBe(true);
+    expect(accepted).toEqual({ accepted: true });
     expect(sent[0]).toMatchObject({ to: 'host@example.com', subject: 'A booking request is waiting for you' });
     // The request's own page, where its host accepts or declines it.
     expect(sent[0].text).toContain('https://akoste.test/en/request/#bk-1');
@@ -112,9 +112,29 @@ describe('SmtpNoticeService', () => {
     expect(sent[0].attachments).toBeUndefined();
   });
 
-  it('is not accepted when the SMTP server refuses, so that the notice is offered again', async () => {
+  it('is not accepted when the SMTP server refuses, so that the notice is offered again, and says why', async () => {
     const { service } = serviceWith({}, true);
-    expect(await service.send(verification)).toBe(false);
+    expect(await service.send(verification)).toEqual({ accepted: false, why: '421 try again later' });
+  });
+
+  it("says the server's reply as nodemailer gives it, with no address in it", async () => {
+    const refusal = Object.assign(new Error('Invalid login'), {
+      responseCode: 550,
+      response: '550 5.1.1 <new@example.com>: Recipient address rejected',
+    });
+    const service = new SmtpNoticeService(
+      async () => {
+        throw refusal;
+      },
+      { addressOf: async () => null },
+      FROM,
+      SITE,
+    );
+
+    expect(await service.send(verification)).toEqual({
+      accepted: false,
+      why: '550 5.1.1 <***@***>: Recipient address rejected',
+    });
   });
 
   it('accepts, sending nothing, a notice for an account with no address: it has nothing to receive', async () => {
@@ -128,7 +148,7 @@ describe('SmtpNoticeService', () => {
       lang: 'en',
     });
 
-    expect(accepted).toBe(true);
+    expect(accepted).toEqual({ accepted: true });
     expect(sent).toHaveLength(0);
   });
 });
