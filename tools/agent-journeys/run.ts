@@ -30,7 +30,7 @@ if (!scenario) throw new Error(`No scenario ${scenarioId}`);
  * The arm under test: A, today's catalogue; C-scoped, the same server with the tool list cut to the tools whose OAuth scopes the
  * delegated token holds (done in the proxy, to measure it before the server does it); D-short, the server as it is, with its
  * descriptions held to 500 characters (ADR 213); E-views, the server as it is, listing a view's second tool only to a client that
- * renders views (ADR 216).
+ * renders views (ADR 217).
  */
 const ARM = process.env.ARM || 'A';
 if (!['A', 'C-scoped', 'D-short', 'E-views'].includes(ARM)) throw new Error(`No arm ${ARM}`);
@@ -230,7 +230,7 @@ const allowed = (tool: ListedTool) =>
     scheme => scheme.type !== 'oauth2' || !scheme.scopes?.length || scheme.scopes.some(scope => heldScopes.has(scope)),
   );
 let listed: { all: number; kept: number } | null = null;
-/** Whether the client declared at initialisation that it renders views (ADR 216). */
+/** Whether the client declared at initialisation that it renders views (ADR 217). */
 const UI = 'io.modelcontextprotocol/ui';
 let clientViews: boolean | null = null;
 /** Counts the tools a tools/list answer lists, when nothing cuts it. */

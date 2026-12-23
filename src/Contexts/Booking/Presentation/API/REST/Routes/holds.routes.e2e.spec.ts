@@ -352,3 +352,38 @@ describe('Holds together: POST /holds/together (the group-holds storm)', () => {
     expect((await command('POST', `/holds/${holdIds[2]}/release`, undefined, holder)).error).toBe('HoldNotRunning');
   });
 });
+
+describe('Holds asked at once, with locks on resources (ADR 217)', () => {
+  let app: FastifyApplication;
+  beforeAll(async () => {
+    app = await createApplication({ writeLocks: 'resources' });
+    await app.start(0);
+  });
+  afterAll(() => app.stop());
+  const { account, listing, hold, mine } = client(() => app);
+
+  it('keeps a traveller to three running holds when six are asked at once, on six listings', async () => {
+    const host = await account('host-at-once@example.com', ['host']);
+    const holder = await account('traveller-at-once@example.com', ['traveller']);
+    const listings = await Promise.all([1, 2, 3, 4, 5, 6].map(() => listing(host)));
+
+    const outcomes = await Promise.all(listings.map(id => hold(holder, id)));
+
+    expect(outcomes.filter(each => each.status === 'SUCCESS')).toHaveLength(3);
+    expect(outcomes.filter(each => each.error === 'TooManyHolds')).toHaveLength(3);
+    expect((await mine(holder)).body).toHaveLength(3);
+  });
+
+  it('holds the nights of one listing for one traveller only when six ask for them at once', async () => {
+    const host = await account('host-same-nights@example.com', ['host']);
+    const travellers = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map(n => account(`traveller-same-nights-${n}@example.com`, ['traveller'])),
+    );
+    const id = await listing(host);
+
+    const outcomes = await Promise.all(travellers.map(token => hold(token, id)));
+
+    expect(outcomes.filter(each => each.status === 'SUCCESS')).toHaveLength(1);
+    expect(outcomes.filter(each => each.status === 'ERROR')).toHaveLength(5);
+  });
+});

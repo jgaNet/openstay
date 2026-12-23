@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'crypto';
 import { Pool, PoolClient, QueryResult, types } from 'pg';
+import { ConcurrencyConflictException } from '@Architecture/Domain';
 
 import { declaration, migration, SchemaStep } from './Migrations';
 import { PostgresLeadership } from './PostgresLeadership';
@@ -24,6 +25,22 @@ const WRITE_LOCK = 7101;
  * deadlock PostgreSQL resolves by killing one of them (ADR 123).
  */
 const BEGIN_WITH_WRITE_LOCK = `BEGIN; SELECT pg_advisory_xact_lock(${WRITE_LOCK})`;
+
+/**
+ * How write transactions keep out of each other's way (ADR 217):
+ * - `global`, the default: one at a time, under the write turn of the process and the lock 7101 for all processes (ADR 44);
+ * - `resources`: side by side, each locking the resources it reads a rule from or writes (`lock()`), the aggregates their versions.
+ */
+export type WriteLocks = 'global' | 'resources';
+
+/** The class of the advisory locks on resources: two-key locks, apart from the one-key locks 7101 and 7102. */
+const RESOURCE_LOCKS = 7103;
+
+/**
+ * The errors a transaction meets because another one ran beside it: a deadlock, a serialization failure, and a unique key the
+ * other one wrote first after both had seen it free. Lost, and run again from a fresh read (CONC-OPTIMISTIC, ADR 217).
+ */
+const RACES = new Set(['40P01', '40001', '23505']);
 
 const ARCHITECTURE_SCHEMA = 'architecture';
 
@@ -194,10 +211,13 @@ export class PostgresDatabase {
   #turn: Promise<void> = Promise.resolve();
   #steps: SchemaStep[] = [];
   #closed = false;
+  /** How write transactions keep out of each other's way (ADR 217). */
+  readonly writeLocks: WriteLocks;
 
-  private constructor(pool: Pool, url: string) {
+  private constructor(pool: Pool, url: string, writeLocks: WriteLocks) {
     this.#pool = pool;
     this.#url = url;
+    this.writeLocks = writeLocks;
     this.declare(ARCHITECTURE_SCHEMA, ARCHITECTURE_DDL);
   }
 
@@ -205,7 +225,10 @@ export class PostgresDatabase {
    * Connects to the database at `url`, with at most `poolSize` connections. Its tables are made by `migrate()`, once every adapter
    * has declared its own. A database that cannot be reached is refused here, at the start.
    */
-  static async open(url: string, { poolSize = POOL_SIZE }: { poolSize?: number } = {}): Promise<PostgresDatabase> {
+  static async open(
+    url: string,
+    { poolSize = POOL_SIZE, writeLocks = 'global' }: { poolSize?: number; writeLocks?: WriteLocks } = {},
+  ): Promise<PostgresDatabase> {
     const pool = new Pool({ connectionString: url, max: poolSize });
     // A connection lost while idle in the pool is emitted on the pool: without a listener the process would crash on it. The pool
     // drops it; the statements in flight on it fail, and their callers report it.
@@ -217,7 +240,7 @@ export class PostgresDatabase {
       await pool.end().catch(() => undefined);
       throw error;
     }
-    return new PostgresDatabase(pool, url);
+    return new PostgresDatabase(pool, url, writeLocks);
   }
 
   /**
@@ -266,7 +289,7 @@ export class PostgresDatabase {
       return { applied: [], withheld: withheld(before) };
     }
 
-    const release = await this.acquire();
+    const release = await this.#takeTurn();
     try {
       const schemas = this.#schemas;
       const client = await this.#connect();
@@ -336,8 +359,17 @@ export class PostgresDatabase {
     this.#searchPath = this.#schemas.map(identifier).join(', ');
   }
 
-  /** The write turn: resolves, with the function that ends it, once every earlier turn has ended. */
+  /**
+   * The write turn: resolves, with the function that ends it, once every earlier turn has ended. With locks on resources there
+   * is no turn: it resolves at once (ADR 217).
+   */
   acquire(): Promise<() => void> {
+    if (this.writeLocks === 'resources') return Promise.resolve(() => undefined);
+    return this.#takeTurn();
+  }
+
+  /** The turn itself, whatever the locks: what the schema's steps take (`migrate()`), one process at a time. */
+  #takeTurn(): Promise<() => void> {
     let release!: () => void;
     const held = new Promise<void>(resolve => (release = resolve));
     const turn = this.#turn.then(() => release);
@@ -347,6 +379,7 @@ export class PostgresDatabase {
 
   /** Runs `work` in its own write turn, outside any transaction: one autocommit statement or a few. */
   async exclusive<T>(work: () => Promise<T>): Promise<T> {
+    if (this.writeLocks === 'resources') return work();
     const release = await this.acquire();
     try {
       return await work();
@@ -363,7 +396,7 @@ export class PostgresDatabase {
     const asked = performance.now();
     const client = await this.#connect();
     try {
-      await client.query(BEGIN_WITH_WRITE_LOCK);
+      await client.query(this.writeLocks === 'global' ? BEGIN_WITH_WRITE_LOCK : 'BEGIN');
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
       client.release(true);
@@ -453,11 +486,40 @@ export class PostgresDatabase {
     await this.#pool.end();
   }
 
-  /** A statement within the transaction it is made in, or on a connection of its own otherwise. */
-  #query(sql: string, params: unknown[]): Promise<QueryResult> {
+  /**
+   * Locks `resources` until the end of the transaction it is called in (ADR 217): a transaction that locks one of them waits for
+   * the one that holds it to end. The names are locked in their order, so two transactions that lock the same ones do not wait for
+   * each other in a circle. Outside a transaction there is nothing to hold them for: it does nothing. Under the global lock it takes
+   * them too, so the same code runs in both ways.
+   */
+  async lock(...resources: string[]): Promise<void> {
     const scope = this.#scope.getStore();
-    if (scope?.open) return scope.client.query(sql, params);
-    return this.#autocommit(sql, params);
+    if (!scope?.open) return;
+    for (const resource of [...new Set(resources)].sort()) {
+      await this.#query(`SELECT pg_advisory_xact_lock(${RESOURCE_LOCKS}, hashtext($1))`, [resource]);
+    }
+  }
+
+  /**
+   * A statement within the transaction it is made in, or on a connection of its own otherwise. Within a transaction, a deadlock or
+   * a serialization failure is the transaction losing a race to another one: it is answered as the conflict it is, so the command
+   * is run again from a fresh read (CONC-OPTIMISTIC, ADR 217).
+   */
+  async #query(sql: string, params: unknown[]): Promise<QueryResult> {
+    const scope = this.#scope.getStore();
+    if (!scope?.open) return this.#autocommit(sql, params);
+    try {
+      return await scope.client.query(sql, params);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      // The code stays on it: an adapter that answers a race of its own (a unique key it knows) still reads it.
+      if (code && RACES.has(code))
+        throw Object.assign(
+          new ConcurrencyConflictException('Architecture', 'The transaction lost a race to another one', { code }),
+          { code },
+        );
+      throw error;
+    }
   }
 
   /** A statement on a connection of the pool, in autocommit; a connection lost on it is destroyed rather than given back. */
