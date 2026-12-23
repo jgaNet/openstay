@@ -61,6 +61,7 @@ export class GetBookingQueryHandler extends QueryHandler<IBookingQueries, GetBoo
       refundable: 0,
     };
     cancellationNow.refundable = refundableNow({
+      status: booking.status,
       by: cancellationNow.by,
       cancellationPolicy: booking.cancellationPolicy,
       checkIn: booking.checkIn,

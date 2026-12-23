@@ -193,13 +193,16 @@ export class BookingDatesNotChangeable extends Exception {
   }
 }
 
-/** Only a confirmed booking is cancelled, and only once: this one is not confirmed any more. */
+/**
+ * Only a confirmed booking is cancelled, and only once: this one is not confirmed any more. A request still waiting for its host is
+ * withdrawn by its traveller's cancellation (the withdraw-a-request storm); its host declines it, and one no longer waiting is refused.
+ */
 export class BookingNotConfirmed extends Exception {
   constructor(status: string) {
     super({
       service: 'Booking',
       type: 'BookingNotConfirmed',
-      message: 'Only a confirmed booking is cancelled, and only once',
+      message: 'Only a confirmed booking, or a request its traveller withdraws, is cancelled, and only once',
       context: { status },
     });
   }

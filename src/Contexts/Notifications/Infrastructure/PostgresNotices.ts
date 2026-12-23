@@ -365,6 +365,11 @@ function columnsOf(body: NoticeBody) {
     };
     return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
   }
+  // A request withdrawn, told to its host with the stay's days (the withdraw-a-request storm), is kept as JSON.
+  if (body.kind === 'booking-withdrawn') {
+    const rest = { hostId: body.hostId, bookingId: body.bookingId, checkIn: body.checkIn, checkOut: body.checkOut };
+    return { ...none, hostId: body.hostId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'host-booking-cancelled') {
     const rest = {
       hostId: body.hostId,
@@ -479,6 +484,7 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     (row.kind === 'booking-confirmed' && row.body_json !== null) ||
     (row.kind === 'booking-cancelled' && row.body_json !== null) ||
     row.kind === 'host-booking-cancelled' ||
+    row.kind === 'booking-withdrawn' ||
     row.kind === 'deposit-hold-failed' ||
     row.kind === 'telling-given-up' ||
     row.kind === 'welcome' ||

@@ -17,7 +17,9 @@ import { CancelBookingCommandEvent } from './CancelBookingCommandEvent';
 /**
  * Cancels a confirmed booking for the traveller who made it, or for the host of its listing or a manager of the organisation
  * it is in. The booking decides what is refundable; its nights are freed in the same transaction, and only when a night was taken.
- * It is cancelled at Akoste's time, `clock` (request 57).
+ * It is cancelled at Akoste's time, `clock` (request 57). A request still waiting for its host, cancelled by its traveller, is
+ * withdrawn instead (the withdraw-a-request storm): the booking decides it, nothing is refundable, and the nights it held are freed
+ * in the same transaction, as a cancellation frees them.
  *
  * A cancellation asked for with an approval (ADR 100) uses it before its transaction, as a booking does: the approval must be the
  * caller's, granted, still valid, never used, for this operation and for the booking's digest as it is now — the booking, its
@@ -89,6 +91,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
         currency: snapshot.currency,
         cancellationPolicy: snapshot.cancellationPolicy,
         refundable: refundableNow({
+          status: snapshot.status,
           by: caller.managesOrganisation || snapshot.hostId === accountId ? 'host' : by,
           cancellationPolicy: snapshot.cancellationPolicy,
           checkIn: snapshot.checkIn,

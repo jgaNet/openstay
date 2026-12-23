@@ -178,6 +178,21 @@ export class BookingRequestExpiredEvent extends DomainEvent<{
 }> {}
 
 /**
+ * A traveller took back a request still waiting for its host, by cancelling it (the withdraw-a-request storm): it is withdrawn, its
+ * nights are freed by the calendar in the same transaction, and nothing was owed, so nothing is refunded. It is not a cancellation: a
+ * subscriber to cancellations hears nothing of it. `withdrawnAt` is when it was withdrawn, an ISO instant.
+ */
+export class BookingRequestWithdrawnEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  withdrawnAt: string;
+}> {}
+
+/**
  * A traveller moved a confirmed booking to other dates: it keeps its policy and house rules, and its lines are the new
  * stay's. The nights are released and taken by the calendar in the same transaction. The host is not told again, as the
  * booking is the same booking (ADR 22); Payments hears of the new `total`, which is what the booking owes (ADR 32).

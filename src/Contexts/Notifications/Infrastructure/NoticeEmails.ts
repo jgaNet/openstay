@@ -607,6 +607,32 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    // A request its traveller withdrew before its host answered (the withdraw-a-request storm): nothing is for the host to do.
+    case 'booking-withdrawn': {
+      const days = stayDays(notice.checkIn, notice.checkOut, lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Un voyageur a retiré sa demande de réservation',
+            blocks: [
+              paragraph(
+                `Le voyageur a retiré sa demande de réservation${days ? ` ${days}` : ''} avant votre réponse. ` +
+                  `Ses nuits sont de nouveau libres dans votre calendrier, et rien n'a été payé. Vous n'avez rien à faire.`,
+              ),
+              action('Voir mes réservations', page(hostBookingsPath(notice))),
+            ],
+          }
+        : {
+            subject: 'A traveller withdrew their booking request',
+            blocks: [
+              paragraph(
+                `The traveller withdrew their booking request${days ? ` ${days}` : ''} before you answered. ` +
+                  `Its nights are free again in your calendar, and nothing was paid. There is nothing for you to do.`,
+              ),
+              action('See my bookings', page(hostBookingsPath(notice))),
+            ],
+          };
+    }
+
     case 'message': {
       const conversation = page(`messages/#${encodeURIComponent(notice.conversationId)}`);
       return lang === 'fr'
@@ -1519,6 +1545,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'booking-requested':
     case 'booking-lapsed':
     case 'host-booking-cancelled':
+    case 'booking-withdrawn':
     case 'calendar-conflict':
     case 'outside-calendar-stopped':
     case 'outside-calendar-answering':

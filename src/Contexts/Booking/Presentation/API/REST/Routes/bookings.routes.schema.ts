@@ -164,7 +164,10 @@ export const BookingSchema = {
     currency: { type: 'string' },
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
-    status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
+    status: {
+      type: 'string',
+      enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed', 'withdrawn'],
+    },
     stay: {
       type: 'string',
       enum: ['upcoming', 'ongoing', 'past'],
@@ -300,7 +303,7 @@ const HistoryEntrySchema = {
   properties: {
     status: {
       type: 'string',
-      enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed', 'changed'],
+      enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed', 'withdrawn', 'changed'],
       description:
         '`changed`: a confirmed booking the traveller moved to other dates; `lapsed`: a confirmed booking not paid by its deadline, by nobody',
     },

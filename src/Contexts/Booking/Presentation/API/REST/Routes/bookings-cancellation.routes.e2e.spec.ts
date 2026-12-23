@@ -4,7 +4,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * A cancellation over HTTP: the traveller who made a confirmed booking or the host of its listing cancels it, once; the
  * booking reads as cancelled, with who cancelled it, when, and what is owed back (never refunded); its nights are free
- * again for anyone; and anyone else, or a request still waiting, is refused.
+ * again for anyone; and anyone else is refused. A request still waiting for its host is withdrawn by its traveller's cancellation,
+ * refunding nothing and freeing its nights (the withdraw-a-request storm); its host is refused, and declines it instead.
  */
 let app: FastifyApplication;
 let api: string;
@@ -25,7 +26,7 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-type Settled = { status: string; result?: { id: string } };
+type Settled = { status: string; error?: string; result?: { id: string } };
 
 async function settled(operationId: string, token?: string): Promise<Settled> {
   for (let attempt = 0; attempt < 400; attempt++) {
@@ -131,7 +132,7 @@ describe('A cancellation', () => {
     });
   });
 
-  it('is refused for anyone else, a second time, and a request still waiting for its host', async () => {
+  it('is refused for anyone else, and a second time', async () => {
     const host = await account('host-cancel-3@example.com', ['host']);
     const traveller = await account('traveller-cancel-3@example.com', ['traveller']);
     const stranger = await account('stranger-cancel-3@example.com', ['traveller']);
@@ -143,11 +144,46 @@ describe('A cancellation', () => {
 
     expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, traveller)).status).toBe('SUCCESS');
     expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, traveller)).status).not.toBe('SUCCESS');
+  });
 
+  it('withdraws a request still waiting, for its traveller only: nothing refunded, its nights free again, once', async () => {
+    const host = await account('host-cancel-4@example.com', ['host']);
+    const traveller = await account('traveller-cancel-4@example.com', ['traveller']);
+    const another = await account('another-cancel-4@example.com', ['traveller']);
     const requestedId = await listing(host, 'request');
     const waiting = (await book(traveller, await quote(traveller, requestedId, '2027-06-02', '2027-06-05'))).result!.id;
-    expect((await command('POST', `/bookings/${waiting}/cancel`, undefined, traveller)).status).not.toBe('SUCCESS');
+    expect((await read(`/bookings/${waiting}`, traveller)).body).toMatchObject({
+      status: 'requested',
+      cancellationNow: { by: 'traveller', refundable: 0 },
+    });
+
+    // The host declines a request; cancelling it is refused them, and changes nothing.
+    expect(await command('POST', `/bookings/${waiting}/cancel`, undefined, host)).toMatchObject({
+      status: 'ERROR',
+      error: 'BookingNotConfirmed',
+    });
     expect((await read(`/bookings/${waiting}`, traveller)).body).toMatchObject({ status: 'requested' });
+
+    expect((await command('POST', `/bookings/${waiting}/cancel`, undefined, traveller)).status).toBe('SUCCESS');
+    const seen = (await read(`/bookings/${waiting}`, traveller)).body;
+    expect(seen.status).toBe('withdrawn');
+    // It no longer expires, and was no cancellation: nothing is owed back.
+    expect(seen.expiresAt ?? null).toBeNull();
+    expect(seen.cancellation ?? null).toBeNull();
+    expect(seen.refund).toBeUndefined();
+    const history = (await read(`/bookings/${waiting}/history`, traveller)).body as unknown as { status: string }[];
+    expect(history.map(entry => entry.status)).toEqual(['requested', 'withdrawn']);
+
+    // Withdrawn once: a second cancellation is refused by name.
+    expect(await command('POST', `/bookings/${waiting}/cancel`, undefined, traveller)).toMatchObject({
+      status: 'ERROR',
+      error: 'BookingNotConfirmed',
+    });
+
+    // The nights are free again: another traveller asks for them.
+    const again = await book(another, await quote(another, requestedId, '2027-06-02', '2027-06-05'));
+    expect(again.status).toBe('SUCCESS');
+    expect((await read(`/bookings/${again.result!.id}`, another)).body).toMatchObject({ status: 'requested' });
   });
 
   it('needs a signed-in caller', async () => {
