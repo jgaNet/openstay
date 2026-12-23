@@ -17,15 +17,35 @@ export function payoutAccountKey(hostId: string): string {
  */
 export async function withCurrentOnboardingLink(
   view: PayoutAccountView,
-  { providerAccountId, hostId }: { providerAccountId: string; hostId: string },
+  account: { providerAccountId: string; hostId: string },
   provider: IPaymentProvider,
 ): Promise<IResult<PayoutAccountView>> {
-  if (view.status !== 'pending') return Result.ok(view);
-  const link = await provider.onboardingLink({
+  if (!needsOnboardingLink(view.status)) return Result.ok(view);
+  return withOnboardingLink(view, await askOnboardingLink(account, provider));
+}
+
+/** Whether an account in this status is answered with a new onboarding link: a pending one, which the host has yet to complete. */
+export function needsOnboardingLink(status: string): boolean {
+  return status === 'pending';
+}
+
+/**
+ * A new onboarding link for the account, asked of the provider. A command asks it before its transaction opens (ADR 205), and
+ * answers with it through `withOnboardingLink()`.
+ */
+export function askOnboardingLink(
+  { providerAccountId, hostId }: { providerAccountId: string; hostId: string },
+  provider: IPaymentProvider,
+): Promise<IResult<string>> {
+  return provider.onboardingLink({
     account: providerAccountId,
     reference: hostId,
     idempotencyKey: payoutAccountKey(hostId),
   });
+}
+
+/** The account as the host reads it, with the link the provider gave; a provider that gave none is the refusal. */
+export function withOnboardingLink(view: PayoutAccountView, link: IResult<string>): IResult<PayoutAccountView> {
   if (link.isFailure()) return Result.fail(link.error);
   return Result.ok({ ...view, onboardingUrl: link.data });
 }
