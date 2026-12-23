@@ -116,6 +116,11 @@ export interface AkosteMcpServerOptions {
    * without one, in a test, reads the building blocks' system clock.
    */
   clock?: Clock;
+  /**
+   * The API's public address, its public URL and its prefix (ADR 227), read when an answer hands out an address a calendar
+   * application must open as it is. A server built without one, in a test, answers the address from the API's root (`/v1`).
+   */
+  api?: () => string;
   /** Where the calls are counted, anonymously, for the administrators (ADR 172); none, and nothing is counted. */
   journal?: AssistantJournal;
   /** What each agent client said at its last initialisation about rendering views (ADR 217), shared by the servers of a process. */
@@ -331,6 +336,7 @@ export class AkosteMcpServer {
   readonly #byOperation: ReadonlyMap<string, string>;
   readonly #composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
   readonly #clock: Clock;
+  readonly #api: () => string;
   readonly #journal?: AssistantJournal;
   readonly #clientViews?: McpClientViews;
   /** The calls a composed tool is making now (ADR 171): the journal counts the composed tool, not the tools it asks. */
@@ -347,6 +353,7 @@ export class AkosteMcpServer {
     resourceMetadataUrl,
     apps,
     clock = systemClock,
+    api = () => '/v1',
     journal,
     clientViews,
   }: AkosteMcpServerOptions) {
@@ -367,6 +374,7 @@ export class AkosteMcpServer {
     this.#views = served.views;
     this.#composedInput = served.composedInput;
     this.#clock = clock;
+    this.#api = api;
     this.#journal = journal;
     this.#clientViews = clientViews;
 
@@ -577,7 +585,7 @@ export class AkosteMcpServer {
         tool.exposure.mcp.approval === 'required'
           ? await answerOfExecuted(tool.operation, args, context, this.#application)
           : undefined;
-      const result = executed ?? (await tool.operation.run(args, context, this.#application));
+      const result = executed ?? (await tool.operation.run(args, context, this.#application, { api: this.#api() }));
       if (result.isFailure()) {
         const error = result.error as unknown;
         if (error instanceof PendingOperation) {

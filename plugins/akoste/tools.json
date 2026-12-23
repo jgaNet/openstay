@@ -19112,7 +19112,7 @@
     {
       "name": "get_calendar_link",
       "title": "get calendar link",
-      "description": "The secret address of a listing's calendar file (iCalendar), for its host to give other platforms; a path from the server root.",
+      "description": "The secret address of a listing's calendar file (iCalendar), for its host to give other platforms: a whole https address, given as it is.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -23966,7 +23966,7 @@
     {
       "name": "get_my_calendar_link",
       "title": "get my calendar link",
-      "description": "The person's own calendar link (iCalendar), one link for everything in their Google, Apple or Outlook calendar: their own entries and the stages and visits of every trip they belong to, updated by itself. Offer it rather than a trip's link (get_trip_calendar_link) when they want all their plans in one place. A path on Akoste's server, or null before they have one (renew_my_calendar_link makes it, even with no entry yet). It is secret: give it to the person only.",
+      "description": "The person's own calendar link (iCalendar), one link for everything in their Google, Apple or Outlook calendar: their own entries and the stages and visits of every trip they belong to, updated by itself. Offer it rather than a trip's link (get_trip_calendar_link) when they want all their plans in one place. A whole https address, given as it is, or null before they have one (renew_my_calendar_link makes it, even with no entry yet). It is secret: give it to the person only.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -28573,7 +28573,7 @@
     {
       "name": "get_trip_calendar_link",
       "title": "get trip calendar link",
-      "description": "The signed-in member's own calendar address of a trip (iCalendar), a path from the server root: added to Google Calendar, Apple Calendar or Outlook as a subscription, it shows the trip's stages and visits and follows their changes. Changes nothing. For all their trips and their own entries in one subscription, get_my_calendar_link.",
+      "description": "The signed-in member's own calendar address of a trip (iCalendar), a whole https address, given as it is: added to Google Calendar, Apple Calendar or Outlook as a subscription, it shows the trip's stages and visits and follows their changes. Changes nothing. For all their trips and their own entries in one subscription, get_my_calendar_link.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -39643,7 +39643,7 @@
     {
       "name": "renew_trip_calendar_link",
       "title": "renew trip calendar link",
-      "description": "Replaces the signed-in member's calendar address of a trip: the old one reads nothing from then on. Answers the new path.",
+      "description": "Replaces the signed-in member's calendar address of a trip: the old one reads nothing from then on. Answers the new address, whole.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -41170,7 +41170,7 @@
     {
       "name": "rotate_calendar_link",
       "title": "rotate calendar link",
-      "description": "Replaces the secret address of a listing's calendar file (iCalendar), which other platforms import: the old address reads nothing from then on. Answers the new address, as a path from the server root.",
+      "description": "Replaces the secret address of a listing's calendar file (iCalendar), which other platforms import: the old address reads nothing from then on. Answers the new address, whole, as other platforms import it.",
       "inputSchema": {
         "type": "object",
         "required": [

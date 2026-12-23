@@ -45,10 +45,10 @@ import {
 /** Mounted at the root, with the full path: a trip, its stages, its visits, its members, its invitation and its calendars (ADR 179). */
 export const tripRoutes = function (
   fastify: FastifyInstance,
-  { tripsModule }: { tripsModule: Module },
+  { tripsModule, api }: { tripsModule: Module; api?: () => string },
   done: () => void,
 ) {
-  const trips = new FastifyTripsController({ module: tripsModule });
+  const trips = new FastifyTripsController({ module: tripsModule, api });
   const tags = ['trips'];
 
   fastify.post('/trips', { schema: { tags, body: CreateTripBodySchema } }, trips.createTrip.bind(trips));

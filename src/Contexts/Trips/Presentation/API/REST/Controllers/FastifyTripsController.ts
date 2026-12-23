@@ -48,11 +48,14 @@ import {
   VisitInput,
 } from '@Contexts/Trips/Domain/Trip/DTOs';
 
-/** The address a member's trip calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
-export const tripCalendarUrl = (secret: string) => `/v1/trip-calendars/${secret}.ics`;
+/**
+ * The address a member's trip calendar is read at, under the API's public address (`api`: the public URL and the prefix the routes
+ * are mounted at, ADR 227). A calendar application is handed the address, not a page: it must read it as it is.
+ */
+export const tripCalendarUrl = (api: string, secret: string) => `${api}/trip-calendars/${secret}.ics`;
 
-/** The address an agenda's calendar is read at (ADR 193), from the server's root. */
-export const agendaCalendarUrl = (secret: string) => `/v1/agenda-calendars/${secret}.ics`;
+/** The address an agenda's calendar is read at (ADR 193), under the API's public address (ADR 227). */
+export const agendaCalendarUrl = (api: string, secret: string) => `${api}/agenda-calendars/${secret}.ics`;
 
 type Id = { Params: { id: string } };
 type StageId = { Params: { id: string; stageId: string } };
@@ -62,9 +65,12 @@ type SuggestionId = { Params: { id: string; suggestionId: string } };
 /** Trips over HTTP (ADR 179). A command is answered 202 with its operation, as request 1 says; a refusal is named by its rule. */
 export class FastifyTripsController {
   #module: Module;
+  #api: () => string;
 
-  constructor({ module }: { module: Module }) {
+  /** `api` is the API's public address, read when a calendar's address is answered (ADR 227). */
+  constructor({ module, api = () => '/v1' }: { module: Module; api?: () => string }) {
     this.#module = module;
+    this.#api = api;
   }
 
   async createTrip(
@@ -191,7 +197,7 @@ export class FastifyTripsController {
   /** Answered at once with the caller's new calendar address; the old one reads nothing from then on. */
   async renewCalendarLink(req: FastifyRequest<Id>, reply: FastifyReply) {
     return reply.awaitCommand(RenewTripCalendarLinkCommandEvent.set({ tripId: req.params.id }), {
-      present: result => ({ url: tripCalendarUrl((result as { secret: string }).secret) }),
+      present: result => ({ url: tripCalendarUrl(this.#api(), (result as { secret: string }).secret) }),
     });
   }
 
@@ -250,7 +256,7 @@ export class FastifyTripsController {
       .getQuery(GetTripCalendarLinkQueryHandler)
       .handle({ id: req.params.id }, req.executionContext);
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
-    return { url: tripCalendarUrl(result.data.secret) };
+    return { url: tripCalendarUrl(this.#api(), result.data.secret) };
   }
 
   /** What an invitation is to, before one joins; no sign-in is asked. */
@@ -331,13 +337,13 @@ export class FastifyTripsController {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
     const result = await this.#module.getQuery(GetAgendaCalendarLinkQueryHandler).handle({}, req.executionContext);
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
-    return { url: result.data.secret ? agendaCalendarUrl(result.data.secret) : null };
+    return { url: result.data.secret ? agendaCalendarUrl(this.#api(), result.data.secret) : null };
   }
 
   /** Answered at once with the caller's new agenda calendar address; the old one reads nothing from then on. */
   async renewAgendaCalendarLink(_req: FastifyRequest, reply: FastifyReply) {
     return reply.awaitCommand(RenewAgendaCalendarLinkCommandEvent.set({}), {
-      present: result => ({ url: agendaCalendarUrl((result as { secret: string }).secret) }),
+      present: result => ({ url: agendaCalendarUrl(this.#api(), (result as { secret: string }).secret) }),
     });
   }
 

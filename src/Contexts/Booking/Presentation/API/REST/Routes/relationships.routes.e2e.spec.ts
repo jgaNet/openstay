@@ -134,7 +134,7 @@ describe('Accounts → Booking', () => {
 
     expect(await read(`/listings/${listingId}/calendar-link`, manager.token)).toMatchObject({
       status: 200,
-      body: { url: expect.stringMatching(/^\/v1\/calendars\/[A-Za-z0-9]{32,}\.ics$/) },
+      body: { url: expect.stringMatching(/^http:\/\/[^/]+\/v1\/calendars\/[A-Za-z0-9]{32,}\.ics$/) },
     });
     expect((await read(`/listings/${listingId}/calendar-link`, viewer.token)).status).toBe(404);
   });

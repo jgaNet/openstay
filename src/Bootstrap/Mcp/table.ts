@@ -10,11 +10,24 @@ import { ExposedOperation } from './exposure';
  */
 export type JsonSchema = Record<string, unknown>;
 
+/**
+ * Where the server is served, for an answer that hands out an address (ADR 227): `api` is the API's public address, its public URL
+ * and the prefix its routes are mounted at, so that an address a calendar application is given is whole.
+ */
+export interface Served {
+  api: string;
+}
+
 export interface Operation extends ExposedOperation {
   input: JsonSchema;
   /** The answer's schema, an object; absent where the route has none (the tool then answers unschematised JSON). */
   output?: JsonSchema;
-  run(input: Record<string, unknown>, context: ExecutionContext, application: Application): Promise<IResult<unknown>>;
+  run(
+    input: Record<string, unknown>,
+    context: ExecutionContext,
+    application: Application,
+    served: Served,
+  ): Promise<IResult<unknown>>;
   /**
    * True of an operation about the administrator's own acting session (ADR 125), or about their own approvals (ADR 158): it runs as
    * the administrator even while their session is open, when every other call of theirs runs as the account they act as. An
