@@ -1,0 +1,17 @@
+operation: GetFeature
+context: Activations
+mcp:
+  name: get_feature
+  description: >-
+    For an administrator: one reservable feature by its name — how it stands, the end of its reservation, its
+    beneficiaries, when it opened to everyone, and the digest an approval of a decision on it binds; read it again just
+    before asking an approval. Changes nothing. Refused NotAllowed to anyone else, UnknownFeature for a name the code does
+    not declare.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

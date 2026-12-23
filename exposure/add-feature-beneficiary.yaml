@@ -1,0 +1,17 @@
+operation: AddFeatureBeneficiary
+context: Activations
+mcp:
+  name: add_feature_beneficiary
+  description: >-
+    For an administrator: adds an organisation or an account to a feature's reservation, until the same end as the
+    others. Read it with get_feature, ask with request_approval ("AddFeatureBeneficiary", intentionId the feature's name,
+    its digest, arguments beneficiary), then call with the approvalId once granted. Refused FeatureNotReserved, FeatureAlreadyOpen,
+    AlreadyBeneficiary, UnknownBeneficiary, ApprovalMismatch.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

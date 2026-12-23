@@ -81,15 +81,25 @@
     const args = a.arguments && typeof a.arguments === 'object' ? Object.entries(a.arguments) : [];
     if (!args.length) return '';
     const value = (k, v) =>
-      /amount|price|fee/i.test(k) && typeof v === 'number'
-        ? money(v, (a.arguments && a.arguments.currency) || 'EUR')
-        : /^check(In|Out)$|date$/i.test(k) && typeof v === 'string' && /^\d{4}-\d\d-\d\d/.test(v)
-          ? day(v.slice(0, 10))
-          : esc(typeof v === 'object' ? JSON.stringify(v) : String(v));
+      /^beneficiar(y|ies)$/.test(k) && T.beneficiaryKinds
+        ? (Array.isArray(v) ? v : [v]).map(beneficiary).join(', ')
+        : /amount|price|fee/i.test(k) && typeof v === 'number'
+          ? money(v, (a.arguments && a.arguments.currency) || 'EUR')
+          : /^check(In|Out)$|date$|^until$/i.test(k) && typeof v === 'string' && /^\d{4}-\d\d-\d\d/.test(v)
+            ? day(v.slice(0, 10))
+            : esc(typeof v === 'object' ? JSON.stringify(v) : String(v));
     return `<dl class="approval-args">${args
       .filter(([k]) => k !== 'currency')
       .map(([k, v]) => `<dt>${esc(T.argNames[k] || k)}</dt><dd>${value(k, v)}</dd>`)
       .join('')}</dl>`;
+  }
+
+  // A feature's beneficiary (the feature-reservations storm), as a decision carries it: { kind, id }, or written `kind:id`.
+  function beneficiary(b) {
+    const [kind, id] =
+      b && typeof b === 'object' ? [b.kind, b.id] : String(b).includes(':') ? String(b).split(/:(.*)/) : ['', b];
+    const words = T.beneficiaryKinds[kind];
+    return esc(words ? words.replace('{id}', id) : String(id));
   }
 
   // Where the approval stands, and what the person may do: approve or say no; follow the operation once approved; see its
@@ -286,6 +296,19 @@
           <p class="muted">${esc(T.listingStatus[x.status] || x.status)}</p>
           ${x.documentsPage && a.operation !== 'ReinstateListing' ? `<p><a href="${esc(x.documentsPage)}" target="_blank" rel="noopener">${T.documents}</a></p>` : ''}
           <p><a href="../listing/${S.keep}#${id}" target="_blank" rel="noopener">${T.seeListing}</a></p>`;
+        return;
+      }
+      if (kind === 'feature') {
+        // The feature as it stands now: the decision asked, its arguments, is shown above it.
+        const r = await S.call('/admin/features/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const x = r.data;
+        const state = (T.featureStates[x.state] || x.state).replace('{date}', x.until ? day(x.until.slice(0, 10)) : '');
+        const named = (x.beneficiaries || []).map(beneficiary);
+        el.innerHTML = `<h2>${esc(x.description)}</h2>
+          <p class="muted">${esc(x.feature)}</p>
+          <p>${T.now} <b>${esc(state)}</b></p>
+          ${x.state === 'reserved' ? `<p class="muted">${named.length ? named.join(', ') : T.noBeneficiary}</p>` : ''}`;
         return;
       }
       throw new Error();

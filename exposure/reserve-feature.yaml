@@ -1,0 +1,18 @@
+operation: ReserveFeature
+context: Activations
+mcp:
+  name: reserve_feature
+  description: >-
+    For an administrator: reserves a feature never reserved to organisations or accounts until a date at most twelve
+    months away; it then opens to everyone, for good. Read it with get_feature, ask with request_approval
+    ("ReserveFeature", intentionId the feature's name, its digest, arguments beneficiaries and until), then call with the
+    approvalId once granted. Refused UnknownFeature, FeatureAlreadyReserved, FeatureAlreadyOpen, UnknownBeneficiary, ReservationTooLong,
+    ApprovalMismatch.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

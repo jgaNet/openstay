@@ -31,6 +31,7 @@ describe('the exposure fragments', () => {
       'accept_booking_request',
       'accept_setting_proposal',
       'add_calendar_entry',
+      'add_feature_beneficiary',
       'add_listing_photo',
       'add_room_type',
       'add_trip_stage',
@@ -84,6 +85,7 @@ describe('the exposure fragments', () => {
       'dismiss_report',
       'draft_listing',
       'edit_listing',
+      'extend_feature_reservation',
       'favourite_listing',
       'find_account_by_email',
       'get_accommodation_details',
@@ -112,6 +114,7 @@ describe('the exposure fragments', () => {
       'get_establishment',
       'get_event_types',
       'get_exchange_rates',
+      'get_feature',
       'get_guest_reviews',
       'get_host_bookings',
       'get_host_occupancy',
@@ -142,6 +145,7 @@ describe('the exposure fragments', () => {
       'get_my_payouts',
       'get_my_quotes',
       'get_my_receipts',
+      'get_my_reserved_features',
       'get_my_statement',
       'get_my_team_conversation',
       'get_my_trips',
@@ -177,7 +181,9 @@ describe('the exposure fragments', () => {
       'leave_trip',
       'link_outside_calendars',
       'list_appeals',
+      'list_features',
       'list_reports',
+      'list_reserved_features',
       'list_setting_proposals',
       'list_team_conversations',
       'list_verification_requests',
@@ -192,6 +198,7 @@ describe('the exposure fragments', () => {
       'open_claim',
       'open_damage_claim',
       'open_establishment',
+      'open_feature',
       'open_host_page',
       'open_passport_photo_upload_link',
       'open_payout_account',
@@ -212,6 +219,7 @@ describe('the exposure fragments', () => {
       'reinstate_listing',
       'release_hold',
       'remove_calendar_entry',
+      'remove_feature_beneficiary',
       'remove_listing_photo',
       'remove_passport_photo',
       'remove_trip_member',
@@ -228,6 +236,7 @@ describe('the exposure fragments', () => {
       'report_review',
       'request_approval',
       'request_invoice',
+      'reserve_feature',
       'resume_channel_connection',
       'retry_deposit_hold',
       'reverse_appeal',
@@ -393,6 +402,39 @@ describe('the exposure fragments', () => {
       mcp: { read_only: false, risk: 'L2' },
       security: { caller: 'signed-in', scopes: ['booking:write'] },
     });
+    // The feature reservations (the feature-reservations storm): an administrator's reads under moderation:read, the features
+    // reserved now read by anyone, and the reservations an account benefits from under profile:read.
+    for (const name of ['list_features', 'get_feature']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Activations',
+        mcp: { read_only: true, risk: 'L1', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['moderation:read'] },
+      });
+    }
+    for (const name of [
+      'reserve_feature',
+      'add_feature_beneficiary',
+      'remove_feature_beneficiary',
+      'extend_feature_reservation',
+      'open_feature',
+    ]) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Activations',
+        mcp: { read_only: false, risk: 'L3', approval: 'required' },
+        security: { caller: 'signed-in', scopes: ['moderation:write'] },
+        execution: { idempotent: false },
+      });
+    }
+    expect(exposures.find(exposure => exposure.mcp.name === 'list_reserved_features')).toMatchObject({
+      context: 'Activations',
+      mcp: { read_only: true, risk: 'L0' },
+      security: { caller: 'anyone', scopes: [] },
+    });
+    expect(exposures.find(exposure => exposure.mcp.name === 'get_my_reserved_features')).toMatchObject({
+      context: 'Activations',
+      mcp: { read_only: true, risk: 'L1' },
+      security: { caller: 'signed-in', scopes: ['profile:read'] },
+    });
     // Every engaging operation runs on an approval (ADR 100); nothing else is above L2.
     expect(
       exposures
@@ -402,6 +444,8 @@ describe('the exposure fragments', () => {
     ).toEqual([
       ['accept_booking_request', 'required'],
       ['accept_setting_proposal', 'required'],
+      // An administrator's decisions on a feature's reservation run on their approval (ADR 219), as Moderation's do.
+      ['add_feature_beneficiary', 'required'],
       ['archive_listing', 'required'],
       ['cancel_booking', 'required'],
       ['change_booking_dates', 'required'],
@@ -412,14 +456,18 @@ describe('the exposure fragments', () => {
       ['confirm_transfer', 'required'],
       ['declare_paid_directly', 'required'],
       ['dismiss_report', 'required'],
+      ['extend_feature_reservation', 'required'],
       ['merge_setting_proposal', 'required'],
       ['message_accounts', 'required'],
+      ['open_feature', 'required'],
       ['pay_booking', 'required'],
       ['publish_listing', 'required'],
       ['refund_booking', 'required'],
       ['refuse_listing_verification', 'required'],
       ['refuse_setting_proposal', 'required'],
       ['reinstate_listing', 'required'],
+      ['remove_feature_beneficiary', 'required'],
+      ['reserve_feature', 'required'],
       ['reverse_appeal', 'required'],
       ['set_bank_details', 'required'],
       // Acting as an account runs on the administrator's approval (ADR 158).

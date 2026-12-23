@@ -87,6 +87,7 @@ function answer(w, method, url) {
   if (method === 'GET' && path === '/bookings/b1') return json(200, w.booking);
   if (method === 'GET' && path === '/bookings/mine') return json(200, [w.booking]);
   if (method === 'GET' && path === '/listings/l1') return json(200, w.listing);
+  if (method === 'GET' && path === '/admin/features/group-quotes') return json(200, w.feature);
   const decided = path.match(/^\/accounts\/me\/approvals\/([^/]+)\/(grant|refuse)$/);
   if (method === 'POST' && decided) {
     const approval = w.approvals.find(x => x.id === decided[1]);
@@ -186,6 +187,77 @@ for (const [lang, prefix] of [
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
+    }
+  });
+}
+
+/** An administrator's decision on a feature's reservation (the feature-reservations storm): the feature, how it stands, the change. */
+function featureWorld(operation, args) {
+  const w = world(operation);
+  Object.assign(w.approvals[0], { intentionId: 'group-quotes', arguments: args });
+  w.feature = {
+    feature: 'group-quotes',
+    description: 'Quotes for groups',
+    state: 'reserved',
+    until: '2027-03-04T00:00:00.000Z',
+    beneficiaries: [{ kind: 'organisation', id: 'org-1' }],
+    openedAt: null,
+    digest: 'd1',
+  };
+  return w;
+}
+
+for (const [lang, prefix, words] of [
+  [
+    'fr',
+    '',
+    { now: /Réservée jusqu'au 4 mars 2027/, org: 'Organisation org-1', account: 'Compte acc-2', until: /1 juin 2027/ },
+  ],
+  [
+    'en',
+    '/en',
+    { now: /Reserved until 4 March 2027/, org: 'Organisation org-1', account: 'Account acc-2', until: /1 June 2027/ },
+  ],
+]) {
+  // prettier-ignore
+  test(`${lang}: a decision on a feature shows the feature as it stands and the change asked, in plain words`, async () => {
+    const { page, context, errors } = await open(`${prefix}/approvals/#a1`, {
+      w: featureWorld('AddFeatureBeneficiary', { beneficiary: { kind: 'account', id: 'acc-2' } }),
+      wait: '#intention h2',
+    });
+    try {
+      assert.equal((await page.locator('#intention h2').textContent()).trim(), 'Quotes for groups');
+      assert.match(await page.locator('#intention').textContent(), words.now);
+      assert.match(await page.locator('#intention').textContent(), new RegExp(words.org));
+      assert.equal((await page.locator('.approval-args dd').textContent()).trim(), words.account);
+      assert.match((await page.locator('.effect').getAttribute('class')) || '', /\bnotice\b/);
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${lang}: opening a feature to everyone, for good, reads as a warning; an extension shows its new end as a day`, async () => {
+    const opening = await open(`${prefix}/approvals/#a1`, {
+      w: featureWorld('OpenFeature', {}),
+      wait: '#intention h2',
+    });
+    try {
+      assert.match((await opening.page.locator('.effect').getAttribute('class')) || '', /\berror\b/);
+      assert.deepEqual(opening.errors, []);
+    } finally {
+      await opening.context.close();
+    }
+    const extending = await open(`${prefix}/approvals/#a1`, {
+      w: featureWorld('ExtendFeatureReservation', { until: '2027-06-01T00:00:00.000Z' }),
+      wait: '#intention h2',
+    });
+    try {
+      assert.match(await extending.page.locator('.approval-args dd').textContent(), words.until);
+      assert.deepEqual(extending.errors, []);
+    } finally {
+      await extending.context.close();
     }
   });
 }

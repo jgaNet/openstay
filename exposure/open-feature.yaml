@@ -1,0 +1,17 @@
+operation: OpenFeature
+context: Activations
+mcp:
+  name: open_feature
+  description: >-
+    For an administrator: opens a feature to everyone now, for good, before the end of its reservation or without one;
+    it cannot be reserved again. Read it with get_feature, ask with request_approval ("OpenFeature", intentionId the
+    feature's name, its digest), then call with the approvalId once granted. Refused UnknownFeature, FeatureAlreadyOpen,
+    ApprovalMismatch.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false
