@@ -3865,6 +3865,36 @@ test('the comparison shows the listings side by side, a refused one apart, and a
   await context.close();
 });
 
+test('the comparison holds each cover to its frame on a phone, and one accommodation fits the screen', async () => {
+  // A cover sits in its column's head: a portrait photo, or one larger than the column, keeps the 4:3 frame (seen in ChatGPT, where
+  // a rule that held only the cells' images left it at its own size, a narrow column of a picture as high as the screen).
+  const data = {
+    checkIn: '2027-05-10',
+    checkOut: '2027-05-16',
+    guests: 2,
+    listings: [
+      compared('l-1', 'Cabane tout confort à Marseille', { photos: [{ id: 'p', url: `${photoOrigin}/portrait.png` }] }),
+    ],
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'comparison', context: { theme: 'dark', locale: 'fr-FR' }, result: answered(data), input: {} },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  const cover = frame.locator('thead img');
+  await cover.waitFor();
+  await cover.evaluate(img =>
+    img.complete ? null : new Promise(done => img.addEventListener('load', done, { once: true })),
+  );
+  const box = await cover.boundingBox();
+  assert.ok(box.width <= 220.5, `the cover is ${box.width}px wide`);
+  assert.ok(Math.abs(box.height - (box.width * 3) / 4) <= 1, `the cover is ${box.width}×${box.height}`);
+  const fits = await view.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  assert.ok(fits, 'one accommodation fits the frame without scrolling sideways');
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'comparison-phone-dark');
+  await context.close();
+});
+
 test('the to-do list sorts what waits by side, marks what is urgent, and asks each in the conversation', async () => {
   const data = {
     today: '2027-07-01',

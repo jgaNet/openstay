@@ -1325,6 +1325,8 @@ export async function createApplication({
     protectedResource,
     // The views' frames load the photos from where they are stored and from nowhere else (ADR 135): the bucket, or this server.
     apps: {
+      // The site's origin, declared to ChatGPT as the views' domain (ADR 226), when it is served over https.
+      domain: webOrigins.find(origin => origin.startsWith('https://')),
       photoOrigins: () =>
         photoOriginsOf([
           ...mcpPhotoOrigins,

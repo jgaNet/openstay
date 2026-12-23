@@ -36,6 +36,10 @@ try {
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     // The photos as the application stores them: the bucket's address, or the stand-in's at the public address (ADR 135).
     apps: {
+      domain: String(process.env.WEB_ORIGINS || '')
+        .split(',')
+        .map(origin => origin.trim())
+        .find(origin => origin.startsWith('https://')),
       photoOrigins: () =>
         photoOriginsOf(
           photoAddresses({

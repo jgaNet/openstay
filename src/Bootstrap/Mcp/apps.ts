@@ -265,12 +265,33 @@ export const VIEWS: View[] = [
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);
 
+const VERSIONED = /^ui:\/\/akoste\/([a-z-]+)-v(\d+)\.html$/;
+
+/**
+ * The view an earlier address of it names: a host keeps the tools it listed, and the template addresses they carried, until its
+ * connection is refreshed (ChatGPT, ADR 226), so a view renamed `-v3` → `-v4` is still asked for at `-v3`. The earlier address is
+ * served the view as it is now, rather than refused, which would leave the tool's answer with no frame. A later version than the
+ * one served, or a name no view has, is no view.
+ */
+export function viewAt(uri: string): View | undefined {
+  const asked = VERSIONED.exec(uri);
+  if (!asked) return undefined;
+  const view = viewNamed(asked[1]);
+  const served = view && VERSIONED.exec(view.uri);
+  return served && Number(asked[2]) <= Number(served[2]) ? view : undefined;
+}
+
 /** What the server needs to serve the views: where the photos it answers are read, the only origin a frame may load from. */
 export interface AppsOptions {
   /** The origins of the photos' addresses (`https://storage.googleapis.com`, the CDN, the local stand-in), asked at each read. */
   photoOrigins: () => string[];
   /** Where the views' HTML files are, the repository's root by default. */
   root?: string;
+  /**
+   * The site's own origin (`https://…`), declared to ChatGPT as the views' domain (`openai/widgetDomain`): what « open in the app » and
+   * links lead to; it chooses no sandbox, and it is not given under the standard's `ui.domain`, which a host may read as one.
+   */
+  domain?: string;
 }
 
 /** The output schema of a tool rendered by a view: the operation's, less what the view leaves out. */
@@ -331,6 +352,7 @@ export function calledByViewMeta(tool: string): Record<string, unknown> | undefi
 export function viewResource(
   view: View,
   photoOrigins: string[] = [],
+  domain?: string,
 ): {
   uri: string;
   name: string;
@@ -345,7 +367,7 @@ export function viewResource(
     title: view.title,
     description: view.description,
     mimeType: UI_MIME_TYPE,
-    _meta: viewContent(view, '', photoOrigins)._meta,
+    _meta: viewContent(view, '', photoOrigins, domain)._meta,
   };
 }
 
@@ -394,6 +416,7 @@ export function viewContent(
   view: View,
   html: string,
   photoOrigins: string[],
+  domain?: string,
 ): { uri: string; mimeType: string; text: string; _meta: Record<string, unknown> } {
   const origins = [
     ...photoOrigins,
@@ -409,6 +432,7 @@ export function viewContent(
       // ChatGPT's own keys beside the standard's, for a client that reads only those.
       'openai/widgetCSP': { connect_domains: [], resource_domains: [...origins] },
       'openai/widgetPrefersBorder': true,
+      ...(domain ? { 'openai/widgetDomain': domain } : {}),
     },
   };
 }

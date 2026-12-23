@@ -10,6 +10,7 @@ import {
   viewResource,
   asViewed,
   viewNamed,
+  viewAt,
 } from './apps';
 import { loadExposures } from './exposure';
 import { AMENITIES } from '@SharedKernel/Domain/Amenities';
@@ -27,6 +28,25 @@ describe('the MCP Apps views', () => {
       expect(loadViewHtml(view)).toMatch(/^<!doctype html>/i);
     }
     expect(new Set(VIEWS.map(view => view.uri)).size).toBe(VIEWS.length);
+  });
+
+  it('answer an earlier address of a view with the view as it is now, and no later one or other name (ADR 226)', () => {
+    const trip = VIEWS.find(view => view.name === 'trip')!;
+    const version = Number(/-v(\d+)\.html$/.exec(trip.uri)![1]);
+    expect(viewAt(trip.uri)).toBe(trip);
+    expect(viewAt(`ui://akoste/trip-v${version - 1}.html`)).toBe(trip);
+    expect(viewAt('ui://akoste/trip-v1.html')).toBe(trip);
+    expect(viewAt(`ui://akoste/trip-v${version + 1}.html`)).toBeUndefined();
+    expect(viewAt('ui://akoste/nothing-v1.html')).toBeUndefined();
+    expect(viewAt('ui://elsewhere/trip-v1.html')).toBeUndefined();
+  });
+
+  it('declare the site as the views’ domain to ChatGPT only, and only when it is given (ADR 226)', () => {
+    expect(viewContent(preview, '', [], 'https://akoste.example')._meta['openai/widgetDomain']).toBe(
+      'https://akoste.example',
+    );
+    expect(viewContent(preview, '', [], 'https://akoste.example')._meta.ui).not.toHaveProperty('domain');
+    expect(viewContent(preview, '', [])._meta).not.toHaveProperty('openai/widgetDomain');
   });
 
   it('leave the host’s private arrival instructions out of the preview, from the schema and from the answer', () => {

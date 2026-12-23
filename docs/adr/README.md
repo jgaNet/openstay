@@ -231,6 +231,7 @@ why, what it costs, and when to revisit it.
 | [223](0223-a-feature-a-client-pays-for-is-the-communitys-and-may-be-reserved-to-it-for-a-time.md) | A feature a client pays for is the community's, and may be reserved to it for a time |
 | [224](0224-a-stay-is-booked-for-open-accounts-under-their-lock.md) | A stay is booked for open accounts only, read under their lock, which closing an account takes too |
 | [225](0225-every-payment-path-asks-the-provider-before-its-transaction-opens.md) | Every payment path asks the provider before its transaction opens |
+| [226](0226-a-view-is-served-at-its-earlier-addresses-and-chatgpt-is-told-the-sites-domain.md) | A view is served at its earlier addresses, ChatGPT is told the site's domain, and a comparison's cover keeps its frame |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with
