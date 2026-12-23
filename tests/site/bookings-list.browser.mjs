@@ -173,7 +173,7 @@ for (const scheme of ['light', 'dark']) {
   });
 }
 
-test('a confirmed stay reads « bientôt » the day before it begins and « en cours » while it lasts; a lapsed one neither', async () => {
+test('a confirmed stay reads « bientôt » the day before it begins, « en cours » while it lasts and « terminée » once over and settled; a lapsed one none', async () => {
   const at = '2026-12-01T10:00:00.000Z';
   const { context, page: p } = await page('light', [
     booking('s1', localDay(1), localDay(3), at, { status: 'confirmed', paidAt: at, paidBy: 'card' }),
@@ -190,6 +190,9 @@ test('a confirmed stay reads « bientôt » the day before it begins and « en c
     booking('s4', localDay(2), localDay(3), at, { status: 'confirmed', paidAt: at, paidBy: 'card' }),
     booking('s5', localDay(-3), localDay(0), at, { status: 'confirmed', paidAt: at, paidBy: 'card' }),
     booking('s6', localDay(1), localDay(2), at, { status: 'lapsed' }),
+    booking('s7', localDay(-4), localDay(-2), at, { status: 'confirmed', paidAt: at, paidBy: 'direct' }),
+    booking('s8', localDay(-4), localDay(-2), at, { status: 'confirmed', total: 0 }),
+    booking('s9', localDay(-4), localDay(-2), at, { status: 'confirmed' }),
   ]);
   const listed = await rows(p);
   // The stays under way first, then in the order they were made.
@@ -205,8 +208,12 @@ test('a confirmed stay reads « bientôt » the day before it begins and « en c
   assert.deepEqual(pills.s2, ['confirmée', 'payée', 'en cours']);
   assert.deepEqual(pills.s3, ['confirmée', 'payée', 'en cours']);
   assert.deepEqual(pills.s4, ['confirmée', 'payée']);
-  assert.deepEqual(pills.s5, ['confirmée', 'payée']);
+  // A stay over that went well reads « terminée »: paid, declared paid, or free; one left unpaid stays confirmed and to pay.
+  assert.deepEqual(pills.s5, ['terminée', 'payée']);
   assert.deepEqual(pills.s6, ['caduque']);
+  assert.deepEqual(pills.s7, ['terminée', 'déclarée payée']);
+  assert.deepEqual(pills.s8, ['terminée']);
+  assert.deepEqual(pills.s9, ['confirmée', 'à payer']);
   const colour = sel => p.$eval(sel, el => getComputedStyle(el).backgroundColor);
   assert.notEqual(await colour('a[href="#s1"] .pill.stay-soon'), await colour('a[href="#s2"] .pill.stay-ongoing'));
   await context.close();
