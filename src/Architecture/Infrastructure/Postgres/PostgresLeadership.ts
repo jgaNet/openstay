@@ -92,6 +92,9 @@ export class PostgresLeadership {
     const led = this.#held;
     this.#client = null;
     this.#held = false;
+    // Let go before the connection ends: its end returns before PostgreSQL has let the lock go, and a process woken then would
+    // find it still held (ADR 221).
+    if (client && led) await client.query('SELECT pg_advisory_unlock($1)', [this.#key]).catch(() => undefined);
     if (client) await client.end().catch(() => undefined);
     return led;
   }
