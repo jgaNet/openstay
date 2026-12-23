@@ -14,9 +14,11 @@ was drawn, and then, the connection refreshed, the views drawn with the comparis
 - The comparison's cover sits in its column's head (`thead th`), and its rule held only the cells' images (`td img`): a photo was
   drawn at its own size, a narrow column of a picture as high as the screen on a phone, and a table of one accommodation kept the
   width of two (520 px) and scrolled sideways.
-- In full screen on a phone, ChatGPT draws its bar over the top of the frame and its message field over the bottom. The views read
-  neither the host's safe area (MCP Apps' `safeAreaInsets`, ChatGPT's `safeArea.insets`) nor the mode they were shown in: the trip's
-  title was under the bar, its last lines under the message field, and below a short page the frame was the host's black.
+- In its place in the conversation, on a phone, the trip's frame was higher than what it drew, the rest the host's black. A view
+  told its height as the document's scroll height, which is never less than the frame: a frame made high once (a host's first
+  guess, a return from the full screen) could grow and never shrink. ChatGPT was not told the way it documents
+  (`notifyIntrinsicHeight`). The views read neither the host's safe area (MCP Apps' `safeAreaInsets`, ChatGPT's `safeArea.insets`)
+  nor the mode they were shown in.
 
 ## Decision
 
@@ -27,10 +29,10 @@ was drawn, and then, the connection refreshed, the views drawn with the comparis
   given under the standard's `ui.domain`, which the MCP Apps specification leaves to each host and a host may read as the frame's
   origin.
 - **The comparison holds its covers to a 4:3 frame wherever they sit**, and a table of one accommodation fits the frame.
-- **A view keeps clear of the host's controls**: the safe area a host gives is the page's padding; in full screen the page fills the
-  frame in its own background and keeps clear of the device's safe area too, and on a touch screen of at least a bar's height above
-  (56 px) and a message field's below (120 px), which ChatGPT draws there without saying so. In its place in the conversation a view
-  keeps no such room.
+- **A view tells the height of what it draws**, the page's own, to every host and to ChatGPT through `notifyIntrinsicHeight`; in
+  full screen it says nothing, the host deciding the frame, and back in its place it says its height again.
+- **A view keeps clear of the host's controls**: the safe area a host gives is the page's padding, and in full screen the page
+  fills the frame in its own background.
 
 ## Consequences
 
@@ -38,5 +40,5 @@ was drawn, and then, the connection refreshed, the views drawn with the comparis
 - The clients table says what the owner saw in ChatGPT on a phone. The other clients are still not tested.
 - The tests: the earlier address served and the later one refused (unit and over HTTP), the domain given to ChatGPT only, and, in
   the browser suite, the comparison on a phone with a portrait photo, which fails without the fix (a cover 450 px wide), and the
-  trip in full screen on a phone, with the insets MCP Apps gives and with ChatGPT's globals and none, which fail without it (the
-  title 24 px from the top, under a bar of 72 px), and in its place, where it keeps no room.
+  trip on a phone: in a frame higher than it, it tells its own height, to ChatGPT too and again once back from the full screen, and
+  in full screen it keeps clear of the insets the host gives; all three fail without the fix.

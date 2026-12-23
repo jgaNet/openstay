@@ -101,8 +101,13 @@ globalThis.akosteView = function akosteView({
 
   /** The mode the view is shown in, on the page: the full screen fills the frame and keeps clear of the host's controls. */
   function displayed(mode) {
+    const back = displayMode === 'fullscreen' && mode !== 'fullscreen';
     displayMode = mode;
     root.dataset.display = mode;
+    if (back) {
+      lastHeight = 0;
+      requestAnimationFrame(() => resized());
+    }
   }
 
   function applyContext(context) {
@@ -541,11 +546,26 @@ globalThis.akosteView = function akosteView({
 
   // ---- The frame's height, told to the host as it changes. ----
   let lastHeight = 0;
+  /**
+   * Tells the host the height of what the view draws, so that its frame in the conversation is as high as that and no higher (ADR
+   * 226). The page's own height is measured, never the document's scroll height: that is never less than the frame, so a frame made
+   * high once (a first guess, a return from the full screen) stayed that high, the view's end followed by the host's black. In full
+   * screen the host decides the frame's size, and nothing is said; back in its place, the view says its height again. ChatGPT is also
+   * told the way it documents (`notifyIntrinsicHeight`).
+   */
   function resized() {
-    const height = Math.ceil(document.documentElement.scrollHeight);
+    if (displayMode === 'fullscreen') return;
+    const height = Math.ceil(document.body.getBoundingClientRect().height);
     if (height === lastHeight) return;
     lastHeight = height;
     notify('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height });
+    const openai = window.openai;
+    if (openai && typeof openai.notifyIntrinsicHeight === 'function')
+      try {
+        openai.notifyIntrinsicHeight(height);
+      } catch {
+        // A host that refuses keeps the frame it has.
+      }
   }
   if ('ResizeObserver' in window) new ResizeObserver(resized).observe(document.body);
 

@@ -47,20 +47,9 @@ body {
   box-sizing: border-box;
   padding: var(--os-inset-top, 0px) var(--os-inset-right, 0px) var(--os-inset-bottom, 0px) var(--os-inset-left, 0px);
 }
-/*
- * In full screen the view fills the frame, its background to the bottom, and keeps clear of the host's bar above and its message
- * field below: on a phone, ChatGPT draws both over the frame. The device's own safe area counts too.
- */
+/* In full screen the view fills the frame, its background to the bottom. */
 :root[data-display='fullscreen'] body {
   min-height: 100dvh;
-  padding-top: max(var(--os-inset-top, 0px), env(safe-area-inset-top, 0px));
-  padding-bottom: max(var(--os-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
-}
-@media (pointer: coarse) {
-  :root[data-display='fullscreen'] body {
-    padding-top: max(var(--os-inset-top, 0px), env(safe-area-inset-top, 0px), 56px);
-    padding-bottom: max(var(--os-inset-bottom, 0px), env(safe-area-inset-bottom, 0px), 120px);
-  }
 }
 h1 {
   font-size: 1.25rem;

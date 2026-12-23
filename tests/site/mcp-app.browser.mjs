@@ -106,9 +106,10 @@ function host({
   delivery = 'standard',
   silent = [],
   capabilities = {},
+  frameHeight = 1400,
 }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
-<style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
+<style>body{margin:0}iframe{border:0;width:100%;height:${frameHeight}px;display:block}</style></head><body>
 <iframe id="view" title="Akoste" src="${viewOrigin}/views/${view}.html" sandbox="allow-scripts"></iframe>
 <script>
 window.__log = [];
@@ -195,6 +196,8 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
         if (!location.pathname.startsWith('/views/')) return;
         window.openai = {
           ...globals,
+          notifyIntrinsicHeight: height =>
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/intrinsicHeight', params: height }, '*'),
           sendFollowUpMessage: async params =>
             window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params }, '*'),
           setWidgetState: state => {
@@ -2408,24 +2411,63 @@ const TRIP_INPUT = {
   guests: '2',
 };
 
-// ---- The full screen on a phone (ADR 226): seen in ChatGPT, the trip's title under the host's bar, its end under the message field. ----
-const clearOfHost = async (frame, view, { top, bottom }) => {
-  await frame.locator('section.leg').nth(1).waitFor();
-  const title = await frame.locator('h1').first().boundingBox();
-  assert.ok(title.y >= top, `the title starts at ${title.y}px, under the host's ${top}px`);
-  const room = await view.evaluate(() => {
-    const body = getComputedStyle(document.body);
-    return {
-      bottom: parseFloat(body.paddingBottom),
-      height: document.body.getBoundingClientRect().height,
-      screen: innerHeight,
-    };
-  });
-  assert.ok(room.bottom >= bottom, `the page keeps ${room.bottom}px clear at its end, the host covers ${bottom}px`);
-  assert.ok(room.height >= room.screen, 'the full screen is filled to its bottom, in the view’s own background');
-};
+// ---- The trip on a phone in ChatGPT (ADR 226): in its place in the conversation, its frame stayed higher than what it drew, the
+// rest the host's black, because the view told the document's scroll height, never less than the frame it was given. ----
+/** Waits until the last height the view told (by `method`) is the height it draws, once its photos and map are in; answers it. */
+async function settled(page, view, method, heightOf) {
+  for (let tries = 0; tries < 50; tries++) {
+    const told = await page.evaluate(
+      name => window.__log.filter(message => message.method === name).at(-1)?.params ?? null,
+      method,
+    );
+    const drawn = await view.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
+    if (told !== null && heightOf(told) === drawn) return drawn;
+    await new Promise(done => setTimeout(done, 100));
+  }
+  assert.fail(`the view never told the height it draws (${method})`);
+}
 
-test('the trip in full screen on a phone keeps clear of the host’s controls, as MCP Apps says where they are', async () => {
+test('the trip in its place tells the height of what it draws, not the height of the frame it was given', async () => {
+  // The host gives the frame more than the trip draws, as a host's first guess or a return from the full screen leaves it.
+  const { page, view, context } = await open(
+    {
+      view: 'trip',
+      context: { theme: 'dark', locale: 'fr-FR' },
+      result: answered(plannedTrip()),
+      input: TRIP_INPUT,
+      frameHeight: 4000,
+    },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  const drawn = await settled(page, view, 'ui/notifications/size-changed', params => params.height);
+  assert.ok(drawn < 4000, `the trip draws ${drawn}px, less than its frame`);
+  assert.equal(await view.evaluate(() => getComputedStyle(document.body).paddingTop), '0px');
+  await context.close();
+});
+
+test('the trip tells ChatGPT its height the way it documents, and again once back from the full screen', async () => {
+  const { page, frame, view, context } = await open(
+    {
+      view: 'trip',
+      context: { theme: 'light', locale: 'fr-FR', availableDisplayModes: ['inline', 'fullscreen'] },
+      openai: { displayMode: 'inline' },
+      result: answered(plannedTrip()),
+      input: TRIP_INPUT,
+      frameHeight: 4000,
+    },
+    { device: devices['iPhone 13'] },
+  );
+  const drawn = await settled(page, view, 'openai/intrinsicHeight', params => params);
+  // Into the full screen and back: the frame is told the view's height again, not the screen's.
+  await page.evaluate(() => (window.__log.length = 0));
+  await frame.getByRole('button', { name: 'Plein écran' }).click();
+  await frame.getByRole('button', { name: 'Quitter le plein écran' }).click();
+  const again = await settled(page, view, 'ui/notifications/size-changed', params => params.height);
+  assert.ok(Math.abs(again - drawn) <= 2, `back in its place, the view says ${again}px, it draws ${drawn}px`);
+  await context.close();
+});
+
+test('the trip in full screen keeps clear of the controls the host says it draws over it, and fills the screen', async () => {
   const { page, frame, view, context } = await open(
     {
       view: 'trip',
@@ -2441,35 +2483,17 @@ test('the trip in full screen on a phone keeps clear of the host’s controls, a
     },
     { device: devices['iPhone 13'], colorScheme: 'dark' },
   );
-  await clearOfHost(frame, view, { top: 72, bottom: 140 });
-  await shot(page, 'trip-fullscreen-phone-dark');
-  await context.close();
-});
-
-test('the trip in full screen on a phone keeps clear of ChatGPT’s bar and message field, even with no safe area given', async () => {
-  // ChatGPT gives its globals on window.openai; a host that says nothing of its controls still has them over the frame on a phone.
-  const { frame, view, context } = await open(
-    {
-      view: 'trip',
-      context: { theme: 'dark', locale: 'fr-FR' },
-      openai: { displayMode: 'fullscreen', safeArea: { insets: { top: 0, right: 0, bottom: 0, left: 0 } } },
-      result: answered(plannedTrip()),
-      input: TRIP_INPUT,
-    },
-    { device: devices['iPhone 13'], colorScheme: 'dark' },
-  );
-  await clearOfHost(frame, view, { top: 56, bottom: 120 });
-  await context.close();
-});
-
-test('the trip in its place in the conversation keeps no room for controls it is not under', async () => {
-  const { frame, view, context } = await open(
-    { view: 'trip', context: { theme: 'light', locale: 'fr-FR' }, result: answered(plannedTrip()), input: TRIP_INPUT },
-    { device: devices['iPhone 13'] },
-  );
   await frame.locator('section.leg').nth(1).waitFor();
-  assert.equal(await view.evaluate(() => getComputedStyle(document.body).paddingTop), '0px');
-  assert.equal(await view.evaluate(() => getComputedStyle(document.body).paddingBottom), '0px');
+  const title = await frame.locator('h1').first().boundingBox();
+  assert.ok(title.y >= 72, `the title starts at ${title.y}px, under the host's 72px`);
+  const room = await view.evaluate(() => ({
+    bottom: parseFloat(getComputedStyle(document.body).paddingBottom),
+    height: document.body.getBoundingClientRect().height,
+    screen: innerHeight,
+  }));
+  assert.ok(room.bottom >= 140, `the page keeps ${room.bottom}px clear at its end`);
+  assert.ok(room.height >= room.screen, 'the full screen is filled to its bottom, in the view’s own background');
+  await shot(page, 'trip-fullscreen-phone-dark');
   await context.close();
 });
 
