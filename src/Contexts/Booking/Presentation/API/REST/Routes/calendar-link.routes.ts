@@ -12,10 +12,10 @@ import {
 /** Mounted at the root: a listing's calendar address, its replacement, and the calendar file the address reads. */
 export const calendarLinkRoutes = function (
   fastify: FastifyInstance,
-  { bookingModule }: { bookingModule: Module },
+  { bookingModule, api }: { bookingModule: Module; api?: () => string },
   done: () => void,
 ) {
-  const controller = new FastifyCalendarLinkController({ module: bookingModule });
+  const controller = new FastifyCalendarLinkController({ module: bookingModule, api });
 
   fastify.get(
     '/listings/:id/calendar-link',

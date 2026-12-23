@@ -307,7 +307,8 @@ function answer(w, method, url, body) {
     return accept({ id: m[1] });
   }
   if (method === 'GET' && path === '/trips/T1/calendar-link')
-    return json(200, { url: '/v1/trip-calendars/cal-secret.ics' });
+    // The API answers the address whole (ADR 227).
+    return json(200, { url: 'https://api.akoste.exostic.com/v1/trip-calendars/cal-secret.ics' });
   if (method === 'GET' && path === '/trip-invitations/inv-secret')
     return json(200, { id: 'T1', name: w.trip.name, from: w.trip.from, to: w.trip.to, members: 2 });
   if (method === 'GET' && path.startsWith('/trip-invitations/')) return json(404, { message: 'Not found' });

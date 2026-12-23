@@ -45,6 +45,7 @@ import {
   calledByViewMeta,
   viewNamed,
   viewOutput,
+  viewAt,
   viewResource,
   asViewed,
 } from './apps';
@@ -116,6 +117,11 @@ export interface AkosteMcpServerOptions {
    * without one, in a test, reads the building blocks' system clock.
    */
   clock?: Clock;
+  /**
+   * The API's public address, its public URL and its prefix (ADR 227), read when an answer hands out an address a calendar
+   * application must open as it is. A server built without one, in a test, answers the address from the API's root (`/v1`).
+   */
+  api?: () => string;
   /** Where the calls are counted, anonymously, for the administrators (ADR 172); none, and nothing is counted. */
   journal?: AssistantJournal;
   /** What each agent client said at its last initialisation about rendering views (ADR 217), shared by the servers of a process. */
@@ -331,6 +337,7 @@ export class AkosteMcpServer {
   readonly #byOperation: ReadonlyMap<string, string>;
   readonly #composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
   readonly #clock: Clock;
+  readonly #api: () => string;
   readonly #journal?: AssistantJournal;
   readonly #clientViews?: McpClientViews;
   /** The calls a composed tool is making now (ADR 171): the journal counts the composed tool, not the tools it asks. */
@@ -347,6 +354,7 @@ export class AkosteMcpServer {
     resourceMetadataUrl,
     apps,
     clock = systemClock,
+    api = () => '/v1',
     journal,
     clientViews,
   }: AkosteMcpServerOptions) {
@@ -367,6 +375,7 @@ export class AkosteMcpServer {
     this.#views = served.views;
     this.#composedInput = served.composedInput;
     this.#clock = clock;
+    this.#api = api;
     this.#journal = journal;
     this.#clientViews = clientViews;
 
@@ -577,7 +586,7 @@ export class AkosteMcpServer {
         tool.exposure.mcp.approval === 'required'
           ? await answerOfExecuted(tool.operation, args, context, this.#application)
           : undefined;
-      const result = executed ?? (await tool.operation.run(args, context, this.#application));
+      const result = executed ?? (await tool.operation.run(args, context, this.#application, { api: this.#api() }));
       if (result.isFailure()) {
         const error = result.error as unknown;
         if (error instanceof PendingOperation) {
@@ -866,7 +875,9 @@ export class AkosteMcpServer {
       ...(this.#byOperation.has('GetRates')
         ? [{ uri: `${RESOURCE_SCHEME}platform/rates`, name: 'Exchange rates', mimeType: 'application/json' }]
         : []),
-      ...[...this.#views.values()].map(({ view }) => viewResource(view, this.#apps?.photoOrigins() ?? [])),
+      ...[...this.#views.values()].map(({ view }) =>
+        viewResource(view, this.#apps?.photoOrigins() ?? [], this.#apps?.domain),
+      ),
       { uri: GUIDE_RESOURCE_URI, name: 'Akoste guide', description: GUIDE_TOOL.description, mimeType: 'text/markdown' },
     ];
   }
@@ -903,8 +914,16 @@ export class AkosteMcpServer {
   /** A resource is a tool's answer under a URI: the same operation, the same refusal. */
   async read(uri: string): Promise<ReadResourceResult> {
     if (uri === GUIDE_RESOURCE_URI) return { contents: [{ uri, mimeType: 'text/markdown', text: guide().text }] };
-    const shown = this.#views.get(uri);
-    if (shown) return { contents: [viewContent(shown.view, shown.html, this.#apps?.photoOrigins() ?? [])] };
+    const shown = this.#views.get(uri) ?? this.#views.get(viewAt(uri)?.uri ?? '');
+    if (shown) {
+      // An earlier address of a view is answered the view as it is now, under the address asked (ADR 226).
+      if (shown.view.uri !== uri)
+        this.#logger.info('mcp view read at an earlier address', { uri, served: shown.view.uri });
+      const content = viewContent(shown.view, shown.html, this.#apps?.photoOrigins() ?? [], this.#apps?.domain);
+      return { contents: [{ ...content, uri }] };
+    }
+    // A template no view is served at leaves a tool's answer with no frame: said, so that it is seen (ADR 226).
+    if (uri.startsWith('ui://')) this.#logger.warn('mcp view asked at an address no view is served at', { uri });
     const target = resourceTarget(uri);
     const tool = target && this.#byOperation.get(target.operation);
     if (!target || !tool) throw new Error(`No resource is served at ${uri}`);

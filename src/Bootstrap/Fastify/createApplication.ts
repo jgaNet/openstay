@@ -1207,6 +1207,9 @@ export async function createApplication({
   // What the operators watch (ADR 211): the requests, the database's transactions and connections, and counts read at each scrape.
   const metrics = metricsPort === undefined ? undefined : new Metrics();
   metrics?.observeDatabase(database, akosteCounts(database, providerRequests));
+  // The API's public address, as a client outside reads it: the public URL when one is named, else the address the server listens
+  // at, and the prefix its routes are mounted at. A calendar's address is handed out whole, for an application to open (ADR 227).
+  const apiAddress = () => `${publicUrl ?? app.address}/${apiPrefix}`;
   const app = new FastifyApplication({
     ...(metrics && metricsPort !== undefined ? { metrics: { metrics, port: metricsPort } } : {}),
     logger,
@@ -1272,7 +1275,7 @@ export async function createApplication({
     .registerRoutes('/', channelWebhookRoutes, { updates: distribution.updates })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
-    .registerRoutes('/', tripRoutes, { tripsModule: trips.module })
+    .registerRoutes('/', tripRoutes, { tripsModule: trips.module, api: apiAddress })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', monthlyDonationRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })
@@ -1281,7 +1284,7 @@ export async function createApplication({
     .registerRoutes('/', notificationRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
-    .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
+    .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking, api: apiAddress })
     .registerRoutes('/', importedCalendarsRoutes, { bookingModule: booking })
     .registerRoutes('/', outsideStaysRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarConflictsRoutes, { bookingModule: booking })
@@ -1316,6 +1319,8 @@ export async function createApplication({
     logger,
     // The composed tools read Akoste's date from the one clock (ADR 171).
     clock,
+    // A calendar's address is handed out whole: the public URL and the prefix (ADR 227).
+    api: apiAddress,
     // How assistants use the tools, counted anonymously for the administrators (ADR 172).
     journal: new PostgresAssistantJournal(database, clock, id => accounts.accountQueries.isAdministrator(id)),
     // What each assistant's client said of the views, read by every copy of the API (ADR 220).
@@ -1325,6 +1330,8 @@ export async function createApplication({
     protectedResource,
     // The views' frames load the photos from where they are stored and from nowhere else (ADR 135): the bucket, or this server.
     apps: {
+      // The site's origin, declared to ChatGPT as the views' domain (ADR 226), when it is served over https.
+      domain: webOrigins.find(origin => origin.startsWith('https://')),
       photoOrigins: () =>
         photoOriginsOf([
           ...mcpPhotoOrigins,

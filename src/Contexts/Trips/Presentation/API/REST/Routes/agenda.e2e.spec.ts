@@ -289,8 +289,9 @@ describe('Trips: a personal agenda (ADR 193)', () => {
       );
     }
     const { url } = (await (await request('GET', '/agenda/calendar-link', undefined, token)).json()) as { url: string };
-    expect(url).toMatch(/^\/v1\/agenda-calendars\/.+\.ics$/);
-    const ics = await fetch(`${app.address}${url}`);
+    // The address is whole (ADR 227): a calendar application opens it as it is.
+    expect(url.startsWith(`${app.address}/${app.apiPrefix}/agenda-calendars/`)).toBe(true);
+    const ics = await fetch(url);
     expect(ics.headers.get('content-type')).toContain('text/calendar');
     const body = await ics.text();
     for (const summary of ['Concert', 'La Rochelle', 'Aquarium', 'Annecy', 'Tour du lac'])
@@ -299,7 +300,7 @@ describe('Trips: a personal agenda (ADR 193)', () => {
     const renewed = await request('POST', '/agenda/calendar-link/renew', undefined, token);
     const next = ((await renewed.json()) as { url: string }).url;
     expect(next).not.toBe(url);
-    expect((await fetch(`${app.address}${url}`)).status).toBe(404);
-    expect((await fetch(`${app.address}${next}`)).status).toBe(200);
+    expect((await fetch(url)).status).toBe(404);
+    expect((await fetch(next)).status).toBe(200);
   });
 });

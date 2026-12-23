@@ -7,14 +7,17 @@ import { GetCalendarLinkQueryHandler } from '@Contexts/Booking/Application/Queri
 import { ExportCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/ExportCalendar/ExportCalendarQueryHandler';
 import { renderCalendarFile } from '@Contexts/Booking/Domain/Calendar/CalendarFile';
 
-/** The address a calendar is read at, from the server's root: the API prefix is where the routes are mounted. */
-export const calendarUrl = (secret: string) => `/v1/calendars/${secret}.ics`;
+/** The address a calendar is read at, under the API's public address: its public URL and the prefix the routes are mounted at (ADR 227). */
+export const calendarUrl = (api: string, secret: string) => `${api}/calendars/${secret}.ics`;
 
 export class FastifyCalendarLinkController {
   #module: Module;
+  #api: () => string;
 
-  constructor({ module }: { module: Module }) {
+  /** `api` is the API's public address, read when a calendar's address is answered (ADR 227). */
+  constructor({ module, api = () => '/v1' }: { module: Module; api?: () => string }) {
     this.#module = module;
+    this.#api = api;
   }
 
   /** A caller nobody signed in is a 401; a listing the caller may not manage is a 404, the same as one that is not there. */
@@ -27,13 +30,13 @@ export class FastifyCalendarLinkController {
 
     if (result.isFailure())
       return reply.code(result.error.type === 'NotFound' ? 404 : 400).send({ message: result.error.message });
-    return { url: calendarUrl(result.data.secret) };
+    return { url: calendarUrl(this.#api(), result.data.secret) };
   }
 
   /** Answered at once with the new address; the old one reads nothing from then on. */
   async rotateLink(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.awaitCommand(RotateCalendarLinkCommandEvent.set({ listingId: req.params.id }), {
-      present: result => ({ url: calendarUrl((result as { secret: string }).secret) }),
+      present: result => ({ url: calendarUrl(this.#api(), (result as { secret: string }).secret) }),
     });
   }
 
