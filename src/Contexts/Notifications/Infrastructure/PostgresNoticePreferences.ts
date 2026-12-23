@@ -9,7 +9,8 @@ import { INoticePreferencesRepository } from '@Contexts/Notifications/Domain/Pre
 
 /**
  * One row per account. `account_id` is unique: two first changes of one account at the same moment both find no row, and storage lets
- * only one of them in; the other is a conflict, and re-reads the row the first one wrote.
+ * only one of them in; the other is a conflict, and re-reads the row the first one wrote. `booking_withdrawn` came later (the
+ * withdraw-a-request storm): a row written before it is on, as every kind is until its account turns it off.
  */
 export const NOTICE_PREFERENCES_SCHEMA = `
   CREATE TABLE IF NOT EXISTS notice_preferences (
@@ -20,6 +21,7 @@ export const NOTICE_PREFERENCES_SCHEMA = `
     message BOOLEAN NOT NULL,
     version INTEGER NOT NULL
   );
+  ALTER TABLE notice_preferences ADD COLUMN IF NOT EXISTS booking_withdrawn BOOLEAN NOT NULL DEFAULT TRUE;
 `;
 
 type NoticePreferencesRow = {
@@ -28,6 +30,7 @@ type NoticePreferencesRow = {
   booking_confirmed: boolean;
   booking_requested: boolean;
   message: boolean;
+  booking_withdrawn: boolean;
   version: number;
 };
 
@@ -50,25 +53,32 @@ export class PostgresNoticePreferences implements INoticePreferencesRepository {
 
   async save(preferences: NoticePreferences): Promise<IResult<undefined>> {
     const s = preferences.toSnapshot();
-    const { 'booking-confirmed': bookingConfirmed, 'booking-requested': bookingRequested, message } = s.values;
+    const {
+      'booking-confirmed': bookingConfirmed,
+      'booking-requested': bookingRequested,
+      message,
+      'booking-withdrawn': bookingWithdrawn,
+    } = s.values;
     try {
       if (preferences.version === 0) {
         const changes = await this.database.run(
-          'INSERT INTO notice_preferences (id, account_id, booking_confirmed, booking_requested, message, version) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (account_id) DO NOTHING',
+          'INSERT INTO notice_preferences (id, account_id, booking_confirmed, booking_requested, message, booking_withdrawn, version) VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT (account_id) DO NOTHING',
           s.id,
           s.accountId,
           bookingConfirmed,
           bookingRequested,
           message,
+          bookingWithdrawn,
         );
         return changes === 0 ? conflict(s) : Result.ok();
       }
 
       const changes = await this.database.run(
-        'UPDATE notice_preferences SET booking_confirmed = ?, booking_requested = ?, message = ?, version = ? WHERE id = ? AND version = ?',
+        'UPDATE notice_preferences SET booking_confirmed = ?, booking_requested = ?, message = ?, booking_withdrawn = ?, version = ? WHERE id = ? AND version = ?',
         bookingConfirmed,
         bookingRequested,
         message,
+        bookingWithdrawn,
         preferences.version + 1,
         s.id,
         preferences.version,
@@ -96,6 +106,7 @@ function toSnapshot(row: NoticePreferencesRow): NoticePreferencesSnapshot {
       'booking-confirmed': row.booking_confirmed,
       'booking-requested': row.booking_requested,
       message: row.message,
+      'booking-withdrawn': row.booking_withdrawn,
     },
     version: row.version,
   };

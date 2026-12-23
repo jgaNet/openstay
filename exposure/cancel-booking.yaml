@@ -3,11 +3,11 @@ context: Booking
 mcp:
   name: cancel_booking
   description: >-
-    Cancels a confirmed booking, for its traveller or its host, on the person's approval. Read the booking
-    (cancellationNow says what cancelling now refunds; its digest binds the approval), ask with request_approval
-    ("CancelBooking", intentionId the booking's id, the digest, an expiresAt soon: the refund depends on the day), then
-    call with the approvalId once granted. Answers the booking, cancelled. Refused ApprovalMismatch (read and ask
-    again), BookingNoLongerCancellable (open a claim instead).
+    Cancels a confirmed booking, for its traveller or host, or withdraws a request still waiting for its host, for its
+    traveller, on the person's approval. Read the booking (cancellationNow: the refund now, none for a request; its
+    digest binds the approval), ask with request_approval ("CancelBooking", intentionId the booking's id, the digest, an
+    expiresAt soon), then call with the approvalId once granted. Answers the booking. Refused ApprovalMismatch,
+    BookingNoLongerCancellable (open a claim).
   read_only: false
   risk: L3
   approval: required

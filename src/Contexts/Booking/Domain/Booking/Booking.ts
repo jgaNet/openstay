@@ -28,6 +28,7 @@ import {
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
+  BookingRequestWithdrawnEvent,
 } from './BookingEvents';
 import {
   ArrivalAlreadySettled,
@@ -746,6 +747,12 @@ export class Booking extends AggregateRoot {
    * refundable is decided here, from the booking's own policy and lines, who cancels, and the days before check-in
    * counted from `at`; the refund is owed, never paid. Records `BookingCancelled`; its nights are freed by the calendar,
    * in the same transaction.
+   *
+   * A request still waiting for its host, cancelled by the traveller who asked for it, is withdrawn instead (the withdraw-a-request
+   * storm): it no longer expires, and nothing is refunded, since nothing was owed. It records `BookingRequestWithdrawn`, never
+   * `BookingCancelled`; its nights are freed by the calendar, in the same transaction. A request already read as expired at `at` is
+   * not waiting any more, and is refused as a cancellation of what is not confirmed. The host, or a manager of its organisation,
+   * declines a request rather than cancels it.
    */
   cancel(by: ListingCaller, at: Date): IResult<undefined> {
     const who: CancelledBy | null =
@@ -755,6 +762,23 @@ export class Booking extends AggregateRoot {
           ? 'host'
           : null;
     if (who === null) return Result.fail(new NotABookingParty());
+    if (this.#snapshot.status === 'requested' && who === 'traveller') {
+      if (this.statusAt(at) !== 'requested') return Result.fail(new BookingNotConfirmed(this.statusAt(at)));
+      this.#snapshot = { ...this.#snapshot, status: 'withdrawn', expiresAt: null };
+      this.#changes.push({ status: 'withdrawn', by: by.id.value, at: at.toISOString() });
+      this.record(
+        BookingRequestWithdrawnEvent.set({
+          bookingId: this._id.value,
+          listingId: this.listingId,
+          travellerId: this.#snapshot.travellerId,
+          hostId: this.#snapshot.hostId,
+          checkIn: this.#snapshot.checkIn,
+          checkOut: this.#snapshot.checkOut,
+          withdrawnAt: at.toISOString(),
+        }),
+      );
+      return Result.ok();
+    }
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
     if (this.#snapshot.arrival) return Result.fail(new BookingNoLongerCancellable(this.#snapshot.arrival.how));
 

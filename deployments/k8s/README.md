@@ -317,10 +317,10 @@ A destructive migration is withheld unless `ALLOW_DESTRUCTIVE_MIGRATIONS=true`: 
 
 ## Write locks
 
-Write transactions run one at a time under one database lock (`WRITE_LOCKS=global`, in [`production/config.env`](production/config.env)),
-or side by side, each locking the listing or the traveller it decides about (`resources`, ADR 217). Every rule ADR 214 lists is held by a
-lock of its own since ADR 218. To switch, set `resources` in `production/config.env` and deploy, watching the write and conflict
-metrics (ADR 211); to go back, set `global` and deploy: nothing is stored differently.
+Write transactions run side by side, each locking the listing or the traveller it decides about (`WRITE_LOCKS=resources`, ADR 217, in
+[`production/config.env`](production/config.env) since 23 December 2026), or one at a time under one database lock (`global`). Every
+rule ADR 214 lists is held by a lock of its own since ADR 218. After a deploy, watch the write metrics (ADR 211) and the log's
+`lost a race` lines; to go back, set `global` and deploy: nothing is stored differently.
 
 ## Akoste's own authorization server
 

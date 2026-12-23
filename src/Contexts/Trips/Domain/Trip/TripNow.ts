@@ -19,7 +19,7 @@ export type TripProblem =
 export type BookingStatusOf = (bookingId: string) => string | null;
 
 /** The statuses of a booking that no longer holds its nights. */
-const LOST = ['cancelled', 'declined', 'expired', 'lapsed'];
+const LOST = ['cancelled', 'declined', 'expired', 'lapsed', 'withdrawn'];
 
 /** Where a day falls in the trip from `from` to `to`. */
 export function phaseOf(trip: { from: string; to: string }, today: string): TripPhase {

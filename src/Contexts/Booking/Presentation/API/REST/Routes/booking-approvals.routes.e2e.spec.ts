@@ -165,6 +165,29 @@ describe('Accounts → Booking (Approvals: cancellation)', () => {
   });
 });
 
+describe('Accounts → Booking (Approvals: withdrawing a request)', () => {
+  it('withdraws a request still waiting on the cancellation’s approval: it refunds nothing, and the digest read is the one used', async () => {
+    const host = await account('withdraw-approval-host-1@example.com', ['host']);
+    const traveller = await account('withdraw-approval-traveller-1@example.com', ['traveller']);
+    const listingId = await listing(host);
+    await command('PUT', `/listings/${listingId}/booking-mode`, { mode: 'request' }, host);
+    const bookingId = await booked(traveller, listingId, '2027-10-02', '2027-10-05');
+
+    const before = await read(bookingId, traveller);
+    expect(before).toMatchObject({ status: 'requested', cancellationNow: { by: 'traveller', refundable: 0 } });
+
+    const approvalId = await approvalFor(traveller, bookingId, before.digest);
+    expect((await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, traveller)).status).toBe(
+      'SUCCESS',
+    );
+    expect(await read(bookingId, traveller)).toMatchObject({ status: 'withdrawn' });
+    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({
+      status: 'executed',
+      error: null,
+    });
+  });
+});
+
 describe('Accounts → Booking (Approvals: accepting a request)', () => {
   it('accepts a request on the approval the request answered, by its id, when the host grants it; the traveller’s approval is not the host’s', async () => {
     const host = await account('accept-approval-host-1@example.com', ['host']);

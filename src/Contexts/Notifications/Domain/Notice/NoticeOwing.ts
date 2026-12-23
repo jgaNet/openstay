@@ -4,6 +4,7 @@ import {
   BookingCancelledNoticeBody,
   BookingLapsedNoticeBody,
   BookingNoticeBody,
+  BookingWithdrawnNoticeBody,
   HostBookingCancelledNoticeBody,
   PaymentReminderNoticeBody,
   RequestOutcomeNoticeBody,
@@ -17,7 +18,7 @@ import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports
 
 /**
  * The rule that a booking owes one notice per kind of fact about it, and no more: a stay owes its host one notice (confirmed
- * or requested), and a cancellation, or what became of a request, owes its traveller one; a cancellation its host did not make owes the host one, a lapse owes its host one and a reminder to pay its traveller one; a fact about the same booking that arrives again (a redelivered
+ * or requested), and a cancellation, or what became of a request, owes its traveller one; a cancellation its host did not make owes the host one, a request its traveller withdrew owes its host one, a lapse owes its host one and a reminder to pay its traveller one; a fact about the same booking that arrives again (a redelivered
  * event, a restart) owes nothing new. A kind its account has turned off owes nothing at all (request 75). It is a fact about the
  * collection of notices, so it is a domain service and not a behaviour of one notice.
  *
@@ -40,6 +41,7 @@ export class NoticeOwing {
       | BookingLapsedNoticeBody
       | BookingCancelledNoticeBody
       | HostBookingCancelledNoticeBody
+      | BookingWithdrawnNoticeBody
       | RequestOutcomeNoticeBody
       | PaymentReminderNoticeBody
     >,

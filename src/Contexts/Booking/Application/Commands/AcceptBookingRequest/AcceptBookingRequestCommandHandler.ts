@@ -59,6 +59,7 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
         currency: snapshot.currency,
         cancellationPolicy: snapshot.cancellationPolicy,
         refundable: refundableNow({
+          status: snapshot.status,
           by: 'host',
           cancellationPolicy: snapshot.cancellationPolicy,
           checkIn: snapshot.checkIn,

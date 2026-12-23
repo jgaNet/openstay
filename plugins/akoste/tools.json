@@ -158,7 +158,8 @@
               "declined",
               "expired",
               "cancelled",
-              "lapsed"
+              "lapsed",
+              "withdrawn"
             ]
           },
           "stay": {
@@ -4327,7 +4328,7 @@
     {
       "name": "cancel_booking",
       "title": "cancel booking",
-      "description": "Cancels a confirmed booking, for its traveller or its host, on the person's approval. Read the booking (cancellationNow says what cancelling now refunds; its digest binds the approval), ask with request_approval (\"CancelBooking\", intentionId the booking's id, the digest, an expiresAt soon: the refund depends on the day), then call with the approvalId once granted. Answers the booking, cancelled. Refused ApprovalMismatch (read and ask again), BookingNoLongerCancellable (open a claim instead).",
+      "description": "Cancels a confirmed booking, for its traveller or host, or withdraws a request still waiting for its host, for its traveller, on the person's approval. Read the booking (cancellationNow: the refund now, none for a request; its digest binds the approval), ask with request_approval (\"CancelBooking\", intentionId the booking's id, the digest, an expiresAt soon), then call with the approvalId once granted. Answers the booking. Refused ApprovalMismatch, BookingNoLongerCancellable (open a claim).",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4481,7 +4482,8 @@
               "declined",
               "expired",
               "cancelled",
-              "lapsed"
+              "lapsed",
+              "withdrawn"
             ]
           },
           "stay": {
@@ -5017,7 +5019,8 @@
               "declined",
               "expired",
               "cancelled",
-              "lapsed"
+              "lapsed",
+              "withdrawn"
             ]
           },
           "stay": {
@@ -8094,7 +8097,8 @@
               "declined",
               "expired",
               "cancelled",
-              "lapsed"
+              "lapsed",
+              "withdrawn"
             ]
           },
           "stay": {
@@ -13499,7 +13503,8 @@
               "declined",
               "expired",
               "cancelled",
-              "lapsed"
+              "lapsed",
+              "withdrawn"
             ]
           },
           "stay": {
@@ -17994,6 +17999,7 @@
                     "expired",
                     "cancelled",
                     "lapsed",
+                    "withdrawn",
                     "changed"
                   ],
                   "description": "`changed`: a confirmed booking the traveller moved to other dates; `lapsed`: a confirmed booking not paid by its deadline, by nobody"
@@ -18500,7 +18506,8 @@
               "declined",
               "expired",
               "cancelled",
-              "lapsed"
+              "lapsed",
+              "withdrawn"
             ]
           },
           "stay": {
@@ -20331,7 +20338,8 @@
                         "declined",
                         "expired",
                         "cancelled",
-                        "lapsed"
+                        "lapsed",
+                        "withdrawn"
                       ]
                     },
                     {
@@ -22076,7 +22084,8 @@
                     "declined",
                     "expired",
                     "cancelled",
-                    "lapsed"
+                    "lapsed",
+                    "withdrawn"
                   ]
                 },
                 "stay": {
@@ -23389,7 +23398,8 @@
                     "declined",
                     "expired",
                     "cancelled",
-                    "lapsed"
+                    "lapsed",
+                    "withdrawn"
                   ]
                 },
                 "stay": {
@@ -25933,6 +25943,7 @@
           "booking-confirmed",
           "booking-requested",
           "message",
+          "booking-withdrawn",
           "booking-cancelled",
           "email-verification"
         ],
@@ -25944,6 +25955,9 @@
             "type": "boolean"
           },
           "message": {
+            "type": "boolean"
+          },
+          "booking-withdrawn": {
             "type": "boolean"
           },
           "booking-cancelled": {
@@ -55554,7 +55568,8 @@
               "declined",
               "expired",
               "cancelled",
-              "lapsed"
+              "lapsed",
+              "withdrawn"
             ]
           },
           "stay": {
@@ -56044,7 +56059,8 @@
                         "declined",
                         "expired",
                         "cancelled",
-                        "lapsed"
+                        "lapsed",
+                        "withdrawn"
                       ]
                     },
                     {
@@ -58941,7 +58957,8 @@
                     "declined",
                     "expired",
                     "cancelled",
-                    "lapsed"
+                    "lapsed",
+                    "withdrawn"
                   ]
                 },
                 "stay": {
