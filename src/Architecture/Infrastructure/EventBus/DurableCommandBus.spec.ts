@@ -33,10 +33,11 @@ class FakeStore implements CommandStore {
   readonly events: string[] = [];
   lapsedOnes: StoredCommand[] = [];
   failing = false;
-  release: (() => void) | null = null;
+  gate: (() => void) | null = null;
+  held = 0;
 
   async store(command: StoredCommand) {
-    if (this.release) await new Promise<void>(resolve => (this.release = resolve));
+    if (this.gate) await new Promise<void>(resolve => (this.gate = resolve));
     if (this.failing) throw new Error('The database is down');
     this.kept.set(command.id, command);
     this.events.push(`stored ${command.event.name}`);
@@ -47,6 +48,12 @@ class FakeStore implements CommandStore {
   async done(id: string) {
     this.kept.delete(id);
     this.events.push(`done ${id}`);
+  }
+  async release() {
+    const given = this.held;
+    this.held = 0;
+    this.events.push(`released ${given}`);
+    return given;
   }
 }
 
@@ -102,7 +109,11 @@ describe('DurableCommandBus', () => {
     bus = new DurableCommandBus(
       new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date('2026-12-23T10:00:00Z') }),
       store,
-      { contextOf: (traceId, auth) => context(traceId, auth), decided: async id => id === 'decided' },
+      {
+        contextOf: (traceId, auth) => context(traceId, auth),
+        decided: async id => id === 'decided',
+        wake: async () => void store.events.push('woke the others'),
+      },
     );
     handler = new GreetHandler(store, greetings);
     await bus.subscribe(Greet.name, handler);
@@ -126,11 +137,11 @@ describe('DurableCommandBus', () => {
   });
 
   it('runs nothing until the command is stored', async () => {
-    store.release = () => undefined;
+    store.gate = () => undefined;
     const operation = bus.publish(Greet.set({ name: 'bob' }), context());
     await new Promise(resolve => setImmediate(resolve));
     expect(store.events).toEqual([]);
-    store.release!();
+    store.gate!();
     await awaitOperation(operation);
     expect(store.events.slice(0, 2)).toEqual(['stored Greet', 'ran bob']);
   });
@@ -219,5 +230,16 @@ describe('DurableCommandBus', () => {
     record();
     await waiting;
     expect(recorded).toBe(true);
+  });
+
+  it('gives back, as it stops, the commands it holds and wakes the other processes to take them (ADR 221)', async () => {
+    store.held = 2;
+    expect(await bus.release()).toBe(2);
+    expect(store.events).toEqual(['released 2', 'woke the others']);
+  });
+
+  it('wakes nobody when it holds no command as it stops', async () => {
+    expect(await bus.release()).toBe(0);
+    expect(store.events).toEqual(['released 0']);
   });
 });

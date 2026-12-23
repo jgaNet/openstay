@@ -30,7 +30,7 @@ export function carriesSecret(event: Event<unknown>): boolean {
  * is stored first, with its caller and its trace, under the id its operation carries; its handler waits for the store, and the
  * operation's `stored` says when it is through, which the transport waits for before it answers `202`. Once the handler has
  * decided the command, success or refusal, it is forgotten. A process that stops before leaves it stored: `recover()`, run at the
- * start and on the leading process's timer, takes the commands whose claim lapsed and publishes them again under the same id,
+ * start, on every process's timer and when another process wakes this one (ADR 221), takes the commands whose claim lapsed and publishes them again under the same id,
  * for the caller who asked, so that the operation the client follows ends.
  *
  * A fact, a message relayed from the outbox (it carries its id) and a command that carries a secret are published as they are.
@@ -53,6 +53,8 @@ export class DurableCommandBus implements EventBus {
       contextOf: (traceId: string, auth: ExecutionContextOptions['auth']) => ExecutionContext;
       /** Whether the operation already reached its outcome: a command whose outcome was recorded is not run again. */
       decided?: (id: string) => Promise<boolean>;
+      /** Wakes the other processes once this one gave back commands, so that one takes them now (ADR 221). */
+      wake?: () => Promise<void>;
     },
   ) {}
 
@@ -112,6 +114,17 @@ export class DurableCommandBus implements EventBus {
     if (!(handler instanceof CommandHandler)) return this.bus.subscribe(channel, handler);
     this.#commands.add(channel);
     return this.bus.subscribe(channel, new StoredFirst(handler, id => this.#storing.get(id)));
+  }
+
+  /**
+   * Gives back the commands this process stored and did not decide, as it stops, and wakes the other processes to take them now
+   * (ADR 221) rather than once their claim would have lapsed. One still running here and committed meanwhile is run once all the
+   * same: its operation's id is in the inbox. Resolves with how many it gave back.
+   */
+  async release(): Promise<number> {
+    const released = await this.store.release();
+    if (released > 0) await this.options.wake?.();
+    return released;
   }
 
   /**

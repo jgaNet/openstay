@@ -328,8 +328,10 @@ The API runs as two replicas (ADR 220), updated one at a time: a new one starts,
 nodes when the cluster has several. What one request leaves for the next is in PostgreSQL, so either replica answers it: the
 interaction and the pending second factor of a sign-in, the operation a 202 named (stored before the 202 is answered), what an
 assistant's client said of the views, the expiry a Checkout Session was first asked with, the rate limits. The sweeps run in the
-replica that leads (ADR 182), each replica relays the outbox entries it claims (ADR 184). Each replica opens 11 connections to
-PostgreSQL (its pool of 10 and its leadership's): 33 during an update, of the 100 PostgreSQL allows.
+replica that leads (ADR 182), each replica relays the outbox entries it claims (ADR 184). Each replica opens 12 connections to
+PostgreSQL (its pool of 10, its leadership's and the one it listens on for the others' wake-ups, ADR 221): 36 during an update,
+of the 100 PostgreSQL allows. A replica that stops gives back the commands it did not decide and wakes the other, which takes
+them and, if the lead moved, runs the sweeps at once.
 
 **Once, by an administrator, before the first deploy with two replicas**: the deploy's account may change the disruption budget,
 never create it, so apply the access and the overlay once:

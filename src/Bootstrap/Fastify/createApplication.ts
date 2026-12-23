@@ -667,13 +667,16 @@ export async function createApplication({
   // Who follows every operation is an administrator, whom Accounts decides (ADR 155): Accounts is wired below, on the Tracker's bus.
   const tracker = trackerWiring(database, clock, new TrackerAccountsAdministrators(() => accounts.accountQueries));
   // Every command is stored before it runs, and forgotten once decided (ADR 219): one whose process stopped is run again, under the
-  // same id, by the process that recovers it. The context it runs in is one its request would have had.
+  // same id, by the process that recovers it. The context it runs in is one its request would have had. A process that stops gives
+  // back the commands it still holds and wakes the others, which take them at once (ADR 221).
+  const wakeUps = database.wakeUps();
   const durable: DurableCommandBus = new DurableCommandBus(tracker.eventBus, new PostgresCommandStore(database), {
     contextOf: (traceId, auth): ExecutionContext => app.executionContext(traceId, auth),
     decided: async id => {
       const record = await tracker.operationRecords.findById(id);
       return record?.status === OperationStatus.SUCCESS || record?.status === OperationStatus.ERROR;
     },
+    wake: () => wakeUps.wake('commands'),
   });
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
   if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
@@ -1339,6 +1342,11 @@ export async function createApplication({
 
   // The file is closed when the server stops, so that a new application can open it again.
   app.fastify.addHook('onClose', async () => database.close());
+  // Run after the drain below, before the database is closed: the commands this process stored and did not decide are given back,
+  // and the other processes woken to take them now rather than once their claim lapses (ADR 221).
+  app.fastify.addHook('onClose', async () => {
+    await durable.release().catch(error => logger.error('The stored commands could not be given back', error));
+  });
   // Fastify runs the close's hooks last added first: this one runs after the timers and the leadership are stopped, and before the
   // database is closed. It waits for the commands and reactions under way — one waiting for the provider outside its transaction
   // included (ADR 202) — and for the write transactions under way and queued, to end (ADR 200), for WRITE_DRAIN_MS at most: a stop
@@ -1389,14 +1397,20 @@ export async function createApplication({
   // However many processes serve the application, they run in one only: the one that leads (ADR 182), asked at each tick, so that
   // another takes over within a tick when it stops.
   const leadership = database.leadership();
-  app.fastify.addHook('onClose', async () => leadership.close());
-  const jobs = setInterval(() => {
+  // The leader that stops lets the lead go, then wakes the others: one takes it, and runs the sweeps, now (ADR 221).
+  app.fastify.addHook('onClose', async () => {
+    if (await leadership.close()) await wakeUps.wake('leader');
+  });
+  const recover = () =>
+    durable.recover().catch(error => logger.error('The stored commands could not be recovered', error));
+  const tick = () => {
     void leadership.leads().then(leads => {
       if (leads) sweep();
       // The commands whose process stopped are run again by whichever process sees them first: each takes its own (ADR 219).
-      durable.recover().catch(error => logger.error('The stored commands could not be recovered', error));
+      void recover();
     });
-  }, jobsIntervalSeconds * 1000);
+  };
+  const jobs = setInterval(tick, jobsIntervalSeconds * 1000);
   const sweep = () => {
     for (const command of [
       ExpireBookingRequestsCommandEvent.set({}),
@@ -1422,6 +1436,11 @@ export async function createApplication({
   };
   jobs.unref();
   app.fastify.addHook('onClose', async () => clearInterval(jobs));
+  // What another process wakes this one for, it does now rather than at its next tick (ADR 221): the commands it gave back as it
+  // stopped are taken, and the lead it let go is asked for. Closed first, so that a process stopping answers no wake-up.
+  wakeUps.on('commands', () => void recover());
+  wakeUps.on('leader', tick);
+  app.fastify.addHook('onClose', async () => wakeUps.close());
 
   // The scheduled sender offers the owed notices to the outside service, one round per tick. A round that is still
   // running is not doubled: a notice is offered again only after its attempt has ended (docs/adr/0012-a-booking-owes-its-host-one-notice-sent-until-accepted.md).
@@ -1447,7 +1466,9 @@ export async function createApplication({
   // own, so that each reaction it delivers runs in a transaction of its own.
   await relayOutbox(new PostgresOutbox(database), app.getEventBus(), app.executionContext('startup'));
   // And the commands a stopped process accepted and did not decide are run again, now that every handler is subscribed (ADR 219).
-  await durable.recover().catch(error => logger.error('The stored commands could not be recovered', error));
+  await recover();
+  // From now on, this process hears what the others wake it for (ADR 221).
+  await wakeUps.listen();
   // The demo accounts the configuration names are marked now, as the sweeps' commands are sent: as nobody, in a context of its own.
   // Its outcome is logged; nothing in it stops the start.
   const emails = demoEmails

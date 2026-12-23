@@ -6,6 +6,7 @@ import { ConcurrencyConflictException } from '@Architecture/Domain';
 
 import { declaration, migration, SchemaStep } from './Migrations';
 import { PostgresLeadership, SERVING_CONNECTION } from './PostgresLeadership';
+import { PostgresWakeUps, WAKE_CHANNEL } from './PostgresWakeUps';
 
 // COUNT and SUM are int8 in PostgreSQL: read them as numbers, as SQLite did. Every value the
 // application stores is far below 2^53.
@@ -491,6 +492,16 @@ export class PostgresDatabase {
    */
   leadership(): PostgresLeadership {
     return new PostgresLeadership(this.#url);
+  }
+
+  /**
+   * How the processes sharing this database wake each other (ADR 221): a connection of its own that listens, and a wake-up sent as
+   * one `pg_notify` on the database's connection without a transaction.
+   */
+  wakeUps(): PostgresWakeUps {
+    return new PostgresWakeUps(this.#url, this.instance, payload =>
+      this.autonomous('SELECT pg_notify(?, ?)', WAKE_CHANNEL, payload),
+    );
   }
 
   /** How many connections the pool holds, and how many of them wait idle: what a transaction that ended gave back. */

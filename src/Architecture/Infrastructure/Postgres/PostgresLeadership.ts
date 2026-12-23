@@ -84,12 +84,18 @@ export class PostgresLeadership {
   }
 
   /** Stops leading: the connection ends, and with it the lock, so another process leads at its next call. */
-  async close(): Promise<void> {
+  /** Lets the lead go with the connection; resolves with whether this process led, once the lock is let go (ADR 221). */
+  async close(): Promise<boolean> {
     this.#closed = true;
     await this.#asking?.catch(() => undefined);
     const client = this.#client;
+    const led = this.#held;
     this.#client = null;
     this.#held = false;
+    // Let go before the connection ends: its end returns before PostgreSQL has let the lock go, and a process woken then would
+    // find it still held (ADR 221).
+    if (client && led) await client.query('SELECT pg_advisory_unlock($1)', [this.#key]).catch(() => undefined);
     if (client) await client.end().catch(() => undefined);
+    return led;
   }
 }

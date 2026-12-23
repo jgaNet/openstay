@@ -48,7 +48,8 @@ the outbox, the provider requests, the photo upload links. The MCP transport kee
 
 - One replica answers through a deploy and a node drain; a replica lost leaves the other to lead the sweeps (ADR 182) and relay
   the outbox (ADR 184).
-- Each replica opens 11 connections (its pool of 10, its leadership): 33 during an update, of PostgreSQL's 100.
+- Each replica opens 11 connections (its pool of 10, its leadership): 33 during an update, of PostgreSQL's 100 (12 and 36 since ADR
+  221, which adds the connection each listens on).
 - **Per replica, by design.**
   - The caches stay per replica: the timetable, the regions, the pictures, the providers' tokens. They are read again on their
     own schedule.
