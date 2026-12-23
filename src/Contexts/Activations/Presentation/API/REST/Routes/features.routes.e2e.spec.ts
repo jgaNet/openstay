@@ -21,6 +21,7 @@ const FEATURES = [
   { name: 'host-insights', description: 'Insights on bookings' },
   { name: 'early-bird', description: 'Early bird prices' },
   { name: 'late-checkout', description: 'Late check-out on request' },
+  { name: 'night-desk', description: 'A night desk for arrivals' },
 ];
 
 /** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
@@ -422,6 +423,30 @@ describe('Activations → Notifications', () => {
           notifications: Notification[];
         }
       ).notifications.filter(each => each.kind === 'feature-reservation-ending'),
+    ).toEqual([]);
+  });
+});
+
+describe('Accounts → Notifications', () => {
+  it('tells the owner and the managers Accounts lists of the organisation it answered, by that id', async () => {
+    const teamId = (await command('POST', '/organisations', { name: 'Night Owls' }, solo.token)).result!.id;
+    await command('POST', `/organisations/${teamId}/members`, { email: VISITOR, role: 'manager' }, solo.token);
+
+    await decide(
+      '/night-desk/reserve',
+      { beneficiaries: [{ kind: 'organisation', id: teamId }], until: inDays(25) },
+      admin.token,
+    );
+
+    for (const person of [solo, visitor]) {
+      expect(await told(person.token, 'feature-reservation-ending', 'A night desk for arrivals')).toHaveLength(1);
+    }
+    expect(
+      (
+        (await (await request('GET', '/accounts/me/notifications', undefined, owner.token)).json()) as {
+          notifications: Notification[];
+        }
+      ).notifications.filter(each => each.body.includes('A night desk for arrivals')),
     ).toEqual([]);
   });
 });
