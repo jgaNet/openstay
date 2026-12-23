@@ -127,6 +127,8 @@ export class PostgresPayouts implements IPayoutRepository {
   }
 
   async findByHostOn(hostId: string, owedOn: string): Promise<Payout[]> {
+    // A weekly host's payouts of a day are decided one sweep at a time (ADR 214, I4; ADR 217): a second sweep reads what the first opened.
+    await this.database.lock(`payouts-of:${hostId}:${owedOn}`);
     const rows = await this.database.all<PayoutRow>(
       'SELECT * FROM payouts WHERE host_id = ? AND owed_on = ? ORDER BY seq ASC',
       hostId,
