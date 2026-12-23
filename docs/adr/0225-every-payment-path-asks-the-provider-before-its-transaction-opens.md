@@ -1,4 +1,4 @@
-# 223. Every payment path asks the provider before its transaction opens
+# 225. Every payment path asks the provider before its transaction opens
 
 Date: 2026-12-23. **Accepted**, by the maintainer, who chose the remaining payment paths of finding F08 for the hardening plan's
 PR 19 (« Paiements restants (F08) »).

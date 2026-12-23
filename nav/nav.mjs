@@ -58,7 +58,9 @@ const PAGES = [
   'admin/settings/',
   'admin/reports/',
   'admin/terms/',
+  'admin/features/',
   'appeal/',
+  'features/',
 ];
 
 /**
@@ -91,6 +93,7 @@ const FOOTER_WORDS = {
           ['Héberger', '#heberger'],
           ['Le prix', '#prix'],
           ['Faire un don', 'donate/'],
+          ['Fonctionnalités réservées', 'features/'],
         ],
       ],
       [
@@ -128,6 +131,7 @@ const FOOTER_WORDS = {
           ['Host', '#host'],
           ['The price', '#price'],
           ['Donate', 'donate/'],
+          ['Reserved features', 'features/'],
         ],
       ],
       [
@@ -292,6 +296,7 @@ const ACCOUNT = [
       'admin/settings/',
       'admin/reports/',
       'admin/terms/',
+      'admin/features/',
       'approvals/',
     ],
   },
