@@ -125,6 +125,9 @@ import { TellingGivenUpNoticeOwing } from '@Contexts/Notifications/Domain/Channe
 import { TellingGivenUpIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/TellingGivenUpIntegrationEventHandler';
 import { TellingGivenUpIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ConnectionIntegrationEvents';
 import { IOrganisationManagers } from '@Contexts/Notifications/Domain/Notice/Ports/IOrganisationManagers';
+import { FeatureReservationEndingNoticeOwing } from '@Contexts/Notifications/Domain/ActivationNotice/FeatureReservationEndingNoticeOwing';
+import { FeatureReservationEndingIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/FeatureReservationEndingIntegrationEventHandler';
+import { FeatureReservationEndingIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ActivationIntegrationEvents';
 import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
 import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DepositIntegrationEvents';
 
@@ -203,6 +206,7 @@ export function notificationsWiring(
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const depositOwing = new DepositNoticeOwing(notices, languages);
   const tellingGivenUpOwing = new TellingGivenUpNoticeOwing(notices, languages);
+  const featureReservationEndingOwing = new FeatureReservationEndingNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
   const bankDetailsOwing = new BankDetailsNoticeOwing(notices, languages);
   const hostDebtOwing = new HostDebtNoticeOwing(notices, languages);
@@ -369,6 +373,12 @@ export function notificationsWiring(
       {
         event: TellingGivenUpIntegrationEvent,
         handlers: [new TellingGivenUpIntegrationEventHandler(tellingGivenUpOwing, organisationManagers)],
+      },
+      {
+        event: FeatureReservationEndingIntegrationEvent,
+        handlers: [
+          new FeatureReservationEndingIntegrationEventHandler(featureReservationEndingOwing, organisationManagers),
+        ],
       },
       {
         event: InvoiceAwaitingHostIntegrationEvent,

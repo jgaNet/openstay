@@ -1,0 +1,17 @@
+operation: ListFeatures
+context: Activations
+mcp:
+  name: list_features
+  description: >-
+    For an administrator: the features Akoste's code declares reservable, each with what it does, how it stands (never
+    reserved, reserved until a date, or open to everyone for good), the end of its reservation, its beneficiaries
+    (organisations and accounts) and the digest an approval of a decision on it binds. Changes nothing. Refused
+    NotAllowed to anyone else.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

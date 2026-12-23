@@ -70,6 +70,7 @@ events:
   AdministratorDecided:
     publishers:
       - Accounts
+      - Activations
       - Listings
       - Messaging
       - Moderation
@@ -437,6 +438,16 @@ events:
           latitude: number
           longitude: number
           unitIds: array
+  FeatureReservationEnding:
+    publisher: Activations
+    versions:
+      - version: 1
+        payload:
+          at: string
+          beneficiaries: array
+          description: string
+          feature: string
+          until: string
   HostDebtIncurred:
     publisher: Payments
     versions:

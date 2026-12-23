@@ -63,6 +63,13 @@ import { CityTouristTaxesOfRegulations } from '@Contexts/Booking/Infrastructure/
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
+import { activationsWiring } from '@Contexts/Activations/module.local';
+import { AccountsAdministrators as ActivationsAccountsAdministrators } from '@Contexts/Activations/Infrastructure/AccountsAdministrators';
+import { AccountsApprovals as ActivationsAccountsApprovals } from '@Contexts/Activations/Infrastructure/AccountsApprovals';
+import { AccountsBeneficiaries as ActivationsAccountsBeneficiaries } from '@Contexts/Activations/Infrastructure/AccountsBeneficiaries';
+import { ReservableFeatures } from '@Contexts/Activations/Domain/FeatureActivation/ReservableFeature';
+import { featureRoutes } from '@Contexts/Activations/Presentation/API/REST/Routes/features.routes';
+import { SweepFeatureReservationsCommandEvent } from '@Contexts/Activations/Application/Commands/SweepFeatureReservations/SweepFeatureReservationsCommandEvent';
 import { AccountsApprovals as ModerationAccountsApprovals } from '@Contexts/Moderation/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as MessagingAccountsApprovals } from '@Contexts/Messaging/Infrastructure/AccountsApprovals';
 import { backofficeWiring } from '@Contexts/Backoffice/module.local';
@@ -480,6 +487,7 @@ export async function createApplication({
   trustProxy = trustProxyOf(process.env.TRUST_PROXY),
   rateLimits = process.env.RATE_LIMITS !== 'off',
   background = true,
+  reservableFeatures,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -652,6 +660,11 @@ export async function createApplication({
    * does; the STDIO entry does not, so that a client started against a database never pays, refunds or emails anyone by itself.
    */
   background?: boolean;
+  /**
+   * The features the code declares reservable (ADR 223): the release's own catalogue, which is empty until a feature is written for a
+   * client; a test gives one of its own.
+   */
+  reservableFeatures?: ReservableFeatures;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -1070,6 +1083,16 @@ export async function createApplication({
     // An administrator's decision an agent asks for runs on their approval, used once in a transaction of Accounts' own (ADR 117).
     new ModerationAccountsApprovals(new PostgresApprovalUses(database)),
   );
+  // Activations keeps the reservable features' activations (ADR 223): Accounts says who the administrators are, whether a beneficiary
+  // exists and whom an account answers for, and an administrator's decision an agent asks for runs on their approval (ADR 117).
+  const activations = activationsWiring(
+    database,
+    new ActivationsAccountsAdministrators(accounts.accountQueries),
+    new ActivationsAccountsBeneficiaries(accounts.accountQueries, accounts.organisationQueries),
+    new ActivationsAccountsApprovals(new PostgresApprovalUses(database)),
+    clock,
+    reservableFeatures,
+  );
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
   const reviews = reviewsWiring(
@@ -1209,6 +1232,7 @@ export async function createApplication({
     .registerModule(distribution.module)
     .registerModule(trips.module)
     .registerModule(moderation.module)
+    .registerModule(activations.module)
     .registerModule(backoffice.module)
     .registerModule(reviews)
     .registerModule(support)
@@ -1237,6 +1261,7 @@ export async function createApplication({
     .registerRoutes('/', teamRoutes, { messagingModule: messaging })
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
+    .registerRoutes('/', featureRoutes, { activationsModule: activations.module })
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', dashboardRoutes, { backofficeModule: backoffice.module })
     .registerRoutes('/', regulationsRoutes, { regulationsModule: regulations.module })
@@ -1394,7 +1419,8 @@ export async function createApplication({
   // bookings not paid by their deadline lapse and their travellers are reminded before, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
   // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
   // day before their event and let go of after it (the event-venues storm); the listing photos kept before ADR 157 are written again
-  // without their metadata, a few each time, until none is owed (ADR 160). The Tracker records each run
+  // without their metadata, a few each time, until none is owed (ADR 160); the feature reservations that end within thirty days are told,
+  // and those whose date passed open (the feature-reservations storm). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   // However many processes serve the application, they run in one only: the one that leads (ADR 182), asked at each tick, so that
@@ -1429,6 +1455,7 @@ export async function createApplication({
       ReleaseDepositsCommandEvent.set({}),
       RewriteListingPhotosCommandEvent.set({}),
       RecoverStalledApprovalsCommandEvent.set({}),
+      SweepFeatureReservationsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

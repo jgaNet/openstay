@@ -158,6 +158,15 @@ subdomains:
     contexts:
       - Trips
 
+  - id: activations
+    name: Activations
+    kind: supporting
+    why: >-
+      Saying, for a feature a client paid for, whether it is open to everyone or reserved to that client for a time (ADR 223): it
+      lets Akoste earn from development asked by clients while the code stays the community's, and has no rule worth competing on.
+    contexts:
+      - Activations
+
 contexts:
   - id: Tracker
     purpose: >-
@@ -517,6 +526,30 @@ contexts:
         meaning: >-
           something to do found around a place, without a trip: an event on its days or a place to visit, from a source of tourism
           data; kept nowhere until the person keeps it.
+
+  - id: Activations
+    purpose: >-
+      The features a client paid for that may be reserved, as the code declares them, and the activation of each: open to everyone,
+      or reserved to some organisations and accounts until a date of at most twelve months from the decision, after which it opens
+      to everyone with nothing to do. An administrator decides each reservation, on their approval; the context of a feature asks,
+      through a port it owns, whether the feature is open to the organisation or the account that owns the subject (ADR 223).
+    language:
+      - term: Reservable feature
+        meaning: >-
+          a feature the code declares may be reserved, with its public name and its description; nothing else may be reserved.
+      - term: Reservation
+        meaning: >-
+          one per feature at a time: its beneficiaries and one end date shared by them all, at most twelve months after the
+          decision that set it; a beneficiary added later joins the same date. It may be left with no beneficiary: the feature is
+          then open to nobody until its date.
+      - term: Beneficiary
+        meaning: >-
+          an organisation or an account a reservation names; what it owns (its listings, its experiences) has the feature, whoever
+          uses it.
+      - term: Open to everyone
+        meaning: >-
+          a feature with no reservation, or whose reservation's date has passed, or that an administrator opened early; for good:
+          an open feature is never reserved again, and its check is then removed from the code.
 
 relationships:
   - upstream: Booking
@@ -1409,3 +1442,37 @@ relationships:
     why: >-
       A stage shows the place its booking is at: Trips reads the booked listing's title through the same port it owns for the booking
       (ADR 179).
+  - upstream: Accounts
+    downstream: Activations
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Only an administrator reserves a feature, on their approval, and only to an organisation or an account that exists: Activations
+      asks Accounts, through ports it owns, who the administrators are, for the approval of an assistant's call, and whether a
+      beneficiary exists (ADR 223).
+  - upstream: Accounts
+    downstream: Activations
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An administrator's decision asked by their assistant runs once the administrator grants it: Activations hears ApprovalGranted
+      for its own operations, as every context that decides on an approval (ADR 117, ADR 223).
+  - upstream: Activations
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A reservation is an administrator's decision a client and the community will ask about: Activations says each one as
+      AdministratorDecided, and Backoffice writes one audit entry for it (ADR 70, ADR 223).
+  - upstream: Activations
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A client must hear thirty days before its reservation ends, to extend it if it wishes: Activations says that a reservation
+      ends soon, with its feature, its beneficiaries and its date; Notifications tells the account, or the organisation's owners and
+      managers, by email and notice (ADR 223).
