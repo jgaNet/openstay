@@ -11,13 +11,13 @@ resources:
   - ../base
   - ingress.yaml
 
-# The nightly backup (ADR 201), taken once its Secret akoste-backup exists and an administrator has applied the access and this
-# overlay once with it (README.md, "Backups"):
-# components:
+# What the operators watch (ADR 211): ALERT_EMAIL is set in config.env, and an administrator applied the access and this overlay
+# with it on 23 December 2026 (README.md, "Monitoring").
+# The nightly backup (ADR 201) joins the list once its Secret akoste-backup exists and an administrator has applied the access and
+# this overlay once with it (README.md, "Backups"):
 #   - ../components/backup
-# What the operators watch (ADR 211), taken once ALERT_EMAIL is set in config.env and an administrator has applied the access and
-# this overlay once with it (README.md, "Monitoring"): add it to the same list,
-#   - ../components/monitoring
+components:
+  - ../components/monitoring
 
 images:
   - name: ghcr.io/jganet/akoste
