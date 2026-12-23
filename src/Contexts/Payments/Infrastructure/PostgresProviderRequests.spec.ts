@@ -102,4 +102,33 @@ describe('PostgresProviderRequests', () => {
     request.releaseHeld({ adminId: 'admin-1', at: NOW });
     expect((await journal.save(request)).error).toMatchObject({ type: 'ConcurrencyConflict' });
   });
+
+  describe('the expiry a Checkout Session key was first asked with (ADR 199, ADR 220)', () => {
+    const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
+    const first = Math.floor(NOW.getTime() / 1000) + 3600;
+
+    it('is the same on every copy of the API while its session is open, and a new one once it has expired', async () => {
+      const otherCopy = new PostgresProviderRequests(database);
+      expect(await journal.keep('checkout:1', NOW)).toBe(first);
+      expect(await otherCopy.keep('checkout:1', at(60))).toBe(first);
+      expect(await journal.keep('checkout:1', at(3599))).toBe(first);
+      expect(await otherCopy.keep('checkout:1', at(3600))).toBe(first + 3600);
+    });
+
+    it('keeps one expiry when two copies ask the same key at once', async () => {
+      const copies = [journal, new PostgresProviderRequests(database), new PostgresProviderRequests(database)];
+      const kept = await Promise.all(copies.map((copy, i) => copy.keep('checkout:2', at(i))));
+      expect(new Set(kept).size).toBe(1);
+    });
+
+    it('keeps each key apart, and forgets one once Stripe has forgotten it', async () => {
+      expect(await journal.keep('checkout:3', NOW)).toBe(first);
+      expect(await journal.keep('checkout:4', at(10))).toBe(first + 10);
+      await journal.keep('checkout:5', at(24 * 3600 + 10));
+      const keys = await database.all<{ idempotency_key: string }>(
+        'SELECT idempotency_key FROM provider_checkout_expiries',
+      );
+      expect(keys.map(k => k.idempotency_key)).toEqual(['checkout:5']);
+    });
+  });
 });

@@ -1,6 +1,6 @@
 import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
 
-/** Who a reservation names, as Activations says it: an organisation, or an account, by its id (ADR 219). */
+/** Who a reservation names, as Activations says it: an organisation, or an account, by its id (ADR 222). */
 export interface ReservationBeneficiary {
   kind: 'organisation' | 'account';
   id: string;

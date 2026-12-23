@@ -1,4 +1,4 @@
-# Feature reservations, as the session of 23 December 2026 decided it, on top of ADR 219: a feature a client paid for is
+# Feature reservations, as the session of 23 December 2026 decided it, on top of ADR 222: a feature a client paid for is
 # written once for the community; the code declares it reservable, and an administrator reserves it to some organisations
 # and accounts until a date of at most twelve months, after which it opens to everyone with nothing to do. The context of a
 # reservable feature asks Activations, through a port it owns, when that feature comes; no feature is reservable yet.
@@ -16,7 +16,7 @@ hotSpots:
   decision: >-
     To organisations or accounts (the maintainer: « Organisation ou compte »): an independent host or an organiser with no
     organisation may be a client. What a beneficiary owns (its listings, its experiences) has the feature, whoever uses it
-    (ADR 219). Activations asks Accounts, through a port it owns (Beneficiaries), whether each exists; an unknown one is refused
+    (ADR 222). Activations asks Accounts, through a port it owns (Beneficiaries), whether each exists; an unknown one is refused
     by name, UnknownBeneficiary.
 - question: How long may a reservation last?
   decision: >-
@@ -49,7 +49,7 @@ hotSpots:
     administrator opens it or adds a beneficiary.
 - question: May an open feature be reserved again?
   decision: >-
-    No: open to everyone is for good (ADR 219), refused FeatureAlreadyOpen, and the feature's check is then removed from the code.
+    No: open to everyone is for good (ADR 222), refused FeatureAlreadyOpen, and the feature's check is then removed from the code.
     Reserving a feature already reserved is refused too, FeatureAlreadyReserved: a second client is added, the date extended.
 - question: A beneficiary closes its account or its organisation?
   decision: >-
@@ -66,7 +66,7 @@ hotSpots:
 - question: How does a feature's context ask?
   decision: >-
     Through a port it owns, answered by an adapter over Activations' read model: is this feature open to this organisation or
-    account at this time; it refuses with FeatureNotEnabled when not (ADR 219). No feature is reservable yet: the first one's storm
+    account at this time; it refuses with FeatureNotEnabled when not (ADR 222). No feature is reservable yet: the first one's storm
     declares its relationship with Activations (CTX-MAP-DECLARED) and its port.
 contexts:
 - id: Activations

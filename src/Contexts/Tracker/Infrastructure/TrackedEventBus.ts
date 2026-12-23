@@ -25,10 +25,19 @@ export class TrackedEventBus implements EventBus {
     return this.bus.connect();
   }
 
+  /** The first save of each operation published here, while it runs: what `recorded()` waits for. */
+  readonly #firstSaves = new Map<string, Promise<void>>();
+
   publish<T>(event: Event<T>, context: ExecutionContext, messageId?: string): IOperation<Event<T>> {
     const operation = this.bus.publish(event, context, messageId);
-    void this.track(operation);
+    const saved = this.track(operation).finally(() => this.#firstSaves.delete(operation.id));
+    this.#firstSaves.set(operation.id, saved);
     return operation;
+  }
+
+  /** Resolves once the operation's first record is stored; at once when it already was, or is not one this bus published. */
+  recorded(operationId: string): Promise<void> {
+    return this.#firstSaves.get(operationId) ?? Promise.resolve();
   }
 
   idle(): Promise<void> {

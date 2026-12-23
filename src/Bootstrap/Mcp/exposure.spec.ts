@@ -444,7 +444,7 @@ describe('the exposure fragments', () => {
     ).toEqual([
       ['accept_booking_request', 'required'],
       ['accept_setting_proposal', 'required'],
-      // An administrator's decisions on a feature's reservation run on their approval (ADR 219), as Moderation's do.
+      // An administrator's decisions on a feature's reservation run on their approval (ADR 222), as Moderation's do.
       ['add_feature_beneficiary', 'required'],
       ['archive_listing', 'required'],
       ['cancel_booking', 'required'],

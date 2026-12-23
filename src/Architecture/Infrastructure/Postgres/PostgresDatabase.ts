@@ -5,7 +5,8 @@ import { Pool, PoolClient, QueryResult, types } from 'pg';
 import { ConcurrencyConflictException } from '@Architecture/Domain';
 
 import { declaration, migration, SchemaStep } from './Migrations';
-import { PostgresLeadership } from './PostgresLeadership';
+import { PostgresLeadership, SERVING_CONNECTION } from './PostgresLeadership';
+import { PostgresWakeUps, WAKE_CHANNEL } from './PostgresWakeUps';
 
 // COUNT and SUM are int8 in PostgreSQL: read them as numbers, as SQLite did. Every value the
 // application stores is far below 2^53.
@@ -80,6 +81,16 @@ const ARCHITECTURE_DDL = `
   CREATE TABLE IF NOT EXISTS settings (
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS commands (
+    seq BIGSERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    payload BYTEA NOT NULL,
+    trace_id TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    claimed_by TEXT NOT NULL,
+    claimed_until TIMESTAMPTZ NOT NULL
   );
 `;
 
@@ -191,7 +202,7 @@ export class PostgresTransaction {
  * refusal must not undo.
  *
  * Each context declares its tables in its own schema (`declare(schema, ddl)`); the building blocks'
- * own tables (the outbox, the inbox, the settings) are in the `architecture` schema. Adapters write
+ * own tables (the outbox, the inbox, the settings, the commands) are in the `architecture` schema. Adapters write
  * unqualified table names, and `migrate()` puts every declared schema on each connection's search path.
  * Table names are therefore unique across the contexts.
  */
@@ -302,6 +313,14 @@ export class PostgresDatabase {
         for (const schema of schemas) {
           await client.query(`CREATE SCHEMA IF NOT EXISTS ${identifier(schema)}`);
         }
+        const destructive = this.#steps.filter(
+          step => step.kind === 'migration' && step.destructive && runs(step) && !recorded.has(step.id),
+        );
+        if (destructive.length > 0)
+          await refuseBesideServingCopies(
+            client,
+            destructive.map(step => step.id),
+          );
         for (const step of this.#steps) {
           if (recorded.has(step.id) || !runs(step)) continue;
           const path = [step.schema, ...schemas.filter(each => each !== step.schema)].map(identifier).join(', ');
@@ -475,6 +494,16 @@ export class PostgresDatabase {
     return new PostgresLeadership(this.#url);
   }
 
+  /**
+   * How the processes sharing this database wake each other (ADR 221): a connection of its own that listens, and a wake-up sent as
+   * one `pg_notify` on the database's connection without a transaction.
+   */
+  wakeUps(): PostgresWakeUps {
+    return new PostgresWakeUps(this.#url, this.instance, payload =>
+      this.autonomous('SELECT pg_notify(?, ?)', WAKE_CHANNEL, payload),
+    );
+  }
+
   /** How many connections the pool holds, and how many of them wait idle: what a transaction that ended gave back. */
   get connections(): { total: number; idle: number; waiting: number } {
     return { total: this.#pool.totalCount, idle: this.#pool.idleCount, waiting: this.#pool.waitingCount };
@@ -556,5 +585,24 @@ export class PostgresDatabase {
       }
     }
     return client;
+  }
+}
+
+/**
+ * A destructive migration runs only when no other copy of the API is serving (ADR 220): a rolling update keeps the old copies serving
+ * while the new one migrates, and an old copy must never read a table the migration drops or renames. A copy serves from its first
+ * jobs tick, on its leadership's connection; one that is starting holds none. Refused, the new copy does not start, and the old ones
+ * keep serving: the deploy of a destructive migration stops every copy first (deployments/k8s/README.md).
+ */
+async function refuseBesideServingCopies(client: PoolClient, steps: string[]): Promise<void> {
+  const { rows } = await client.query<{ serving: string }>(
+    `SELECT count(*) AS serving FROM pg_stat_activity WHERE datname = current_database() AND application_name = $1`,
+    [SERVING_CONNECTION],
+  );
+  const serving = Number(rows[0]?.serving ?? 0);
+  if (serving > 0) {
+    throw new Error(
+      `The destructive migrations ${steps.join(', ')} run only when no other copy of the API serves, and ${serving} does: stop them first`,
+    );
   }
 }

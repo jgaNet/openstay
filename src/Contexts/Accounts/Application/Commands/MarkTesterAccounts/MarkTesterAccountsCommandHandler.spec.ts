@@ -116,6 +116,8 @@ describe('MarkTesterAccountsCommandHandler', () => {
     });
     expect(saved).toEqual([traveller, host]);
     expect(warnings).toHaveLength(3);
+    // A log writes no whole address: its first letter and its domain.
+    expect(warnings.join('\n')).not.toMatch(/[a-z]+@example\.com/);
     expect(traveller.isTester).toBe(true);
     expect(closed.isTester).toBe(false);
   });

@@ -22,13 +22,17 @@ export class GetTicketsQueryHandler extends QueryHandler<ITicketQueries, GetTick
     super(queries);
   }
 
-  async execute({ status }: GetTicketsQuery, context: ExecutionContext): Promise<IResult<TicketView[]>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Support');
     if (by.isFailure()) return Result.fail(by.error);
     if (!(await this.administrators.isAdministrator(by.data.value))) {
       return Result.fail(new NotAllowedException('Support', 'Only an administrator lists the tickets'));
     }
+    return Result.ok();
+  }
 
+  async execute({ status }: GetTicketsQuery, _context: ExecutionContext): Promise<IResult<TicketView[]>> {
     if (status !== undefined && !TICKET_STATUSES.includes(status as TicketStatus)) {
       return Result.fail(new InvalidTicketStatus(status));
     }

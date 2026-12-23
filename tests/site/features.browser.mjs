@@ -1,4 +1,4 @@
-// The feature reservations on the site (the feature-reservations storm, ADR 219), in a real browser (Chromium, through Playwright):
+// The feature reservations on the site (the feature-reservations storm, ADR 222), in a real browser (Chromium, through Playwright):
 // the public page lists the features reserved now and the day each opens to everyone, never who funded it, and, signed in, the
 // account's own reservations under #mine; the administrators' page shows each reservable feature as it stands and sends each
 // decision — reserve to an account found by its email and an organisation, take a beneficiary out, open to everyone — showing a

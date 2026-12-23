@@ -32,4 +32,10 @@ export interface IOperation<T extends IEvent<unknown>, S extends OperationStatus
    * when nothing was subscribed to it by a bus that tracks completion; `undefined` means success.
    */
   settled?: Promise<boolean | void>;
+  /**
+   * Resolves once the command is stored, committed, to be run again if its process stops before its handler decides it (ADR 219);
+   * rejects if it could not be stored, and nothing then runs it. Absent when the bus stores nothing: a fact, or a bus with no store.
+   * The transport answers `202` only once it has resolved, and the handler runs the command once under its id.
+   */
+  stored?: Promise<void>;
 }

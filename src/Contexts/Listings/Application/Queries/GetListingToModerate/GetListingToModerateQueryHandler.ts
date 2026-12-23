@@ -33,16 +33,20 @@ export class GetListingToModerateQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(
-    { listingId }: GetListingToModerateQuery,
-    context: ExecutionContext,
-  ): Promise<IResult<ListingToModerate>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) {
       return Result.fail(new NotAllowedException('Listings', 'Only an administrator reads a listing to moderate'));
     }
+    return Result.ok();
+  }
 
+  async execute(
+    { listingId }: GetListingToModerateQuery,
+    _context: ExecutionContext,
+  ): Promise<IResult<ListingToModerate>> {
     const listing = await this.queries.findView(listingId);
     const verification = listing ? await this.queries.findVerification(listingId) : null;
     if (!listing || !verification) return Result.fail(new NotFoundException('Listings', 'Listing not found'));

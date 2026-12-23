@@ -98,6 +98,10 @@ jobs:
       - name: French typography
         run: yarn typo:check
 
+      # A moderate advisory or worse in a dependency the server runs fails the build; a low one is reported (yarn's exit code is a
+      # mask of the severities it found: 4 moderate, 8 high, 16 critical).
+      - name: Dependencies' advisories
+        run: yarn audit:check
       - name: Format
         run: yarn format:check
 

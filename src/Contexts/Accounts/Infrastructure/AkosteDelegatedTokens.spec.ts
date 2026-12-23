@@ -10,8 +10,19 @@ describe('AkosteDelegatedTokens', () => {
   let tokens: AkosteDelegatedTokens;
   let keys: { keys: Record<string, unknown>[] };
   let sign: (claims: Record<string, unknown>, header?: Record<string, unknown>, audience?: string) => Promise<string>;
+  let signedAt: (issuedAt: number, expiresAt: number) => Promise<string>;
   beforeAll(async () => {
     const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true });
+    signedAt = (issuedAt, expiresAt) =>
+      new SignJWT({ client_id: 'client-1', scope: 'profile:read', [SESSION_EPOCH_CLAIM]: 3 })
+        .setProtectedHeader({ alg: 'ES256', kid: 'k1', typ: 'at+jwt' })
+        .setIssuer(ISSUER)
+        .setAudience(RESOURCE)
+        .setSubject('account-1')
+        .setIssuedAt(issuedAt)
+        .setExpirationTime(expiresAt)
+        .setJti('jti-expired')
+        .sign(privateKey);
     keys = { keys: [{ ...(await exportJWK(publicKey)), kid: 'k1', alg: 'ES256' }] };
     tokens = new AkosteDelegatedTokens(() => ISSUER, RESOURCE, keys as never);
     sign = (claims, header = {}, audience = RESOURCE) =>
@@ -36,6 +47,13 @@ describe('AkosteDelegatedTokens', () => {
       tokenId: 'jti-1',
       sessionEpoch: 3,
     });
+  });
+
+  it('answers null for a token past its expiry, however well signed (hardening PR 17)', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(await tokens.verify(await signedAt(now - 2 * 3600, now - 3600))).toBeNull();
+    expect(await tokens.verify(await signedAt(now - 3600, now - 1))).toBeNull();
+    expect(await tokens.verify(await signedAt(now - 60, now + 3600))).toMatchObject({ subject: 'account-1' });
   });
 
   it('answers null for a token of another type, of another audience, or with no session epoch', async () => {

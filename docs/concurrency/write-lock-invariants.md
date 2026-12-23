@@ -27,6 +27,7 @@ Each needs a lock on the resource it is about, a constraint, or a version it bum
 | I10 | A booking's dates do not change while its payment is under way, and a payment starts at the booking's current total (ADR 32, ADR 156). | `Booking/Application/DateChange.ts` reads Payments; `PayBookingCommandHandler.ts` reads the total | `bookings`, `listing_calendars`; `payments` | none across the two contexts |
 | I11 | A listing's currency does not change once it has a booking or a valid quote (ADR 86). | `SetListingCurrencyCommandHandler.ts` (`isCommitted`, read from Booking) | `listings` | none |
 | I12 | Checks that read one aggregate and write another without bumping the first's version. | `CloseAccount` (`hasStayToCome`) against a booking; `BookStay` and `HoldNights` (`isSuspended`) against `AccountSuspendedIntegrationEventHandler`, which cancels the stays to come; `StartActingAs` (one open session per administrator); `SetSeasonalPriceInListings` (one currency, read from Listings); `managesListing` in `RefundBooking`, `WaiveDeposit`; `MoveListingToOrganisation`; `PublishTerms` (`findInForce`) | each handler's save | none (`acting_sessions` has a non-unique index) |
+| I13 | Every first message and every cancellation of a traveller is noted on their watch, and the sixth host (the fourth cancellation) flags the account (ADR 71). | `ConversationStartedIntegrationEventHandler.ts`, `BookingCancelledIntegrationEventHandler.ts`: three attempts at a conflict | `moderation_account_watches` | the watch's version refuses a stale save; eight facts at once outnumber three attempts, and the ones refused are never noted. Found by `suspicious-accounts.e2e` (hardening PR 18) |
 
 ## B. What goes wrong in a new way without it
 
@@ -111,7 +112,7 @@ What it says:
 - **Section B's duplicates** (23505 escaping) are answered the same way: run again, the rule reads the row the other one wrote and
   refuses with its own name. An adapter that answers a unique key itself still reads the code.
 
-Since [ADR 218](../adr/0218-every-rule-the-write-lock-held-has-a-lock-of-its-own.md), I2 to I12 too: the adapter that reads a rule's
+Since [ADR 218](../adr/0218-every-rule-the-write-lock-held-has-a-lock-of-its-own.md), I2 to I12 too, and I13 since hardening PR 18: the adapter that reads a rule's
 state locks it, always in the order below, and `*Locks.spec.ts` beside each holds it with two transactions (`oneAfterTheOther()`).
 
 | id | lock | taken in |
@@ -126,6 +127,7 @@ state locks it, always in the order below, and `*Locks.spec.ts` beside each hold
 | I12 | `suspension-of:<host>` | `PostgresSuspendedHosts.isSuspended`, `suspend`, `reinstate` |
 | I12 | `acting-of:<administrator>` | `PostgresActingSessions.findOpenOf` |
 | I12 | `terms` | `PostgresTerms.findByVersion`, read first by `PublishTerms` only |
+| I13 | `account-watch:<account>` | `PostgresAccountWatches.findByAccount` |
 
 The order: a listing, then its organisation, then its suspension, then its calendar; a payment, then a stay's invoice, then its host's
 invoicing, then its counter. An order broken is a deadlock, answered as a conflict and run again.

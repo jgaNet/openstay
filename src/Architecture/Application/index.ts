@@ -6,6 +6,7 @@
 export * from './Application';
 export * from './Clock';
 export * from './CommandHandler';
+export * from './CommandStore';
 export * from './DomainEvents';
 export * from './EventBus';
 export * from './EventEmitter';

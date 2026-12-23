@@ -32,11 +32,11 @@ let databaseUrl: string;
 let app: FastifyApplication;
 let api: string;
 
-async function start(clockOffsetDays: number) {
+async function start(clockOffsetDays: number, adminEmails = `${ADMIN},${OTHER_ADMIN}`) {
   app = await createApplication({
     databaseUrl,
     clockOffsetDays,
-    adminEmails: `${ADMIN},${OTHER_ADMIN}`,
+    adminEmails,
     mailFrom: FROM,
     mailer: async email => {
       sent.push(email);
@@ -387,5 +387,35 @@ describe('the hour', () => {
     });
     const next = await startActing(admin.token, host.id);
     expect((await request('GET', '/accounts/me', undefined, next.token)).status).toBe(200);
+  });
+});
+
+describe('an administrator no longer listed', () => {
+  it('acts as nobody once its address leaves the list: the session it had open is refused, and so is the administration', async () => {
+    // The session the hour's test left open is ended first: one at a time.
+    const current = await request('GET', '/admin/acting/current', undefined, admin.token);
+    if (current.status === 200) {
+      const { id } = (await current.json()) as { id: string };
+      await request('POST', `/admin/acting/${id}/end`, undefined, admin.token);
+    }
+    const session = await startActing(admin.token, host.id);
+    expect((await request('GET', '/accounts/me', undefined, session.token)).status).toBe(200);
+
+    // The same application, its list of administrators without this one (ADMIN_EMAILS changed, the servers restarted).
+    await app.stop();
+    await start(1, OTHER_ADMIN);
+
+    expect(await refusal(await request('GET', '/accounts/me', undefined, session.token))).toEqual({
+      status: 401,
+      error: 'ActingSessionEnded',
+    });
+    // Its own token still signs it in, as the account it is, with no administrator's right left.
+    expect((await request('GET', '/accounts/me', undefined, admin.token)).status).toBe(200);
+    expect(
+      await refusal(await request('GET', `/admin/accounts?email=${encodeURIComponent(HOST)}`, undefined, admin.token)),
+    ).toEqual({ status: 403, error: 'NotAllowed' });
+    expect(
+      await refusal(await request('POST', '/admin/acting', { accountId: host.id, reason: REASON }, admin.token)),
+    ).toEqual({ status: 403, error: 'NotAllowed' });
   });
 });

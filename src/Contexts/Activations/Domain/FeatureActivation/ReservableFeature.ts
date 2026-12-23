@@ -1,5 +1,5 @@
 /**
- * A feature the code declares may be reserved (ADR 219): its public name, in kebab case (`group-quotes`), which the routes, the
+ * A feature the code declares may be reserved (ADR 222): its public name, in kebab case (`group-quotes`), which the routes, the
  * activation and the audit log name it by, and its description, in the product's words, which the community reads. Nothing else may
  * be reserved, so that no reservation names a feature no code checks.
  */

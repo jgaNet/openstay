@@ -29,11 +29,15 @@ export class GetDashboardQueryHandler extends QueryHandler<IBookingCounts, void,
     super(bookings);
   }
 
-  async execute(_: void, context: ExecutionContext): Promise<IResult<DashboardReadModel>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Backoffice');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) return Result.fail(new NotAnAdministrator());
+    return Result.ok();
+  }
 
+  async execute(_: void, _context: ExecutionContext): Promise<IResult<DashboardReadModel>> {
     const today = dayOf(this.clock());
     const from = `${today}T00:00:00.000Z`;
     const to = new Date(Date.parse(from) + DAY_MS).toISOString();

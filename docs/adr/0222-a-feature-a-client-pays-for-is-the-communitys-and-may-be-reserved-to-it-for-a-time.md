@@ -1,4 +1,4 @@
-# 219. A feature a client pays for is the community's, and may be reserved to it for a time
+# 222. A feature a client pays for is the community's, and may be reserved to it for a time
 
 Date: 2026-12-23. **Accepted**, by the maintainer, who wants to earn from development asked by a client (« faire du développement
 spécifique pour certains clients »), keeps one code for the community (« au final le code est pour la communauté »), refused an
