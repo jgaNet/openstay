@@ -14,7 +14,12 @@ type MemberRow = { account_id: string; email: string; permission: string };
 export class PostgresOrganisationQueries implements IOrganisationQueries {
   constructor(private readonly database: PostgresDatabase) {}
 
+  /**
+   * Within a transaction, an organisation's owner and members are the reader's until the commit (ADR 217): who manages a listing, read
+   * by a refund, a waiver or a move, holds until a member removed or added waits for it (ADR 214, I12). A screen's read takes none.
+   */
   async findRecord(id: string): Promise<OrganisationRecord | null> {
+    await this.database.lock(`organisation:${id}`);
     const row = await this.database.get<Row>('SELECT id, name, owner_id FROM organisations WHERE id = ?', id);
     return row ? toRecord(row) : null;
   }
@@ -37,6 +42,7 @@ export class PostgresOrganisationQueries implements IOrganisationQueries {
   }
 
   async findPermission(organisationId: string, accountId: string): Promise<Permission | null> {
+    await this.database.lock(`organisation:${organisationId}`);
     const row = await this.database.get<{ permission: string }>(
       'SELECT permission FROM organisation_members WHERE organisation_id = ? AND account_id = ?',
       organisationId,

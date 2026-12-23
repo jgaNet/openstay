@@ -118,7 +118,7 @@ export interface AkosteMcpServerOptions {
   clock?: Clock;
   /** Where the calls are counted, anonymously, for the administrators (ADR 172); none, and nothing is counted. */
   journal?: AssistantJournal;
-  /** What each agent client said at its last initialisation about rendering views (ADR 216), shared by the servers of a process. */
+  /** What each agent client said at its last initialisation about rendering views (ADR 217), shared by the servers of a process. */
   clientViews?: McpClientViews;
 }
 
@@ -126,7 +126,7 @@ export interface AkosteMcpServerOptions {
 export const UI_EXTENSION = 'io.modelcontextprotocol/ui';
 
 /**
- * Whether each agent client renders views, as it said at its last initialisation (ADR 216). The remote transport keeps no session
+ * Whether each agent client renders views, as it said at its last initialisation (ADR 217). The remote transport keeps no session
  * (ADR 105): the request that lists the tools is not the one that initialised, so what the client said is kept here, by its
  * OAuth client id, for the process's life. A client nobody heard from yet is not known, and is served every tool.
  */
@@ -343,7 +343,7 @@ export class AkosteMcpServer {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions: INSTRUCTIONS,
     });
-    // Over STDIO the server that initialised serves every request after it, and knows what the client said (ADR 216).
+    // Over STDIO the server that initialised serves every request after it, and knows what the client said (ADR 217).
     this.server.oninitialized = () => {
       const capabilities = this.server.getClientCapabilities();
       if (capabilities) this.introduced(capabilities, this.server.getClientVersion());
@@ -404,7 +404,7 @@ export class AkosteMcpServer {
   }
 
   /**
-   * What the client said when it initialised (ADR 216): its name and whether it renders views, logged; and, for an agent's client,
+   * What the client said when it initialised (ADR 217): its name and whether it renders views, logged; and, for an agent's client,
    * kept for the requests that come after, which other servers answer when the transport keeps no session (ADR 105).
    */
   introduced(capabilities: ClientCapabilities, client?: Implementation): void {
@@ -419,7 +419,7 @@ export class AkosteMcpServer {
     });
   }
 
-  /** Whether the client renders views: as it said to this server, or at its last initialisation; unknown when neither (ADR 216). */
+  /** Whether the client renders views: as it said to this server, or at its last initialisation; unknown when neither (ADR 217). */
   private rendersViews(): boolean | undefined {
     const capabilities = this.server.getClientCapabilities();
     if (capabilities) return Boolean(capabilities.extensions?.[UI_EXTENSION]);
@@ -427,7 +427,7 @@ export class AkosteMcpServer {
   }
 
   /**
-   * Whether a tool is listed to this client (ADR 216): a view's tool whose operation another tool reads without a view is listed
+   * Whether a tool is listed to this client (ADR 217): a view's tool whose operation another tool reads without a view is listed
    * only to a client that renders views, or that has not said; it is still answered when called.
    */
   private shown(exposure: Exposure): boolean {

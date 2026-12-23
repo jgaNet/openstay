@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Client } from 'pg';
 
-import { PostgresDatabase, identifier } from './PostgresDatabase';
+import type { PostgresDatabase, WriteLocks } from './PostgresDatabase';
 
 /** The server the tests use when nothing says otherwise: the PostgreSQL 16 of this environment. */
 const DEFAULT_SERVER = 'postgresql://postgres@127.0.0.1:55432/postgres';
@@ -30,8 +30,18 @@ export async function createEphemeralUrl(): Promise<string> {
 }
 
 /** A new, empty database of its own, opened. The caller constructs its adapters and calls `migrate()`. */
-export async function openEphemeralDatabase(): Promise<PostgresDatabase> {
-  return PostgresDatabase.open(await createEphemeralUrl());
+export async function openEphemeralDatabase({
+  writeLocks = 'global',
+}: { writeLocks?: WriteLocks } = {}): Promise<PostgresDatabase> {
+  // Loaded here, not at the top: the test run's teardown imports this file to drop the databases, without the aliases the
+  // database's own imports go through.
+  const { PostgresDatabase } = await import('./PostgresDatabase');
+  return PostgresDatabase.open(await createEphemeralUrl(), { writeLocks });
+}
+
+/** A name quoted for PostgreSQL, as `PostgresDatabase` quotes one. */
+function identifier(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
 }
 
 /**

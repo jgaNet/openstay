@@ -15,7 +15,7 @@ Each needs a lock on the resource it is about, a constraint, or a version it bum
 
 | id  | rule | checked | written | constraint today |
 | --- | ---- | ------- | ------- | ---------------- |
-| I1 | A traveller holds at most 3 running stays, a group counted as one. | `Contexts/Booking/Domain/Hold/HoldingLimit.ts` (a `COUNT` in `PostgresHolds.ts`), from `HoldNights` and `HoldNightsTogether` | new `holds` rows | none. Its comment and ADR 23 call the race accepted; the lock closes it today. |
+| I1 | A traveller holds at most 3 running stays, a group counted as one. | `Contexts/Booking/Domain/Hold/HoldingLimit.ts` (a `COUNT` in `PostgresHolds.ts`), from `HoldNights` and `HoldNightsTogether` | new `holds` rows | none. Its comment and ADR 23 call the race accepted; the lock closes it today. **Held by the lock `stays-of:<traveller>` since ADR 217.** |
 | I2 | A booking whose payout is opened, owed, asked or paid is not refunded (ADR 140). | `RefundBookingCommandHandler.ts` asks `payouts.hasLivePayout` | `payments`, `payment_refunds` | none: the payout sweep does not bump the Payment's version |
 | I3 | A payout's amount is the payment as it stands: its refunds and a dispute's hold (`hostPayoutOn`). | `RequestOwedPayoutsCommandHandler.ts` reads the payments, never saves them | `payouts`, `payout_bookings` | `payout_bookings_one_live` stops a second live payout, not a stale amount |
 | I4 | A weekly host has one live payout per currency and day. | `RequestOwedPayoutsCommandHandler.ts` (`findByHostOn`) | `payouts` | none (`payouts_by_host_day` is not unique); also the leader lock 7102 |
@@ -97,3 +97,42 @@ What it says:
   refused with `NightsNotAvailable` (a 202 then `ERROR`), none lost, none doubled; no concurrency conflict reached a client.
 - **The target** is set from this, in E2 and E3: the writes of listings that share nothing run side by side (apart's throughput
   grows with the clients), the lock's share stays well under 1 with two processes, and together's outcomes stay exactly these.
+
+## E. With locks on resources (ADR 217)
+
+[ADR 217](../adr/0217-write-transactions-lock-the-resources-they-touch.md) lets write transactions run side by side
+(`WRITE_LOCKS=resources`), each locking the resources it reads a rule from (`PostgresDatabase.lock()`). What it holds so far:
+
+- **The calendar**: loading a listing's calendar in a transaction locks `calendar:<listing>` until the commit; who books, holds or
+  blocks its nights reads what the first one wrote. The double booking is held by this lock and by the calendar's version.
+- **I1**: counting a traveller's running stays locks `stays-of:<traveller>`.
+- **Section B's deadlocks** (40P01) and serialization failures (40001) are answered as a `ConcurrencyConflictException`: the command,
+  or the reaction, is run again from a fresh read, three times at most (CONC-OPTIMISTIC).
+- **Section B's duplicates** (23505 escaping) are answered the same way: run again, the rule reads the row the other one wrote and
+  refuses with its own name. An adapter that answers a unique key itself still reads the code.
+
+Since [ADR 218](../adr/0218-every-rule-the-write-lock-held-has-a-lock-of-its-own.md), I2 to I12 too: the adapter that reads a rule's
+state locks it, always in the order below, and `*Locks.spec.ts` beside each holds it with two transactions (`oneAfterTheOther()`).
+
+| id | lock | taken in |
+| --- | --- | --- |
+| I2, I3, I10 | `payment:<booking>` | `PostgresPayments` (every read in a transaction, the sweep's lists locked then read again, `save`), `PostgresPaymentQueries.findByBooking` |
+| I4 | `payouts-of:<host>:<day>` | `PostgresPayouts.findByHostOn` |
+| I5 | `payout-pause` | `PostgresPayoutPause.current`, `save` |
+| I6, I7 | `invoices-of:<booking>` | `PostgresInvoices.findInvoiceByBooking` |
+| I8, I9 | `invoicing-of:<host>` | `findInvoiceByBooking` (then read again), `findAwaitingByHost`, `PostgresInvoicingDetails.findByHost`, `save`; `RequestInvoice` reads the time after it |
+| I11, I12 | `listing:<listing>` | `PostgresListings.findById`, `PostgresListingQueries.findView` |
+| I12 | `organisation:<organisation>` | `PostgresOrganisationQueries.findRecord`, `findPermission`, `PostgresOrganisations.findById` |
+| I12 | `suspension-of:<host>` | `PostgresSuspendedHosts.isSuspended`, `suspend`, `reinstate` |
+| I12 | `acting-of:<administrator>` | `PostgresActingSessions.findOpenOf` |
+| I12 | `terms` | `PostgresTerms.findByVersion`, read first by `PublishTerms` only |
+
+The order: a listing, then its organisation, then its suspension, then its calendar; a payment, then a stay's invoice, then its host's
+invoicing, then its counter. An order broken is a deadlock, answered as a conflict and run again.
+
+The receipts (I9) need no lock: their counter's row, held by its `UPDATE` until the commit, orders the numbers as the global lock did;
+their dates are the provider's, which the numbers never followed when its messages came out of order.
+
+**Not held, in either way:** closing an account with a stay to come (I12, `CloseAccount`). A booking reads nothing of its traveller's
+or host's account in its transaction: a close that commits first, then a booking, passes even under the global lock. Holding it needs
+a booking to read whether the account is open, under the account's lock: a feature of its own.

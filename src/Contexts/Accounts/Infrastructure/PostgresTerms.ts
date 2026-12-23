@@ -71,7 +71,12 @@ export class PostgresTerms implements ITermsVersions {
     for (const [id, sql] of TERMS_MIGRATIONS) database.migration(id, 'accounts', sql);
   }
 
+  /**
+   * Read by a publication only, under the one lock of the terms (ADR 217): two publications are decided one after the other, the
+   * second on the version in force the first may have made (ADR 214, I12). An acceptance does not read it, and takes no lock.
+   */
   async findByVersion(version: string): Promise<TermsVersion | null> {
+    await this.database.lock('terms');
     const row = await this.database.get<TermsRow>('SELECT * FROM terms_versions WHERE version_name = ?', version);
     return row ? toAggregate(row) : null;
   }

@@ -67,7 +67,9 @@ function bookingSteps(booking: Row, reader: 'traveller' | 'host' | undefined): s
             ];
       if (booking.stay === 'past')
         return reader === 'host'
-          ? [`${name} is over: review_guest to review the traveller ${reviewWindow(booking)}.`]
+          ? [
+              `${name} is over: review_guest to review the traveller ${reviewWindow(booking)}, and ask the host for one word on the stay's stamp in the traveller's passport (the appreciation, from its list).`,
+            ]
           : [`${name} is over: review_stay to review it ${reviewWindow(booking)}.`];
       return reader === 'host'
         ? [
