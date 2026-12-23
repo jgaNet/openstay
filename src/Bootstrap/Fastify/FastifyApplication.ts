@@ -386,7 +386,8 @@ export class FastifyApplication extends Application {
           : reply.code(429).send(error.body);
       }
       if (status >= 500) {
-        this.logger.error('The request failed', error, { traceId: request.id, url: request.url });
+        // The path alone: a query string may carry a token or an address (hardening PR 17).
+        this.logger.error('The request failed', error, { traceId: request.id, url: request.url.split('?')[0] });
         const message = 'The server failed to answer this request';
         return format === 'htmx'
           ? reply

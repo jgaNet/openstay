@@ -1,3 +1,4 @@
+import { errors } from 'oidc-provider';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
@@ -136,10 +137,40 @@ class ModelAdapter implements Adapter {
     return this.read('user_code = ?', userCode);
   }
 
+  /**
+   * Spends a code or a refresh token once. The library reads it, sees it unspent, then spends it: two requests with the same one,
+   * on two replicas or two connections, both read it unspent. The spending is the one statement that decides: the second finds it
+   * spent, and is answered as the library answers a reuse it sees, with the grant revoked and `invalid_grant` (RFC 6749 §4.1.2,
+   * RFC 9700 §4.14): whoever holds a copy of it holds nothing more.
+   */
   async consume(id: string): Promise<void> {
-    await this.database.exclusive(() =>
-      this.database.run('UPDATE oauth_records SET consumed_at = now() WHERE model = ? AND id = ?', this.model, id),
+    const spent = await this.database.exclusive(() =>
+      this.database.all<{ grant_id: string | null }>(
+        'UPDATE oauth_records SET consumed_at = now() WHERE model = ? AND id = ? AND consumed_at IS NULL RETURNING grant_id',
+        this.model,
+        id,
+      ),
     );
+    if (spent.length > 0) return;
+    const row = await this.database.get<{ grant_id: string | null }>(
+      'SELECT grant_id FROM oauth_records WHERE model = ? AND id = ?',
+      this.model,
+      id,
+    );
+    const grantId = row?.grant_id;
+    if (grantId) {
+      // The grant and all it holds, its epoch with it: the access tokens it issued prove nothing more at the resource.
+      await this.database.exclusive(async () => {
+        await this.database.run(
+          'DELETE FROM oauth_records WHERE grant_id = ? OR (model = ? AND id = ?)',
+          grantId,
+          'Grant',
+          grantId,
+        );
+        await this.database.run('DELETE FROM oauth_grant_epochs WHERE grant_id = ?', grantId);
+      });
+    }
+    throw new errors.InvalidGrant(`${this.model} already consumed`);
   }
 
   async destroy(id: string): Promise<void> {
