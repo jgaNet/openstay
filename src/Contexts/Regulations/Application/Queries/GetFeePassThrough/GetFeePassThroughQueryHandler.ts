@@ -21,7 +21,8 @@ export class GetFeePassThroughQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(_: GetFeePassThroughQuery, context: ExecutionContext): Promise<IResult<FeePassThrough>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Regulations');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) {
@@ -29,6 +30,10 @@ export class GetFeePassThroughQueryHandler extends QueryHandler<
         new NotAllowedException('Regulations', 'Only an administrator reads the countries a card fee is passed on in'),
       );
     }
+    return Result.ok();
+  }
+
+  async execute(_: GetFeePassThroughQuery, _context: ExecutionContext): Promise<IResult<FeePassThrough>> {
     return Result.ok({ countries: await this.queries.countries() });
   }
 }

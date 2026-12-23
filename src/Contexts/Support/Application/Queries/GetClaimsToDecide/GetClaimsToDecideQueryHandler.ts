@@ -21,12 +21,17 @@ export class GetClaimsToDecideQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(_: GetClaimsToDecideQuery, context: ExecutionContext): Promise<IResult<ClaimView[]>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Support');
     if (by.isFailure()) return Result.fail(by.error);
     if (!(await this.administrators.isAdministrator(by.data.value))) {
       return Result.fail(new NotAllowedException('Support', 'Only an administrator reads the claims to decide'));
     }
+    return Result.ok();
+  }
+
+  async execute(_: GetClaimsToDecideQuery, _context: ExecutionContext): Promise<IResult<ClaimView[]>> {
     return Result.ok(await this.queries.listToDecide());
   }
 }

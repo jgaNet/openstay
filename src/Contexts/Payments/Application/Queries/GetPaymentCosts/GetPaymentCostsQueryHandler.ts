@@ -29,15 +29,18 @@ export class GetPaymentCostsQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(
-    { month, currency }: GetPaymentCostsQuery,
-    context: ExecutionContext,
-  ): Promise<IResult<PaymentCostsFigures>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Payments');
     if (caller.isFailure()) return Result.fail(caller.error);
-
     if (!(await this.administrators.isAdministrator(caller.data.value))) return Result.fail(new NotAnAdministrator());
+    return Result.ok();
+  }
 
+  async execute(
+    { month, currency }: GetPaymentCostsQuery,
+    _context: ExecutionContext,
+  ): Promise<IResult<PaymentCostsFigures>> {
     const period = PaymentCostsMonth.create(month);
     if (period.isFailure()) return Result.fail(period.error);
 

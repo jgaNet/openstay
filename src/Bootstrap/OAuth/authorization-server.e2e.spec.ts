@@ -762,6 +762,42 @@ describe('Akoste as its own authorization server (ADR 137)', () => {
     expect(replayed.body.error).toBe('invalid_grant');
   });
 
+  it('exchanges a code once when two requests bring it at once, and revokes the grant it was for (RFC 9700 §4.14)', async () => {
+    await account('oauth-twice@example.com');
+    const clientId = await publicClient('Assistant Twice');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-twice@example.com'));
+    const redirect = await consent(flow.browser, html!);
+
+    const answers = await Promise.all([1, 2, 3].map(() => tokenFor(clientId, redirect, flow.verifier)));
+    expect(answers.filter(answer => answer.status === 200)).toHaveLength(answers.some(a => a.status === 200) ? 1 : 0);
+    expect(answers.filter(answer => answer.status === 400).every(answer => answer.body.error === 'invalid_grant')).toBe(
+      true,
+    );
+    expect(answers.filter(answer => answer.status === 400).length).toBeGreaterThanOrEqual(2);
+    // Whoever spent it first holds nothing more once the code was brought again: the grant is gone.
+    const winner = answers.find(answer => answer.status === 200);
+    if (winner) {
+      expect(await mcpStatus(winner.body.access_token)).toBe(401);
+      expect((await refresh(clientId, winner.body.refresh_token)).body.error).toBe('invalid_grant');
+    }
+  });
+
+  it('renews a refresh token once when two requests bring it at once', async () => {
+    await account('oauth-race@example.com');
+    const clientId = await publicClient('Assistant Race');
+    const { body } = await connectAssistant(clientId, 'oauth-race@example.com');
+
+    const answers = await Promise.all([1, 2, 3].map(() => refresh(clientId, body.refresh_token)));
+    const renewed = answers.filter(answer => answer.status === 200);
+    expect(renewed.length).toBeLessThanOrEqual(1);
+    expect(answers.filter(answer => answer.status === 400).every(answer => answer.body.error === 'invalid_grant')).toBe(
+      true,
+    );
+    // A reuse revokes the grant: the token renewed in the race proves nothing either.
+    for (const answer of renewed) expect((await refresh(clientId, answer.body.refresh_token)).status).toBe(400);
+  });
+
   it('refreshes long after the sign-in session that connected the assistant has ended', async () => {
     await account('oauth-wes@example.com');
     const clientId = await publicClient('Assistant Wes');

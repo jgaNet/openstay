@@ -34,7 +34,8 @@
     "csp:check": "node csp/csp.mjs check",
     "typo:apply": "node typo/typo.mjs apply",
     "typo:check": "node typo/typo.mjs check",
-    "bench:writes": "tsx --tsconfig ./tsconfig.json tools/write-benchmark/run.ts"
+    "bench:writes": "tsx --tsconfig ./tsconfig.json tools/write-benchmark/run.ts",
+    "audit:check": "yarn audit --groups dependencies --level moderate || [ $(( $? & 28 )) -eq 0 ]"
   },
   "dependencies": {
     "@fastify/cors": "^11",
@@ -78,5 +79,10 @@
     "ts-jest": "^29.4.14",
     "typescript": "^5.9",
     "typescript-eslint": "^8.71.0"
+  },
+  "resolutions": {
+    "**/cross-spawn": "^7.1.2",
+    "**/hono": "^4.13.28",
+    "fastify/**/semver": "^7.8.6"
   }
 }

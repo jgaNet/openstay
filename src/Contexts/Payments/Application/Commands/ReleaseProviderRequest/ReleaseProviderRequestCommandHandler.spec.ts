@@ -82,7 +82,7 @@ describe('GetProviderRequestsInFlight (ADR 206)', () => {
   const queries = { inFlight: async () => [] };
   it('answers the requests with no certain answer to an administrator, and refuses anyone else', async () => {
     const handler = new GetProviderRequestsInFlightQueryHandler(queries, administrators);
-    expect((await handler.execute(undefined, context('admin-1'))).data).toEqual({ requests: [] });
-    expect((await handler.execute(undefined, context('host-1'))).error).toMatchObject({ type: 'NotAnAdministrator' });
+    expect((await handler.handle(undefined, context('admin-1'))).data).toEqual({ requests: [] });
+    expect((await handler.handle(undefined, context('host-1'))).error).toMatchObject({ type: 'NotAnAdministrator' });
   });
 });

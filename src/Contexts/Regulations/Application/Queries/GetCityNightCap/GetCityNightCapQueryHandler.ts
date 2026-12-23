@@ -24,12 +24,17 @@ export class GetCityNightCapQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(query: GetCityNightCapQuery, context: ExecutionContext): Promise<IResult<{ nights: number | null }>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Regulations');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) {
       return Result.fail(new NotAllowedException('Regulations', "Only an administrator reads a city's night cap"));
     }
+    return Result.ok();
+  }
+
+  async execute(query: GetCityNightCapQuery, _context: ExecutionContext): Promise<IResult<{ nights: number | null }>> {
     return Result.ok({ nights: await this.queries.nightCapOf(query.city) });
   }
 }

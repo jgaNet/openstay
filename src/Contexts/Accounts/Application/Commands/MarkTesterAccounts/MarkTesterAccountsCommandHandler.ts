@@ -5,6 +5,7 @@ import { Email } from '@SharedKernel/Domain';
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 
 import { MarkTesterAccountsCommandEvent } from './MarkTesterAccountsCommandEvent';
+import { maskEmail } from '@Contexts/Accounts/Application/Logging/maskEmail';
 
 /** Who marked an account that the configuration names as a test account: the configuration, not a person. */
 export const MARKED_BY_CONFIGURATION = 'TESTER_EMAILS';
@@ -33,7 +34,7 @@ export class MarkTesterAccountsCommandHandler extends CommandHandler<MarkTesterA
     const skipped: { email: string; why: string }[] = [];
     const skip = (email: string, why: string) => {
       skipped.push({ email, why });
-      context.logger?.warn(`TESTER_EMAILS: ${email} is not marked as a test account: ${why}`, {
+      context.logger?.warn(`TESTER_EMAILS: ${maskEmail(email)} is not marked as a test account: ${why}`, {
         traceId: context.traceId,
       });
     };

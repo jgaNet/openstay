@@ -24,16 +24,20 @@ export class GetVerificationDocumentQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(
-    { listingId, documentId }: GetVerificationDocumentQuery,
-    context: ExecutionContext,
-  ): Promise<IResult<VerificationDocumentFileView>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Listings');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) {
       return Result.fail(new NotAllowedException('Listings', 'Only an administrator reads a verification document'));
     }
+    return Result.ok();
+  }
 
+  async execute(
+    { listingId, documentId }: GetVerificationDocumentQuery,
+    _context: ExecutionContext,
+  ): Promise<IResult<VerificationDocumentFileView>> {
     const file = await this.queries.findVerificationDocumentFile(listingId, documentId);
     if (!file) return Result.fail(new NotFoundException('Listings', 'Verification document not found'));
     return Result.ok(file);

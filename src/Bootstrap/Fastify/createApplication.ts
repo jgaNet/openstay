@@ -44,6 +44,7 @@ import { serveAuthorizationServer } from '@Bootstrap/OAuth/authorizationServer';
 import { PostgresOAuthStore } from '@Bootstrap/OAuth/PostgresOAuthStore';
 import { publicHalf, signingKeysOf } from '@Bootstrap/OAuth/signingKeys';
 import { PostgresMcpClientViews } from '@Bootstrap/Mcp/PostgresMcpClientViews';
+import { maskedMarking } from '@Contexts/Accounts/Application/Logging/maskEmail';
 import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
 import { loadExposures } from '@Bootstrap/Mcp/exposure';
 import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
@@ -1458,7 +1459,7 @@ export async function createApplication({
       app.getEventBus().publish(MarkDemoAccountsCommandEvent.set({ emails }), app.executionContext('startup')),
     );
     if (marking.status === OperationStatus.SUCCESS)
-      logger.info('DEMO_EMAILS marked', marking.result?.data as Record<string, unknown>);
+      logger.info('DEMO_EMAILS marked', maskedMarking(marking.result?.data));
     else logger.error('DEMO_EMAILS could not be marked', marking.result?.error);
   }
   // The test accounts the configuration names (ADR 212), the same way.
@@ -1473,7 +1474,7 @@ export async function createApplication({
         .publish(MarkTesterAccountsCommandEvent.set({ emails: testers }), app.executionContext('startup')),
     );
     if (marking.status === OperationStatus.SUCCESS)
-      logger.info('TESTER_EMAILS marked', marking.result?.data as Record<string, unknown>);
+      logger.info('TESTER_EMAILS marked', maskedMarking(marking.result?.data));
     else logger.error('TESTER_EMAILS could not be marked', marking.result?.error);
   }
   // The accounts made before the welcome stamp are given it now, dated today, as a real stamp is (ADR 145). Nothing in it stops the start.

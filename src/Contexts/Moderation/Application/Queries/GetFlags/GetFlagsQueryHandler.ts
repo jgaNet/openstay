@@ -18,11 +18,15 @@ export class GetFlagsQueryHandler extends QueryHandler<IFlagQueries, GetFlagsQue
     super(queries);
   }
 
-  async execute(_: GetFlagsQuery, context: ExecutionContext): Promise<IResult<FlagReadModel[]>> {
+  /** Only an administrator asks this (hardening PR 17: an administrator's check is the guard's, before anything is read). */
+  protected async guard(_: unknown, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Moderation');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) return Result.fail(new NotAnAdministrator());
+    return Result.ok();
+  }
 
+  async execute(_: GetFlagsQuery, _context: ExecutionContext): Promise<IResult<FlagReadModel[]>> {
     return Result.ok(await this.queries.listAll());
   }
 }
