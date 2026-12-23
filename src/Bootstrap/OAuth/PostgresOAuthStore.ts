@@ -44,7 +44,7 @@ type Row = { payload: string; consumed_at: string | Date | null; expires_at: str
  * records are not part of what a command decides; forgetting a revoked client's grants runs in the reaction's transaction. A record past its time reads as none, and lapsed ones are cleared as interactions are made.
  */
 export class PostgresOAuthStore {
-  constructor(private readonly database: PostgresDatabase) {
+  constructor(readonly database: PostgresDatabase) {
     database.declare(OAUTH_SCHEMA, OAUTH_DDL);
   }
 

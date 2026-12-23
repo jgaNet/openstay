@@ -41,4 +41,11 @@ export interface EventBus {
    * before it closes the database (ADR 202). A bus whose handlers run elsewhere has nothing to wait for.
    */
   idle?(): Promise<void>;
+
+  /**
+   * Resolves once the operation's first record is stored, where any process sharing the store reads it: what a `202 { operationId }`
+   * waits for, so that the client's next request finds the operation on whichever copy of the API it reaches (ADR 219). A bus that
+   * records nothing has nothing to wait for.
+   */
+  recorded?(operationId: string): Promise<void>;
 }

@@ -114,4 +114,28 @@ describe('TrackedEventBus', () => {
     expect(completions).toEqual([]);
     expect([...store.collection.values()].map(record => record.name)).toEqual(['Greet']);
   });
+
+  it('says an operation is recorded only once its first record is stored, so a 202 can wait for it (ADR 219)', async () => {
+    const held: (() => void)[] = [];
+    const store = () => held.splice(0).forEach(release => release());
+    const slow = new InMemoryOperationRecords(new InMemoryDataSource<OperationRecord>());
+    const save = slow.save.bind(slow);
+    slow.save = record => new Promise<void>(resolve => held.push(() => void save(record).then(resolve)));
+    const tracked = new TrackedEventBus(
+      new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
+      slow,
+    );
+    const context = new ExecutionContext({ traceId: 'trace-1', eventBus: tracked, auth: { role: Role.USER } });
+
+    const operation = tracked.publish(Greet.set({ name: 'Alice' }), context);
+    let recorded = false;
+    const waiting = tracked.recorded(operation.id).then(() => (recorded = true));
+    await flush();
+    expect(recorded).toBe(false);
+
+    store();
+    await waiting;
+    expect(await slow.findById(operation.id)).toMatchObject({ status: OperationStatus.PENDING });
+    await expect(tracked.recorded('an-operation-it-never-published')).resolves.toBeUndefined();
+  });
 });

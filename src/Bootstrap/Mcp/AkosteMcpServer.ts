@@ -125,20 +125,48 @@ export interface AkosteMcpServerOptions {
 /** The extension a client declares at initialisation when it renders MCP Apps views (SEP-1865). */
 export const UI_EXTENSION = 'io.modelcontextprotocol/ui';
 
+/** Where what each agent client said of the views is kept for every copy of the API (ADR 219). */
+export interface McpClientViewsStore {
+  renders(clientId: string): Promise<boolean | undefined>;
+  remember(clientId: string, renders: boolean): Promise<void>;
+}
+
 /**
  * Whether each agent client renders views, as it said at its last initialisation (ADR 217). The remote transport keeps no session
- * (ADR 105): the request that lists the tools is not the one that initialised, so what the client said is kept here, by its
- * OAuth client id, for the process's life. A client nobody heard from yet is not known, and is served every tool.
+ * (ADR 105): the request that lists the tools is not the one that initialised, and may reach another copy of the API (ADR 219), so
+ * what the client said is kept by its OAuth client id, in the store when there is one: the transport reads it again before each
+ * request (`refresh`) and waits for what an initialisation said to be stored (`settled`) before it answers. A client nobody heard
+ * from yet is not known, and is served every tool.
  */
 export class McpClientViews {
   readonly #renders = new Map<string, boolean>();
+  #writes: Promise<void> = Promise.resolve();
+
+  constructor(private readonly store?: McpClientViewsStore) {}
 
   remember(clientId: string, renders: boolean): void {
     this.#renders.set(clientId, renders);
+    if (this.store) {
+      const write = this.store.remember(clientId, renders);
+      this.#writes = this.#writes.then(() => write);
+    }
   }
 
   renders(clientId: string): boolean | undefined {
     return this.#renders.get(clientId);
+  }
+
+  /** Reads again what `clientId` said, as the store keeps it: another copy may have heard its last initialisation. */
+  async refresh(clientId: string): Promise<void> {
+    if (!this.store) return;
+    const renders = await this.store.renders(clientId);
+    if (renders === undefined) this.#renders.delete(clientId);
+    else this.#renders.set(clientId, renders);
+  }
+
+  /** Resolves once what was remembered is stored. */
+  settled(): Promise<void> {
+    return this.#writes;
   }
 }
 

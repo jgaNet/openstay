@@ -78,7 +78,7 @@ export interface AuthorizationServerOptions {
  */
 export function serveAuthorizationServer(app: FastifyApplication, options: AuthorizationServerOptions): void {
   const { attempts } = options;
-  const pending = new PendingSignIns();
+  const pending = new PendingSignIns(options.store.database, options.signingKeys[0]);
   const site = options.site;
   let built: Provider | undefined;
   const provider = (): Provider => (built ??= buildProvider(options));
@@ -158,7 +158,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const client = await clientName(String(params.client_id));
       if (prompt.name === 'login') {
         // The first step again: a sign-in held for its code is let go, as with "use another account".
-        pending.drop(uid);
+        await pending.drop(uid);
         return html(
           reply,
           signInPage({ language, action: urls(uid).login, abort: urls(uid).abort, csrf: csrfOf(uid), client, site }),
@@ -197,7 +197,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
 
       // The second step sends the code alone: the email and the password are the first step's, held for it.
       const codeStep = form.code !== undefined && form.email === undefined;
-      const held = codeStep ? pending.of(uid) : undefined;
+      const held = codeStep ? await pending.of(uid) : undefined;
       if (codeStep && !held) return firstStep('', 'codeExpired', 400);
       const email = held?.email ?? String(form.email ?? '').trim();
       const password = held?.password ?? String(form.password ?? '');
@@ -205,7 +205,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       if (codeStep && !proof) return secondStep(email, 'wrongCode', 400);
 
       if (!(await attempts.allowed(email))) {
-        pending.drop(uid);
+        await pending.drop(uid);
         return firstStep(email, 'refused');
       }
       const context = app.executionContext(request.executionContext?.traceId ?? uid);
@@ -220,7 +220,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         // The password was right and the account asks for its second factor: the code is asked, on its own page, and
         // nothing is counted against the person.
         if (error instanceof TwoFactorRequired && !codeStep) {
-          pending.hold(uid, { email, password });
+          await pending.hold(uid, { email, password });
           return secondStep(email);
         }
         await attempts.failed(email);
@@ -228,13 +228,13 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         if (codeStep && (error instanceof TwoFactorRequired || error instanceof WrongTwoFactorCode)) {
           return secondStep(email, 'wrongCode', 401);
         }
-        pending.drop(uid);
+        await pending.drop(uid);
         if (error !== undefined && !Exception.isException(error)) {
           options.logger.error('The authorization server could not sign the person in', error);
         }
         return firstStep(email, 'refused');
       }
-      pending.drop(uid);
+      await pending.drop(uid);
       await attempts.succeeded(email);
       const signedIn = result.data as { accountId: string; sessionEpoch: number };
       // Nothing is remembered (ADR 137): a sign-in this browser made a moment ago for another account is ended here. The
@@ -330,7 +330,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         return html(reply, messagePage(language, 'expired', site), 400);
       if (!csrfHolds(request.params.uid, request.body?.csrf))
         return html(reply, messagePage(language, 'expired', site), 403);
-      pending.drop(request.params.uid);
+      await pending.drop(request.params.uid);
       reply.hijack();
       await provider().interactionFinished(
         request.raw,

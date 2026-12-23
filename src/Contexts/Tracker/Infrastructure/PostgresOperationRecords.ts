@@ -46,29 +46,27 @@ export class PostgresOperationRecords implements IOperationRecords {
   }
 
   /**
-   * A write of its own turn: the bus saves it outside any transaction, and must not join one. The saves of one operation are not
-   * ordered (two connections of the pool, and without a write turn under WRITE_LOCKS=resources, ADR 217): a record is never taken
-   * back to an earlier status, so a PENDING that arrives after the outcome leaves the outcome as it is.
+   * Written on a connection of its own, committed at once (`autonomous()`), outside the write turn and any transaction: the 202 waits
+   * for the PENDING (ADR 219), and must not wait behind a write. The saves of one operation are therefore not ordered: a record is
+   * never taken back to an earlier status, so a PENDING that arrives after the outcome leaves the outcome as it is.
    */
   async save(record: OperationRecord): Promise<void> {
-    await this.database.exclusive(() =>
-      this.database.run(
-        `INSERT INTO tracker_operations (id, name, status, trace_id, subject_id, acting_administrator_id, result, error, created_at, finished_at)
+    await this.database.autonomous(
+      `INSERT INTO tracker_operations (id, name, status, trace_id, subject_id, acting_administrator_id, result, error, created_at, finished_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET status = excluded.status, result = excluded.result,
            error = excluded.error, finished_at = excluded.finished_at
          WHERE ${RANK('tracker_operations.status')} < ${RANK('excluded.status')}`,
-        record.id,
-        record.name,
-        record.status,
-        record.traceId,
-        record.subjectId ?? null,
-        record.actingAdministratorId ?? null,
-        record.result === undefined ? null : JSON.stringify(record.result),
-        record.error === undefined ? null : JSON.stringify(record.error),
-        record.createdAt.toISOString(),
-        record.finishedAt?.toISOString() ?? null,
-      ),
+      record.id,
+      record.name,
+      record.status,
+      record.traceId,
+      record.subjectId ?? null,
+      record.actingAdministratorId ?? null,
+      record.result === undefined ? null : JSON.stringify(record.result),
+      record.error === undefined ? null : JSON.stringify(record.error),
+      record.createdAt.toISOString(),
+      record.finishedAt?.toISOString() ?? null,
     );
   }
 

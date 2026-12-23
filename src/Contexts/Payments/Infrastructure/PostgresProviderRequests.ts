@@ -7,6 +7,7 @@ import { IProviderRequestQueries } from '@Contexts/Payments/Domain/ProviderReque
 import { IProviderRequestRepository } from '@Contexts/Payments/Domain/ProviderRequest/Ports/IProviderRequestRepository';
 
 import { ProviderRequestJournal } from './StripeApi';
+import { CHECKOUT_EXPIRY, CheckoutExpiries } from './StripePaymentProvider';
 
 /** How long after it was first sent a request with no certain answer may still be sent under its key: the provider keeps a key 24 hours. */
 export const HOLD_AFTER_HOURS = 23;
@@ -26,6 +27,10 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS provider_requests_uncertain ON provider_requests (first_sent_at)
     WHERE outcome IN ('sending', 'ambiguous', 'held');
+  CREATE TABLE IF NOT EXISTS provider_checkout_expiries (
+    idempotency_key TEXT PRIMARY KEY,
+    expires_at BIGINT NOT NULL
+  );
 `;
 
 /** The outcomes that leave unknown what the provider did under the key. */
@@ -55,7 +60,7 @@ type Row = {
  * real time the provider counts its 24 hours in, not the application's clock, which a demo may move.
  */
 export class PostgresProviderRequests
-  implements ProviderRequestJournal, IProviderRequestRepository, IProviderRequestQueries
+  implements ProviderRequestJournal, IProviderRequestRepository, IProviderRequestQueries, CheckoutExpiries
 {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('payments', SCHEMA);
@@ -77,6 +82,33 @@ export class PostgresProviderRequests
       path,
     );
     return row.outcome === 'held' ? 'held' : 'send';
+  }
+
+  /**
+   * The expiry of the Checkout Session asked under `key` (ADR 199), kept beside the journal so that every copy of the API asks a key
+   * again with the one it was first asked with (ADR 219). The first asking wins, in one statement, and is kept while its session is
+   * open; one that expired is replaced. Written on a connection of its own, as the journal is: Stripe was asked, whatever the
+   * transaction around it does.
+   */
+  async keep(key: string, now: Date): Promise<number> {
+    const seconds = Math.floor(now.getTime() / 1000);
+    const { ttlSeconds, keySeconds } = CHECKOUT_EXPIRY;
+    await this.database.autonomous(
+      'DELETE FROM provider_checkout_expiries WHERE expires_at - ? + ? <= ?',
+      ttlSeconds,
+      keySeconds,
+      seconds,
+    );
+    const [row] = await this.database.autonomous<{ expires_at: string | number }>(
+      `INSERT INTO provider_checkout_expiries (idempotency_key, expires_at) VALUES (?, ?)
+       ON CONFLICT (idempotency_key) DO UPDATE SET expires_at = CASE
+         WHEN provider_checkout_expiries.expires_at > ? THEN provider_checkout_expiries.expires_at ELSE excluded.expires_at END
+       RETURNING expires_at`,
+      key,
+      seconds + ttlSeconds,
+      seconds,
+    );
+    return Number(row.expires_at);
   }
 
   async answered(key: string, outcome: 'succeeded' | 'refused' | 'unreachable' | 'ambiguous'): Promise<void> {

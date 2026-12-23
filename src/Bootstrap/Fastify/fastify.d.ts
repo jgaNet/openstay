@@ -45,7 +45,7 @@ declare module 'fastify' {
    */
   interface FastifyReply {
     /** A command whose outcome is read later: `202 { operationId }`. */
-    acceptCommand(command: CommandEvent<unknown>): FastifyReply;
+    acceptCommand(command: CommandEvent<unknown>): Promise<FastifyReply>;
     /** A command answered at once: its success, or a `4xx` named by the rule that refused it. */
     awaitCommand(command: CommandEvent<unknown>, options?: AwaitCommandOptions): Promise<FastifyReply>;
   }

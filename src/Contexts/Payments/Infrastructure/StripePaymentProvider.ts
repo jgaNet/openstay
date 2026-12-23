@@ -36,6 +36,11 @@ export interface StripePaymentProviderOptions {
    * which an offset moves: Stripe refuses an expiry outside its own next 24 hours. Without it, Stripe's default of 24 hours holds.
    */
   machineClock?: () => Date;
+  /**
+   * Where the expiry each Checkout Session key was first asked with is kept (ADR 199, ADR 219): shared by every copy of the API, so
+   * that a request made again on another copy carries the same parameters. Without it, the process's memory keeps them.
+   */
+  checkoutExpiries?: CheckoutExpiries;
 }
 
 /** How long a booking's Checkout page stays open: Stripe takes 30 minutes to 24 hours. */
@@ -63,12 +68,14 @@ export class StripePaymentProvider implements IPaymentProvider {
    * the same parameters, so that Stripe answers it with the session it opened, never with an `idempotency_error` the key's walk would
    * answer with a second session. Kept while Stripe keeps the key.
    */
-  readonly #checkoutExpiries = new Map<string, number>();
+  readonly #checkoutExpiries: CheckoutExpiries;
 
   constructor(
     private readonly stripe: StripeApi,
     private readonly options: StripePaymentProviderOptions,
-  ) {}
+  ) {
+    this.#checkoutExpiries = options.checkoutExpiries ?? new CheckoutExpiriesInMemory();
+  }
 
   async openAccount({
     reference,
@@ -183,7 +190,7 @@ export class StripePaymentProvider implements IPaymentProvider {
         success_url: returnUrl,
         cancel_url: returnUrl,
         ...(this.options.machineClock
-          ? { expires_at: this.#checkoutExpiry(idempotencyKey, this.options.machineClock()) }
+          ? { expires_at: await this.#checkoutExpiries.keep(idempotencyKey, this.options.machineClock()) }
           : {}),
       },
       idempotencyKey,
@@ -200,23 +207,6 @@ export class StripePaymentProvider implements IPaymentProvider {
       status: status === 'open' ? 'requires_payment' : (status ?? 'unknown'),
       payUrl: text(session.data, 'url') as string,
     });
-  }
-
-  /**
-   * The expiry of the Checkout Session asked under `key`: chosen at its first asking, the same at every asking after while that session
-   * is open (ADR 199). Once it has expired nobody can pay on it, and the key is asked with a new expiry, which Stripe answers with an
-   * `idempotency_error` and the key's walk with a new session: the only one open.
-   */
-  #checkoutExpiry(key: string, now: Date): number {
-    const seconds = Math.floor(now.getTime() / 1000);
-    for (const [kept, expiresAt] of this.#checkoutExpiries) {
-      if (expiresAt - CHECKOUT_TTL_SECONDS + IDEMPOTENCY_KEY_SECONDS <= seconds) this.#checkoutExpiries.delete(kept);
-    }
-    const kept = this.#checkoutExpiries.get(key);
-    if (kept !== undefined && kept > seconds) return kept;
-    const expiresAt = seconds + CHECKOUT_TTL_SECONDS;
-    this.#checkoutExpiries.set(key, expiresAt);
-    return expiresAt;
   }
 
   async createSubscription({
@@ -681,5 +671,35 @@ export function movementsOf(
     }
     default:
       return [];
+  }
+}
+
+/**
+ * The expiry of the Checkout Session asked under a key: chosen at its first asking, the same at every asking after while that session
+ * is open (ADR 199). Once it has expired nobody can pay on it, and the key is asked with a new expiry, which Stripe answers with an
+ * `idempotency_error` and the key's walk with a new session: the only one open. Kept while Stripe keeps the key.
+ */
+export interface CheckoutExpiries {
+  /** The expiry, in Stripe's seconds, of the session asked under `key` at `now`. */
+  keep(key: string, now: Date): Promise<number>;
+}
+
+/** How long a booking's Checkout page stays open, and how long Stripe keeps a key, for the stores of the expiries. */
+export const CHECKOUT_EXPIRY = { ttlSeconds: CHECKOUT_TTL_SECONDS, keySeconds: IDEMPOTENCY_KEY_SECONDS };
+
+/** The expiries kept in the process's memory: for one process alone, as a test runs it. */
+export class CheckoutExpiriesInMemory implements CheckoutExpiries {
+  readonly #kept = new Map<string, number>();
+
+  async keep(key: string, now: Date): Promise<number> {
+    const seconds = Math.floor(now.getTime() / 1000);
+    for (const [held, expiresAt] of this.#kept) {
+      if (expiresAt - CHECKOUT_TTL_SECONDS + IDEMPOTENCY_KEY_SECONDS <= seconds) this.#kept.delete(held);
+    }
+    const kept = this.#kept.get(key);
+    if (kept !== undefined && kept > seconds) return kept;
+    const expiresAt = seconds + CHECKOUT_TTL_SECONDS;
+    this.#kept.set(key, expiresAt);
+    return expiresAt;
   }
 }
