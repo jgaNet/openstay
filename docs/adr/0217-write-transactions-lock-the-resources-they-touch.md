@@ -1,4 +1,4 @@
-# 216. Write transactions lock the resources they touch
+# 217. Write transactions lock the resources they touch
 
 Date: 2026-12-22. **Accepted**, by the maintainer, who validated the production hardening plan: its phase E, step E3 (PR 15), split
 in two (15a: the mechanism, the calendar and I1; 15b: I2 to I12), and production on the global lock until the maintainer switches it.

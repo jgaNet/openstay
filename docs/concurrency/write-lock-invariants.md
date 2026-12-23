@@ -15,7 +15,7 @@ Each needs a lock on the resource it is about, a constraint, or a version it bum
 
 | id  | rule | checked | written | constraint today |
 | --- | ---- | ------- | ------- | ---------------- |
-| I1 | A traveller holds at most 3 running stays, a group counted as one. | `Contexts/Booking/Domain/Hold/HoldingLimit.ts` (a `COUNT` in `PostgresHolds.ts`), from `HoldNights` and `HoldNightsTogether` | new `holds` rows | none. Its comment and ADR 23 call the race accepted; the lock closes it today. **Held by the lock `stays-of:<traveller>` since ADR 216.** |
+| I1 | A traveller holds at most 3 running stays, a group counted as one. | `Contexts/Booking/Domain/Hold/HoldingLimit.ts` (a `COUNT` in `PostgresHolds.ts`), from `HoldNights` and `HoldNightsTogether` | new `holds` rows | none. Its comment and ADR 23 call the race accepted; the lock closes it today. **Held by the lock `stays-of:<traveller>` since ADR 217.** |
 | I2 | A booking whose payout is opened, owed, asked or paid is not refunded (ADR 140). | `RefundBookingCommandHandler.ts` asks `payouts.hasLivePayout` | `payments`, `payment_refunds` | none: the payout sweep does not bump the Payment's version |
 | I3 | A payout's amount is the payment as it stands: its refunds and a dispute's hold (`hostPayoutOn`). | `RequestOwedPayoutsCommandHandler.ts` reads the payments, never saves them | `payouts`, `payout_bookings` | `payout_bookings_one_live` stops a second live payout, not a stale amount |
 | I4 | A weekly host has one live payout per currency and day. | `RequestOwedPayoutsCommandHandler.ts` (`findByHostOn`) | `payouts` | none (`payouts_by_host_day` is not unique); also the leader lock 7102 |
@@ -98,9 +98,9 @@ What it says:
 - **The target** is set from this, in E2 and E3: the writes of listings that share nothing run side by side (apart's throughput
   grows with the clients), the lock's share stays well under 1 with two processes, and together's outcomes stay exactly these.
 
-## E. With locks on resources (ADR 216)
+## E. With locks on resources (ADR 217)
 
-[ADR 216](../adr/0216-write-transactions-lock-the-resources-they-touch.md) lets write transactions run side by side
+[ADR 217](../adr/0217-write-transactions-lock-the-resources-they-touch.md) lets write transactions run side by side
 (`WRITE_LOCKS=resources`), each locking the resources it reads a rule from (`PostgresDatabase.lock()`). What it holds so far:
 
 - **The calendar**: loading a listing's calendar in a transaction locks `calendar:<listing>` until the commit; who books, holds or

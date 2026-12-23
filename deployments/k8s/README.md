@@ -318,7 +318,7 @@ A destructive migration is withheld unless `ALLOW_DESTRUCTIVE_MIGRATIONS=true`: 
 ## Write locks
 
 Write transactions run one at a time under one database lock (`WRITE_LOCKS=global`, in [`production/config.env`](production/config.env)),
-or side by side, each locking the listing or the traveller it decides about (`resources`, ADR 216). `resources` is a trial until
+or side by side, each locking the listing or the traveller it decides about (`resources`, ADR 217). `resources` is a trial until
 every rule ADR 214 lists is held without the global lock: the API refuses it at the start without `WRITE_LOCKS_TRIAL=true`. To go
 back, set `global` and deploy: nothing is stored differently.
 

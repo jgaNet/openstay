@@ -353,7 +353,7 @@ describe('Holds together: POST /holds/together (the group-holds storm)', () => {
   });
 });
 
-describe('Holds asked at once, with locks on resources (ADR 216)', () => {
+describe('Holds asked at once, with locks on resources (ADR 217)', () => {
   let app: FastifyApplication;
   beforeAll(async () => {
     app = await createApplication({ writeLocks: 'resources' });

@@ -27,7 +27,7 @@ const WRITE_LOCK = 7101;
 const BEGIN_WITH_WRITE_LOCK = `BEGIN; SELECT pg_advisory_xact_lock(${WRITE_LOCK})`;
 
 /**
- * How write transactions keep out of each other's way (ADR 216):
+ * How write transactions keep out of each other's way (ADR 217):
  * - `global`, the default: one at a time, under the write turn of the process and the lock 7101 for all processes (ADR 44);
  * - `resources`: side by side, each locking the resources it reads a rule from or writes (`lock()`), the aggregates their versions.
  */
@@ -38,7 +38,7 @@ const RESOURCE_LOCKS = 7103;
 
 /**
  * The errors a transaction meets because another one ran beside it: a deadlock, a serialization failure, and a unique key the
- * other one wrote first after both had seen it free. Lost, and run again from a fresh read (CONC-OPTIMISTIC, ADR 216).
+ * other one wrote first after both had seen it free. Lost, and run again from a fresh read (CONC-OPTIMISTIC, ADR 217).
  */
 const RACES = new Set(['40P01', '40001', '23505']);
 
@@ -211,7 +211,7 @@ export class PostgresDatabase {
   #turn: Promise<void> = Promise.resolve();
   #steps: SchemaStep[] = [];
   #closed = false;
-  /** How write transactions keep out of each other's way (ADR 216). */
+  /** How write transactions keep out of each other's way (ADR 217). */
   readonly writeLocks: WriteLocks;
 
   private constructor(pool: Pool, url: string, writeLocks: WriteLocks) {
@@ -361,7 +361,7 @@ export class PostgresDatabase {
 
   /**
    * The write turn: resolves, with the function that ends it, once every earlier turn has ended. With locks on resources there
-   * is no turn: it resolves at once (ADR 216).
+   * is no turn: it resolves at once (ADR 217).
    */
   acquire(): Promise<() => void> {
     if (this.writeLocks === 'resources') return Promise.resolve(() => undefined);
@@ -487,7 +487,7 @@ export class PostgresDatabase {
   }
 
   /**
-   * Locks `resources` until the end of the transaction it is called in (ADR 216): a transaction that locks one of them waits for
+   * Locks `resources` until the end of the transaction it is called in (ADR 217): a transaction that locks one of them waits for
    * the one that holds it to end. The names are locked in their order, so two transactions that lock the same ones do not wait for
    * each other in a circle. Outside a transaction there is nothing to hold them for: it does nothing. Under the global lock it takes
    * them too, so the same code runs in both ways.
@@ -503,7 +503,7 @@ export class PostgresDatabase {
   /**
    * A statement within the transaction it is made in, or on a connection of its own otherwise. Within a transaction, a deadlock or
    * a serialization failure is the transaction losing a race to another one: it is answered as the conflict it is, so the command
-   * is run again from a fresh read (CONC-OPTIMISTIC, ADR 216).
+   * is run again from a fresh read (CONC-OPTIMISTIC, ADR 217).
    */
   async #query(sql: string, params: unknown[]): Promise<QueryResult> {
     const scope = this.#scope.getStore();

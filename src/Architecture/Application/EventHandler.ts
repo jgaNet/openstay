@@ -31,9 +31,11 @@
  */
 
 import { ConcurrencyConflictException, Event, IResult, Result } from '@Architecture/Domain';
-import { CommandHandler } from '@Architecture/Application/CommandHandler';
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { IOperation } from '@Architecture/Application/Operation';
+
+/** How many times a command or a reaction runs on a concurrency conflict before the conflict is the answer (ADR 25, ADR 217). */
+export const CONFLICT_ATTEMPTS = 3;
 
 export abstract class EventHandler<T extends Event<unknown>> {
   /** The answers `ask()` gave, by the message they were asked for, until its handling ends. */
@@ -60,7 +62,7 @@ export abstract class EventHandler<T extends Event<unknown>> {
   }
 
   /**
-   * The reaction in its transaction; again, from a fresh read, when it lost a race to another transaction (ADR 216), as many times
+   * The reaction in its transaction; again, from a fresh read, when it lost a race to another transaction (ADR 217), as many times
    * as a command (ADR 25): its transaction rolled back, so nothing is applied twice.
    */
   private async deliverUntilUncontended(
@@ -77,7 +79,7 @@ export abstract class EventHandler<T extends Event<unknown>> {
         }
       });
       const conflict = result.isFailure() && result.error instanceof ConcurrencyConflictException;
-      if (!conflict || attempt >= CommandHandler.CONFLICT_ATTEMPTS) return result;
+      if (!conflict || attempt >= CONFLICT_ATTEMPTS) return result;
       context.logger?.info(`${this.constructor.name} lost a race on ${operation.event.name}; reading again`, {
         traceId: context.traceId,
       });

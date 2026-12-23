@@ -5,7 +5,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { loadExposures } from './exposure';
-import { refusalOf } from './AkosteMcpServer';
+import { refusalOf, UI_EXTENSION } from './AkosteMcpServer';
 
 /**
  * The MCP server over Streamable HTTP (ADR 105): one endpoint beside the API, stateless, serving the same catalogue as
@@ -279,6 +279,42 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
       scopes: ['booking:read', 'booking:write'],
       status: 'granted',
     });
+  });
+
+  it('lists a view’s second tool only to a client that renders views, or that has not said (ADR 217)', async () => {
+    const email = `http-views-${Date.now()}@example.com`;
+    await account(email, ['traveller'], { verified: true });
+    const token = (client: string) => `delegated:auth0|views:${email}:${client}:booking:read,booking:write`;
+    const listed = async (client: Client) => (await client.listTools()).tools.map(tool => tool.name);
+
+    // A client that never initialised is not known: it lists every tool its scopes allow, show_ tools included.
+    const unknown = (await (await rpc({ authorization: `Bearer ${token('views-unknown')}` })).json()) as {
+      result: { tools: { name: string }[] };
+    };
+    expect(unknown.result.tools.map(tool => tool.name)).toContain('show_search_results');
+
+    // A client that says nothing of the views at initialisation is served the tools that read, without their views' twins;
+    // the views that read nothing else stay, and a twin is still answered when called.
+    const text = await connect({ authorization: `Bearer ${token('views-text')}` });
+    const byText = await listed(text.client);
+    expect(byText).toEqual(expect.arrayContaining(['search_accommodations', 'get_quote', 'show_comparison']));
+    expect(byText).not.toContain('show_search_results');
+    expect(byText).not.toContain('show_quote');
+    const answered = await text.client.callTool({ name: 'show_search_results', arguments: { city: 'Lyon' } });
+    expect(answered.isError).toBeFalsy();
+    await text.close();
+
+    // A client that declares the views' extension lists them.
+    const transport = new StreamableHTTPClientTransport(endpoint, {
+      requestInit: { headers: { authorization: `Bearer ${token('views-ui')}` } },
+    });
+    const viewer = new Client(
+      { name: 'akoste-views-suite', version: 'test' },
+      { capabilities: { extensions: { [UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] } } } },
+    );
+    await viewer.connect(transport);
+    expect(await listed(viewer)).toEqual(expect.arrayContaining(['show_search_results', 'show_quote']));
+    await viewer.close();
   });
 
   it('refuses a client the account revoked at the HTTP layer, by name, before any JSON-RPC is read', async () => {

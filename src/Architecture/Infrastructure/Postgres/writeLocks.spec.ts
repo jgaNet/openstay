@@ -1,5 +1,5 @@
 /**
- * How write transactions keep out of each other's way (ADR 216): under the global lock, one at a time; with locks on resources,
+ * How write transactions keep out of each other's way (ADR 217): under the global lock, one at a time; with locks on resources,
  * side by side, the ones that lock the same resource one after the other, and a race lost to another transaction answered as the
  * conflict it is.
  */
@@ -34,7 +34,7 @@ async function inTransaction<T>(database: PostgresDatabase, work: () => Promise<
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-describe('Write locks (ADR 216)', () => {
+describe('Write locks (ADR 217)', () => {
   const opened: PostgresDatabase[] = [];
   afterAll(async () => Promise.all(opened.map(each => each.close())));
 

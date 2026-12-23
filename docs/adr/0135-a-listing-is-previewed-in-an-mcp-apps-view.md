@@ -1,5 +1,7 @@
 # 135. A listing is previewed in an MCP Apps view, a presentation adapter over the same read
 
+> Amended by [ADR 216](0216-a-views-second-tool-is-listed-to-a-client-that-renders-views.md): a view's second tool is listed only to a client that renders views, or that has not said.
+
 ## Context
 
 On 8 December 2026 the owner asked for a native presentation layer on the MCP channel, compatible with ChatGPT and with any

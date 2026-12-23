@@ -1,6 +1,6 @@
 import { writeLocksOf } from './createApplication';
 
-/** The write locks the environment asks for (ADR 216): global by default, resources only for a trial until ADR 214's rules are held. */
+/** The write locks the environment asks for (ADR 217): global by default, resources only for a trial until ADR 214's rules are held. */
 describe('writeLocksOf', () => {
   it('is global when nothing is asked', () => {
     expect(writeLocksOf({})).toBe('global');

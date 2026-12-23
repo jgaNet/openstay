@@ -29,10 +29,11 @@ if (!scenario) throw new Error(`No scenario ${scenarioId}`);
 /**
  * The arm under test: A, today's catalogue; C-scoped, the same server with the tool list cut to the tools whose OAuth scopes the
  * delegated token holds (done in the proxy, to measure it before the server does it); D-short, the server as it is, with its
- * descriptions held to 500 characters (ADR 213).
+ * descriptions held to 500 characters (ADR 213); E-views, the server as it is, listing a view's second tool only to a client that
+ * renders views (ADR 217).
  */
 const ARM = process.env.ARM || 'A';
-if (!['A', 'C-scoped', 'D-short'].includes(ARM)) throw new Error(`No arm ${ARM}`);
+if (!['A', 'C-scoped', 'D-short', 'E-views'].includes(ARM)) throw new Error(`No arm ${ARM}`);
 const AGENT_MODEL = process.env.AGENT_MODEL || 'claude-sonnet-5-5';
 const PERSON_MODEL = process.env.PERSON_MODEL || 'claude-haiku-5-5';
 const AGENT_BUDGET = process.env.AGENT_BUDGET_USD || '3';
@@ -229,6 +230,24 @@ const allowed = (tool: ListedTool) =>
     scheme => scheme.type !== 'oauth2' || !scheme.scopes?.length || scheme.scopes.some(scope => heldScopes.has(scope)),
   );
 let listed: { all: number; kept: number } | null = null;
+/** Whether the client declared at initialisation that it renders views (ADR 217). */
+const UI = 'io.modelcontextprotocol/ui';
+let clientViews: boolean | null = null;
+/** Counts the tools a tools/list answer lists, when nothing cuts it. */
+function countToolList(text: string): void {
+  const json = text.startsWith('{')
+    ? text
+    : (text
+        .split('\n')
+        .find(line => line.startsWith('data:'))
+        ?.slice(5) ?? '');
+  try {
+    const parsed = JSON.parse(json) as { result?: { tools?: unknown[] } };
+    if (parsed.result?.tools) listed = { all: parsed.result.tools.length, kept: parsed.result.tools.length };
+  } catch {
+    /* not JSON: left uncounted */
+  }
+}
 /** Cuts a tools/list answer, JSON or server-sent events, to the allowed tools; any other answer is left as it is. */
 function cutToolList(text: string): string {
   const cut = (json: string) => {
@@ -260,13 +279,15 @@ const proxy = createServer((req: IncomingMessage, res: ServerResponse) => {
     let message: {
       id?: unknown;
       method?: string;
-      params?: { name?: string; arguments?: Record<string, unknown> };
+      params?: { name?: string; arguments?: Record<string, unknown>; capabilities?: { extensions?: object } };
     } | null = null;
     try {
       message = raw.length ? JSON.parse(raw.toString()) : null;
     } catch {
       message = null;
     }
+    if (message?.method === 'initialize')
+      clientViews = Boolean((message.params?.capabilities?.extensions as Record<string, unknown> | undefined)?.[UI]);
     const isCall = message?.method === 'tools/call';
     const entry: CallLog | null = isCall
       ? { at: Date.now() - started, name: message!.params!.name!, arguments: message!.params!.arguments }
@@ -280,6 +301,7 @@ const proxy = createServer((req: IncomingMessage, res: ServerResponse) => {
     const upstream = await fetch(target, { method: req.method, headers, body: req.method === 'GET' ? undefined : raw });
     let text = await upstream.text();
     if (ARM === 'C-scoped' && message?.method === 'tools/list') text = cutToolList(text);
+    else if (message?.method === 'tools/list') countToolList(text);
     if (entry) {
       const json = text.startsWith('{')
         ? text
@@ -620,6 +642,7 @@ const record = {
   repetition: Number(repetition),
   arm: ARM,
   toolsListed: listed,
+  clientViews,
   serverCommit: SERVER_COMMIT,
   // claude -p renders no view: every trial is text only, whatever its scenario asks (B15 differs from B01 by its wording alone).
   client: 'text-only',

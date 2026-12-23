@@ -1,12 +1,13 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { InitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 
 import { Logger } from '@Architecture/Application';
 import { ProtectedResource, protectedResourceMetadataUrl, wwwAuthenticate } from '@Bootstrap/Fastify/protectedResource';
 
 import { Exposure } from './exposure';
 import { Operation } from './operations';
-import { McpSession, AkosteMcpServer, AkosteMcpServerOptions, McpCatalogue } from './AkosteMcpServer';
+import { McpSession, AkosteMcpServer, AkosteMcpServerOptions, McpCatalogue, McpClientViews } from './AkosteMcpServer';
 
 /** The one endpoint the remote transport is served at, outside the API's prefix: it is not a REST resource (ADR 105). */
 export const MCP_PATH = '/mcp';
@@ -48,6 +49,8 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
   // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101). The
   // validators, the projectors and the views' HTML are built here, once (H2): a request builds only what is bound to its caller.
   const catalogue = new McpCatalogue({ exposures, operations, apps });
+  // What each agent client said of the views at its last initialisation, for the requests after it (ADR 217).
+  const clientViews = new McpClientViews();
 
   const metadataUrl = (): string | undefined =>
     protectedResource ? protectedResourceMetadataUrl(protectedResource.resource) : undefined;
@@ -90,9 +93,14 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       resourceMetadataUrl: metadataUrl(),
       clock,
       journal,
+      clientViews,
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
+    // The request that initialises is the only one that says what the client is and whether it renders views (ADR 217).
+    const message = request.body as { method?: string; params?: InitializeRequest['params'] } | undefined;
+    if (message?.method === 'initialize' && message.params?.capabilities)
+      server.introduced(message.params.capabilities, message.params.clientInfo);
     reply.hijack();
     reply.raw.on('close', () => {
       void server.close().catch(error => logger.error('The MCP server did not close cleanly', error));

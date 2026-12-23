@@ -14,7 +14,7 @@ export const MAX_RUNNING_HOLDS = 3;
  * The limit on a traveller's holds, a rule about the collection: a new hold, or a new group of holds, is placed only while the
  * traveller holds fewer than three stays still running, a group counted as one stay. It is checked, then written: two holds placed
  * at the same instant are counted one after the other, the repository's count holding the traveller's stays until the hold is
- * saved (ADR 216), where ADR 23 had accepted that both might pass.
+ * saved (ADR 217), where ADR 23 had accepted that both might pass.
  */
 export class HoldingLimit {
   constructor(private readonly holds: IHoldRepository) {}

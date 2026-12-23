@@ -539,7 +539,7 @@ export async function createApplication({
    */
   metricsPort?: number;
   /**
-   * How write transactions keep out of each other's way (ADR 216): `global` (the default) or `resources`, `WRITE_LOCKS`. Until every
+   * How write transactions keep out of each other's way (ADR 217): `global` (the default) or `resources`, `WRITE_LOCKS`. Until every
    * rule the global lock alone holds is held another way (ADR 214), `resources` is taken from the environment only for a trial,
    * with `WRITE_LOCKS_TRIAL=true`; a test or the benchmark passes it here.
    */
@@ -653,7 +653,7 @@ export async function createApplication({
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
   const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()), { writeLocks });
   if (writeLocks === 'resources')
-    logger.warn('Write transactions lock the resources they touch, not the whole database (ADR 216)');
+    logger.warn('Write transactions lock the resources they touch, not the whole database (ADR 217)');
   // Akoste's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = akosteClock(clockOffsetDays, systemClock);
@@ -1478,7 +1478,7 @@ function travelTimesOf(roads: ITravelTimes, timetables: ITravelTimes): ITravelTi
 }
 
 /**
- * The write locks the environment asks for (ADR 216): `global` unless `WRITE_LOCKS=resources`, which is refused, at the start,
+ * The write locks the environment asks for (ADR 217): `global` unless `WRITE_LOCKS=resources`, which is refused, at the start,
  * without `WRITE_LOCKS_TRIAL=true` while some rules are held by the global lock alone (ADR 214, section A).
  */
 export function writeLocksOf(env: Record<string, string | undefined>): WriteLocks {

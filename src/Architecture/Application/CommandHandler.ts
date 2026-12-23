@@ -30,7 +30,7 @@
  * - {@link Module} - registers and resolves command handlers
  */
 
-import { EventHandler } from './EventHandler';
+import { CONFLICT_ATTEMPTS, EventHandler } from './EventHandler';
 import { CommandEvent, ConcurrencyConflictException, IResult, Result, AggregateRoot } from '@Architecture/Domain';
 import { ExecutionContext } from '@Architecture/Application/ExecutionContext';
 import { IOperation } from '@Architecture/Application/Operation';
@@ -38,7 +38,7 @@ import { publishDomainEvents } from '@Architecture/Application/DomainEvents';
 
 export abstract class CommandHandler<T extends CommandEvent<unknown>> extends EventHandler<T> {
   /** How many times `execute()` runs on a concurrency conflict before the conflict is the answer. */
-  static readonly CONFLICT_ATTEMPTS = 3;
+  static readonly CONFLICT_ATTEMPTS = CONFLICT_ATTEMPTS;
 
   /** Whether a caller nobody signed in may reach this command: false unless the handler says so (ADR 53). */
   static readonly anonymous: boolean = false;
@@ -129,7 +129,7 @@ export abstract class CommandHandler<T extends CommandEvent<unknown>> extends Ev
     try {
       return await this.execute(event, context);
     } catch (error) {
-      // A transaction that lost a race to another one (ADR 216) is a conflict, run again; anything else is unexpected.
+      // A transaction that lost a race to another one (ADR 217) is a conflict, run again; anything else is unexpected.
       if (error instanceof ConcurrencyConflictException) return Result.fail(error);
       context.logger?.error(`Unexpected error in ${event.name}`, error, { traceId: context.traceId });
       return Result.fail(error);
