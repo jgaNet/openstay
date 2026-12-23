@@ -45,6 +45,7 @@ import {
   calledByViewMeta,
   viewNamed,
   viewOutput,
+  viewAt,
   viewResource,
   asViewed,
 } from './apps';
@@ -874,7 +875,9 @@ export class AkosteMcpServer {
       ...(this.#byOperation.has('GetRates')
         ? [{ uri: `${RESOURCE_SCHEME}platform/rates`, name: 'Exchange rates', mimeType: 'application/json' }]
         : []),
-      ...[...this.#views.values()].map(({ view }) => viewResource(view, this.#apps?.photoOrigins() ?? [])),
+      ...[...this.#views.values()].map(({ view }) =>
+        viewResource(view, this.#apps?.photoOrigins() ?? [], this.#apps?.domain),
+      ),
       { uri: GUIDE_RESOURCE_URI, name: 'Akoste guide', description: GUIDE_TOOL.description, mimeType: 'text/markdown' },
     ];
   }
@@ -911,8 +914,16 @@ export class AkosteMcpServer {
   /** A resource is a tool's answer under a URI: the same operation, the same refusal. */
   async read(uri: string): Promise<ReadResourceResult> {
     if (uri === GUIDE_RESOURCE_URI) return { contents: [{ uri, mimeType: 'text/markdown', text: guide().text }] };
-    const shown = this.#views.get(uri);
-    if (shown) return { contents: [viewContent(shown.view, shown.html, this.#apps?.photoOrigins() ?? [])] };
+    const shown = this.#views.get(uri) ?? this.#views.get(viewAt(uri)?.uri ?? '');
+    if (shown) {
+      // An earlier address of a view is answered the view as it is now, under the address asked (ADR 226).
+      if (shown.view.uri !== uri)
+        this.#logger.info('mcp view read at an earlier address', { uri, served: shown.view.uri });
+      const content = viewContent(shown.view, shown.html, this.#apps?.photoOrigins() ?? [], this.#apps?.domain);
+      return { contents: [{ ...content, uri }] };
+    }
+    // A template no view is served at leaves a tool's answer with no frame: said, so that it is seen (ADR 226).
+    if (uri.startsWith('ui://')) this.#logger.warn('mcp view asked at an address no view is served at', { uri });
     const target = resourceTarget(uri);
     const tool = target && this.#byOperation.get(target.operation);
     if (!target || !tool) throw new Error(`No resource is served at ${uri}`);

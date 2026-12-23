@@ -42,6 +42,15 @@ main {
   max-width: 880px;
   margin: 0 auto;
 }
+/* The host's controls over the frame (its safe area, ADR 226): the page keeps clear of them. */
+body {
+  box-sizing: border-box;
+  padding: var(--os-inset-top, 0px) var(--os-inset-right, 0px) var(--os-inset-bottom, 0px) var(--os-inset-left, 0px);
+}
+/* In full screen the view fills the frame, its background to the bottom. */
+:root[data-display='fullscreen'] body {
+  min-height: 100dvh;
+}
 h1 {
   font-size: 1.25rem;
   line-height: 1.3;

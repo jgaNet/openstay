@@ -106,9 +106,10 @@ function host({
   delivery = 'standard',
   silent = [],
   capabilities = {},
+  frameHeight = 1400,
 }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
-<style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
+<style>body{margin:0}iframe{border:0;width:100%;height:${frameHeight}px;display:block}</style></head><body>
 <iframe id="view" title="Akoste" src="${viewOrigin}/views/${view}.html" sandbox="allow-scripts"></iframe>
 <script>
 window.__log = [];
@@ -195,6 +196,8 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
         if (!location.pathname.startsWith('/views/')) return;
         window.openai = {
           ...globals,
+          notifyIntrinsicHeight: height =>
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/intrinsicHeight', params: height }, '*'),
           sendFollowUpMessage: async params =>
             window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params }, '*'),
           setWidgetState: state => {
@@ -2408,6 +2411,92 @@ const TRIP_INPUT = {
   guests: '2',
 };
 
+// ---- The trip on a phone in ChatGPT (ADR 226): in its place in the conversation, its frame stayed higher than what it drew, the
+// rest the host's black, because the view told the document's scroll height, never less than the frame it was given. ----
+/** Waits until the last height the view told (by `method`) is the height it draws, once its photos and map are in; answers it. */
+async function settled(page, view, method, heightOf) {
+  for (let tries = 0; tries < 50; tries++) {
+    const told = await page.evaluate(
+      name => window.__log.filter(message => message.method === name).at(-1)?.params ?? null,
+      method,
+    );
+    const drawn = await view.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
+    if (told !== null && heightOf(told) === drawn) return drawn;
+    await new Promise(done => setTimeout(done, 100));
+  }
+  assert.fail(`the view never told the height it draws (${method})`);
+}
+
+test('the trip in its place tells the height of what it draws, not the height of the frame it was given', async () => {
+  // The host gives the frame more than the trip draws, as a host's first guess or a return from the full screen leaves it.
+  const { page, view, context } = await open(
+    {
+      view: 'trip',
+      context: { theme: 'dark', locale: 'fr-FR' },
+      result: answered(plannedTrip()),
+      input: TRIP_INPUT,
+      frameHeight: 4000,
+    },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  const drawn = await settled(page, view, 'ui/notifications/size-changed', params => params.height);
+  assert.ok(drawn < 4000, `the trip draws ${drawn}px, less than its frame`);
+  assert.equal(await view.evaluate(() => getComputedStyle(document.body).paddingTop), '0px');
+  await context.close();
+});
+
+test('the trip tells ChatGPT its height the way it documents, and again once back from the full screen', async () => {
+  const { page, frame, view, context } = await open(
+    {
+      view: 'trip',
+      context: { theme: 'light', locale: 'fr-FR', availableDisplayModes: ['inline', 'fullscreen'] },
+      openai: { displayMode: 'inline' },
+      result: answered(plannedTrip()),
+      input: TRIP_INPUT,
+      frameHeight: 4000,
+    },
+    { device: devices['iPhone 13'] },
+  );
+  const drawn = await settled(page, view, 'openai/intrinsicHeight', params => params);
+  // Into the full screen and back: the frame is told the view's height again, not the screen's.
+  await page.evaluate(() => (window.__log.length = 0));
+  await frame.getByRole('button', { name: 'Plein écran' }).click();
+  await frame.getByRole('button', { name: 'Quitter le plein écran' }).click();
+  const again = await settled(page, view, 'ui/notifications/size-changed', params => params.height);
+  assert.ok(Math.abs(again - drawn) <= 2, `back in its place, the view says ${again}px, it draws ${drawn}px`);
+  await context.close();
+});
+
+test('the trip in full screen keeps clear of the controls the host says it draws over it, and fills the screen', async () => {
+  const { page, frame, view, context } = await open(
+    {
+      view: 'trip',
+      context: {
+        theme: 'dark',
+        locale: 'fr-FR',
+        displayMode: 'fullscreen',
+        availableDisplayModes: ['inline', 'fullscreen'],
+        safeAreaInsets: { top: 72, right: 0, bottom: 140, left: 0 },
+      },
+      result: answered(plannedTrip()),
+      input: TRIP_INPUT,
+    },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  await frame.locator('section.leg').nth(1).waitFor();
+  const title = await frame.locator('h1').first().boundingBox();
+  assert.ok(title.y >= 72, `the title starts at ${title.y}px, under the host's 72px`);
+  const room = await view.evaluate(() => ({
+    bottom: parseFloat(getComputedStyle(document.body).paddingBottom),
+    height: document.body.getBoundingClientRect().height,
+    screen: innerHeight,
+  }));
+  assert.ok(room.bottom >= 140, `the page keeps ${room.bottom}px clear at its end`);
+  assert.ok(room.height >= room.screen, 'the full screen is filled to its bottom, in the view’s own background');
+  await shot(page, 'trip-fullscreen-phone-dark');
+  await context.close();
+});
+
 test('the trip shows its nights as a calendar in each stage’s colour, each stage’s options priced, and the cheapest total', async () => {
   const { page, frame, view, context } = await open({
     view: 'trip',
@@ -3862,6 +3951,36 @@ test('the comparison shows the listings side by side, a refused one apart, and a
   await frame.locator('#status', { hasText: 'Request sent.' }).waitFor();
   assert.deepEqual(await axe(view), []);
   await shot(page, 'comparison-desktop-light');
+  await context.close();
+});
+
+test('the comparison holds each cover to its frame on a phone, and one accommodation fits the screen', async () => {
+  // A cover sits in its column's head: a portrait photo, or one larger than the column, keeps the 4:3 frame (seen in ChatGPT, where
+  // a rule that held only the cells' images left it at its own size, a narrow column of a picture as high as the screen).
+  const data = {
+    checkIn: '2027-05-10',
+    checkOut: '2027-05-16',
+    guests: 2,
+    listings: [
+      compared('l-1', 'Cabane tout confort à Marseille', { photos: [{ id: 'p', url: `${photoOrigin}/portrait.png` }] }),
+    ],
+  };
+  const { page, frame, view, context } = await open(
+    { view: 'comparison', context: { theme: 'dark', locale: 'fr-FR' }, result: answered(data), input: {} },
+    { device: devices['iPhone 13'], colorScheme: 'dark' },
+  );
+  const cover = frame.locator('thead img');
+  await cover.waitFor();
+  await cover.evaluate(img =>
+    img.complete ? null : new Promise(done => img.addEventListener('load', done, { once: true })),
+  );
+  const box = await cover.boundingBox();
+  assert.ok(box.width <= 220.5, `the cover is ${box.width}px wide`);
+  assert.ok(Math.abs(box.height - (box.width * 3) / 4) <= 1, `the cover is ${box.width}×${box.height}`);
+  const fits = await view.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  assert.ok(fits, 'one accommodation fits the frame without scrolling sideways');
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'comparison-phone-dark');
   await context.close();
 });
 
