@@ -1,0 +1,59 @@
+# A member moves a stage of a trip in one call, the rest of the trip following as they choose, as the owner decided it on
+# 23 December 2026, after a trip planned from ChatGPT in which moving one stage took several calls that each could be refused.
+schemaVersion: 1
+feature: reschedule-a-stage
+intent: >-
+  A member of a trip moves one of its stages to new dates in one call, and says what the rest of the trip does: the other stages
+  stay, the stages after it move by as much, or the stages next to it give or take the nights; the trip's days widen if asked, and
+  the visits of the stage's days move with it unless asked not to. Before moving it, they see what the move would do, with nothing
+  changed; the move is then done whole or refused whole, by name. A trip that has nights no stage holds says how each could be held.
+done: true
+hotSpots:
+  - question: What becomes of the other stages when one moves?
+    decision: >-
+      The call says, in one of three ways (the owner, 23 December 2026): `keep`, the others stay and a move onto one of them is
+      refused StagesOverlap; `shift`, every stage after the moved one moves by as much as its departure moved; `adjust`, the stage
+      before it ends on its new arrival and the stage after it starts on its new departure, when they touched it or would overlap
+      it, and a stage left with no night is refused StageTooShort. With `extendTrip`, the trip's days widen to hold every stage;
+      without it, a stage outside them is refused StageOutsideTrip.
+  - question: Can a move change an Akoste booking?
+    decision: >-
+      Never. A stage with a live Akoste booking keeps the booking's dates: moving it, or any stage the move would move, is refused
+      BookingDatesDiffer, and nothing moves. A booking's dates change only through Booking.
+  - question: What does the same move asked twice do?
+    decision: >-
+      Nothing the second time (the owner, 23 December 2026): a move names the dates the stage is to have, never a number of days, so
+      asked again the stage is already there and nothing else moves. No key is kept.
+  - question: What becomes of the visits?
+    decision: >-
+      With `moveVisits`, true unless the call says otherwise (the owner, 23 December 2026), the visits on the days of every stage
+      the move moves (its nights, from its arrival to the day before its departure) move by as much as that stage's arrival moved.
+      Otherwise they keep their day, and a visit then outside the trip is refused VisitOutsideTrip.
+  - question: How does a member see what a move would do before doing it?
+    decision: >-
+      By a read of its own, PreviewStageMove, which takes the same input and answers the trip's days, its stages and its visits as
+      the move would leave them, what each would move from and to, or the refusal the move would meet. It changes nothing, and the
+      move decides with the same rule on the same trip, so what it shows is what the move does.
+  - question: Is a move one fact or several?
+    decision: >-
+      One, StageRescheduled, recorded by the trip in the one transaction that saves it, with every stage and visit moved and the
+      trip's days, so that a member's calendar follows it whole.
+  - question: What does a trip say of nights no stage holds?
+    decision: >-
+      How each run of them could be held, beside the problem GetTripNow already names: the stage before it stays longer, the stage
+      after it starts earlier, a stage is added on those nights, or the trip ends or starts there, each as the call that would do it
+      (RescheduleStage, AddStage or ChangeTrip, with its arguments). Nothing is done until a member asks for it.
+contexts:
+  - id: Trips
+    commands:
+      - name: RescheduleStage
+        actor: a signed-in account
+        route: POST /trips/{param}/stages/{param}/reschedule
+        aggregate: Trip
+        events: [StageRescheduled]
+    queries:
+      - name: PreviewStageMove
+        actor: a signed-in account
+        route: GET /trips/{param}/stages/{param}/reschedule/preview
+    events: [StageRescheduled]
+    policies: []

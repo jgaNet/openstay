@@ -19,6 +19,9 @@ import {
   CalendarLinkResSchema,
   CalendarParamsSchema,
   ChangeStageBodySchema,
+  PreviewStageMoveQuerySchema,
+  PreviewStageMoveResSchema,
+  RescheduleStageBodySchema,
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
   CreateTripBodySchema,
@@ -79,6 +82,23 @@ export const tripRoutes = function (
     '/trips/:id/stages/:stageId',
     { schema: { tags, params: StageParamsSchema, body: ChangeStageBodySchema } },
     trips.changeStage.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/stages/:stageId/reschedule',
+    { schema: { tags, params: StageParamsSchema, body: RescheduleStageBodySchema } },
+    trips.rescheduleStage.bind(trips),
+  );
+  fastify.get(
+    '/trips/:id/stages/:stageId/reschedule/preview',
+    {
+      schema: {
+        tags,
+        params: StageParamsSchema,
+        querystring: PreviewStageMoveQuerySchema,
+        response: PreviewStageMoveResSchema,
+      },
+    },
+    trips.previewStageMove.bind(trips),
   );
   fastify.delete(
     '/trips/:id/stages/:stageId',

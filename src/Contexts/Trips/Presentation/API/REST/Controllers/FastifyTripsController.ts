@@ -6,6 +6,11 @@ import { AddStageCommandEvent } from '@Contexts/Trips/Application/Commands/AddSt
 import { AddVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/AddVisits/AddVisitsCommandEvent';
 import { AttachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/AttachBooking/AttachBookingCommandEvent';
 import { ChangeStageCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandEvent';
+import {
+  RescheduleStageCommandEvent,
+  RescheduleStagePayload,
+} from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandEvent';
+import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
@@ -105,6 +110,29 @@ export class FastifyTripsController {
     return reply.acceptCommand(
       ChangeStageCommandEvent.set({ tripId: req.params.id, stageId: req.params.stageId, ...req.body }),
     );
+  }
+
+  /** Moves a stage and what follows it, in one operation (ADR 228). */
+  async rescheduleStage(
+    req: FastifyRequest<StageId & { Body: Omit<RescheduleStagePayload, 'tripId' | 'stageId'> }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      RescheduleStageCommandEvent.set({ ...req.body, tripId: req.params.id, stageId: req.params.stageId }),
+    );
+  }
+
+  /** What moving a stage would do, or the rule that would refuse it; nothing is changed (ADR 228). */
+  async previewStageMove(
+    req: FastifyRequest<StageId & { Querystring: Omit<RescheduleStagePayload, 'tripId' | 'stageId'> }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(PreviewStageMoveQueryHandler)
+      .handle({ ...req.query, id: req.params.id, stageId: req.params.stageId }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
   }
 
   async removeStage(req: FastifyRequest<StageId>, reply: FastifyReply) {

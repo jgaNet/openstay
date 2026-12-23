@@ -26,6 +26,7 @@ import {
   StageChangedEvent,
   StageDatesFollowedEvent,
   StageRemovedEvent,
+  StageRescheduledEvent,
   TripCalendarLinkRenewedEvent,
   TripChangedEvent,
   TripCreatedEvent,
@@ -57,6 +58,7 @@ import {
   TripFull,
   VisitOutsideTrip,
 } from './TripExceptions';
+import { planStageMove, StageMoveInput, StageMovePlan } from './StageMove';
 import { addDays, checkBookedElsewhere, checkName, checkSpan, checkStage, checkVisit, daysBetween } from './TripRules';
 
 /** A booking as the trip is told it, to attach it to a stage. */
@@ -327,6 +329,42 @@ export class Trip extends AggregateRoot {
       }),
     );
     return Result.ok(input.stageId);
+  }
+
+  /**
+   * Moves a stage, and with it what the member asks to follow (ADR 228): the other stages kept, shifted or adjusted, the trip's days
+   * widened if asked, the visits of the moved stages' nights moved unless asked not to. Whole or refused whole, by the rule its
+   * preview answers (`planStageMove`); asked again with the same dates, it moves nothing and records nothing.
+   */
+  rescheduleStage(input: StageMoveInput & { by: string; at: Date }): IResult<StageMovePlan> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const plan = planStageMove(this.#movable(), input);
+    if (plan.isFailure()) return plan;
+    const { stagesMoved, visitsMoved, tripDays } = plan.data;
+    if (!stagesMoved.length && !visitsMoved.length && !tripDays) return plan;
+
+    this.#from = plan.data.from;
+    this.#to = plan.data.to;
+    this.#stages = sortStages(plan.data.stages);
+    this.#visits = sortVisits(plan.data.visits);
+    this.record(
+      StageRescheduledEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        stageId: input.stageId,
+        stages: stagesMoved.map(moved => ({ stageId: moved.stageId, ...moved.after })),
+        visits: visitsMoved.map(moved => ({ visitId: moved.visitId, day: moved.after })),
+        from: plan.data.from,
+        to: plan.data.to,
+      }),
+    );
+    return plan;
+  }
+
+  #movable() {
+    return { from: this.#from, to: this.#to, stages: this.#stages, visits: this.#visits };
   }
 
   /** Removes a stage; the visits on its days stay, they belong to the trip's days. */

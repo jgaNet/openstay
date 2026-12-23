@@ -1,5 +1,5 @@
 import { TripStage, TripVisit } from './DTOs';
-import { phaseOf, problemsFrom, stageAfter, stageLeftOn, stageOfNight, visitsOn } from './TripNow';
+import { fixesForNights, phaseOf, problemsFrom, stageAfter, stageLeftOn, stageOfNight, visitsOn } from './TripNow';
 
 /** A trip now (storm trips, ADR 188): where a day falls, tonight's stage, the day's visits, and what is left to settle from it. */
 const stage = (id: string, checkIn: string, checkOut: string, more: Partial<TripStage> = {}): TripStage => ({
@@ -72,7 +72,12 @@ describe('A trip now', () => {
     expect(problemsFrom(trip, '2027-07-02', id => statuses[id] ?? null)).toEqual([
       { kind: 'bookingAwaitingHost', day: '2027-07-03', stageId: 'Annecy', place: 'Annecy', bookingId: 'b2' },
       { kind: 'visitToBook', day: '2027-07-04', visitId: 'Table', title: 'Table', time: '20:00' },
-      { kind: 'nightsWithoutStage', day: '2027-07-05', days: ['2027-07-05'] },
+      {
+        kind: 'nightsWithoutStage',
+        day: '2027-07-05',
+        days: ['2027-07-05'],
+        fixes: fixesForNights(trip, ['2027-07-05']),
+      },
       { kind: 'stageNotBooked', day: '2027-07-06', stageId: 'Chamonix', place: 'Chamonix' },
     ]);
     // Before the trip, the whole of it; a booking cancelled, or declined, is told; a stage booked elsewhere is not.
@@ -92,6 +97,54 @@ describe('A trip now', () => {
       ['bookingCancelled', '2027-07-03'],
       ['visitToBook', '2027-07-04'],
       ['nightsWithoutStage', '2027-07-05'],
+    ]);
+  });
+});
+
+describe('Nights no stage holds', () => {
+  const free = (id: string, checkIn: string, checkOut: string, extra: Partial<TripStage> = {}): TripStage =>
+    ({
+      id,
+      place: { name: id, lat: null, lng: null },
+      checkIn,
+      checkOut,
+      bookingId: null,
+      bookingCancelled: false,
+      bookedElsewhere: null,
+      addedBy: 'owner-1',
+      ...extra,
+    }) as TripStage;
+
+  it('proposes, for each run of nights, the stage before staying longer, the stage after starting earlier, a stage added, as calls', () => {
+    const stages = [free('Avignon', '2027-05-10', '2027-05-12'), free('Nice', '2027-05-14', '2027-05-16')];
+    const fixes = fixesForNights({ from: '2027-05-10', to: '2027-05-16', stages }, ['2027-05-12', '2027-05-13']);
+    expect(fixes.map(fix => [fix.kind, fix.operation, fix.arguments])).toEqual([
+      [
+        'extendStageBefore',
+        'RescheduleStage',
+        { stageId: 'Avignon', checkIn: '2027-05-10', checkOut: '2027-05-14', following: 'keep' },
+      ],
+      [
+        'startStageAfterEarlier',
+        'RescheduleStage',
+        { stageId: 'Nice', checkIn: '2027-05-12', checkOut: '2027-05-16', following: 'keep' },
+      ],
+      ['addStage', 'AddStage', { checkIn: '2027-05-12', checkOut: '2027-05-14' }],
+    ]);
+  });
+
+  it('never proposes to move a stage an Akoste booking holds, and proposes to end or start the trip where the nights are at its edge', () => {
+    const stages = [free('Avignon', '2027-05-10', '2027-05-12', { bookingId: 'b-1' })];
+    const fixes = fixesForNights({ from: '2027-05-09', to: '2027-05-14', stages }, [
+      '2027-05-09',
+      '2027-05-12',
+      '2027-05-13',
+    ]);
+    expect(fixes.map(fix => [fix.kind, fix.arguments])).toEqual([
+      ['addStage', { checkIn: '2027-05-09', checkOut: '2027-05-10' }],
+      ['shortenTrip', { from: '2027-05-10' }],
+      ['addStage', { checkIn: '2027-05-12', checkOut: '2027-05-14' }],
+      ['shortenTrip', { to: '2027-05-12' }],
     ]);
   });
 });

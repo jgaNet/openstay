@@ -20,6 +20,9 @@ import { DeleteTripCommandHandler } from '@Contexts/Trips/Application/Commands/D
 import { AddStageCommandEvent } from '@Contexts/Trips/Application/Commands/AddStage/AddStageCommandEvent';
 import { AddStageCommandHandler } from '@Contexts/Trips/Application/Commands/AddStage/AddStageCommandHandler';
 import { ChangeStageCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandEvent';
+import { RescheduleStageCommandEvent } from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandEvent';
+import { RescheduleStageCommandHandler } from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandHandler';
+import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeStageCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandHandler';
 import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
 import { RemoveStageCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandHandler';
@@ -125,6 +128,7 @@ export function tripsWiring(
       { event: DeleteTripCommandEvent, handlers: [new DeleteTripCommandHandler(trips, clock)] },
       { event: AddStageCommandEvent, handlers: [new AddStageCommandHandler(trips, clock)] },
       { event: ChangeStageCommandEvent, handlers: [new ChangeStageCommandHandler(trips, clock)] },
+      { event: RescheduleStageCommandEvent, handlers: [new RescheduleStageCommandHandler(trips, clock)] },
       { event: RemoveStageCommandEvent, handlers: [new RemoveStageCommandHandler(trips, clock)] },
       { event: AttachBookingCommandEvent, handlers: [new AttachBookingCommandHandler(trips, bookings, clock)] },
       { event: DetachBookingCommandEvent, handlers: [new DetachBookingCommandHandler(trips, clock)] },
@@ -160,6 +164,7 @@ export function tripsWiring(
       new GetTripQueryHandler(queries, bookings, members, site),
       new GetTripInvitationQueryHandler(queries),
       new GetTripCalendarLinkQueryHandler(queries),
+      new PreviewStageMoveQueryHandler(queries),
       new ExportTripCalendarQueryHandler(queries, clock),
       new GetTripNowQueryHandler(queries, bookings, weather, clock),
       new GetStageEventsQueryHandler(queries, events, pictures, clock),

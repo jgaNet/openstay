@@ -103,6 +103,81 @@ export const ChangeStageBodySchema = {
   type: 'object',
   properties: { ...StageBodyProperties, bookedElsewhere: BookedElsewhereSchema },
 } as const;
+/** A stage moved (ADR 228): the shape only; which strategy and which dates are allowed is the trip's to decide. */
+const RescheduleProperties = {
+  checkIn: { type: 'string' },
+  checkOut: { type: 'string' },
+  following: { type: 'string', description: 'keep (the default), shift or adjust' },
+  extendTrip: { type: 'boolean' },
+  moveVisits: { type: 'boolean' },
+} as const;
+export const RescheduleStageBodySchema = {
+  type: 'object',
+  required: ['checkIn'],
+  properties: RescheduleProperties,
+} as const;
+export const PreviewStageMoveQuerySchema = {
+  type: 'object',
+  required: ['checkIn'],
+  properties: RescheduleProperties,
+} as const;
+const Span = { type: 'object', properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } } } as const;
+const Moved = {
+  stagesMoved: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { stageId: { type: 'string' }, place: { type: 'string' }, before: Span, after: Span },
+    },
+  },
+  visitsMoved: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        visitId: { type: 'string' },
+        title: { type: 'string' },
+        before: { type: 'string' },
+        after: { type: 'string' },
+      },
+    },
+  },
+  tripDays: {
+    type: ['object', 'null'],
+    properties: {
+      before: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } },
+      after: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } },
+    },
+  },
+} as const;
+/** What a move would do, or the rule that would refuse it (`possible: false`); nothing is changed. */
+export const PreviewStageMoveResSchema = {
+  200: {
+    type: 'object',
+    required: ['possible'],
+    properties: {
+      possible: { type: 'boolean' },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      stages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            place: { type: 'string' },
+            checkIn: { type: 'string' },
+            checkOut: { type: 'string' },
+          },
+        },
+      },
+      ...Moved,
+      error: { type: 'string' },
+      message: { type: 'string' },
+      context: { type: 'object', additionalProperties: true },
+    },
+  },
+} as const;
 export const AttachBookingBodySchema = {
   type: 'object',
   required: ['bookingId'],
@@ -413,6 +488,21 @@ const ProblemView = {
     visitId: { type: 'string' },
     title: { type: 'string' },
     time: { type: ['string', 'null'] },
+    /** How the nights could be held, each as the call that would do it (ADR 228). */
+    fixes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['kind', 'checkIn', 'checkOut', 'operation', 'arguments'],
+        properties: {
+          kind: { type: 'string' },
+          checkIn: { type: 'string' },
+          checkOut: { type: 'string' },
+          operation: { type: 'string' },
+          arguments: { type: 'object', additionalProperties: true },
+        },
+      },
+    },
   },
 } as const;
 

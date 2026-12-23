@@ -5,6 +5,8 @@ import { AddStageCommandEvent } from '@Contexts/Trips/Application/Commands/AddSt
 import { AddVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/AddVisits/AddVisitsCommandEvent';
 import { AttachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/AttachBooking/AttachBookingCommandEvent';
 import { ChangeStageCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandEvent';
+import { RescheduleStageCommandEvent } from '@Contexts/Trips/Application/Commands/RescheduleStage/RescheduleStageCommandEvent';
+import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
@@ -49,6 +51,9 @@ import {
   AttachBookingBodySchema,
   CalendarLinkResSchema,
   ChangeStageBodySchema,
+  PreviewStageMoveQuerySchema,
+  PreviewStageMoveResSchema,
+  RescheduleStageBodySchema,
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
   CreateTripBodySchema,
@@ -168,6 +173,29 @@ export const tripOperations: Operation[] = [
   onTrip('ChangeStage', underPath(['tripId', 'stageId'], schema(ChangeStageBodySchema)), input =>
     ChangeStageCommandEvent.set(input as never),
   ),
+  // A stage moved in one call, the rest following as asked (ADR 228); the dates are those it is to have, so asked again it moves nothing.
+  {
+    ...onTrip('RescheduleStage', underPath(['tripId', 'stageId'], schema(RescheduleStageBodySchema)), input =>
+      RescheduleStageCommandEvent.set(input as never),
+    ),
+    idempotent: true,
+  },
+  {
+    name: 'PreviewStageMove',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: underPath(['tripId', 'stageId'], schema(PreviewStageMoveQuerySchema)),
+    output: answer(PreviewStageMoveResSchema as unknown as Answers),
+    async run(input, context, application): Promise<IResult<unknown>> {
+      const { tripId: id, stageId, ...move } = input as Record<string, never>;
+      return application
+        .getModule('Trips')
+        .getQuery(PreviewStageMoveQueryHandler)
+        .handle({ ...(move as object), id: String(id), stageId: String(stageId) } as never, context);
+    },
+  },
   onTrip('RemoveStage', underPath(['tripId', 'stageId'], { type: 'object', properties: {} }), input =>
     RemoveStageCommandEvent.set({ tripId: tripId(input), stageId: String(input.stageId) }),
   ),

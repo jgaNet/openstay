@@ -1,0 +1,16 @@
+operation: PreviewStageMove
+context: Trips
+mcp:
+  name: preview_stage_move
+  description: >-
+    What reschedule_trip_stage would do with the same arguments, with nothing changed: the trip's days, its stages, each stage and
+    visit moved (from and to), or possible false with the rule that would refuse it (error) and what to change. Show it to the
+    person and move only once they agree.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true
