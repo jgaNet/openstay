@@ -1,0 +1,17 @@
+operation: ExtendFeatureReservation
+context: Activations
+mcp:
+  name: extend_feature_reservation
+  description: >-
+    For an administrator: moves a feature's reservation to a later end, at most twelve months from today, for every
+    beneficiary at once. Read it with get_feature, ask with request_approval ("ExtendFeatureReservation", intentionId the
+    feature's name, its digest, arguments until), then call with the approvalId once granted. Refused FeatureNotReserved, FeatureAlreadyOpen,
+    ReservationEndNotLater, ReservationTooLong, ApprovalMismatch.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

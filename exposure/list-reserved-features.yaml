@@ -1,0 +1,16 @@
+operation: ListReservedFeatures
+context: Activations
+mcp:
+  name: list_reserved_features
+  description: >-
+    The features of Akoste reserved for a time to the clients who funded them, each with what it does and the day it
+    opens to everyone; never to whom. Use it when someone asks why a feature is not open to them yet, or when it will
+    be. No account needed; changes nothing.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

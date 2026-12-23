@@ -204,8 +204,11 @@ const REFUSAL_STATUS: Record<string, number> = {
   // A client the account revoked proves nothing from then on (ADR 104).
   AccessRevoked: 401,
 };
-/** What a query's controller answers with another status than 400: an account that is not a host reading what a host reads. */
-const QUERY_REFUSAL_STATUS: Record<string, number> = { NotAHost: 403 };
+/**
+ * What a query's controller answers with another status than 400: an account that is not a host reading what a host reads, a
+ * feature the code does not declare (the feature-reservations storm).
+ */
+const QUERY_REFUSAL_STATUS: Record<string, number> = { NotAHost: 403, UnknownFeature: 404 };
 const refusalStatus = (type: string, kind: 'query' | 'command'): number =>
   REFUSAL_STATUS[type] ?? (kind === 'query' ? (QUERY_REFUSAL_STATUS[type] ?? 400) : 422);
 
@@ -250,7 +253,7 @@ export const INSTRUCTIONS =
   'view books, pays and cancels nothing), traveller (arrival, claims, the passport photo), host (creating a listing with ' +
   'get_listing_checklist, one step at a time, values only from its options, nothing invented, the preview shown before ' +
   'publishing; photos; another site’s listing, which Akoste never fetches), rules (statuses, deadlines, refunds) and ' +
-  'administrators (moderation, messages to accounts, acting as an account, each on their approval).';
+  'administrators (moderation, messages to accounts, acting as an account, feature reservations, each on their approval).';
 
 /** A tool of the catalogue: its fragment, its operation, its input's validator, its answer's projector and its view. */
 interface CatalogueTool {
