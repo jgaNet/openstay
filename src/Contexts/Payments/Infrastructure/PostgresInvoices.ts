@@ -80,15 +80,27 @@ export class PostgresInvoices implements IInvoiceRepository, IInvoiceQueries {
     database.declare('payments', INVOICES_SCHEMA);
   }
 
+  /**
+   * Within a transaction, a stay's invoice is the reader's until the commit, and so are its host's invoicing (ADR 217): a correction,
+   * a refund's credit note and a request decide one after the other (ADR 214, I6, I7), and none while the host's details are
+   * declared and the invoices awaiting them issued (I8). The stay first, then the host, then the host's counter: always that order.
+   */
   async findInvoiceByBooking(bookingId: string): Promise<Invoice | null> {
-    const row = await this.database.get<Row>(
-      "SELECT * FROM invoices WHERE booking_id = ? AND kind = 'invoice' AND replaced_by IS NULL",
-      bookingId,
-    );
+    await this.database.lock(`invoices-of:${bookingId}`);
+    const query = () =>
+      this.database.get<Row>(
+        "SELECT * FROM invoices WHERE booking_id = ? AND kind = 'invoice' AND replaced_by IS NULL",
+        bookingId,
+      );
+    const first = await query();
+    if (!first) return null;
+    await this.database.lock(invoicingLock(first.host_id));
+    const row = await query();
     return row ? Invoice.fromSnapshot(toSnapshot(row)) : null;
   }
 
   async findAwaitingByHost(hostId: string): Promise<Invoice[]> {
+    await this.database.lock(invoicingLock(hostId));
     const rows = await this.database.all<Row>(
       "SELECT * FROM invoices WHERE host_id = ? AND status = 'awaiting-host' ORDER BY seq",
       hostId,
@@ -236,4 +248,9 @@ function toView(row: Row, numbers: Map<string, string | null>): InvoiceDocumentV
     total: s.total,
     currency: s.currency,
   };
+}
+
+/** The lock a host's invoicing is decided under in a transaction (ADR 217): its details, its invoices awaiting them, its numbers. */
+export function invoicingLock(hostId: string): string {
+  return `invoicing-of:${hostId}`;
 }

@@ -18,7 +18,7 @@ import {
 import { IPaymentQueries } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentQueries';
 
 import { PAYOUT_PAUSE_SCHEMA } from './PayoutPauseSchema';
-import { PostgresPayments } from './PostgresPayments';
+import { paymentLock, PostgresPayments } from './PostgresPayments';
 
 type PaymentViewRow = {
   id: string;
@@ -117,7 +117,12 @@ export class PostgresPaymentQueries implements IPaymentQueries {
     };
   }
 
+  /**
+   * Within a transaction, read under the payment's own lock (ADR 217): a change of the booking's dates waits for a payment that is
+   * starting, and a payment that starts waits for the change (ADR 214, I10). Outside one, a screen's read, it takes none.
+   */
   async findByBooking(bookingId: string): Promise<PaymentView | null> {
+    await this.database.lock(paymentLock(bookingId));
     const row = await this.database.get<PaymentViewRow>(
       `SELECT id, booking_id, traveller_id, listing_id, status, amount, currency, fee, action_url, due_by, disputed, dispute_outcome,
               transfer_proof_id, transfer_name, transfer_type, transfer_size, transfer_status, transfer_at

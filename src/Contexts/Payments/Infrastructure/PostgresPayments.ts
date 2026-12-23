@@ -146,17 +146,22 @@ export class PostgresPayments implements IPaymentRepository {
     database.declare('payments', PAYMENT_REFUNDS_SCHEMA);
   }
 
+  /**
+   * Within a transaction, a payment read is the reader's until the commit (ADR 217): a refund, the payout sweep, a payment that
+   * starts and the provider's answers about it are decided one after the other, each on what the one before wrote (ADR 214, I2, I3).
+   */
   async findByBooking(bookingId: string): Promise<Payment | null> {
+    await this.database.lock(paymentLock(bookingId));
     const row = await this.database.get<PaymentRow>('SELECT * FROM payments WHERE booking_id = ?', bookingId);
     return row ? this.#hydrate(row) : null;
   }
 
   async findByProviderPaymentId(providerPaymentId: string): Promise<Payment | null> {
-    const row = await this.database.get<PaymentRow>(
-      'SELECT * FROM payments WHERE provider_payment_id = ?',
+    const found = await this.database.get<{ booking_id: string }>(
+      'SELECT booking_id FROM payments WHERE provider_payment_id = ?',
       providerPaymentId,
     );
-    return row ? this.#hydrate(row) : null;
+    return found ? this.findByBooking(found.booking_id) : null;
   }
 
   /**
@@ -164,7 +169,11 @@ export class PostgresPayments implements IPaymentRepository {
    * weekday), whose stay has begun by `day` and that owe the host something, oldest first. A payment with a live payout is left out.
    */
   async findPayableToHosts(day: string, weekday: Weekday): Promise<Payment[]> {
-    const rows = await this.database.all<PaymentRow>(
+    return this.#locked(() => this.#payableToHosts(day, weekday));
+  }
+
+  async #payableToHosts(day: string, weekday: Weekday): Promise<PaymentRow[]> {
+    return this.database.all<PaymentRow>(
       `SELECT p.* FROM payments p
          JOIN payout_accounts a ON a.host_id = p.host_id AND a.status = 'enabled'
         WHERE p.status = 'paid'
@@ -178,12 +187,15 @@ export class PostgresPayments implements IPaymentRepository {
       day,
       weekday,
     );
-    return Promise.all(rows.map(row => this.#hydrate(row)));
   }
 
   /** The payments with a refund owed to the traveller, oldest first: a payment is listed once, whatever number it owes. */
   async findOwedRefunds(limit: number): Promise<Payment[]> {
-    const rows = await this.database.all<PaymentRow>(
+    return this.#locked(() => this.#owedRefunds(limit));
+  }
+
+  async #owedRefunds(limit: number): Promise<PaymentRow[]> {
+    return this.database.all<PaymentRow>(
       `SELECT DISTINCT p.* FROM payments p
          JOIN payment_refunds r ON r.payment_id = p.id
         WHERE r.status = 'owed'
@@ -191,11 +203,24 @@ export class PostgresPayments implements IPaymentRepository {
         LIMIT ?`,
       limit,
     );
-    return Promise.all(rows.map(row => this.#hydrate(row)));
+  }
+
+  /**
+   * The payments a query finds, each locked as `findByBooking` locks one, then read again: what another transaction changed while
+   * this one waited is what is answered, and a payment the query no longer finds, or found only now, unlocked, is left out.
+   */
+  async #locked(query: () => Promise<PaymentRow[]>): Promise<Payment[]> {
+    const first = await query();
+    if (first.length === 0) return [];
+    await this.database.lock(...first.map(row => paymentLock(row.booking_id)));
+    const locked = new Set(first.map(row => row.booking_id));
+    const again = (await query()).filter(row => locked.has(row.booking_id));
+    return Promise.all(again.map(row => this.#hydrate(row)));
   }
 
   async save(payment: Payment): Promise<IResult<undefined>> {
     const s = payment.toSnapshot();
+    await this.database.lock(paymentLock(s.bookingId));
     try {
       if (payment.version === 0) {
         await this.database.run(
@@ -399,4 +424,9 @@ function toTransfer(row: PaymentRow): PaymentTransfer | null {
     reason: row.transfer_reason,
     decidedAt: row.transfer_decided_at,
   };
+}
+
+/** The lock a payment is read under in a transaction (ADR 217): one per booking, as a booking has one payment. */
+export function paymentLock(bookingId: string): string {
+  return `payment:${bookingId}`;
 }
