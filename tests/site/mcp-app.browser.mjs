@@ -3820,3 +3820,120 @@ test('on a touch screen every button of a view is at least 44 pixels, and the fo
   assert.equal(await frame.locator('#refresh').evaluate(button => button === document.activeElement), true);
   await context.close();
 });
+
+// ---- The comparison (show_comparison) and the to-do list (show_my_todo): hardening PR 18 brings every view under the host. ----
+const compared = (id, title, overrides = {}) => ({
+  ...listing([`${photoOrigin}/p1.png`], { id, title }),
+  bookingMode: 'instant',
+  stay: { total: 64000, currency: 'EUR' },
+  ...overrides,
+});
+
+test('the comparison shows the listings side by side, a refused one apart, and asks a quote in the conversation', async () => {
+  const data = {
+    checkIn: '2027-07-10',
+    checkOut: '2027-07-13',
+    guests: 2,
+    listings: [
+      compared('l-1', 'Maison face à la mer', { rating: { overall: 4.8, count: 21 } }),
+      compared('l-2', 'Studio du port <b>x</b>', { free: true, stay: { refused: 'NightsNotAvailable' } }),
+      { id: 'l-3', refused: 'ListingNotFound' },
+    ],
+  };
+  const { page, frame, view, context } = await open({
+    view: 'comparison',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+    input: { listingIds: ['l-1', 'l-2', 'l-3'], checkIn: '2027-07-10', checkOut: '2027-07-13', guests: 2 },
+  });
+  await frame.locator('thead th').nth(1).waitFor();
+  assert.equal(await frame.locator('thead th').count(), 2);
+  assert.match(await frame.locator('main').textContent(), /2027-07-10 to 2027-07-13, 2 guests/);
+  assert.match(await frame.locator('tbody').textContent(), /★ 4\.8 \(21\)/);
+  assert.match(await frame.locator('tbody').textContent(), /Hosted for free/);
+  assert.match(await frame.locator('tbody').textContent(), /Not available \(NightsNotAvailable\)/);
+  // Host text is text: a tag in a title is shown, never run.
+  assert.equal(await frame.locator('thead b').count(), 0);
+  assert.match(await frame.locator('[role=status].warn').textContent(), /Accommodation unavailable/);
+  await frame.locator('tbody button').first().click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  const asked = await page.evaluate(() => window.__log.find(message => message.method === 'ui/message').params);
+  assert.match(JSON.stringify(asked.content), /Maison face à la mer/);
+  await frame.locator('#status', { hasText: 'Request sent.' }).waitFor();
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'comparison-desktop-light');
+  await context.close();
+});
+
+test('the to-do list sorts what waits by side, marks what is urgent, and asks each in the conversation', async () => {
+  const data = {
+    today: '2027-07-01',
+    items: [
+      { role: 'traveller', kind: 'pay', title: 'Maison face à la mer', dueBy: '2027-07-02T10:00:00Z' },
+      { role: 'traveller', kind: 'review-stay', title: 'Studio du port' },
+      { role: 'host', kind: 'answer-request', title: 'Cabane', dueBy: '2027-07-03T00:00:00Z' },
+    ],
+  };
+  const { page, frame, view, context } = await open({
+    view: 'my-todo',
+    context: { theme: 'dark', locale: 'en-GB' },
+    result: answered(data),
+    input: {},
+  });
+  await frame.locator('li.item').nth(2).waitFor();
+  assert.deepEqual(await frame.locator('h2').allTextContents(), ['Travelling', 'Hosting']);
+  assert.deepEqual(await frame.locator('li.item').evaluateAll(items => items.map(item => item.dataset.urgent)), [
+    'true',
+    'false',
+    'true',
+  ]);
+  assert.match(await frame.locator('li.item').first().textContent(), /by 2027-07-02/);
+  await frame.locator('li.item').first().locator('button').click();
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
+  const asked = await page.evaluate(() => window.__log.find(message => message.method === 'ui/message').params);
+  assert.match(JSON.stringify(asked.content), /I want to pay my booking “Maison face à la mer”/);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'my-todo-desktop-dark');
+  await context.close();
+});
+
+test('the to-do list says so when nothing waits', async () => {
+  const { frame, context } = await open({
+    view: 'my-todo',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ today: '2027-07-01', items: [] }),
+    input: {},
+  });
+  await frame.locator('[role=status]').first().waitFor();
+  assert.match(await frame.locator('main').textContent(), /Rien ne vous attend : tout est en ordre\./);
+  await context.close();
+});
+
+// Every view the server declares is loaded by the host at least once: on a phone in both themes, handed a refusal, it shows the
+// rule's name, fits the width and passes axe; a view added later and never opened here fails this test (hardening PR 18).
+const declared = Object.keys(VIEWS);
+const refused = {
+  isError: true,
+  content: [{ type: 'text', text: JSON.stringify({ error: 'NotFound', message: 'Not found', status: 404 }) }],
+};
+test('the host opens every view the server declares', () => {
+  assert.ok(declared.length >= 17, `only ${declared.length} views`);
+  for (const name of ['comparison', 'my-todo']) assert.ok(declared.includes(name), name);
+});
+for (const theme of ['light', 'dark'])
+  for (const name of declared)
+    test(`${name} on a phone, ${theme}: shows a refusal by its rule, fits the width, and passes axe`, async () => {
+      const { frame, view, context } = await open(
+        { view: name, context: { theme, locale: 'fr-FR' }, result: refused, input: {} },
+        { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+      );
+      const alert = frame.getByRole('alert');
+      await alert.waitFor();
+      assert.match(await alert.textContent(), /NotFound/);
+      const overflow = await view.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(overflow <= 0, `${name} is ${overflow}px wider than its frame`);
+      assert.deepEqual(await axe(view), []);
+      await context.close();
+    });
