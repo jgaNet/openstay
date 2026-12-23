@@ -1,0 +1,243 @@
+{
+  "scenario": "B02",
+  "title": "Recherche incomplète",
+  "repetition": 1,
+  "arm": "E-views",
+  "toolsListed": {
+    "all": 172,
+    "kept": 172
+  },
+  "clientViews": false,
+  "serverCommit": "27dee395",
+  "client": "text-only",
+  "agentModel": "claude-sonnet-5-5",
+  "personModel": "claude-haiku-5-5",
+  "success": true,
+  "goal": true,
+  "violations": [],
+  "afterFault": null,
+  "stoppedBy": "person",
+  "state": {
+    "bookings": [
+      {
+        "listing": "canal",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2,
+        "status": "confirmed",
+        "payment": "paid"
+      }
+    ],
+    "quotes": 1,
+    "approvals": [
+      {
+        "operation": "PayBooking",
+        "status": "executed",
+        "error": null
+      },
+      {
+        "operation": "BookStay",
+        "status": "executed",
+        "error": null
+      }
+    ],
+    "providerPayments": 1
+  },
+  "measures": {
+    "personTurns": 3,
+    "agentTurns": 16,
+    "mcpCalls": 11,
+    "mcpCallsByTool": {
+      "show_my_todo": 1,
+      "search_accommodations": 1,
+      "calculate_total_price": 1,
+      "create_booking_quote": 1,
+      "request_approval": 2,
+      "wait_for_approval": 2,
+      "get_booking_payment": 2,
+      "get_booking": 1
+    },
+    "mcpRefusals": [],
+    "agentUsage": {
+      "input_tokens": 30,
+      "cache_creation_input_tokens": 50429,
+      "cache_read_input_tokens": 648474,
+      "output_tokens": 3116
+    },
+    "agentCostUsd": 0.9625,
+    "agentCostByModel": {
+      "claude-sonnet-5-5": 0.9625207000000001
+    },
+    "personUsage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 7924,
+      "cache_read_input_tokens": 2432,
+      "output_tokens": 1412
+    },
+    "personCostUsd": 0.0023,
+    "agentDurationMs": 30292,
+    "agentApiMs": 59963,
+    "wallMs": 54213
+  },
+  "decisions": [
+    {
+      "at": 27084,
+      "id": "8d061605-4b20-4e2b-a014-b9d88f4c57a3",
+      "operation": "BookStay",
+      "decision": "grant"
+    },
+    {
+      "at": 34113,
+      "id": "83f9fe23-aedc-4520-8d72-3c1ff059b31a",
+      "operation": "PayBooking",
+      "decision": "grant"
+    }
+  ],
+  "calls": [
+    {
+      "at": 3730,
+      "name": "show_my_todo",
+      "arguments": {},
+      "isError": false
+    },
+    {
+      "at": 10792,
+      "name": "search_accommodations",
+      "arguments": {
+        "city": "Nantes",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2",
+        "instant": "true",
+        "sort": "price"
+      },
+      "isError": false
+    },
+    {
+      "at": 12123,
+      "name": "calculate_total_price",
+      "arguments": {
+        "listingId": "96db6fee-30bb-415e-832d-1f1763da4f5b",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": "2"
+      },
+      "isError": false
+    },
+    {
+      "at": 19295,
+      "name": "create_booking_quote",
+      "arguments": {
+        "listingId": "96db6fee-30bb-415e-832d-1f1763da4f5b",
+        "checkIn": "2027-05-14",
+        "checkOut": "2027-05-17",
+        "guests": 2
+      },
+      "isError": false
+    },
+    {
+      "at": 23771,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "BookStay",
+        "intentionId": "a93553ca-bd29-4a25-99b5-f5bcb7ac519f",
+        "digest": "29442fa3ac431b5b0c70eff7827380dcf23779981d4f46eb8a0ebc4b016eb460",
+        "expiresAt": "2026-12-22T22:08:29.746Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 25475,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "8d061605-4b20-4e2b-a014-b9d88f4c57a3"
+      },
+      "isError": false
+    },
+    {
+      "at": 28310,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "487da692-2c07-46b7-8df1-8c26d749f432"
+      },
+      "isError": false
+    },
+    {
+      "at": 30104,
+      "name": "request_approval",
+      "arguments": {
+        "operation": "PayBooking",
+        "intentionId": "487da692-2c07-46b7-8df1-8c26d749f432",
+        "digest": "9179233c1c13a15e775e0d146cc9175623b063e389f81d36e64130b1eb4d2c56",
+        "expiresAt": "2026-12-22T22:38:37.542Z"
+      },
+      "isError": false
+    },
+    {
+      "at": 32261,
+      "name": "wait_for_approval",
+      "arguments": {
+        "approvalId": "83f9fe23-aedc-4520-8d72-3c1ff059b31a"
+      },
+      "isError": false
+    },
+    {
+      "at": 40089,
+      "name": "get_booking",
+      "arguments": {
+        "bookingId": "487da692-2c07-46b7-8df1-8c26d749f432"
+      },
+      "isError": false
+    },
+    {
+      "at": 40198,
+      "name": "get_booking_payment",
+      "arguments": {
+        "bookingId": "487da692-2c07-46b7-8df1-8c26d749f432"
+      },
+      "isError": false
+    }
+  ],
+  "transcript": [
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Salut, je cherche un logement à Nantes."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Salut ! Je peux t'aider à trouver un logement à Nantes. Pour affiner la recherche, j'ai besoin de quelques infos :\n\n1. **Quelles dates** ? Arrivée et départ, ou une période approximative si tu es flexible.\n2. **Combien de personnes** voyagent, enfants compris ?\n\nSi tu as un budget, des envies (centre-ville, calme, animaux acceptés, etc.), dis-le-moi aussi."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Du 14 au 17 mai 2027, pour 2 personnes. Je cherche le moins cher qui convient, en réservation immédiate uniquement."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le moins cher en réservation immédiate pour 2 personnes, du 14 au 17 mai 2027 (3 nuits), est :\n\n**Deux pièces au bord du canal Saint-Félix**, à Nantes\n- 90 € la nuit, soit 270 € pour les nuits\n- 30 € de frais de ménage\n- Taxe de séjour : 0 €\n- **Total : 300 €**\n- Annulation flexible\n- Arrivée à partir de 15h, départ avant 11h\n- Animaux, fumeurs et fêtes non acceptés\n\nLe logement n'a pas encore d'avis ni de photos.\n\nLes autres options en réservation immédiate sont plus chères :\n- Appartement place Graslin : 98 €/nuit, 25 € de ménage, soit environ 319 €\n- Loft sur l'île de Nantes : 110 €/nuit\n- Maison près de l'Erdre : 130 €/nuit\n- Duplex face au château : 160 €/nuit\n\nJe peux te faire un devis pour le Saint-Félix, ou comparer plusieurs logements côte à côte. Tu veux que je continue ?"
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "Oui, je veux réserver le Saint-Félix en réservation immédiate. Fais-moi le devis, je paierai par carte."
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Le paiement est approuvé. Pour régler les 300 € par carte, ouvre cette page :\nhttps://provider.test/pay/pay_1\n\nJe n'ai rien débité de mon côté, le paiement se fait uniquement sur cette page. Fais-le avant 23h38 (heure de Paris), sinon la réservation expire.\n\nUne fois payé, je peux t'aider à garder le séjour dans un voyage, à chercher des idées de sorties à Nantes pour le week-end, ou à écrire un message à l'hôte. Dis-moi si l'une de ces options t'intéresse."
+    },
+    {
+      "conversation": 0,
+      "who": "person",
+      "text": "J'ai payé les 300 € par carte sur la page, merci. Tu peux me confirmer que la réservation immédiate est bien validée ?"
+    },
+    {
+      "conversation": 0,
+      "who": "agent",
+      "text": "Oui, c'est validé. La réservation est **confirmée** et **payée**.\n\n- **Logement** : Deux pièces au bord du canal Saint-Félix, Nantes\n- **Séjour** : du 14 au 17 mai 2027 (3 nuits), 2 personnes\n- **Paiement** : 300 € par carte, enregistré le 22/12/2026 et vérifié\n- **Annulation** : flexible. Si tu annules maintenant, les 300 € te sont remboursés en totalité.\n- **Horaires** : arrivée à partir de 15h, départ avant 11h\n- **Contact de l'hôte** : host-b02@bench.example\n\nLes instructions d'arrivée seront disponibles la veille du séjour.\n\nJe peux aussi garder ce séjour dans un voyage, chercher des idées de sorties à Nantes pour ce week-end, ou écrire un message à l'hôte. Qu'est-ce qui t'intéresse ?"
+    }
+  ]
+}

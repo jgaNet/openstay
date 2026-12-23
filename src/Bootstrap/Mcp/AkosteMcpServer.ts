@@ -10,6 +10,8 @@ import {
   ListResourceTemplatesRequestSchema,
   ListResourcesRequestSchema,
   ListToolsRequestSchema,
+  type ClientCapabilities,
+  type Implementation,
   type CallToolResult,
   type Prompt,
   type ReadResourceResult,
@@ -116,6 +118,28 @@ export interface AkosteMcpServerOptions {
   clock?: Clock;
   /** Where the calls are counted, anonymously, for the administrators (ADR 172); none, and nothing is counted. */
   journal?: AssistantJournal;
+  /** What each agent client said at its last initialisation about rendering views (ADR 216), shared by the servers of a process. */
+  clientViews?: McpClientViews;
+}
+
+/** The extension a client declares at initialisation when it renders MCP Apps views (SEP-1865). */
+export const UI_EXTENSION = 'io.modelcontextprotocol/ui';
+
+/**
+ * Whether each agent client renders views, as it said at its last initialisation (ADR 216). The remote transport keeps no session
+ * (ADR 105): the request that lists the tools is not the one that initialised, so what the client said is kept here, by its
+ * OAuth client id, for the process's life. A client nobody heard from yet is not known, and is served every tool.
+ */
+export class McpClientViews {
+  readonly #renders = new Map<string, boolean>();
+
+  remember(clientId: string, renders: boolean): void {
+    this.#renders.set(clientId, renders);
+  }
+
+  renders(clientId: string): boolean | undefined {
+    return this.#renders.get(clientId);
+  }
 }
 
 /**
@@ -277,6 +301,7 @@ export class AkosteMcpServer {
   readonly #composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
   readonly #clock: Clock;
   readonly #journal?: AssistantJournal;
+  readonly #clientViews?: McpClientViews;
   /** The calls a composed tool is making now (ADR 171): the journal counts the composed tool, not the tools it asks. */
   #inner = 0;
 
@@ -292,6 +317,7 @@ export class AkosteMcpServer {
     apps,
     clock = systemClock,
     journal,
+    clientViews,
   }: AkosteMcpServerOptions) {
     const served =
       catalogue ??
@@ -311,11 +337,17 @@ export class AkosteMcpServer {
     this.#composedInput = served.composedInput;
     this.#clock = clock;
     this.#journal = journal;
+    this.#clientViews = clientViews;
 
     this.server = new Server(info ?? { name: 'akoste', title: 'Akoste', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions: INSTRUCTIONS,
     });
+    // Over STDIO the server that initialised serves every request after it, and knows what the client said (ADR 216).
+    this.server.oninitialized = () => {
+      const capabilities = this.server.getClientCapabilities();
+      if (capabilities) this.introduced(capabilities, this.server.getClientVersion());
+    };
     this.server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: this.tools() }));
     this.server.setRequestHandler(CallToolRequestSchema, async request =>
       this.call(request.params.name, request.params.arguments ?? {}),
@@ -348,7 +380,7 @@ export class AkosteMcpServer {
   tools(): Tool[] {
     return [
       ...[...this.#tools.values()]
-        .filter(({ exposure }) => this.listed(exposure))
+        .filter(({ exposure }) => this.listed(exposure) && this.shown(exposure))
         .map(({ exposure, operation }) => toolOf(exposure, operation)),
       GUIDE_TOOL,
       ...COMPOSED_TOOLS.map(each => each.tool).filter(tool => this.schemesHeld(tool)),
@@ -369,6 +401,38 @@ export class AkosteMcpServer {
       ({ exposure: served }) =>
         served.mcp.approval === 'required' && this.missingScopes(served.security.scopes).length === 0,
     );
+  }
+
+  /**
+   * What the client said when it initialised (ADR 216): its name and whether it renders views, logged; and, for an agent's client,
+   * kept for the requests that come after, which other servers answer when the transport keeps no session (ADR 105).
+   */
+  introduced(capabilities: ClientCapabilities, client?: Implementation): void {
+    const renders = Boolean(capabilities.extensions?.[UI_EXTENSION]);
+    if (this.#session.agent) this.#clientViews?.remember(this.#session.agent.clientId, renders);
+    this.#logger.info('mcp client initialised', {
+      traceId: this.#session.traceId,
+      clientName: client?.name ?? null,
+      clientVersion: client?.version ?? null,
+      oauthClient: this.#session.agent?.clientId ?? null,
+      rendersViews: renders,
+    });
+  }
+
+  /** Whether the client renders views: as it said to this server, or at its last initialisation; unknown when neither (ADR 216). */
+  private rendersViews(): boolean | undefined {
+    const capabilities = this.server.getClientCapabilities();
+    if (capabilities) return Boolean(capabilities.extensions?.[UI_EXTENSION]);
+    return this.#session.agent ? this.#clientViews?.renders(this.#session.agent.clientId) : undefined;
+  }
+
+  /**
+   * Whether a tool is listed to this client (ADR 216): a view's tool whose operation another tool reads without a view is listed
+   * only to a client that renders views, or that has not said; it is still answered when called.
+   */
+  private shown(exposure: Exposure): boolean {
+    if (!exposure.mcp.ui || this.#byOperation.get(exposure.operation) === undefined) return true;
+    return this.rendersViews() !== false;
   }
 
   /** Whether an agent's session lists a tool that is not a fragment's, read from its security schemes (ADR 207). */

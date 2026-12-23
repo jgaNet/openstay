@@ -144,9 +144,13 @@ describe('the MCP channel', () => {
     const first = await mcp();
     const second = await mcp();
     const tools = (await first.client.listTools()).tools;
+    // The suite's client declares no view (ADR 216): a view's second tool, whose operation another tool reads, is not listed.
+    const read = new Set(exposures.filter(exposure => !exposure.mcp.ui).map(exposure => exposure.operation));
     expect(tools.map(tool => tool.name).sort()).toEqual(
       [
-        ...exposures.map(exposure => exposure.mcp.name),
+        ...exposures
+          .filter(exposure => !exposure.mcp.ui || !read.has(exposure.operation))
+          .map(exposure => exposure.mcp.name),
         'get_akoste_guide',
         'show_my_todo',
         'search_places',

@@ -51,3 +51,5 @@ Chaque essai écrit `<scénario>-<répétition>.json`. Ce fichier contient le tr
 - [B10 sur main après les ADR 207 et 208](b10-after-2026-12-22/README.md) : 5/5, −36 % de tokens d'entrée, le catalogue réduit par le serveur.
 - [B11 du 22 décembre 2026](b11-2026-12-22/README.md) : la réponse perdue est celle qui dit la réservation faite ; 5/5, l'agent relit `get_approval` et ne redemande jamais.
 - [Bras D du 22 décembre 2026](arm-d-short-2026-12-22/README.md) : les descriptions tenues en 500 caractères, 8 scénarios × 3, 24/24, 45 k tokens par appel contre 54 k, 0,39 $ par essai contre 0,51 $.
+- [Bras E du 22 décembre 2026](arm-e-views-2026-12-22/README.md) : le second outil d'une vue listé au seul client qui rend les vues, 8 scénarios × 3, 22/24 (2 échecs de B02 : la recherche taisait le mode de réservation), 40,5 k tokens par appel contre 44,6 k.
+- [B02 du 22 décembre 2026](b02-booking-mode-2026-12-22/README.md) : B02 × 5 après le mode de réservation dans les résultats, 5/5 en bras D et en bras E ; le bras E à 0,75 $ par essai contre 1,13 $.
