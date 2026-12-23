@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The test accounts and their listings (ADR 212), made through the public API like any account: a test host and a test traveller on
- * two aliases of one mailbox, and about a thousand published listings across every département of France, held by the test host.
+ * two mailboxes of exostic.com, and about a thousand published listings across every département of France, held by the test host.
  * Once an administrator marks both accounts as test accounts (TESTER_EMAILS, or POST /admin/accounts/{id}/mark-as-tester), the
  * listings exist for test accounts only: the test traveller finds them beside the real ones, books them, and pays none of them by
  * card; the test host declares a booking paid directly. Nothing here reaches the database or skips a rule: the codes that verify the
@@ -11,7 +11,8 @@
  *   node deployments/test/seed.mjs --count 50      only the first 50 listings (a trial run)
  *   node deployments/test/seed.mjs --accounts      only the two accounts, signed in, verified, terms accepted
  *
- * Environment: AKOSTE_API (https://api.akoste.exostic.com/v1), TEST_MAILBOX (akoste@exostic.com), TEST_HOST_PASSWORD and
+ * Environment: AKOSTE_API (https://api.akoste.exostic.com/v1), TEST_HOST_EMAIL (akoste-hote@exostic.com), TEST_TRAVELLER_EMAIL
+ * (akoste-voyager@exostic.com), TEST_HOST_PASSWORD and
  * TEST_TRAVELLER_PASSWORD (generated and printed when not given; give them on a second run; keep them out of the repository),
  * TEST_REQUESTS_PER_MINUTE (240: under the API's default limit of 600 a minute per account, ADR 158, the polls included).
  *
@@ -24,15 +25,13 @@ import { createInterface } from 'node:readline/promises';
 import { PLACES } from './places.mjs';
 
 const API = (process.env.AKOSTE_API ?? 'https://api.akoste.exostic.com/v1').replace(/\/$/, '');
-const [user, domain] = (process.env.TEST_MAILBOX ?? 'akoste@exostic.com').split('@');
-const alias = tag => `${user}+${tag}@${domain}`;
 const PER_MINUTE = Number(process.env.TEST_REQUESTS_PER_MINUTE ?? 240);
 
 const generated = () => `Test-${randomBytes(9).toString('base64url')}`;
 const people = {
-  host: { email: alias('test-hote'), password: process.env.TEST_HOST_PASSWORD ?? generated(), roles: ['host'] },
+  host: { email: process.env.TEST_HOST_EMAIL ?? 'akoste-hote@exostic.com', password: process.env.TEST_HOST_PASSWORD ?? generated(), roles: ['host'] },
   traveller: {
-    email: alias('test-voyageur'),
+    email: process.env.TEST_TRAVELLER_EMAIL ?? 'akoste-voyager@exostic.com',
     password: process.env.TEST_TRAVELLER_PASSWORD ?? generated(),
     roles: ['traveller'],
   },
