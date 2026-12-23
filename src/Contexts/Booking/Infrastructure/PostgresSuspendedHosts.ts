@@ -15,7 +15,12 @@ export class PostgresSuspendedHosts implements ISuspendedHosts {
     database.declare('suspended-host', SUSPENDED_HOSTS_SCHEMA);
   }
 
+  /**
+   * Within a transaction, read and written under the host's suspension lock (ADR 217): a stay booked or held while the host is being
+   * suspended waits for the suspension, and is then refused, or is made first and cancelled by it (ADR 214, I12).
+   */
   async isSuspended(accountId: string): Promise<boolean> {
+    await this.database.lock(suspensionLock(accountId));
     const row = await this.database.get<{ account_id: string }>(
       'SELECT account_id FROM suspended_hosts WHERE account_id = ?',
       accountId,
@@ -34,6 +39,7 @@ export class PostgresSuspendedHosts implements ISuspendedHosts {
   }
 
   async suspend(accountId: string): Promise<void> {
+    await this.database.lock(suspensionLock(accountId));
     await this.database.run(
       'INSERT INTO suspended_hosts (account_id) VALUES (?) ON CONFLICT (account_id) DO NOTHING',
       accountId,
@@ -41,6 +47,11 @@ export class PostgresSuspendedHosts implements ISuspendedHosts {
   }
 
   async reinstate(accountId: string): Promise<void> {
+    await this.database.lock(suspensionLock(accountId));
     await this.database.run('DELETE FROM suspended_hosts WHERE account_id = ?', accountId);
   }
+}
+
+function suspensionLock(accountId: string): string {
+  return `suspension-of:${accountId}`;
 }

@@ -322,7 +322,13 @@ export class PostgresListings implements IListingRepository {
     database.migration('2026-12-16-listing-photo-rewrites', 'listings', LISTING_PHOTO_REWRITES_SCHEMA);
   }
 
+  /**
+   * Within a transaction, the listing is the reader's until the commit (ADR 217), as its view is to the other contexts: a change of
+   * currency waits for a quote or a booking being made, and the reverse (ADR 214, I11); a move to an organisation waits for a refund
+   * its managers decide (I12).
+   */
   async findById(id: string): Promise<Listing | null> {
+    await this.database.lock(`listing:${id}`);
     const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
     if (!row) return null;
     const translations = await this.translationsOf([row.id]);

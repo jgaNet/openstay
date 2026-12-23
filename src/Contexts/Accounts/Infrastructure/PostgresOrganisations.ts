@@ -42,6 +42,8 @@ export class PostgresOrganisations implements IOrganisations {
   }
 
   async findById(id: string): Promise<Organisation | null> {
+    // The lock a manager's decision is read under (ADR 217, PostgresOrganisationQueries): a change of members waits for it.
+    await this.database.lock(`organisation:${id}`);
     const row = await this.database.get<Row>('SELECT id, owner_id, name, version FROM organisations WHERE id = ?', id);
     if (!row) return null;
 

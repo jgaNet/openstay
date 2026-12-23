@@ -539,9 +539,8 @@ export async function createApplication({
    */
   metricsPort?: number;
   /**
-   * How write transactions keep out of each other's way (ADR 217): `global` (the default) or `resources`, `WRITE_LOCKS`. Until every
-   * rule the global lock alone holds is held another way (ADR 214), `resources` is taken from the environment only for a trial,
-   * with `WRITE_LOCKS_TRIAL=true`; a test or the benchmark passes it here.
+   * How write transactions keep out of each other's way (ADR 217, ADR 218): `global` (the default) or `resources`, `WRITE_LOCKS`;
+   * a test or the benchmark passes it here.
    */
   writeLocks?: WriteLocks;
   transferConfirmDays?: number;
@@ -1478,15 +1477,11 @@ function travelTimesOf(roads: ITravelTimes, timetables: ITravelTimes): ITravelTi
 }
 
 /**
- * The write locks the environment asks for (ADR 217): `global` unless `WRITE_LOCKS=resources`, which is refused, at the start,
- * without `WRITE_LOCKS_TRIAL=true` while some rules are held by the global lock alone (ADR 214, section A).
+ * The write locks the environment asks for (ADR 217, ADR 218): `global` unless `WRITE_LOCKS=resources`; any other value is refused at
+ * the start.
  */
 export function writeLocksOf(env: Record<string, string | undefined>): WriteLocks {
   const asked = env.WRITE_LOCKS ?? 'global';
   if (asked !== 'global' && asked !== 'resources') throw new Error(`WRITE_LOCKS is global or resources, not ${asked}`);
-  if (asked === 'resources' && env.WRITE_LOCKS_TRIAL !== 'true')
-    throw new Error(
-      'WRITE_LOCKS=resources is a trial until every rule of ADR 214, section A, is held another way: set WRITE_LOCKS_TRIAL=true',
-    );
   return asked;
 }

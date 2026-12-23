@@ -122,6 +122,9 @@ export class PostgresListingQueries implements IListingQueries {
     acceptLanguage: string | null = null,
     reader: LocationReader = 'anyone',
   ): Promise<ListingView | null> {
+    // The listing's own lock, within a transaction (ADR 217): what another context decides from this view, a currency, a host, an
+    // organisation, holds until its commit (ADR 214, I11, I12). A screen's read, outside one, takes none.
+    await this.database.lock(`listing:${id}`);
     const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
     if (!row) return null;
     const [view] = await this.toViews([row], acceptLanguage, reader);

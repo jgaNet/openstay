@@ -427,6 +427,6 @@ function toTransfer(row: PaymentRow): PaymentTransfer | null {
 }
 
 /** The lock a payment is read under in a transaction (ADR 217): one per booking, as a booking has one payment. */
-function paymentLock(bookingId: string): string {
+export function paymentLock(bookingId: string): string {
   return `payment:${bookingId}`;
 }

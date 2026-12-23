@@ -53,9 +53,10 @@ export class RequestInvoiceCommandHandler extends CommandHandler<RequestInvoiceC
     if (payment.amount === 0) return Result.fail(new FreeStayNotInvoiced());
     if (await this.invoices.findInvoiceByBooking(payload.bookingId)) return Result.fail(new InvoiceAlreadyRequested());
 
-    const at = this.clock();
     const hostId = payment.hostId ?? stay.hostId;
     const declared = await this.details.findByHost(hostId);
+    // The time is read once the host's invoicing is this request's (ADR 217): the numbers then follow the order of the dates (I9).
+    const at = this.clock();
     const sum = stay.lines.reduce((total, line) => total + line.amount, 0);
     const lines: InvoiceLine[] = sum === payment.amount ? stay.lines : [{ label: STAY_LINE, amount: payment.amount }];
 
