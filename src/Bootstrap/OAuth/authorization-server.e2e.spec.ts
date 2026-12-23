@@ -762,6 +762,23 @@ describe('Akoste as its own authorization server (ADR 137)', () => {
     expect(replayed.body.error).toBe('invalid_grant');
   });
 
+  it('revokes the grant, its tokens with it, when a code spent is brought again (RFC 6749 §4.1.2)', async () => {
+    await account('oauth-again@example.com');
+    const clientId = await publicClient('Assistant Again');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-again@example.com'));
+    const redirect = await consent(flow.browser, html!);
+
+    const first = await tokenFor(clientId, redirect, flow.verifier);
+    expect(first.status).toBe(200);
+    expect(await mcpStatus(first.body.access_token)).toBe(200);
+    const again = await tokenFor(clientId, redirect, flow.verifier);
+    expect(again.status).toBe(400);
+    expect(again.body.error).toBe('invalid_grant');
+    expect(await mcpStatus(first.body.access_token)).toBe(401);
+    expect((await refresh(clientId, first.body.refresh_token)).body.error).toBe('invalid_grant');
+  });
+
   it('exchanges a code once when two requests bring it at once, and revokes the grant it was for (RFC 9700 §4.14)', async () => {
     await account('oauth-twice@example.com');
     const clientId = await publicClient('Assistant Twice');

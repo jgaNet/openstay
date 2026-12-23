@@ -206,6 +206,11 @@ describe('A host reads the tourist tax collected per city in a month (ADR 42)', 
       return { bookingId, total };
     };
     const pay = async (booked: { bookingId: string; total: number }) => {
+      // Payments learns of a confirmed booking from its fact, after the booking is answered: its payment is due once it has.
+      await waitFor(
+        async () => (await request('GET', `/bookings/${booked.bookingId}/payment`, undefined, traveller)).status,
+        status => status === 200,
+      );
       expect((await command('POST', `/bookings/${booked.bookingId}/pay`, undefined, traveller)).status).toBe('SUCCESS');
       const payment = last.payment;
       expect(
