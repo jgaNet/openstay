@@ -204,7 +204,7 @@ describe('Calendar import', () => {
     const link = (
       (await (await request('GET', `/listings/${id}/calendar-link`, undefined, host)).json()) as { url: string }
     ).url;
-    const exported = await (await fetch(`${app.address}${link}`)).text();
+    const exported = await (await fetch(link)).text();
     expect(exported).not.toContain(ical(10));
 
     // A fetch that fails changes nothing; the event that moved moves; the host's unblock frees only the host's blocks.
