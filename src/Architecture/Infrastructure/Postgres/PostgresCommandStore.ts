@@ -69,4 +69,12 @@ export class PostgresCommandStore implements CommandStore {
   async done(id: string): Promise<void> {
     await this.database.autonomous('DELETE FROM commands WHERE id = ?', id);
   }
+
+  async release(): Promise<number> {
+    const rows = await this.database.autonomous<{ id: string }>(
+      `UPDATE commands SET claimed_until = now() - interval '1 second' WHERE claimed_by = ? AND claimed_until >= now() RETURNING id`,
+      this.database.instance,
+    );
+    return rows.length;
+  }
 }

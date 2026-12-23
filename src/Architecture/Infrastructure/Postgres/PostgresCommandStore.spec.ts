@@ -71,4 +71,12 @@ describe('PostgresCommandStore shared by several processes', () => {
     await lapse(one, 'c1');
     expect(await new PostgresCommandStore(two).lapsed()).toEqual([]);
   });
+
+  it('gives back, as its process stops, the commands it holds and no other process’s: another takes them at once (ADR 221)', async () => {
+    await new PostgresCommandStore(one).store(command('mine'));
+    await new PostgresCommandStore(two).store(command('theirs'));
+    expect(await new PostgresCommandStore(one).release()).toBe(1);
+    expect((await new PostgresCommandStore(two).lapsed()).map(each => each.id)).toEqual(['mine']);
+    expect(await new PostgresCommandStore(one).release()).toBe(0);
+  });
 });

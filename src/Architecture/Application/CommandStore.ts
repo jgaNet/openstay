@@ -32,4 +32,9 @@ export interface CommandStore {
   lapsed(): Promise<StoredCommand[]>;
   /** Forgets a command its handler decided: it will not be run again. */
   done(id: string): Promise<void>;
+  /**
+   * Gives back the commands this process still holds, as it stops (ADR 221): their claim lapses now, so that another process takes
+   * them at once instead of when it would have lapsed. Resolves with how many it gave back.
+   */
+  release(): Promise<number>;
 }
