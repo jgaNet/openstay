@@ -57,7 +57,8 @@ test("the client's worker: a cache of its own, its scripts kept, the site's cach
   const site = await readFile(join(process.cwd(), 'site', 'sw.js'), 'utf8');
   const worker = serviceWorker(site, ['app/main.js', 'app/notifications-abc.js'], 'r1');
   assert.match(worker, /const CACHE = 'akoste-web-r1';/);
-  assert.match(worker, /const SHELL = \[\n {2}'app\/main\.js',\n {2}'app\/notifications-abc\.js',/);
+  assert.match(worker, /const SCRIPTS = \["app\/main\.js","app\/notifications-abc\.js"\];/);
+  assert.match(worker, /cache\.addAll\(SCRIPTS\.map/, 'the scripts kept whole, or the worker not installed');
   assert.match(worker, /\.filter\(k => k\.startsWith\('akoste-web-'\) && k !== CACHE\)/);
   assert.doesNotMatch(worker, /startsWith\('akoste-site-'\)/);
 });

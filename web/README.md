@@ -1,7 +1,7 @@
 # web/ — the site's client in React (ADR 231)
 
 The site (`site/`) is being rewritten in React, page by page, **beside** the one it replaces: both are built and served while the
-migration runs (`/` the site, `/v2/` this client). Nothing in `site/` changes for it.
+migration runs (since the switch, `/` this client and `/v1/` the site). Nothing in `site/` changes for it.
 
 - **Preact** with its React API (`preact/compat`, `react` and `react-dom` are aliased to it): 4 kB, so that the same components can
   later draw the assistant's views (`mcp-apps/`), which are one HTML file each.
@@ -42,10 +42,10 @@ tests/site/<page>.browser.mjs`). A test is never changed to make the React page 
 
 ## From the site to the client
 
-The switch is a repository variable, not a change of code (ADR 231): with `WEB_CLIENT=root` the Pages workflow publishes the
-client at `/` and the site at `/v1/`, and sends `/v2/` to `/`; unset, the site is at `/` and the client at `/v2/`. It refuses the
-switch while `yarn web:status --complete` fails. Until the site is retired, a change to a page of `site/` is made to its page here
-too.
+The switch is made (ADR 231): the Pages workflow publishes the client at `/`, the site at `/v1/`, unindexed, and sends `/v2/` to
+`/`; it refuses to while `yarn web:status --complete` fails. Going back is a repository variable, not a change of code:
+`WEB_CLIENT=site`, then the workflow again (the site at `/`, the client at `/v2/`). Until the site is retired, a change to a page of
+`site/` is made to its page here too.
 
 ## Checks
 

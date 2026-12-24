@@ -22,28 +22,30 @@ description of what each page does, and they read its DOM.
 - **The same browser tests hold both.** A page renders the markup the site's page rendered — ids, classes, roles, texts — and its
   tests run unchanged against `web/dist` (`SITE_ROOT=web/dist`, `yarn test:web`). A test is never changed to let the React page
   pass.
-- **Published under `/v2/`, unindexed.** The Pages artifact holds the site at `/` and the React build at `/v2/`; every document of
-  the build says `noindex`. The site is the one people are sent to until the maintainer decides the switch.
+- **Tried under `/v2/`, then switched.** While pages were left, the Pages artifact held the site at `/` and the React build at
+  `/v2/`, unindexed. Once every page was taken over, the maintainer asked for the switch: the client at `/`, the site at `/v1/`.
 
 ## From one to the other
 
 The migration goes in four steps, each one undone by the step before it:
 
-1. **Side by side** (now). `/` is the site, `/v2/` the client. Both run on the same origin, so a person signed in on one is
+1. **Side by side.** `/` is the site, `/v2/` the client. Both run on the same origin, so a person signed in on one is
    signed in on the other (the token api.js keeps in the browser), and every link of a page of `/v2/` stays in `/v2/`.
    `yarn web:status` says which pages the client has taken over, and which still run the site's scripts.
 2. **Every page taken over.** `yarn web:status --complete` passes; until it does, the publication refuses the switch.
-3. **The switch**, by the maintainer: the repository variable `WEB_CLIENT=root`, then the Pages workflow. The client is published
-   at `/`, indexed; the site at `/v1/`, unindexed, for comparison and for going back; every page of `/v2/` sends to the same page at
-   `/`, with its query and its fragment, and the worker of `/v2/` unregisters itself. **Going back** is unsetting the variable and
-   running the workflow again: nothing in the repository changes.
+3. **The switch** (made, at the maintainer's request, once every page was taken over): the Pages workflow publishes the client at
+   `/`, indexed; the site at `/v1/`, unindexed, for comparison and for going back; every page of `/v2/` sends to the same page at
+   `/`, with its query and its fragment, and the worker of `/v2/` unregisters itself. **Going back** is the repository variable
+   `WEB_CLIENT=site`, then the workflow again: the site at `/`, the client at `/v2/`, and nothing in the repository changes.
 4. **The site retired**, once the client has been served at the root long enough (a later decision): the page scripts of
    `site/` are removed, the client's documents are written from templates of its own, and `/v1/` is no longer published.
 
 **The service worker.** The site's worker (`sw.js`, scope `/`) holds the client's scope (`/v2/`), and both share the origin's
-caches. The client's copy of it keeps a cache of its own (`akoste-web-<release>`), keeps the client's scripts for offline as the
-site's keeps its own, and on its activation deletes only the client's earlier caches. At the switch the root's worker changes,
-so browsers install the client's, which then serves offline pages that run the client.
+caches. The client's copy of it keeps a cache of its own (`akoste-web-<release>`) and on its activation deletes only the client's
+earlier caches. It keeps the client's scripts whole or is not installed: a page offline with half its scripts draws nothing, and an
+install that fails is tried again at the next visit, the worker before it serving meanwhile. At the switch the root's worker
+changes, so browsers install the client's, which then serves offline pages that run the client
+(`tests/site/web-switch.browser.mjs` plays it: a phone that knew the site comes back, still signed in, and reads its bookings offline).
 
 ## Consequences
 

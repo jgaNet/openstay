@@ -49,7 +49,14 @@ export function serviceWorker(source, scripts, release) {
     return text.replace(from, to);
   };
   let worker = replace(source, "const CACHE = 'akoste-site-v1';", `const CACHE = 'akoste-web-${release}';`);
-  worker = replace(worker, 'const SHELL = [\n', `const SHELL = [\n${scripts.map(s => `  '${s}',\n`).join('')}`);
+  // The client's scripts are kept whole or the worker is not installed: a page offline with half its scripts draws nothing, and an
+  // install that fails is tried again at the next visit, the worker before it serving meanwhile (the site's shell, by contrast,
+  // keeps what it can).
+  worker = replace(
+    worker,
+    'const PATIENCE_MS',
+    `const SCRIPTS = ${JSON.stringify(scripts)};\nself.addEventListener('install', event =>\n  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SCRIPTS.map(path => new URL(path, self.registration.scope).href)))),\n);\nconst PATIENCE_MS`,
+  );
   worker = replace(
     worker,
     ".filter(k => (k.startsWith('akoste-site-') && k !== CACHE) || k.startsWith('openstay-site-'))",
@@ -153,7 +160,7 @@ async function main() {
       release,
     ),
   );
-  // WEB_INDEXED=1 once the client replaces the site at the root (pages.yml, WEB_CLIENT=root): its documents are then the indexed ones.
+  // WEB_INDEXED=1 once the client replaces the site at the root (pages.yml): its documents are then the indexed ones.
   if (!process.env.WEB_INDEXED)
     for await (const file of documents(DIST)) await writeFile(file, unindexed(await readFile(file, 'utf8')));
   process.stdout.write(
@@ -170,7 +177,7 @@ async function unindexAll(directory) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , mode, directory, prefix] = process.argv;
   if (mode === '--unindex') await unindexAll(directory);
-  // `node web/build.mjs --retire <dir> v2`: the pages of /v2/ answer where they went (pages.yml, WEB_CLIENT=root).
+  // `node web/build.mjs --retire <dir> v2`: the pages of /v2/ answer where they went (pages.yml).
   else if (mode === '--retire') await retire(resolve(directory), prefix);
   else await main();
 }

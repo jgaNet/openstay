@@ -1,6 +1,6 @@
 // Where the migration from the site to the React client stands (ADR 231): every page of the site whose document runs a script
 // of its own, and whether a page of web/src/pages/ has taken it over. `yarn web:status`; `--complete` fails while one is left,
-// which the publication asks before the React client is published at the root (pages.yml, WEB_CLIENT=root).
+// which the publication asks before it publishes the React client at the root (pages.yml).
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
