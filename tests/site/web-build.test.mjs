@@ -22,7 +22,7 @@ const page = `<!doctype html>
 test("a page taken over: its <main> is the React page's, its own script is replaced, its helpers stay", () => {
   const html = takeOver(page, { app: 'notifications', replaces: ['notifications.js'] }, 1);
   assert.match(html, /<main class="wrap auth" data-app="notifications"><\/main>/);
-  assert.doesNotMatch(html, /notifications\.js/);
+  assert.doesNotMatch(html, /<script src="\.\.\/notifications\.js">/);
   assert.match(html, /<script src="\.\.\/api\.js"><\/script>/);
   assert.match(html, /<script src="\.\.\/map\.js"><\/script>/);
   assert.match(html, /<script type="module" src="\.\.\/app\/notifications\.js"><\/script>\n {2}<\/body>/);
