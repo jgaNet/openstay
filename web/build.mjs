@@ -5,8 +5,8 @@
 // A page not taken over yet is the site's, unchanged. Every document says noindex: the site is the one indexed while both are
 // served. `node web/build.mjs`; `yarn web:build`.
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { cp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'vite';
@@ -103,13 +103,18 @@ export function takeOver(html, { app, replaces }, depth) {
   page = page.replace(main, (_, attributes) => `<main${attributes} data-app="${app}"></main>`);
   return page.replace(
     '</body>',
-    `    <script type="module" src="${'../'.repeat(depth)}app/main.js"></script>\n  </body>`,
+    `    <script type="module" src="${'../'.repeat(depth)}app/${app}.js"></script>\n  </body>`,
   );
 }
 
 async function main() {
+  // The build writes only into its own directory: never into the site, through a link or a path inside it.
+  const site = await realpath(SITE);
+  const into = await realpath(DIST).catch(() => DIST);
+  if (into === site || into.startsWith(site + sep) || site.startsWith(into + sep))
+    throw new Error(`web: ${DIST} is the site or holds it; the build writes elsewhere`);
   await rm(DIST, { recursive: true, force: true });
-  await cp(SITE, DIST, { recursive: true });
+  await cp(SITE, DIST, { recursive: true, dereference: true });
   await build({ configFile: join(WEB, 'vite.config.ts'), logLevel: 'warn', build: { outDir: join(DIST, 'app') } });
   const pages = [];
   for (const name of (await readdir(join(WEB, 'src', 'pages'))).sort()) {
@@ -122,7 +127,10 @@ async function main() {
       const depth = relative(DIST, dirname(file)).split(/[\\/]/).filter(Boolean).length;
       await writeFile(file, takeOver(await readFile(file, 'utf8'), page, depth));
     }
-  const scripts = (await readdir(join(DIST, 'app'))).filter(name => name.endsWith('.js')).sort();
+  const scripts = [];
+  for (const entry of await readdir(join(DIST, 'app'), { recursive: true }))
+    if (entry.endsWith('.js')) scripts.push(entry.split(sep).join('/'));
+  scripts.sort();
   const release = createHash('sha256').update(scripts.join('|')).digest('hex').slice(0, 12);
   const worker = await readFile(join(DIST, 'sw.js'), 'utf8');
   await writeFile(

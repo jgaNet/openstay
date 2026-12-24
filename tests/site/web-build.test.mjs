@@ -25,7 +25,7 @@ test("a page taken over: its <main> is the React page's, its own script is repla
   assert.doesNotMatch(html, /notifications\.js/);
   assert.match(html, /<script src="\.\.\/api\.js"><\/script>/);
   assert.match(html, /<script src="\.\.\/map\.js"><\/script>/);
-  assert.match(html, /<script type="module" src="\.\.\/app\/main\.js"><\/script>\n {2}<\/body>/);
+  assert.match(html, /<script type="module" src="\.\.\/app\/notifications\.js"><\/script>\n {2}<\/body>/);
 });
 
 test('a page that no longer loads the script it says it replaces is refused, not published half-done', () => {

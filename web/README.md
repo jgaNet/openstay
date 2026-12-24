@@ -13,12 +13,12 @@ migration runs (`/` the site, `/v2/` this client). Nothing in `site/` changes fo
 
 ## How a page is taken over
 
-`node web/build.mjs` (`yarn web:build`) copies the site into `web/dist`, builds `src/main.tsx` into `web/dist/app/`, and for every
+`node web/build.mjs` (`yarn web:build`) copies the site into `web/dist`, builds each page into `web/dist/app/<name>.js` (its components shared in `app/shared/`), and for every
 `src/pages/<name>/page.json` writes the page's two documents (`<route>/` and `en/<route>/`) again from the site's own:
 
 - the same head, header, footer, `window.AKOSTE_UI` (the page's words, in its language) and `api.js`;
-- its `<main>` emptied and named `data-app="<name>"`, where `main.tsx` draws `src/pages/<name>/index.tsx`;
-- the scripts `page.json` lists in `replaces` removed, `app/main.js` loaded instead; every document says `noindex`.
+- its `<main>` emptied and named `data-app="<name>"`, where `app/<name>.js` draws `src/pages/<name>/index.tsx` as soon as it runs, before the page's `load`, as the site's scripts did;
+- the scripts `page.json` lists in `replaces` removed, `app/<name>.js` loaded instead; every document says `noindex`.
 
 ```json
 { "route": "notifications", "replaces": ["notifications.js"] }
