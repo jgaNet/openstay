@@ -37,7 +37,11 @@
     "bench:writes": "tsx --tsconfig ./tsconfig.json tools/write-benchmark/run.ts",
     "bench:mcp": "tsx --tsconfig ./tsconfig.json tools/mcp-benchmark/run.ts",
     "audit:check": "yarn audit --groups dependencies --level moderate || [ $(( $? & 28 )) -eq 0 ]",
-    "bench:mcp:model": "tsx --tsconfig ./tsconfig.json tools/mcp-benchmark/model.ts"
+    "bench:mcp:model": "tsx --tsconfig ./tsconfig.json tools/mcp-benchmark/model.ts",
+    "web:build": "node web/build.mjs",
+    "web:status": "node web/status.mjs",
+    "web:typecheck": "tsc --noEmit -p web/tsconfig.json",
+    "test:web": "node web/build.mjs && SITE_ROOT=web/dist node --test --test-concurrency=1 \"tests/site/*.browser.mjs\""
   },
   "dependencies": {
     "@fastify/cors": "^11",
@@ -64,6 +68,7 @@
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@jest/globals": "^30.5.2",
+    "@preact/preset-vite": "^2",
     "@types/jest": "^30.0.0",
     "@types/node": "^24",
     "@types/oidc-provider": "^9.16.0",
@@ -78,10 +83,13 @@
     "nodemon": "^3.1.14",
     "opentype.js": "1.3.4",
     "playwright": "1.63.0",
+    "preact": "^10",
     "prettier": "^3.9.9",
     "ts-jest": "^29.4.14",
     "typescript": "^5.9",
-    "typescript-eslint": "^8.71.0"
+    "typescript-eslint": "^8.71.0",
+    "vite": "^6",
+    "zustand": "^5"
   },
   "resolutions": {
     "**/cross-spawn": "^7.1.2",

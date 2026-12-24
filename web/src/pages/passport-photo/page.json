@@ -1,0 +1,1 @@
+{ "route": "passport-photo", "replaces": ["passport-photo-upload.js"] }

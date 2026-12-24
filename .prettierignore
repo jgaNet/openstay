@@ -18,3 +18,4 @@ src/Bootstrap/Fastify/public/js
 *.json
 *.d.ts
 *.min.js
+web/dist

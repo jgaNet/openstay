@@ -1,0 +1,246 @@
+import { create } from 'zustand';
+
+import type { useCommand } from '@web/hooks/useCommand';
+import { S, words } from '@web/lib/akoste';
+import { daysOf, located, type Place, type Stage, type Suggestion, type Trip } from '@web/lib/trip';
+import { useAlert } from '@web/stores/alert';
+
+/** A card of a stage's pack (ADR 189): an event, a place to visit, or a visit a member or an assistant proposed. */
+export type DeckCardData = {
+  id: string;
+  suggestion?: Suggestion;
+  title: string;
+  kind?: string;
+  day?: string | null;
+  days?: { day: string; opens: string | null; closes: string | null }[];
+  time?: string | null;
+  endTime?: string | null;
+  firstDay?: string | null;
+  lastDay?: string | null;
+  place?: Place | null;
+  summary?: string | null;
+  reason?: string | null;
+  proposedBy?: string;
+  url?: string | null;
+  imageUrl?: string | null;
+  imageCredit?: { author?: string | null; licence?: string | null; page?: string | null } | null;
+  publisher?: string | null;
+  distanceKm?: number | null;
+  hoursKnown?: boolean;
+};
+
+export type Pack = 'events' | 'sights';
+export const PACKS: Pack[] = ['events', 'sights'];
+
+/** The deck open on a stage: its cards, the one shown, how many were kept, whether a proposal was passed. */
+export type Deck = {
+  serial: number;
+  stageId: string;
+  pack: Pack;
+  cards: DeckCardData[];
+  at: number;
+  kept: number;
+  passed: boolean;
+  busy: boolean;
+  source: { name: string; licence: string; url?: string } | null;
+  failure: string | null;
+};
+
+/** What a stage's deck box says while there is no deck in it: its cards being looked for, or why there are none. */
+export type DeckBox = { kind: 'loading' | 'error'; text: string };
+
+type Command = ReturnType<typeof useCommand>;
+
+type TripState = {
+  auth: string | null;
+  command: Command | null;
+  me: string | null;
+  one: { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'read' } | null;
+  trip: Trip | null;
+  boxes: Record<string, DeckBox>;
+  deck: Deck | null;
+  setup(auth: string, command: Command): void;
+  whoAmI(): Promise<string | null>;
+  open(id: string): Promise<void>;
+  /** The trip read again, then a message said in the alert box. */
+  reread(message?: string | null): Promise<void>;
+  waitingFor(stageId: string, pack: Pack): Suggestion[];
+  openDeck(stageId: string, pack: Pack): Promise<void>;
+  closeDeck(reload: boolean): void;
+  patchDeck(serial: number, patch: Partial<Deck>): void;
+};
+
+const toLoginAgain = () => {
+  location.href = '../login/' + S().keep;
+};
+
+let serials = 0;
+
+/**
+ * The trip page's state (site/trips.js): the trip open (#<id>) and who reads it, and the deck of things to do open on one of its
+ * stages; what the parts of the page share. The list of trips is its own component's.
+ */
+export const useTrip = create<TripState>((set, get) => ({
+  auth: null,
+  command: null,
+  me: null,
+  one: null,
+  trip: null,
+  boxes: {},
+  deck: null,
+
+  setup: (auth, command) => set({ auth, command }),
+
+  async whoAmI() {
+    const { me, auth } = get();
+    if (me) return me;
+    const { status, data } = await S()
+      .call<{ id: string }>('/accounts/me', { auth })
+      .catch(() => ({ status: 0, data: null }));
+    if (status === 200 && data) set({ me: data.id });
+    return get().me;
+  },
+
+  async open(id) {
+    const T = words();
+    set({ one: { kind: 'loading' }, boxes: {}, deck: null });
+    const [{ status, data }] = await Promise.all([
+      S()
+        .call<Trip>('/trips/' + encodeURIComponent(id), { auth: get().auth })
+        .catch(() => ({ status: 0, data: null })),
+      get().whoAmI(),
+    ]);
+    if (status === 401) return toLoginAgain();
+    if (status === 403 || status === 404)
+      return set({ one: { kind: 'error', message: status === 403 ? T.notMember : T.notFound } });
+    if (status !== 200 || !data) return set({ one: { kind: 'error', message: T.network } });
+    document.title = T.titleOne.replace('{name}', data.name);
+    set({ trip: data, one: { kind: 'read' } });
+  },
+
+  async reread(message) {
+    const trip = get().trip;
+    if (!trip) return;
+    await get().open(trip.id);
+    if (message) useAlert.getState().show('ok', message);
+  },
+
+  waitingFor(stageId, pack) {
+    return (get().trip?.suggestions || []).filter(
+      s => s.stageId === stageId && (pack === 'events' ? s.day !== null : s.day === null),
+    );
+  },
+
+  // Two packs per stage. The outings: the visits proposed to the group with a day, then the events DATAtourisme knows around the
+  // stage's place on its days (GET /trips/{id}/stages/{stageId}/events). The places to visit: the visits proposed with no day,
+  // then the sights and tables around it (GET …/sights), each on a day of the stay it is open, the first free one chosen.
+  async openDeck(stageId, pack) {
+    const T = words();
+    const trip = get().trip;
+    const stage = trip?.stages.find(s => s.id === stageId);
+    if (!trip || !stage) return;
+    const deck = get().deck;
+    if (deck) get().closeDeck(deck.stageId !== stageId);
+    set(state => ({
+      boxes: {
+        ...state.boxes,
+        [stageId]: { kind: 'loading', text: pack === 'events' ? T.deckLoading : T.sightsLoading },
+      },
+    }));
+    const proposals = get()
+      .waitingFor(stageId, pack)
+      .map(s => proposalCard(trip, s, stage));
+    const lang = T.locale.startsWith('fr') ? 'fr' : 'en';
+    const { status, data } = located(stage.place)
+      ? await S()
+          .call<any>(
+            `/trips/${encodeURIComponent(trip.id)}/stages/${encodeURIComponent(stageId)}/${pack}?lang=${lang}`,
+            {
+              auth: get().auth,
+            },
+          )
+          .catch(() => ({ status: 0, data: null }))
+      : { status: 400, data: { error: 'StageNotLocated' } };
+    if (status === 401) return toLoginAgain();
+    const failure: string | null =
+      status === 200 && data
+        ? null
+        : (data && data.error && (T.eventErrors[data.error] || T.errors?.[data.error])) || T.network;
+    if (failure && !proposals.length) {
+      set(state => ({ boxes: { ...state.boxes, [stageId]: { kind: 'error', text: failure } } }));
+      return;
+    }
+    const found: DeckCardData[] = failure
+      ? []
+      : pack === 'events'
+        ? data.events
+        : data.sights.map((sight: any) => ({ ...sight, days: sight.openDays }));
+    set(state => {
+      const boxes = { ...state.boxes };
+      delete boxes[stageId];
+      return {
+        boxes,
+        deck: {
+          serial: ++serials,
+          stageId,
+          pack,
+          cards: [...proposals, ...found],
+          at: 0,
+          kept: 0,
+          passed: false,
+          busy: false,
+          source: failure ? null : data.source,
+          failure,
+        },
+      };
+    });
+  },
+
+  closeDeck(reload) {
+    const deck = get().deck;
+    if (!deck) return;
+    const { kept, passed } = deck;
+    set({ deck: null });
+    // What was kept goes to the plan; a visit proposed and passed leaves the trip: the page is read again for both.
+    if (reload && (kept || passed)) {
+      const T = words();
+      const trip = get().trip;
+      if (trip)
+        void get()
+          .open(trip.id)
+          .then(() => {
+            if (kept) useAlert.getState().show('ok', (kept > 1 ? T.keptCount[1] : T.keptCount[0]).replace('{n}', kept));
+          });
+    }
+  },
+
+  patchDeck(serial, patch) {
+    const deck = get().deck;
+    if (deck && deck.serial === serial) set({ deck: { ...deck, ...patch } });
+  },
+}));
+
+/** A visit proposed, as a card: who proposed it and why, and a day to choose when it has none. */
+function proposalCard(trip: Trip, suggestion: Suggestion, stage: Stage): DeckCardData {
+  const T = words();
+  const member = trip.members.find(m => m.accountId === suggestion.suggestedBy);
+  const days = suggestion.day ? [] : daysOf(stage.checkIn, stage.checkOut);
+  const planned = new Set(trip.visits.map(v => v.day));
+  return {
+    id: suggestion.id,
+    suggestion,
+    title: suggestion.title,
+    kind: suggestion.kind,
+    day: suggestion.day || days.find(d => !planned.has(d)) || stage.checkIn,
+    days: days.map(d => ({ day: d, opens: null, closes: null })),
+    time: suggestion.time,
+    place: suggestion.place,
+    summary: suggestion.note,
+    reason: suggestion.reason,
+    proposedBy: suggestion.assistant
+      ? T.suggestedByAssistant.replace('{name}', suggestion.assistant)
+      : T.suggestedByMember.replace('{name}', (member && member.name) || T.someone),
+    url: suggestion.url,
+    distanceKm: null,
+  };
+}

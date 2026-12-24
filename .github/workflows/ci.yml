@@ -186,6 +186,13 @@ jobs:
       - name: Site tests
         run: yarn test:site
 
+      # The React client beside the site (ADR 231): its types, its build, and the same browser tests against it.
+      - name: Web client types
+        run: yarn web:typecheck
+
+      - name: Web client tests
+        run: yarn test:web
+
   # The end-to-end suites, in three shards that run at once (Jest's --shard), each on a PostgreSQL of its own. On a pull request,
   # only the tests its change reaches (clean-ddd affected, ADR 194), split the same way; on main, every one of them.
   e2e:

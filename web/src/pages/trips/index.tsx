@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'preact/hooks';
+
+import { TripList } from '@web/components/organisms/TripList';
+import { TripNewForm } from '@web/components/organisms/TripNewForm';
+import { TripView } from '@web/components/organisms/TripView';
+import { AccountColumn } from '@web/components/templates/AccountColumn';
+import { useCommand } from '@web/hooks/useCommand';
+import { lang, S, words } from '@web/lib/akoste';
+import { useAlert } from '@web/stores/alert';
+import { useTrip } from '@web/stores/trip';
+
+const COPY = {
+  fr: {
+    title: 'Mes voyages',
+    lede: 'Vos voyages, partagés avec votre groupe : les étapes, les endroits à visiter et votre calendrier.',
+    back: '← Tous mes voyages',
+    form: { title: 'Nouveau voyage', name: 'Nom du voyage', from: 'Du', to: 'Au', submit: 'Créer le voyage' },
+  },
+  en: {
+    title: 'My trips',
+    lede: 'Your trips, shared with your group: the stages, the places to visit and your calendar.',
+    back: '← All my trips',
+    form: { title: 'New trip', name: 'Trip name', from: 'From', to: 'To', submit: 'Create the trip' },
+  },
+};
+
+type View = { kind: 'none' } | { kind: 'list'; visit: number } | { kind: 'one'; id: string };
+
+/** The token of the page: none before launch (said), none signed in (sent to sign in, and back here). */
+function useAuth(): string | null {
+  const [auth] = useState(() => (S().api ? S().token.get() : null));
+  useEffect(() => {
+    if (!S().api) useAlert.getState().show('notice', words().prelaunch);
+    else if (!auth)
+      location.href =
+        '../login/' +
+        (S().keep ? S().keep + '&' : '?') +
+        'next=' +
+        encodeURIComponent(location.pathname + location.hash);
+  }, [auth]);
+  return auth;
+}
+
+/**
+ * My trips (site/trips.js, ADR 179): the trips the account keeps with its group (GET /trips/mine), a new one (POST /trips), and
+ * one trip chosen by the hash (#<id>, GET /trips/{id}), day by day: its stages, with the booking each one has, and the places to
+ * visit, added, changed or removed by any member; the group, the invitation link to share and the member's own calendar link.
+ */
+export default function TripsPage() {
+  const copy = COPY[lang()];
+  const T = words();
+  const auth = useAuth();
+  const command = useCommand();
+  const [view, setView] = useState<View>({ kind: 'none' });
+  const { one, trip, me } = useTrip();
+
+  useEffect(() => {
+    if (!auth) return;
+    useTrip.getState().setup(auth, command);
+    let visits = 0;
+    const route = () => {
+      useAlert.getState().hide();
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (id) {
+        setView({ kind: 'one', id });
+        void useTrip.getState().open(id);
+      } else {
+        document.title = T.titleList;
+        setView({ kind: 'list', visit: ++visits });
+      }
+    };
+    window.addEventListener('hashchange', route);
+    route();
+    return () => window.removeEventListener('hashchange', route);
+  }, [auth, command]);
+
+  return (
+    <AccountColumn>
+      <section id="list" hidden={view.kind === 'one'}>
+        <h1>{copy.title}</h1> <p class="lede">{copy.lede}</p>{' '}
+        {auth && view.kind === 'list' ? <TripList auth={auth} visit={view.visit} /> : <div id="list-body" />}{' '}
+        <TripNewForm auth={auth} copy={copy.form} />
+      </section>{' '}
+      <section id="one" hidden={view.kind !== 'one'}>
+        <a class="back" href="#">
+          {copy.back}
+        </a>{' '}
+        <div id="one-body">
+          {view.kind === 'one' && one?.kind === 'loading' && <p class="muted">{T.loading}</p>}
+          {view.kind === 'one' && one?.kind === 'error' && <p class="alert error">{one.message}</p>}
+          {view.kind === 'one' && one?.kind === 'read' && trip && <TripView trip={trip} me={me} />}
+        </div>
+      </section>
+    </AccountColumn>
+  );
+}

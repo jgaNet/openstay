@@ -21,3 +21,6 @@ site/en/homes/
 site/en/cities/
 site/en/establishments/
 site/sitemap-pages.xml
+
+# the React client built (yarn web:build)
+web/dist/

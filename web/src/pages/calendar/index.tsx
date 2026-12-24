@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'preact/hooks';
+
+import { Alert } from '@web/components/molecules/Alert';
+import { AgendaAddForm } from '@web/components/organisms/AgendaAddForm';
+import { AgendaBoard } from '@web/components/organisms/AgendaBoard';
+import { AgendaCalendarLink } from '@web/components/organisms/AgendaCalendarLink';
+import { AgendaFinder } from '@web/components/organisms/AgendaFinder';
+import { lang, S, words } from '@web/lib/akoste';
+import { useAgenda } from '@web/stores/agenda';
+import { useAlert } from '@web/stores/alert';
+
+const COPY = {
+  fr: {
+    title: 'Mon calendrier',
+    lede: 'Vos sorties et vos activités, avec ou sans voyage, à côté des étapes et des visites de vos voyages.',
+    board: {
+      display: 'Affichage',
+      modes: { list: 'Liste', week: 'Semaine', month: 'Mois' },
+      previous: 'Précédent',
+      next: 'Suivant',
+      today: 'Aujourd’hui',
+      booked: 'Réservé',
+      planned: 'Prévu, pas encore réservé',
+      loading: 'Chargement…',
+    },
+    subTitle: 'Tout mon calendrier dans mon agenda',
+    subHint:
+      'Un seul lien regroupe vos activités et tous vos voyages, dans Google Agenda, Apple Calendrier ou Outlook, mis à jour tout seul.',
+    showLink: 'Afficher mon lien de calendrier',
+    find: { title: 'Trouver des activités', where: 'Où', day: 'Quel jour', search: 'Chercher' },
+    add: {
+      title: 'Ajouter quelque chose',
+      what: 'Quoi',
+      kind: 'Type',
+      kinds: {
+        meal: 'Repas',
+        walk: 'Balade',
+        culture: 'Culture',
+        nature: 'Nature',
+        activity: 'Activité',
+        shopping: 'Marché et boutiques',
+        transport: 'Trajet',
+        other: 'Autre',
+      },
+      day: 'Quel jour',
+      time: 'À quelle heure (facultatif)',
+      duration: 'Durée en minutes (facultatif)',
+      where: 'Où (facultatif)',
+      note: 'Note (facultatif)',
+      link: 'Lien (facultatif)',
+      submit: 'Ajouter au calendrier',
+    },
+  },
+  en: {
+    title: 'My calendar',
+    lede: 'Your outings and activities, with or without a trip, beside the stages and visits of your trips.',
+    board: {
+      display: 'Display',
+      modes: { list: 'List', week: 'Week', month: 'Month' },
+      previous: 'Previous',
+      next: 'Next',
+      today: 'Today',
+      booked: 'Booked',
+      planned: 'Planned, not booked yet',
+      loading: 'Loading…',
+    },
+    subTitle: 'My whole calendar in my calendar app',
+    subHint:
+      'One link gathers your activities and all your trips, in Google Calendar, Apple Calendar or Outlook, updated by itself.',
+    showLink: 'Show my calendar link',
+    find: { title: 'Find things to do', where: 'Where', day: 'Which day', search: 'Search' },
+    add: {
+      title: 'Add something',
+      what: 'What',
+      kind: 'Kind',
+      kinds: {
+        meal: 'Meal',
+        walk: 'Walk',
+        culture: 'Culture',
+        nature: 'Nature',
+        activity: 'Activity',
+        shopping: 'Markets and shops',
+        transport: 'Journey',
+        other: 'Other',
+      },
+      day: 'Which day',
+      time: 'At what time (optional)',
+      duration: 'Duration in minutes (optional)',
+      where: 'Where (optional)',
+      note: 'Note (optional)',
+      link: 'Link (optional)',
+      submit: 'Add to my calendar',
+    },
+  },
+};
+
+/**
+ * My calendar (site/calendar.js, ADR 193): the person's own agenda, without any trip — their entries beside, read-only, the
+ * stages and visits of the trips they belong to (GET /agenda), by list, week or month; things to do found around a place on a
+ * day (GET /activities), added to the calendar; one calendar link for a calendar application gathers it all.
+ */
+export default function CalendarPage() {
+  const copy = COPY[lang()];
+  const [auth] = useState(() => (S().api ? S().token.get() : null));
+  useEffect(() => {
+    if (!S().api) return void useAlert.getState().show('notice', words().prelaunch);
+    if (!auth) {
+      location.href = '../login/' + (S().keep ? S().keep + '&' : '?') + 'next=' + encodeURIComponent(location.pathname);
+      return;
+    }
+    useAgenda.getState().setup(auth);
+    void useAgenda.getState().load();
+  }, [auth]);
+  return (
+    <div class="account-col">
+      <Alert />
+      <section id="agenda">
+        <h1>{copy.title}</h1> <p class="lede">{copy.lede}</p> <AgendaBoard copy={copy.board} />
+      </section>{' '}
+      <section class="auth-card" aria-labelledby="sub-title">
+        <h2 id="sub-title">{copy.subTitle}</h2> <p class="hint">{copy.subHint}</p>{' '}
+        <AgendaCalendarLink showLabel={copy.showLink} />
+      </section>{' '}
+      <AgendaFinder copy={copy.find} /> <AgendaAddForm copy={copy.add} />
+    </div>
+  );
+}
