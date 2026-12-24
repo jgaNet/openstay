@@ -8,6 +8,7 @@ import {
   COMPOSED_BY_NAME,
   COMPOSED_TOOLS,
   gapsOf,
+  hintsOf,
   mergePlaces,
   keptPlaceOf,
   whereOf,
@@ -784,5 +785,73 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     );
     if (!('data' in cancelled)) throw new Error('refused');
     expect(cancelled.data).toMatchObject({ stay: null, payments: [], messages: [] });
+  });
+  it('things to do today: the place given, else tonight’s stage of the trip under way, else the client’s rough place, else refused by name (ADR 233)', async () => {
+    const today = COMPOSED_BY_NAME.get('show_things_to_do_today')!;
+    const found = {
+      place: { name: 'x', lat: 0, lng: 0 },
+      from: '2027-07-01',
+      to: '2027-07-01',
+      days: [],
+      events: [],
+      sights: [],
+    };
+    const run = async (args: Record<string, unknown>, trips: Record<string, unknown>[], hints = {}) => {
+      const asked: string[] = [];
+      const ask: Ask = async (tool, input) => {
+        asked.push(`${tool} ${JSON.stringify(input)}`);
+        if (tool === 'get_my_trips') return { data: { items: trips } };
+        if (tool === 'get_trip_now')
+          return { data: { phase: 'during', stage: { id: 's1', place: { name: 'Annecy', lat: 45.9, lng: 6.13 } } } };
+        return { data: found };
+      };
+      return { answer: await today.compose(args, ask, '2027-07-01', hints), asked };
+    };
+    const lyon = { location: { name: 'Lyon', lat: 45.76, lng: 4.84 } };
+    const underWay = [
+      { id: 't0', name: 'Passé', from: '2027-06-01', to: '2027-06-05' },
+      { id: 't1', name: 'Alpes', from: '2027-06-30', to: '2027-07-03' },
+    ];
+
+    // The place the person gave comes first: no trip read, the client's hint unused.
+    const given = await run({ lat: 43.3, lng: 5.37, place: 'Marseille', lang: 'en' }, underWay, lyon);
+    expect(given.asked).toEqual([
+      'search_activities {"lat":43.3,"lng":5.37,"place":"Marseille","from":"2027-07-01","to":"2027-07-01","lang":"en"}',
+    ]);
+    expect(given.answer).toEqual({ data: { around: { source: 'given', name: 'Marseille' }, ...found } });
+
+    // Then tonight's stage of the trip under way.
+    const stage = await run({}, underWay, lyon);
+    expect(stage.asked).toEqual([
+      'get_my_trips {}',
+      'get_trip_now {"tripId":"t1"}',
+      'search_activities {"lat":45.9,"lng":6.13,"place":"Annecy","from":"2027-07-01","to":"2027-07-01"}',
+    ]);
+    expect(stage.answer).toMatchObject({
+      data: { around: { source: 'stage', name: 'Annecy', tripId: 't1', tripName: 'Alpes' } },
+    });
+
+    // A trip still to come is no place to be today: the client's rough place, then.
+    const client = await run({}, [{ id: 't2', name: 'Plus tard', from: '2027-08-01', to: '2027-08-05' }], lyon);
+    expect(client.asked).toEqual([
+      'get_my_trips {}',
+      'search_activities {"lat":45.76,"lng":4.84,"place":"Lyon","from":"2027-07-01","to":"2027-07-01"}',
+    ]);
+    expect(client.answer).toMatchObject({ data: { around: { source: 'client', name: 'Lyon' } } });
+
+    // Nothing known: refused by name, for the assistant to ask where.
+    const nowhere = await run({}, []);
+    expect(nowhere.answer).toMatchObject({ refusal: { error: 'PlaceUnknown', status: 422 } });
+    expect(nowhere.asked).toEqual(['get_my_trips {}']);
+  });
+
+  it('reads the client’s rough place from a call’s _meta, only when it is a point on Earth (ADR 233)', () => {
+    expect(
+      hintsOf({ 'openai/userLocation': { city: 'Mende', region: 'Occitanie', latitude: 44.52, longitude: '3.5' } }),
+    ).toEqual({ location: { name: 'Mende', lat: 44.52, lng: 3.5 } });
+    expect(hintsOf({ 'openai/userLocation': { city: 'Mende' } })).toEqual({});
+    expect(hintsOf({ 'openai/userLocation': { latitude: 120, longitude: 3 } })).toEqual({});
+    expect(hintsOf(undefined)).toEqual({});
+    expect(hintsOf({ 'openai/userLocation': 'Mende' })).toEqual({});
   });
 });

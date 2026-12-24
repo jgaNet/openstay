@@ -238,6 +238,7 @@ why, what it costs, and when to revisit it.
 | [230](0230-a-test-account-reads-a-trips-now-on-another-day.md) | A test account reads a trip's « now » on another day |
 | [231](0231-the-site-is-rewritten-in-react-beside-itself.md) | The site is rewritten in React beside itself, and its browser tests hold both |
 | [232](0232-the-assistant-s-views-are-drawn-with-the-client-s-components.md) | The assistant's views are drawn with the web client's components, and built into the one document each |
+| [233](0233-what-to-do-today-looks-where-the-person-is.md) | « Que faire aujourd'hui ? » looks where the person is |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

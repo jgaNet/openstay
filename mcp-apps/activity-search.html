@@ -89,6 +89,7 @@
       .tabs button { border-radius: 999px; padding: 6px 14px; border: 1.5px solid var(--os-border); background: var(--os-bg); color: var(--os-text); font-weight: 700; cursor: pointer; }
       .tabs button[aria-pressed='true'] { border-color: var(--os-accent); background: color-mix(in srgb, var(--os-accent) 14%, var(--os-bg)); }
       .round.keep svg { fill: none; stroke-width: 2.8; }
+      .around { margin: -6px 0 12px; font-size: 0.85rem; }
       .trips { justify-content: center; margin: 4px 0 8px; }
       .added { margin: 12px 0 0; padding-left: 1.2em; color: var(--keep); font-weight: 700; font-size: 0.9rem; display: grid; gap: 4px; }
       main > .row { margin-top: 14px; }
@@ -1179,6 +1180,9 @@
       cancelled: "La lecture a été annulée.",
       colon: " : ",
       title: (place) => place ? `À faire autour de ${place}` : "À faire autour de vous",
+      today: (place) => place ? `Que faire aujourd’hui autour de ${place} ?` : "Que faire aujourd’hui autour de vous ?",
+      fromStage: (trip) => trip ? `D’après votre étape du voyage ${trip}.` : "D’après votre étape de ce soir.",
+      fromClient: "D’après la position approximative transmise par l’assistant : dites-lui où vous êtes si ce n’est pas là.",
       days: (a2, b2) => a2 === b2 ? `Le ${a2}` : `Du ${a2} au ${b2}`,
       all: "Tout",
       events: "Sorties",
@@ -1236,6 +1240,9 @@
       cancelled: "The read was cancelled.",
       colon: ": ",
       title: (place) => place ? `Things to do around ${place}` : "Things to do around you",
+      today: (place) => place ? `What to do today around ${place}?` : "What to do today around you?",
+      fromStage: (trip) => trip ? `From your stage of the trip ${trip}.` : "From tonight’s stage.",
+      fromClient: "From the rough position the assistant passed on: tell it where you are if that is not it.",
       days: (a2, b2) => a2 === b2 ? `On ${a2}` : `From ${a2} to ${b2}`,
       all: "All",
       events: "Outings",
@@ -1413,8 +1420,9 @@
     const titles = state.added.map((a2) => a2.title);
     const trips = item ? state.trips.filter((trip) => trip.from <= item.day && item.day <= trip.to) : [];
     return /* @__PURE__ */ u$1(S, { children: [
-      /* @__PURE__ */ u$1("h1", { children: t2.title(answer.place && answer.place.name) }),
+      /* @__PURE__ */ u$1("h1", { children: (answer.around ? t2.today : t2.title)(answer.place && answer.place.name) }),
       /* @__PURE__ */ u$1("p", { class: "muted lead", children: t2.days(long(answer.from), long(answer.to)) }),
+      answer.around && answer.around.source !== "given" ? /* @__PURE__ */ u$1("p", { class: "muted around", "data-around": answer.around.source, children: answer.around.source === "stage" ? t2.fromStage(answer.around.tripName) : t2.fromClient }) : null,
       cards.length ? /* @__PURE__ */ u$1("div", { class: "tabs", role: "group", children: [
         tab("all", t2.all, cards.length),
         tab("events", t2.events, answer.events.length),
@@ -1511,9 +1519,15 @@
   const finite = (value) => Number.isFinite(value);
   akosteView({
     appName: "akoste-activity-search",
-    tool: () => "show_activity_search",
+    tool: (answer) => answer && answer.around ? "show_things_to_do_today" : "show_activity_search",
     texts: TEXTS,
-    argsOf: (_answer, input) => finite(input.lat) && finite(input.lng) ? {
+    // Refreshed with what was asked; « Que faire aujourd'hui ? » with the place it found, so a refresh looks at the same place.
+    argsOf: (answer, input) => answer && answer.around ? finite(answer.place.lat) && finite(answer.place.lng) ? {
+      lat: answer.place.lat,
+      lng: answer.place.lng,
+      ...answer.place.name ? { place: answer.place.name } : {},
+      ...input.lang ? { lang: input.lang } : {}
+    } : null : finite(input.lat) && finite(input.lng) ? {
       lat: input.lat,
       lng: input.lng,
       ...input.place ? { place: input.place } : {},
