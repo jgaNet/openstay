@@ -40,10 +40,18 @@ tests/site/<page>.browser.mjs`). A test is never changed to make the React page 
   carries markup is drawn as elements.
 - **No link from data** but `http(s)` (`S().followable`); no `new Date()` for a time the API decides.
 
+## From the site to the client
+
+The switch is a repository variable, not a change of code (ADR 231): with `WEB_CLIENT=root` the Pages workflow publishes the
+client at `/` and the site at `/v1/`, and sends `/v2/` to `/`; unset, the site is at `/` and the client at `/v2/`. It refuses the
+switch while `yarn web:status --complete` fails. Until the site is retired, a change to a page of `site/` is made to its page here
+too.
+
 ## Checks
 
 ```bash
 yarn web:typecheck                               # the client's types (web/tsconfig.json)
+yarn web:status                                  # which pages are in React, which still run the site's scripts
 yarn web:build                                   # web/dist; WEB_DIST=<dir> builds elsewhere
 SITE_ROOT=web/dist node --test tests/site/notifications.browser.mjs   # a page's tests against the React client
 yarn test:web                                    # every browser test against the React client

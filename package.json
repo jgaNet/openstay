@@ -39,6 +39,7 @@
     "audit:check": "yarn audit --groups dependencies --level moderate || [ $(( $? & 28 )) -eq 0 ]",
     "bench:mcp:model": "tsx --tsconfig ./tsconfig.json tools/mcp-benchmark/model.ts",
     "web:build": "node web/build.mjs",
+    "web:status": "node web/status.mjs",
     "web:typecheck": "tsc --noEmit -p web/tsconfig.json",
     "test:web": "node web/build.mjs && SITE_ROOT=web/dist node --test --test-concurrency=1 \"tests/site/*.browser.mjs\""
   },

@@ -4,7 +4,8 @@
 // web/src/pages/<name>/ says, in its page.json, the route it takes over and the site's scripts it replaces.
 // A page not taken over yet is the site's, unchanged. Every document says noindex: the site is the one indexed while both are
 // served. `node web/build.mjs`; `yarn web:build`.
-import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +36,55 @@ async function* documents(directory) {
     if (entry.isDirectory()) yield* documents(path);
     else if (entry.name.endsWith('.html')) yield path;
   }
+}
+
+/**
+ * The client's service worker: the site's, with a cache of its own (`akoste-web-<build>`), which keeps the client's scripts for
+ * offline too, and which, once installed, deletes only the client's earlier caches — never the site's, which the site's worker
+ * still reads while both are served, and whose scope (/) holds the client's (/v2/).
+ */
+export function serviceWorker(source, scripts, release) {
+  const replace = (text, from, to) => {
+    if (!text.includes(from)) throw new Error(`sw.js: "${from}" is no longer in the site's worker; read it again`);
+    return text.replace(from, to);
+  };
+  let worker = replace(source, "const CACHE = 'akoste-site-v1';", `const CACHE = 'akoste-web-${release}';`);
+  worker = replace(worker, 'const SHELL = [\n', `const SHELL = [\n${scripts.map(s => `  '${s}',\n`).join('')}`);
+  worker = replace(
+    worker,
+    ".filter(k => (k.startsWith('akoste-site-') && k !== CACHE) || k.startsWith('openstay-site-'))",
+    ".filter(k => k.startsWith('akoste-web-') && k !== CACHE)",
+  );
+  return worker;
+}
+
+/**
+ * Once the client is at the root, what was at /v2/ answers where it went: each page a redirect to the same page at the root,
+ * with its query and its fragment, and the worker of /v2/ one that unregisters itself.
+ */
+async function retire(out, prefix) {
+  const at = join(out, prefix);
+  for await (const file of documents(out)) {
+    const route = relative(out, dirname(file));
+    if (['v1', prefix].includes(route.split(/[\\/]/)[0]) || !file.endsWith('index.html')) continue;
+    const target =
+      '../'.repeat(route.split(/[\\/]/).filter(Boolean).length + 1) +
+      (route ? route.split(/[\\/]/).join('/') + '/' : '');
+    await mkdir(join(at, route), { recursive: true });
+    await writeFile(
+      join(at, route, 'index.html'),
+      `<!doctype html>\n<html>\n  <head>\n    <meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />\n` +
+        `    <meta http-equiv="refresh" content="0; url=${target}" />\n` +
+        `    <script>location.replace(new URL(${JSON.stringify(target)}, location.href).href + location.search + location.hash);</script>\n` +
+        `  </head>\n  <body><a href="${target}">Akoste</a></body>\n</html>\n`,
+    );
+  }
+  await writeFile(
+    join(at, 'sw.js'),
+    "'use strict';\n// The client moved to the root (ADR 231): this worker lets go of /v2/.\n" +
+      "self.addEventListener('install', () => self.skipWaiting());\n" +
+      "self.addEventListener('activate', event => event.waitUntil(self.registration.unregister()));\n",
+  );
 }
 
 /** The document of a page taken over: its old scripts out, its <main> the React page's, the client's script in. */
@@ -72,10 +122,35 @@ async function main() {
       const depth = relative(DIST, dirname(file)).split(/[\\/]/).filter(Boolean).length;
       await writeFile(file, takeOver(await readFile(file, 'utf8'), page, depth));
     }
-  for await (const file of documents(DIST)) await writeFile(file, unindexed(await readFile(file, 'utf8')));
+  const scripts = (await readdir(join(DIST, 'app'))).filter(name => name.endsWith('.js')).sort();
+  const release = createHash('sha256').update(scripts.join('|')).digest('hex').slice(0, 12);
+  const worker = await readFile(join(DIST, 'sw.js'), 'utf8');
+  await writeFile(
+    join(DIST, 'sw.js'),
+    serviceWorker(
+      worker,
+      scripts.map(name => `app/${name}`),
+      release,
+    ),
+  );
+  // WEB_INDEXED=1 once the client replaces the site at the root (pages.yml, WEB_CLIENT=root): its documents are then the indexed ones.
+  if (!process.env.WEB_INDEXED)
+    for await (const file of documents(DIST)) await writeFile(file, unindexed(await readFile(file, 'utf8')));
   process.stdout.write(
     `web: ${pages.length} page(s) in React, ${pages.length * LANGUAGES.length} documents, in ${relative(process.cwd(), DIST)}\n`,
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+// `node web/build.mjs --unindex <dir>`: every document of a directory unindexed (the site kept at /v1/ once the client is at /).
+async function unindexAll(directory) {
+  for await (const file of documents(resolve(directory)))
+    await writeFile(file, unindexed(await readFile(file, 'utf8')));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [, , mode, directory, prefix] = process.argv;
+  if (mode === '--unindex') await unindexAll(directory);
+  // `node web/build.mjs --retire <dir> v2`: the pages of /v2/ answer where they went (pages.yml, WEB_CLIENT=root).
+  else if (mode === '--retire') await retire(resolve(directory), prefix);
+  else await main();
+}
