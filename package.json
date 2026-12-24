@@ -41,7 +41,9 @@
     "web:build": "node web/build.mjs",
     "web:status": "node web/status.mjs",
     "web:typecheck": "tsc --noEmit -p web/tsconfig.json",
-    "test:web": "node web/build.mjs && SITE_ROOT=web/dist node --test --test-concurrency=1 \"tests/site/*.browser.mjs\""
+    "test:web": "node web/build.mjs && SITE_ROOT=web/dist node --test --test-concurrency=1 \"tests/site/*.browser.mjs\"",
+    "views:build": "node web/views.mjs",
+    "views:check": "node web/views.mjs --check"
   },
   "dependencies": {
     "@fastify/cors": "^11",

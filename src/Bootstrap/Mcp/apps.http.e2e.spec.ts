@@ -1194,8 +1194,9 @@ describe('the tools a view calls, over POST /mcp', () => {
         tool => (tool._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri === view.uri,
       );
       const called = [
-        ...html.matchAll(/\b(?:call|command|act)\(\s*'([a-z_]+)'/g),
-        ...html.matchAll(/^\s*'([a-z_]+)',$/gm),
+        // In quotes, single in a view's source, double once bundled (ADR 232).
+        ...html.matchAll(/\b(?:call|command|act)\(\s*['"]([a-z_]+)['"]/g),
+        ...html.matchAll(/^\s*['"]([a-z_]+)['"],$/gm),
       ]
         .map(match => match[1])
         .filter(name => named(name));
