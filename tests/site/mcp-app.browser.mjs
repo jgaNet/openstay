@@ -3060,7 +3060,7 @@ test('the places to visit of a stage: the visit proposed first, named for the as
     },
   });
   assert.match(await frame.locator('[data-end]').textContent(), /2\svisites gardées au programme/);
-  await frame.getByRole('button', { name: 'Le dire dans la conversation' }).click();
+  await frame.getByRole('button', { name: 'Envoyer mes choix à l’assistant' }).click();
   await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
   const said = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
   assert.deepEqual(said.params.content, [

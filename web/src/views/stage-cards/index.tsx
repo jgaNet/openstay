@@ -91,7 +91,7 @@ const TEXTS: { fr: Words; en: Words } = {
     end: place => `C’est tout pour ${place}.`,
     keptCount: n =>
       n > 1 ? `${n} visites gardées au programme.` : n === 1 ? '1 visite gardée au programme.' : 'Rien de gardé.',
-    tell: 'Le dire dans la conversation',
+    tell: 'Envoyer mes choix à l’assistant',
     told: (titles, place) => `J’ai gardé pour ${place} : ${titles.join(', ')}.`,
     toldNone: place => `Je n’ai rien gardé pour ${place}.`,
     asked: 'Message envoyé dans la conversation.',
@@ -144,7 +144,7 @@ const TEXTS: { fr: Words; en: Words } = {
     empty: place => `Nothing to propose around ${place} on those days.`,
     end: place => `That’s all for ${place}.`,
     keptCount: n => (n > 1 ? `${n} visits kept in the plan.` : n === 1 ? '1 visit kept in the plan.' : 'Nothing kept.'),
-    tell: 'Say it in the conversation',
+    tell: 'Send my choices to the assistant',
     told: (titles, place) => `I kept for ${place}: ${titles.join(', ')}.`,
     toldNone: place => `I kept nothing for ${place}.`,
     asked: 'Message sent in the conversation.',
