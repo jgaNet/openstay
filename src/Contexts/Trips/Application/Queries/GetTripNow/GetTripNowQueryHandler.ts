@@ -9,7 +9,8 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { TripSnapshot, TripStage } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { TripNowView, TripStageView, TripWeatherView } from '@Contexts/Trips/Domain/Trip/ReadModels';
-import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
+import { AsOfForTestersOnly, InvalidAsOf, NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
+import { ITripTesters } from '@Contexts/Trips/Application/Ports/ITripTesters';
 import {
   phaseOf,
   problemsFrom,
@@ -20,7 +21,18 @@ import {
 } from '@Contexts/Trips/Domain/Trip/TripNow';
 import { addDays, daysBetween } from '@Contexts/Trips/Domain/Trip/TripRules';
 
-export type GetTripNowQuery = { id: string };
+/** A trip's « now »; `asOf`, for a test account only, the day (YYYY-MM-DD) or the time (YYYY-MM-DDTHH:MM, UTC) to read it on. */
+export type GetTripNowQuery = { id: string; asOf?: string };
+
+/** The moment a day asked stands for: its time when given, else noon UTC; null when it is neither. */
+export function momentOf(asOf: string): Date | null {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(asOf);
+  const time = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?$/.test(asOf);
+  if (!day && !time) return null;
+  const at = new Date(day ? `${asOf}T12:00:00Z` : asOf.endsWith('Z') ? asOf : `${asOf}Z`);
+  if (Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== asOf.slice(0, 10)) return null;
+  return at;
+}
 
 /** The days ahead a forecast is read for, from today: a trip that starts later is answered without the weather. */
 export const FORECAST_DAYS = 7;
@@ -37,6 +49,8 @@ const located = (place: { lat: number | null; lng: number | null } | null | unde
  * the forecast at the stage's point, or the first of the day's visits with one, or the next stage's, during the trip or in the week
  * before it. The forecast also gives the place's time zone: the day is then the place's own, and its local time is answered. A forecast
  * that is not configured, fails or has no point to read is not a refusal: the trip is answered without it, with the rule's name.
+ * A test account may read it on another day (`asOf`, ADR 230): the weather is then missing (`SimulatedDay`), never simulated; anyone
+ * else asking for another day is refused AsOfForTestersOnly.
  */
 export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNowQuery, IResult<TripNowView>> {
   constructor(
@@ -44,13 +58,21 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
     private readonly bookings: ITripBookings,
     private readonly weather: ITripWeather,
     private readonly clock: Clock,
+    private readonly testers: ITripTesters = { isTester: async () => false },
   ) {
     super(queries);
   }
 
-  async execute({ id }: GetTripNowQuery, context: ExecutionContext): Promise<IResult<TripNowView>> {
+  async execute({ id, asOf }: GetTripNowQuery, context: ExecutionContext): Promise<IResult<TripNowView>> {
     const caller = requireSignedIn(context, 'Trips');
     if (caller.isFailure()) return Result.fail(caller.error);
+    // Another day than Akoste's today, for a test account only (ADR 230): the forecast is then never read, nor made up.
+    let asked: Date | null = null;
+    if (asOf !== undefined) {
+      if (!(await this.testers.isTester(caller.data.value))) return Result.fail(new AsOfForTestersOnly());
+      asked = momentOf(asOf);
+      if (!asked) return Result.fail(new InvalidAsOf(asOf));
+    }
 
     const trip = await this.queries.findRecord(id);
     if (!trip || trip.deleted) return Result.fail(tripNotFound());
@@ -61,9 +83,11 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
       ? await this.bookings.findBookings(bookingIds)
       : new Map();
 
-    const now = this.clock();
+    const now = asked ?? this.clock();
     const utcDay = now.toISOString().slice(0, 10);
-    const sky = await this.#forecast(trip, utcDay);
+    const sky: Awaited<ReturnType<typeof this.forecastOf>> = asked
+      ? { missing: 'SimulatedDay' }
+      : await this.forecastOf(trip, utcDay);
 
     // The place's own day and time, when the forecast gives its offset; Akoste's day otherwise.
     const local =
@@ -108,7 +132,7 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
     return Result.ok({
       trip: { id: trip.id, name: trip.name, from: trip.from, to: trip.to },
       today,
-      localTime: local ? local.slice(11, 16) : null,
+      localTime: local ? local.slice(11, 16) : asOf?.includes('T') ? now.toISOString().slice(11, 16) : null,
       timeZone: 'forecast' in sky ? sky.forecast.timeZone : null,
       phase: phaseOf(trip, today),
       stage: view(tonight),
@@ -122,7 +146,7 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
   }
 
   /** The forecast where the trip is on a day, with the place it is for, or the name of what kept it from being read. */
-  async #forecast(
+  private async forecastOf(
     trip: TripSnapshot,
     day: string,
   ): Promise<{ forecast: TripForecast; place: string } | { missing: string }> {

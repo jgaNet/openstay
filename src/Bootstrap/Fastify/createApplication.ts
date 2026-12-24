@@ -287,6 +287,7 @@ import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFet
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 import { NoTravelTimes } from '@Contexts/Booking/Infrastructure/NoTravelTimes';
 import { NoTripRoutes } from '@Contexts/Trips/Infrastructure/NoTripRoutes';
+import { AccountsTripTesters } from '@Contexts/Trips/Infrastructure/AccountsTripTesters';
 import { OpenRouteServiceTripRoutes } from '@Contexts/Trips/Infrastructure/OpenRouteServiceTripRoutes';
 import {
   OPENROUTESERVICE_URL,
@@ -945,6 +946,8 @@ export async function createApplication({
     openRouteServiceApiKey
       ? new OpenRouteServiceTripRoutes(openRouteServiceApiKey, openRouteServiceUrl)
       : new NoTripRoutes(),
+    // A test account reads a trip's « now » on another day (ADR 230).
+    new AccountsTripTesters(accounts.accountQueries),
   );
   const distribution = distributionWiring(
     database,

@@ -28725,7 +28725,7 @@
     {
       "name": "get_trip_now",
       "title": "get trip now",
-      "description": "A trip now, for a member who asks what to do: the day and local time where the trip is, tonight's stage and the next, the day's visits, the weather (or weatherMissing), and problems left to settle (nights with no stage, a stage not booked, a booking cancelled or awaiting its host, a visit to book). Changes nothing; what_to_do_now finds the trip and adds each place's route.",
+      "description": "A trip now, for a member who asks what to do: the day and local time where the trip is, tonight's stage and the next, the day's visits, the weather (or weatherMissing), and problems left to settle (nights with no stage, a stage not booked, a booking cancelled or awaiting its host, a visit to book). Changes nothing; what_to_do_now finds the trip and adds each place's route. asOf (test accounts only, else AsOfForTestersOnly) reads another day, weatherMissing SimulatedDay.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -28734,6 +28734,10 @@
         "properties": {
           "tripId": {
             "type": "string"
+          },
+          "asOf": {
+            "type": "string",
+            "description": "Test accounts only: the day (YYYY-MM-DD) or UTC time to read it on"
           }
         }
       },
@@ -65289,6 +65293,10 @@
           "tripId": {
             "type": "string",
             "description": "A trip the person keeps (get_my_trips); by default the one under way"
+          },
+          "asOf": {
+            "type": "string",
+            "description": "Test accounts only: the day (YYYY-MM-DD) or UTC time to read it on"
           }
         },
         "additionalProperties": false

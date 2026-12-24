@@ -1584,6 +1584,7 @@ const NOW: ComposedTool = {
       type: 'object',
       properties: {
         tripId: { type: 'string', description: 'A trip the person keeps (get_my_trips); by default the one under way' },
+        asOf: { type: 'string', description: 'Test accounts only: the day (YYYY-MM-DD) or UTC time to read it on' },
       },
       additionalProperties: false,
     },
@@ -1615,11 +1616,14 @@ const NOW: ComposedTool = {
     _meta: meta('Looking at the trip now…', 'What to do now: ready', ['booking:read'], 'L1'),
   },
   async compose(args, ask, today) {
+    // Another day, for a test account only (ADR 230): get_trip_now refuses it to anyone else, by name.
+    const asOf = text(args.asOf) || undefined;
+    const day = asOf && /^\d{4}-\d{2}-\d{2}/.test(asOf) ? asOf.slice(0, 10) : today;
     let tripId = text(args.tripId);
     if (!tripId) {
       const mine = await ask('get_my_trips', {});
       if ('refusal' in mine) return mine;
-      tripId = tripNow(rowsOf(mine), today);
+      tripId = tripNow(rowsOf(mine), day);
       if (!tripId)
         return {
           refusal: {
@@ -1629,7 +1633,7 @@ const NOW: ComposedTool = {
           },
         };
     }
-    return nowOf(tripId, ask, today);
+    return nowOf(tripId, ask, day, asOf);
   },
 };
 
@@ -1638,8 +1642,8 @@ const NOW: ComposedTool = {
  * and whether its time has passed, the day's round, the route to the next stage, and what Akoste knows of the lodgings for the person
  * who booked them. plan_trip shows it in the trip's view.
  */
-async function nowOf(tripId: string, ask: Ask, today: string): Promise<Answer> {
-  const read = await ask('get_trip_now', { tripId });
+async function nowOf(tripId: string, ask: Ask, today: string, asOf?: string): Promise<Answer> {
+  const read = await ask('get_trip_now', asOf ? { tripId, asOf } : { tripId });
   if (!('data' in read)) return read;
   const now = read.data as Row & {
     localTime: string | null;

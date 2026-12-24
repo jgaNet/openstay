@@ -317,13 +317,20 @@ export const tripOperations: Operation[] = [
     context: 'Trips',
     anonymous: false,
     idempotent: true,
-    input: TRIP_ID,
+    input: {
+      type: 'object',
+      required: ['tripId'],
+      properties: {
+        tripId: { type: 'string' },
+        asOf: { type: 'string', description: 'Test accounts only: the day (YYYY-MM-DD) or UTC time to read it on' },
+      },
+    } as JsonSchema,
     output: answer(GetTripNowResSchema as unknown as Answers),
     async run(input, context, application) {
       return application
         .getModule('Trips')
         .getQuery(GetTripNowQueryHandler)
-        .handle({ id: tripId(input) }, context);
+        .handle({ id: tripId(input), asOf: input.asOf === undefined ? undefined : String(input.asOf) }, context);
     },
   },
   {
