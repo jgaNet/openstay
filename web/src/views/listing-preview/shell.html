@@ -1,0 +1,34 @@
+<!doctype html>
+<!--
+  Akoste's listing preview, an MCP Apps view (ADR 135): the answer of show_listing_preview as travellers will see it, its photos in
+  a gallery. Presentation only: it shows what the tool answered, and asks for more only through the host, by the standard bridge
+  (JSON-RPC 2.0 over postMessage, ui/initialize then tools/call). It never sees a token, fetches nothing itself (the frame's policy
+  allows no connection) and loads images only from the photos' origins. Text written by the host is put in the page as text, never
+  as markup. What every view shares (shared/view.css; the bridge is bundled, ADR 232) is inlined by the server when it reads the view: the host
+  is served one self-contained document, with no dependency and nothing loaded from elsewhere.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      .price { font-size: 1.1rem; font-weight: 700; }
+      .description { white-space: pre-line; overflow-wrap: anywhere; }
+      .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .chips li { background: var(--os-bg-2); border-radius: 999px; padding: 3px 10px; font-size: 0.875rem; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+      dt { color: var(--os-muted); }
+      dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="aspect-ratio: 3 / 2"></div>
+      <p class="muted" id="loading">Chargement de l’annonce…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

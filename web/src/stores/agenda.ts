@@ -1,52 +1,16 @@
 import { create } from 'zustand';
 
-import { addDays } from '@web/lib/agenda';
+import { rangeOf as rangeOfDays, today, type Agenda } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 
 export type AgendaMode = 'list' | 'week' | 'month';
 
-export type AgendaItem = {
-  id: string;
-  origin: 'entry' | 'visit' | 'stage' | string;
-  title: string;
-  kind?: string;
-  day: string;
-  endDay?: string | null;
-  time?: string | null;
-  duration?: number | null;
-  booked?: boolean;
-  reservation?: string | null;
-  overlaps?: string[];
-  tripId?: string | null;
-  tripName?: string | null;
-  place?: { name?: string | null } | null;
-  note?: string | null;
-  url?: string | null;
-};
-export type AgendaTrip = { id: string; name: string; from: string; to: string };
-export type Agenda = { items: AgendaItem[]; trips: AgendaTrip[] };
-
-/** The person's own today, as their device says it: never the server's day, never a day in UTC. */
-export const today = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
-const weekday = (iso: string) => (new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7;
-export const monday = (iso: string): string => addDays(iso, -weekday(iso));
-export const firstOfMonth = (iso: string): string => `${iso.slice(0, 7)}-01`;
-const lastOfMonth = (iso: string): string => {
-  const d = new Date(firstOfMonth(iso) + 'T00:00:00Z');
-  d.setUTCMonth(d.getUTCMonth() + 1);
-  d.setUTCDate(0);
-  return d.toISOString().slice(0, 10);
-};
+export type { Agenda, AgendaItem, AgendaTrip } from '@web/lib/agenda';
+export { firstOfMonth, monday, today } from '@web/lib/agenda';
 
 /** The days a mode shows from its anchor: the list from the anchor on, a week from its Monday, a month by whole weeks. */
-export function rangeOf(mode: AgendaMode, anchor: string): { from: string; to: string | null } {
-  if (mode === 'week') return { from: monday(anchor), to: addDays(monday(anchor), 6) };
-  if (mode === 'month') return { from: monday(firstOfMonth(anchor)), to: addDays(monday(lastOfMonth(anchor)), 6) };
-  return { from: anchor, to: null };
-}
+export const rangeOf = (mode: AgendaMode, anchor: string): { from: string; to: string | null } =>
+  rangeOfDays(mode, anchor);
 
 // What a failed read says: a route the API does not answer yet (404, a server not yet up to date with the site) is not the
 // person's connection; anything else that fails is.

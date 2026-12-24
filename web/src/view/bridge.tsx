@@ -1,47 +1,136 @@
-/*
- * What every Akoste view shares (ADR 135), inlined in each view when the server reads it, so that a view stays one document that
- * loads nothing: the bridge with the host (JSON-RPC 2.0 over postMessage, the MCP Apps protocol of 2026-01-26), the host's context
- * (theme, locale, style variables, display modes), what a tool answered or the rule that refused it, asking a tool again through
- * the host, the frame's height, elements built from text only, amounts in their currency, and the photo gallery.
+import { createContext, options, render, type ComponentChildren, type ComponentType } from 'preact';
+import { useContext } from 'preact/hooks';
+
+import { bytes, money, score } from '@web/lib/format';
+
+/**
+ * What every Akoste view shares (ADR 135, ADR 232), bundled in each view by `yarn views:build`, so that a view stays one document
+ * that loads nothing: the bridge with the host (JSON-RPC 2.0 over postMessage, the MCP Apps protocol of 2026-01-26), the host's
+ * context (theme, locale, style variables, display modes), what a tool answered or the rule that refused it, asking a tool again
+ * through the host, the frame's height, amounts in their currency. The view itself is a component, drawn with the client's
+ * components (web/src/components) from what the tool answered.
  *
- * A view calls akosteView({ appName, tool, texts, argsOf, render }) once; `render(data, kit)` draws what the tool answered.
+ * A view calls akosteView({ appName, tool, texts, argsOf, View }) once; `View` draws what the tool answered, with the kit.
  * `tool` is the tool a refresh asks again: its name, or a function of the answer and the input when one view renders several tools.
  * Nothing here holds a credential or reaches the network: the host forwards a tools/call on the person's connection.
  */
-'use strict';
 
-globalThis.akosteView = function akosteView({
+/** The words every view's texts carry, beside its own. */
+export interface ViewTexts {
+  loading: string;
+  refreshing: string;
+  refresh: string;
+  refreshed?: string;
+  fullscreen?: string;
+  exitFullscreen?: string;
+  refused: string;
+  failed: string;
+  cancelled: string;
+  colon: string;
+  sent?: string;
+}
+
+export type Refusal = { error: string; message?: string; [key: string]: unknown };
+
+export interface Kit<T = any, W extends ViewTexts = any> {
+  t: W;
+  locale: string;
+  input: Record<string, any>;
+  state: Record<string, any>;
+  displayMode: string;
+  displayModes: string[];
+  /** A read through the host is under way: the toolbar's button says so. */
+  reading: boolean;
+  money(minor: number, currency?: string): string;
+  score(value: number): string;
+  bytes(size: number): string;
+  message(text: string, context?: Record<string, unknown>): Promise<boolean>;
+  openLink(url: string): Promise<boolean>;
+  refresh(): Promise<void>;
+  read(args: Record<string, unknown> | null | undefined): Promise<void>;
+  call<R = any>(name: string, args?: Record<string, unknown>): Promise<R | null>;
+  command<R = any>(name: string, args: Record<string, unknown>): Promise<{ data?: R; refusal?: Refusal }>;
+  status(text: string): void;
+  remember(patch: Record<string, unknown>): void;
+  fullscreen(mode?: string): Promise<void>;
+  resized(): void;
+  /** The answer the view draws, as it is now. */
+  data: T;
+}
+
+export interface ViewProps<T = any, W extends ViewTexts = any> {
+  data: T;
+  kit: Kit<T, W>;
+  /** What the view showed before this answer, if anything. */
+  before: T | null;
+  /** Whether this answer came from a read the view made (a refresh, another month). */
+  refreshed: boolean;
+}
+
+export interface ViewOptions<T, W extends ViewTexts> {
+  appName: string;
+  tool: string | ((data: T | null, input: Record<string, any>) => string);
+  texts: { fr: W; en: W };
+  argsOf: (data: T | null, input: Record<string, any>) => Record<string, unknown> | null | undefined;
+  isAnswer?: (data: any) => boolean;
+  View: ComponentType<ViewProps<T, W>>;
+  /** What the view draws while nothing is answered yet; the skeleton and the loading words otherwise. */
+  Loading?: ComponentType<{ t: W }>;
+}
+
+const KitContext = createContext<Kit | null>(null);
+
+/** The kit of the view being drawn, for a component deep in it (the toolbar). */
+export function useKit<T = any, W extends ViewTexts = any>(): Kit<T, W> {
+  const kit = useContext(KitContext);
+  if (!kit) throw new Error('useKit: outside a view');
+  return kit as Kit<T, W>;
+}
+
+declare global {
+  interface Window {
+    openai?: any;
+  }
+}
+
+// A view's effects run as soon as it is drawn (a microtask), not after the next frame, as the client's pages do (web/src/mount.tsx).
+options.requestAnimationFrame = callback => queueMicrotask(callback);
+
+export function akosteView<T, W extends ViewTexts>({
   appName,
   tool,
   texts,
   argsOf,
-  render,
-  isAnswer = data => data && typeof data.id === 'string',
-}) {
+  View,
+  Loading,
+  isAnswer = answer => answer && typeof answer.id === 'string',
+}: ViewOptions<T, W>): void {
   const PROTOCOL_VERSION = '2026-01-26';
   const root = document.documentElement;
-  const app = document.getElementById('app');
+  const app = document.getElementById('app')!;
   let locale = navigator.language || 'fr';
-  let t = texts[locale.startsWith('en') ? 'en' : 'fr'];
-  let data = null;
-  let toolInput = {};
+  let t: W = texts[locale.startsWith('en') ? 'en' : 'fr'];
+  let data: T | null = null;
+  let toolInput: Record<string, any> = {};
   let inputKnown = false; // the tool's arguments, once a source gave them: the host's notification, ChatGPT's alias or a read
-  let displayModes = [];
+  let displayModes: string[] = [];
   let displayMode = 'inline';
-  let hostCapabilities = {};
+  let hostCapabilities: Record<string, any> = {};
   // What the person did in the view (a stage opened, a detail unfolded), kept by the host with this instance of the view so that it
   // comes back as it was left; and what the conversation should know of the thing a button asks about (its ids), told to the model.
-  let viewState = {};
+  let viewState: Record<string, any> = {};
   let stateKnown = false;
-  let about = null;
-  let pendingFocus = null; // where the focus was when a read began, given back when it is drawn
+  let about: Record<string, unknown> | null = null;
+  let pendingFocus: string | null = null; // where the focus was when a read began, given back when it is drawn
+  let reading = false;
+  let notice: { kind: string; text: string } | null = null;
   let nextId = 1;
-  const pending = new Map();
+  const pending = new Map<number, { resolve: (value: any) => void; reject: (reason: any) => void }>();
 
   // ---- The bridge: from the parent frame only. ----
-  const send = message => window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+  const send = (message: Record<string, unknown>) => window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
   /** A request to the host; with `timeout`, one the host never answers fails after it instead of waiting for ever. */
-  const request = (method, params, timeout) =>
+  const request = (method: string, params: unknown, timeout?: number): Promise<any> =>
     new Promise((resolve, reject) => {
       const id = nextId++;
       pending.set(id, { resolve, reject });
@@ -54,7 +143,7 @@ globalThis.akosteView = function akosteView({
     });
   /** How long a read through the host may wait for its answer: a host that does not pass the call on never answers it. */
   const READ_TIMEOUT = 30_000;
-  const notify = (method, params = {}) => send({ method, params });
+  const notify = (method: string, params: unknown = {}) => send({ method, params });
 
   window.addEventListener('message', event => {
     if (event.source !== window.parent) return;
@@ -93,14 +182,14 @@ globalThis.akosteView = function akosteView({
    * Where the host's own controls cover the frame (its safe area): MCP Apps' `safeAreaInsets`, ChatGPT's `safeArea.insets`, in pixels.
    * They become the page's padding, so that nothing the view draws is under the host's buttons or its message field (ADR 226).
    */
-  function inset(insets) {
+  function inset(insets: any) {
     if (!insets || typeof insets !== 'object') return;
     for (const side of ['top', 'right', 'bottom', 'left'])
       if (Number.isFinite(insets[side])) root.style.setProperty(`--os-inset-${side}`, `${Math.max(0, insets[side])}px`);
   }
 
   /** The mode the view is shown in, on the page: the full screen fills the frame and keeps clear of the host's controls. */
-  function displayed(mode) {
+  function displayed(mode: string) {
     const back = displayMode === 'fullscreen' && mode !== 'fullscreen';
     displayMode = mode;
     root.dataset.display = mode;
@@ -110,7 +199,7 @@ globalThis.akosteView = function akosteView({
     }
   }
 
-  function applyContext(context) {
+  function applyContext(context: any) {
     inset(context.safeAreaInsets);
     if (context.theme === 'light' || context.theme === 'dark') root.dataset.theme = context.theme;
     const variables = context.styles && context.styles.variables;
@@ -132,7 +221,7 @@ globalThis.akosteView = function akosteView({
    * The tool's arguments, as the host gives them: what a view reads its range or its listing from. They may come after the answer
    * (a host is not held to an order between the two), and the view is then drawn again with them.
    */
-  function given(args) {
+  function given(args: Record<string, any>) {
     const changed = JSON.stringify(args) !== JSON.stringify(toolInput);
     toolInput = args;
     inputKnown = true;
@@ -161,7 +250,7 @@ globalThis.akosteView = function akosteView({
   }
 
   // ---- The view's state, kept by the host: ChatGPT's widget state, or MCP Apps' view state where the host offers it. ----
-  function restore(state) {
+  function restore(state: Record<string, any>) {
     stateKnown = true;
     viewState = { ...state };
     if (data) draw();
@@ -172,7 +261,7 @@ globalThis.akosteView = function akosteView({
    * conversation is opened again. The state is the view's own, never sent anywhere else; a host that keeps none loses it, and the
    * view then opens as it would the first time.
    */
-  function remember(patch) {
+  function remember(patch: Record<string, unknown>) {
     viewState = { ...viewState, ...patch };
     stateKnown = true;
     keep();
@@ -198,7 +287,7 @@ globalThis.akosteView = function akosteView({
    * reads: the message says it in words, and the model finds the thing by these ids rather than by its name. ChatGPT reads it from
    * the widget state's `modelContent`; MCP Apps from `ui/update-model-context`. A host that takes neither still has the words.
    */
-  async function tell(context) {
+  async function tell(context: Record<string, unknown>) {
     about = { view: appName, ...context };
     const openai = window.openai;
     if (openai && typeof openai.setWidgetState === 'function') return keep();
@@ -216,15 +305,15 @@ globalThis.akosteView = function akosteView({
   window.addEventListener('openai:set_globals', fromOpenAi, { passive: true });
 
   // ---- What the tool answered: the data, or the rule that refused it. ----
-  const textOf = result => result && result.content && result.content[0] && result.content[0].text;
-  function parsed(text) {
+  const textOf = (result: any) => result && result.content && result.content[0] && result.content[0].text;
+  function parsed(text: unknown) {
     try {
-      return JSON.parse(text);
+      return JSON.parse(text as string);
     } catch {
       return undefined;
     }
   }
-  function receive(result, { refreshed = false } = {}) {
+  function receive(result: any, { refreshed = false } = {}) {
     if (result && result.isError) {
       const refusal = parsed(textOf(result)) || { error: 'Failed', message: t.failed };
       return renderNotice('error', `${t.refused}${t.colon}${refusal.error}. ${refusal.message || ''}`);
@@ -245,16 +334,13 @@ globalThis.akosteView = function akosteView({
    * Reads the view's tool with other arguments (another month of a calendar), through the host, as a refresh does: what it
    * answers replaces what the view shows, and the arguments become the input the view reads from.
    */
-  async function read(args) {
+  async function read(args: Record<string, unknown> | null | undefined) {
     if (!args) return;
     // The control the person used, before a disabled button lets the focus go: the drawing that follows gives it back.
     pendingFocus = focused();
-    const button = document.getElementById('refresh');
-    if (button) {
-      button.disabled = true;
-      button.textContent = t.refreshing;
-    }
+    reading = true;
     app.setAttribute('aria-busy', 'true');
+    if (data) paint();
     try {
       const name = typeof tool === 'function' ? tool(data, toolInput) : tool;
       const answer = await request('tools/call', { name, arguments: args }, READ_TIMEOUT);
@@ -262,8 +348,10 @@ globalThis.akosteView = function akosteView({
         toolInput = args;
         inputKnown = true;
       }
+      reading = false;
       receive(answer, { refreshed: true });
-    } catch (error) {
+    } catch (error: any) {
+      reading = false;
       renderNotice('error', `${t.failed} ${(error && error.message) || ''}`);
     }
   }
@@ -273,7 +361,7 @@ globalThis.akosteView = function akosteView({
    * counts): the same caller, the same scopes as the model's call. Answers what it answered, or null when it was refused or the
    * host did not pass the call on, or did not answer it in time; the view then shows what it has without it.
    */
-  async function call(name, args = {}) {
+  async function call(name: string, args: Record<string, unknown> = {}) {
     try {
       const answer = await request('tools/call', { name, arguments: args }, READ_TIMEOUT);
       if (!answer || answer.isError) return null;
@@ -288,19 +376,19 @@ globalThis.akosteView = function akosteView({
    * gesture in the view: held to the same caller, scopes and rules as the model's call, and never one that runs on an approval
    * (ADR 100). Answers { data } with what the tool answered, or { refusal } with the rule that refused it, by its name.
    */
-  async function command(name, args) {
+  async function command(name: string, args: Record<string, unknown>) {
     try {
       const answer = await request('tools/call', { name, arguments: args });
       if (answer && answer.isError)
         return { refusal: parsed(textOf(answer)) || { error: 'Failed', message: t.failed } };
       return { data: (answer && (answer.structuredContent || parsed(textOf(answer)))) || {} };
-    } catch (error) {
+    } catch (error: any) {
       return { refusal: { error: 'Failed', message: (error && error.message) || t.failed } };
     }
   }
 
   /** Full screen, or back from it; with `mode`, that mode (the picture-in-picture a host offers, the full screen asked for). */
-  async function fullscreen(mode) {
+  async function fullscreen(mode?: string) {
     try {
       const answer = await request('ui/request-display-mode', {
         mode: typeof mode === 'string' ? mode : displayMode === 'fullscreen' ? 'inline' : 'fullscreen',
@@ -321,227 +409,6 @@ globalThis.akosteView = function akosteView({
     } catch {
       // The message is sent all the same.
     }
-  }
-
-  // ---- Elements built from text, never from markup in the answer. ----
-  const el = (tag, attributes = {}, ...children) => {
-    const node = document.createElement(tag);
-    for (const [key, value] of Object.entries(attributes)) {
-      if (value === undefined || value === null || value === false) continue;
-      if (key === 'text') node.textContent = value;
-      else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-      else node.setAttribute(key, value === true ? '' : String(value));
-    }
-    for (const child of children.flat()) if (child) node.append(child);
-    return node;
-  };
-  /** The children given, less the empty ones: replaceChildren would write `null` as text. */
-  const fill = (node, ...children) => node.replaceChildren(...children.flat().filter(Boolean));
-
-  function money(minor, currency = 'EUR') {
-    try {
-      const format = new Intl.NumberFormat(locale, { style: 'currency', currency });
-      return format.format(minor / 10 ** format.resolvedOptions().maximumFractionDigits);
-    } catch {
-      return `${minor} ${currency}`;
-    }
-  }
-
-  /** A score, one decimal, as the person's language writes it (4,8 in French). */
-  const score = value =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
-
-  function bytes(size) {
-    const units = locale.startsWith('en') ? ['B', 'KB', 'MB'] : ['o', 'Ko', 'Mo'];
-    let value = size;
-    let unit = 0;
-    while (value >= 1000 && unit < units.length - 1) {
-      value /= 1000;
-      unit++;
-    }
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit ? 1 : 0 }).format(value)} ${units[unit]}`;
-  }
-
-  function renderLoading() {
-    app.setAttribute('aria-busy', 'true');
-    fill(
-      app,
-      el('div', { class: 'skeleton', style: 'aspect-ratio: 3 / 2' }),
-      el('p', { class: 'muted', text: t.loading }),
-    );
-  }
-
-  function renderNotice(kind, text) {
-    app.setAttribute('aria-busy', 'false');
-    const notice = el('p', { class: `notice ${kind}`, role: kind === 'error' ? 'alert' : 'status', text });
-    if (data) {
-      app.querySelector('.notice.error')?.remove();
-      app.prepend(notice);
-      const button = document.getElementById('refresh');
-      if (button) {
-        button.disabled = false;
-        button.textContent = t.refresh;
-      }
-    } else {
-      fill(
-        app,
-        notice,
-        argsOf(null, toolInput) ? el('button', { type: 'button', onclick: refresh, text: t.refresh }) : null,
-      );
-    }
-    resized();
-  }
-
-  /** The bar under a view: refresh, full screen where the host offers it, and the line a screen reader reads. */
-  function toolbar(...extra) {
-    return el(
-      'footer',
-      { class: 'toolbar' },
-      el('button', { type: 'button', id: 'refresh', onclick: refresh, text: t.refresh }),
-      displayModes.includes('fullscreen')
-        ? el('button', {
-            type: 'button',
-            id: 'fullscreen',
-            onclick: () => fullscreen(),
-            text: displayMode === 'fullscreen' ? t.exitFullscreen : t.fullscreen,
-          })
-        : null,
-      extra,
-      el('span', { id: 'status', class: 'sr-only', role: 'status' }),
-    );
-  }
-
-  function status(text) {
-    const live = document.getElementById('status');
-    if (live) live.textContent = text;
-  }
-
-  // ---- The gallery: the photos Akoste answered, lazily loaded; one that fails says so, and nothing replaces it. ----
-  let shown = 0;
-  function gallery(photos, title, { start } = {}) {
-    if (!photos.length) return el('p', { class: 'notice warn', role: 'status', text: t.noPhotos });
-    const failed = new Set();
-    const stage = el('div', { class: 'stage' });
-    const counter = el('span', { class: 'counter', 'aria-live': 'polite' });
-    const warning = el('p', { class: 'notice warn', role: 'status', hidden: true });
-    const thumbs = el('div', { class: 'thumbs', role: 'list', 'aria-label': t.gallery });
-    const missing = (photo, label) =>
-      el('div', { class: 'missing', role: 'img', 'aria-label': label, 'data-missing': photo.id, text: t.photoMissing });
-    const image = (photo, index, eager) => {
-      const img = el('img', {
-        class: 'photo',
-        src: photo.url,
-        alt: `${t.photo(index + 1, photos.length)}${index === 0 ? ` (${t.cover})` : ''} – ${title}`,
-        loading: eager ? 'eager' : 'lazy',
-        decoding: 'async',
-        referrerpolicy: 'no-referrer',
-        'data-photo': photo.id,
-      });
-      img.addEventListener('error', () => {
-        failed.add(photo.id);
-        for (const each of document.querySelectorAll(`img[data-photo="${CSS.escape(photo.id)}"]`))
-          each.replaceWith(missing(photo, `${t.photoMissing} (${index + 1})`));
-        warning.hidden = false;
-        warning.textContent = t.photosMissing(failed.size);
-        resized();
-      });
-      img.addEventListener('load', resized, { once: true });
-      return img;
-    };
-    // The frame is 3:2. A photo close to that shape fills it; any other (a portrait, a panorama) is shown whole, on a
-    // blurred copy of itself, so that what the host framed is never cut (the stage's data-fit, read by the stylesheet).
-    const FRAME = 3 / 2;
-    const fit = img => {
-      const ratio = img.naturalWidth / img.naturalHeight;
-      if (ratio > 0) stage.dataset.fit = Math.abs(Math.log(ratio / FRAME)) < 0.12 ? 'cover' : 'contain';
-    };
-    const backdrop = photo => {
-      const img = el('img', {
-        class: 'backdrop',
-        src: photo.url,
-        alt: '',
-        'aria-hidden': 'true',
-        decoding: 'async',
-        referrerpolicy: 'no-referrer',
-      });
-      img.addEventListener('error', () => img.remove(), { once: true });
-      return img;
-    };
-    const show = index => {
-      shown = (index + photos.length) % photos.length;
-      const photo = photos[shown];
-      delete stage.dataset.fit;
-      const main = failed.has(photo.id) ? null : image(photo, shown, true);
-      if (main) {
-        if (main.complete && main.naturalWidth) fit(main);
-        else main.addEventListener('load', () => fit(main), { once: true });
-      }
-      fill(
-        stage,
-        main ? backdrop(photo) : null,
-        main ?? missing(photo, t.photoMissing),
-        counter,
-        photos.length > 1
-          ? el('button', {
-              type: 'button',
-              class: 'nav prev',
-              'aria-label': t.previous,
-              onclick: () => show(shown - 1),
-              text: '‹',
-            })
-          : null,
-        photos.length > 1
-          ? el('button', {
-              type: 'button',
-              class: 'nav next',
-              'aria-label': t.next,
-              onclick: () => show(shown + 1),
-              text: '›',
-            })
-          : null,
-      );
-      counter.textContent = t.photo(shown + 1, photos.length);
-      for (const [i, thumb] of [...thumbs.children].entries())
-        thumb.firstChild.setAttribute('aria-current', String(i === shown));
-    };
-    photos.forEach((photo, index) =>
-      thumbs.append(
-        el(
-          'div',
-          { role: 'listitem' },
-          el(
-            'button',
-            {
-              type: 'button',
-              class: 'thumb',
-              'aria-label': t.photo(index + 1, photos.length),
-              onclick: () => show(index),
-            },
-            image(photo, index, false),
-          ),
-        ),
-      ),
-    );
-    const section = el(
-      'section',
-      { class: 'gallery', 'aria-label': t.gallery, tabindex: '0' },
-      stage,
-      photos.length > 1 ? thumbs : null,
-      warning,
-    );
-    section.addEventListener('keydown', event => {
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        show(shown - 1);
-      }
-      if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        show(shown + 1);
-      }
-    });
-    section.show = show;
-    show(Math.min(start ?? shown, photos.length - 1));
-    return section;
   }
 
   // ---- The frame's height, told to the host as it changes. ----
@@ -586,7 +453,7 @@ globalThis.akosteView = function akosteView({
    * to the model beside it. The button the person pressed says the message left and rests a few seconds, so that a second press
    * does not ask twice while the answer is on its way.
    */
-  async function message(text, context) {
+  async function message(text: string, context?: Record<string, unknown>) {
     const button = pressed();
     if (button) button.disabled = true;
     if (displayMode === 'fullscreen') await inline();
@@ -596,7 +463,7 @@ globalThis.akosteView = function akosteView({
     return sent;
   }
 
-  async function post(text) {
+  async function post(text: string) {
     const openai = window.openai;
     if (openai && typeof openai.sendFollowUpMessage === 'function') {
       try {
@@ -615,7 +482,7 @@ globalThis.akosteView = function akosteView({
   }
 
   // ---- The button that asked: pressed a moment ago (Safari does not focus a button on a click, so the click is what says it). ----
-  let lastPress = null;
+  let lastPress: { button: HTMLButtonElement; at: number } | null = null;
   document.addEventListener(
     'click',
     event => {
@@ -630,17 +497,26 @@ globalThis.akosteView = function akosteView({
     return press && Date.now() - press.at < 1500 && press.button.isConnected ? press.button : null;
   }
   const RESTING = 4000;
-  function settle(button, sent) {
+  /**
+   * The words of a button, changed in place: its one text, whose node the drawing keeps, so that a later drawing of the view leaves
+   * the words it said, and the button says its own again once it has rested.
+   */
+  function say(button: HTMLButtonElement, words: string) {
+    const only = button.childNodes.length === 1 && button.firstChild instanceof Text ? button.firstChild : null;
+    if (only) only.data = words;
+    else button.textContent = words;
+  }
+  function settle(button: HTMLButtonElement, sent: boolean) {
     if (!sent || !button.isConnected) {
       button.disabled = false;
       return;
     }
-    const label = button.textContent;
-    button.textContent = t.sent || (locale.startsWith('en') ? 'Sent ↓' : 'Envoyé ↓');
+    const label = button.textContent ?? '';
+    say(button, t.sent || (locale.startsWith('en') ? 'Sent ↓' : 'Envoyé ↓'));
     button.dataset.sent = '';
     setTimeout(() => {
       if (!button.isConnected) return;
-      button.textContent = label;
+      say(button, label);
       button.disabled = false;
       delete button.dataset.sent;
       // A disabled button lets the focus go: given back to it, unless the person has gone elsewhere meanwhile.
@@ -653,7 +529,7 @@ globalThis.akosteView = function akosteView({
    * elsewhere MCP Apps' `ui/open-link`. The view never navigates its own frame, which a host may forbid; the host says whether it
    * opened the address, and a refusal is either a JSON-RPC error or a result that says `isError`.
    */
-  async function openLink(url) {
+  async function openLink(url: string) {
     const openai = window.openai;
     if (openai && typeof openai.openExternal === 'function') {
       try {
@@ -671,147 +547,127 @@ globalThis.akosteView = function akosteView({
     }
   }
 
-  // ---- A listing as a card (ListingCard): its cover, what names it, what it costs a night; host text as text. ----
-  function card(listing, { onOpen, eager = false } = {}) {
-    const photos = Array.isArray(listing.photos) ? listing.photos : [];
-    const cover = photos[0];
-    const figure = el('div', { class: 'card-cover' });
-    if (cover) {
-      const img = el('img', {
-        src: cover.url,
-        alt: `${t.coverOf} – ${listing.title}`,
-        // The first covers load at once: a lazy image in a frame the host sizes after it renders may never be asked for.
-        loading: eager ? 'eager' : 'lazy',
-        decoding: 'async',
-        referrerpolicy: 'no-referrer',
-        'data-photo': cover.id,
-      });
-      img.addEventListener('error', () =>
-        img.replaceWith(
-          el('div', {
-            class: 'missing',
-            role: 'img',
-            'aria-label': t.photoMissing,
-            'data-missing': cover.id,
-            text: t.photoMissing,
-          }),
-        ),
-      );
-      img.addEventListener('load', resized, { once: true });
-      figure.append(img);
-    } else {
-      figure.append(el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover }));
-    }
-    if (photos.length > 1) figure.append(el('span', { class: 'counter', text: t.photoCount(photos.length) }));
-    const indicative =
-      listing.indicative && listing.indicative.currency !== listing.currency ? listing.indicative : null;
-    const badges = [
-      listing.example ? el('span', { class: 'badge', 'data-status': 'draft', text: t.exampleBadge }) : null,
-      listing.verified ? el('span', { class: 'badge', 'data-status': 'published', text: t.verified }) : null,
-      listing.bookingMode === 'request' && t.onRequest
-        ? el('span', { class: 'badge', 'data-mode': 'request', text: t.onRequest })
-        : null,
-    ].filter(Boolean);
-    return el(
-      'article',
-      { class: 'card', 'data-listing': listing.id, 'aria-labelledby': `title-${listing.id}` },
-      figure,
-      el(
-        'div',
-        { class: 'card-body' },
-        el('h3', { id: `title-${listing.id}`, text: listing.title }),
-        el('p', { class: 'muted', text: [listing.city, listing.country].filter(Boolean).join(', ') }),
-        el(
-          'p',
-          { class: 'muted' },
-          [
-            t.guests(listing.capacity),
-            listing.rating ? t.rating(score(listing.rating.overall), listing.rating.count) : t.noRating,
-          ].join(' · '),
-        ),
-        badges.length ? el('div', { class: 'row' }, badges) : null,
-        el(
-          'p',
-          { class: 'card-price' },
-          el('strong', { text: money(listing.nightlyPrice, listing.currency) }),
-          ' ',
-          el('span', { class: 'muted', text: t.perNight }),
-          indicative
-            ? el('span', {
-                class: 'muted',
-                text: ` (${t.about} ${money(indicative.nightlyPrice, indicative.currency)})`,
-              })
-            : null,
-        ),
-        listing.cleaningFee
-          ? el('p', { class: 'muted', text: t.plusCleaning(money(listing.cleaningFee, listing.currency)) })
-          : null,
-        onOpen
-          ? el('button', {
-              type: 'button',
-              class: 'card-open',
-              'aria-describedby': `title-${listing.id}`,
-              onclick: () => onOpen(listing),
-              text: t.open,
-            })
-          : null,
-      ),
-    );
+  function status(text: string) {
+    const live = document.getElementById('status');
+    if (live) live.textContent = text;
   }
 
-  const kit = {
-    el,
-    fill,
-    money,
-    score,
-    bytes,
-    gallery,
-    card,
+  const kit = (): Kit<T, W> => ({
+    t,
+    locale,
+    input: toolInput,
+    state: viewState,
+    displayMode,
+    displayModes,
+    reading,
+    data: data as T,
+    money: (minor, currency = 'EUR') => money(minor, currency, locale),
+    score: value => score(value, locale),
+    bytes: size => bytes(size, locale),
     message,
     openLink,
+    refresh,
     read,
     call,
     command,
-    toolbar,
     status,
     remember,
     fullscreen,
-    get state() {
-      return viewState;
-    },
-    get displayModes() {
-      return displayModes;
-    },
-    get t() {
-      return t;
-    },
-    get displayMode() {
-      return displayMode;
-    },
-    get input() {
-      return toolInput;
-    },
-  };
+    resized,
+  });
 
-  function draw({ before = data, refreshed = false } = {}) {
+  // ---- Drawing: one tree, the view's, with the notice the last answer or read left above it. ----
+  let drawn = false;
+  function show(children: ComponentChildren, current: Kit<T, W>) {
+    if (!drawn) {
+      // The skeleton the document holds until the view draws.
+      app.replaceChildren();
+      drawn = true;
+    }
+    render(<KitContext.Provider value={current}>{children}</KitContext.Provider>, app);
+  }
+
+  function Skeleton({ t: words }: { t: W }) {
+    return (
+      <>
+        <div class="skeleton" style="aspect-ratio: 3 / 2" />
+        <p class="muted">{words.loading}</p>
+      </>
+    );
+  }
+
+  function renderLoading() {
+    app.setAttribute('aria-busy', 'true');
+    notice = null;
+    const Shown = Loading ?? Skeleton;
+    show(<Shown t={t} />, kit());
+  }
+
+  function Notice({ kind, text }: { kind: string; text: string }) {
+    return (
+      <p class={`notice ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
+        {text}
+      </p>
+    );
+  }
+
+  let last: { before: T | null; refreshed: boolean } = { before: null, refreshed: false };
+  function paint() {
+    const current = kit();
+    show(
+      <>
+        {notice ? <Notice {...notice} /> : null}
+        <View data={data as T} kit={current} before={last.before} refreshed={last.refreshed} />
+      </>,
+      current,
+    );
+  }
+
+  function renderNotice(kind: string, text: string) {
+    app.setAttribute('aria-busy', 'false');
+    notice = { kind, text };
+    if (data) paint();
+    else {
+      const current = kit();
+      show(
+        <>
+          <Notice kind={kind} text={text} />
+          {argsOf(null, toolInput) ? (
+            <button type="button" onClick={() => void refresh()}>
+              {t.refresh}
+            </button>
+          ) : null}
+        </>,
+        current,
+      );
+    }
+    resized();
+  }
+
+  function draw({ before = data, refreshed = false }: { before?: T | null; refreshed?: boolean } = {}) {
     app.setAttribute('aria-busy', 'false');
     const focus = pendingFocus || focused();
     pendingFocus = null;
-    render(data, kit, { before, refreshed });
+    notice = null;
+    last = { before, refreshed };
+    paint();
     kept();
     if (focus) {
-      const again = app.querySelector(focus);
+      const again = app.querySelector<HTMLElement>(focus);
       if (again && again !== document.activeElement) again.focus({ preventScroll: true });
     }
     resized();
   }
 
   /** The details the person unfolded (`data-keep` names each), unfolded again when the view is drawn, and kept as they change. */
+  const watched = new WeakSet<HTMLDetailsElement>();
   function kept() {
     const open = new Set(Array.isArray(viewState.open) ? viewState.open : []);
-    for (const details of app.querySelectorAll('details[data-keep]')) {
-      const key = details.dataset.keep;
+    for (const details of app.querySelectorAll<HTMLDetailsElement>('details[data-keep]')) {
+      const key = details.dataset.keep!;
       if (open.has(key)) details.open = true;
+      if (watched.has(details)) continue;
+      watched.add(details);
       details.addEventListener('toggle', () => {
         const now = new Set(Array.isArray(viewState.open) ? viewState.open : []);
         if (details.open) now.add(key);
@@ -825,7 +681,7 @@ globalThis.akosteView = function akosteView({
    * Where the focus was before the view is drawn again, as a selector the new drawing answers (its id, or its first data attribute):
    * a keyboard or a screen reader stays on the control it was on, instead of falling back to the top of the page.
    */
-  function focused() {
+  function focused(): string | null {
     const active = document.activeElement;
     if (!active || active === document.body || !app.contains(active)) return null;
     const tag = active.tagName.toLowerCase();
@@ -853,4 +709,4 @@ globalThis.akosteView = function akosteView({
     });
   renderLoading();
   fromOpenAi();
-};
+}

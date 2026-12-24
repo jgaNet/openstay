@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  Akoste's photo manager, an MCP Apps view (ADR 135), the first that acts: the photos manage_listing_photos answers for a listing of
+  the host's, in their order, each with what can be done to it — moved before or after another, made the cover, removed (asked twice).
+  Each action is a tool of the server run through the host on the person's gesture (reorder_listing_photos, remove_listing_photo):
+  the same caller, scopes and rules as the model's call, none that runs on an approval (ADR 100). The listing decides: an order it
+  refuses, a photo it no longer has, an account that is not its host are refused by name, and the view shows the refusal. The view
+  keeps the photos the last answer gave and nothing else. Adding photos is the person's request in the conversation (ui/message),
+  where the client takes files or the model opens an upload link. It never sees a token and fetches nothing itself.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 960px; }
+      .grid { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+      .photo { border: 1px solid var(--os-border); border-radius: var(--os-radius); overflow: hidden; }
+      .frame { position: relative; aspect-ratio: 4 / 3; background: var(--os-bg-2); }
+      .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .frame .missing { height: 100%; display: grid; place-items: center; padding: 8px; font-size: 0.85rem; }
+      .position { position: absolute; top: 6px; left: 6px; min-width: 24px; text-align: center; background: color-mix(in srgb, var(--os-bg) 88%, transparent); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; font-weight: 700; }
+      .cover { position: absolute; top: 6px; right: 6px; background: var(--os-accent); color: var(--os-bg); border-radius: 999px; padding: 1px 8px; font-size: 0.75rem; font-weight: 700; }
+      .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+      .actions button { font-size: 0.85rem; padding: 4px 10px; }
+      .confirm { padding: 8px; background: var(--os-warn-bg); color: var(--os-warn-text); }
+      .confirm p { margin: 0 0 6px; }
+      button.danger { border-color: currentColor; }
+      button[disabled] { opacity: 0.5; cursor: not-allowed; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 260px"></div>
+      <p class="muted">Chargement des photos…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

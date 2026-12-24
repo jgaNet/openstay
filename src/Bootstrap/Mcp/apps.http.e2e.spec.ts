@@ -446,7 +446,7 @@ describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
     ).contents;
     expect(content.mimeType).toBe(UI_MIME_TYPE);
     expect(content.text).not.toContain('data-include');
-    expect(content.text).toContain('globalThis.akosteView = function akosteView(');
+    expect(content.text).toMatch(/function akosteView\(/);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
   });
 
@@ -539,7 +539,7 @@ describe('the search results, an MCP Apps view, over POST /mcp', () => {
       }
     ).contents;
     expect(content.mimeType).toBe(UI_MIME_TYPE);
-    expect(content.text).toContain("'ui/message'");
+    expect(content.text).toMatch(/["']ui\/message["']/);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
   });
 });
@@ -1011,8 +1011,8 @@ describe('the photo manager, an MCP Apps view that acts, over POST /mcp', () => 
     expect(content.mimeType).toBe(UI_MIME_TYPE);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
     // The view runs the photo tools and nothing that runs on an approval.
-    expect(content.text).toContain("'reorder_listing_photos'");
-    expect(content.text).toContain("'remove_listing_photo'");
+    expect(content.text).toMatch(/["']reorder_listing_photos["']/);
+    expect(content.text).toMatch(/["']remove_listing_photo["']/);
     expect(content.text).not.toMatch(/publish_listing|request_approval|add_listing_photo|open_photo_upload_link/);
   });
 });
@@ -1194,8 +1194,9 @@ describe('the tools a view calls, over POST /mcp', () => {
         tool => (tool._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri === view.uri,
       );
       const called = [
-        ...html.matchAll(/\b(?:call|command|act)\(\s*'([a-z_]+)'/g),
-        ...html.matchAll(/^\s*'([a-z_]+)',$/gm),
+        // In quotes, single in a view's source, double once bundled (ADR 232).
+        ...html.matchAll(/\b(?:call|command|act)\(\s*['"]([a-z_]+)['"]/g),
+        ...html.matchAll(/^\s*['"]([a-z_]+)['"],$/gm),
       ]
         .map(match => match[1])
         .filter(name => named(name));

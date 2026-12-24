@@ -1,0 +1,47 @@
+<!doctype html>
+<!--
+  Akoste's availability calendar, an MCP Apps view (ADR 135): the nights show_availability answers for a listing, month by month,
+  each free, taken, or blocked by an outside calendar, as Akoste says. Presentation only: the view decides no availability and
+  holds nothing; another month is read through the host (tools/call, the same tool with another range), and dates the person picks
+  are sent as their request in the conversation (ui/message), so that the model asks for a quote, which decides whether the stay
+  can be had. It never sees a token and fetches nothing itself. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 760px; }
+      .months { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+      .month h2 { font-size: 1rem; margin: 0 0 6px; text-transform: capitalize; }
+      .month table { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+      .month th { font-size: 0.75rem; color: var(--os-muted); font-weight: 600; text-align: center; }
+      .month td { padding: 0; }
+      .day {
+        width: 100%; min-height: 40px; padding: 0; border-radius: 8px; font-variant-numeric: tabular-nums;
+        border: 1px solid var(--os-border); background: var(--os-bg); color: var(--os-text);
+      }
+      .day[data-night='free'] { border-color: var(--os-accent); }
+      .day[data-night='taken'] { background: var(--os-bg-2); color: var(--os-muted); text-decoration: line-through; }
+      .day[data-night='import'] { background: var(--os-warn-bg); color: var(--os-warn-text); }
+      .day[aria-pressed='true'], .day[data-picked='between'] { background: var(--os-accent); color: var(--os-bg); border-color: var(--os-accent); text-decoration: none; }
+      .legend { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; }
+      .legend .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; border: 1px solid var(--os-border); }
+      .swatch.free { border-color: var(--os-accent); }
+      .swatch.taken { background: var(--os-bg-2); }
+      .swatch.import { background: var(--os-warn-bg); }
+      .nav-months { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0; }
+      .pick { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 260px"></div>
+      <p class="muted">Chargement du calendrier…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

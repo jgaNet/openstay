@@ -1,0 +1,37 @@
+<!doctype html>
+<!--
+  A comparison, an MCP Apps view (ADR 135, ADR 171): the two or three accommodations show_comparison answers, side by side, in the
+  order they were asked for: what each offers, its terms, its rating and, with dates, the full price of the stay or the rule that
+  refused it. Presentation only: it ranks nothing and decides nothing; the recommendation is the assistant's, in the conversation.
+  Quoting a listing is the person's request sent in the conversation (ui/message). It never sees a token, fetches nothing itself
+  and loads images only from the photos' origins. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 1100px; }
+      .grid { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; min-width: 520px; }
+      th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--os-border); }
+      thead th { font-size: 1rem; overflow-wrap: anywhere; }
+      tbody th { color: var(--os-muted); font-weight: 500; width: 9rem; }
+      /* The cover is in the column's head: held to its frame wherever it sits, whatever the photo's own size. */
+      .grid img { display: block; width: 100%; max-width: 220px; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--os-radius); }
+      /* One accommodation needs no room for a second: it fits the frame, on a phone too. */
+      table[data-columns='1'] { min-width: 0; }
+      .total { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 200px"></div>
+      <p class="muted">Comparaison…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

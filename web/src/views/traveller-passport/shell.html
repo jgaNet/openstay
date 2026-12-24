@@ -1,0 +1,74 @@
+<!doctype html>
+<!--
+  Akoste's traveller passport, an MCP Apps view (ADR 145, ADR 135): the passport show_my_passport answers, as the card a host the
+  traveller asks sees — the name and the initial, the visas, and each element the traveller shows — beside the switches that show
+  or hide each element (set_passport_visibility, through the host, on the person's gesture), the stamps of the completed stays and
+  the travel preferences, which are never shown. Presentation only: every value is the one Akoste answered, the photo inline as
+  the tool answered it, and a refusal is named by its rule. What every view shares is inlined.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 760px; }
+      .layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+      .pass { flex: 1 1 260px; max-width: 320px; border: 1px solid var(--os-border); border-radius: 18px; overflow: hidden; }
+      .pass .cover { background: var(--os-horizon); color: #f5b800; padding: 12px 16px 72px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; }
+      .pass .inside { padding: 0 16px 16px; margin-top: -36px; position: relative; }
+      .face { width: 72px; height: 72px; border-radius: 999px; border: 4px solid var(--os-bg); background: light-dark(#1b4a61, #b5d6db); color: light-dark(#fff, #0b2433); display: grid; place-items: center; font-weight: 800; font-size: 1.4rem; object-fit: cover; }
+      .pass h2 { margin: 8px 0 2px; font-size: 1.25rem; }
+      .visas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+      .visa { border: 1.5px solid var(--os-accent); color: var(--os-text); border-radius: 8px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600; }
+      .visa[data-missing] { border-style: dashed; border-color: var(--os-border); color: var(--os-muted); }
+      /* The stamps (ADR 146): ink stamps in ten shapes (site/ink-stamp.js), each in its own ink and tilt (from its stay); the host's appreciation on the band, the month in small where the shape has room. */
+      .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; list-style: none; padding: 4px 2px; margin: 10px 0 0; }
+      .stamps.small { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px 6px; }
+      .stamp { --ink: light-dark(#0a5c55, #b5d6db); justify-self: center; width: 100%; max-width: 120px; color: var(--ink); transform: rotate(var(--stamp-tilt, -4deg)); animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: calc(var(--stamp-order, 0) * 70ms); }
+      .stamp svg { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.94; }
+      .stamp .on-ink { fill: var(--os-bg); }
+      .stamp.ink-1 { --ink: light-dark(#a3341f, #fca5a5); }
+      .stamp.ink-2 { --ink: light-dark(#3730a3, #a5b4fc); }
+      .stamp.ink-3 { --ink: light-dark(#86198f, #f0abfc); }
+      .stamp.ink-4 { --ink: light-dark(#8a4b00, #fcd34d); }
+      .stamp.ink-welcome { --ink: light-dark(#0b6b5f, #b5d6db); }
+      .stamps.small .stamp { max-width: 92px; }
+      .stamp:hover { animation: stamp-wiggle 500ms ease-in-out; }
+      @keyframes stamp-in { from { opacity: 0; transform: rotate(var(--stamp-tilt, -4deg)) scale(1.6); } to { opacity: 1; transform: rotate(var(--stamp-tilt, -4deg)) scale(1); } }
+      @keyframes stamp-wiggle { 0%, 100% { transform: rotate(var(--stamp-tilt, -4deg)); } 30% { transform: rotate(calc(var(--stamp-tilt, -4deg) - 6deg)) scale(1.04); } 60% { transform: rotate(calc(var(--stamp-tilt, -4deg) + 4deg)); } }
+      @media (max-width: 480px) {
+        .stamps { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; }
+        .stamps.small { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); }
+        .stamp { max-width: 96px; }
+        .stamps.small .stamp { max-width: 76px; }
+      }
+      @media (prefers-reduced-motion: reduce) { .stamp, .stamp:hover { animation: none; } }
+      .side { flex: 999 1 300px; min-width: 0; }
+      .side h2 { font-size: 1rem; margin: 0 0 6px; }
+      ul.switches { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+      ul.switches li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
+      /* A switch, not a button: the shared min-height would stretch it and leave the thumb at its top. */
+      .switch { box-sizing: border-box; width: 44px; height: 26px; min-height: 0; border-radius: 999px; border: 0; padding: 3px; display: flex; align-items: center; justify-content: flex-start; background: var(--os-switch-off); cursor: pointer; flex: none; }
+      .switch[aria-pressed='true'] { justify-content: flex-end; background: var(--os-accent); }
+      .switch::after { content: ''; width: 20px; height: 20px; flex: none; border-radius: 999px; background: #fff; }
+      .switch:disabled { opacity: 0.6; }
+      .own-photo { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
+      .own-photo .face { width: 56px; height: 56px; border-width: 0; flex: none; }
+      .own-photo p { margin: 0 0 6px; }
+      dl.prefs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+      dl.prefs dt { color: var(--os-muted); }
+      dl.prefs dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 260px"></div>
+      <p class="muted">Chargement…</p>
+    </main>
+    <script data-include="site/ink-stamp.js"></script>
+    <script data-view></script>
+  </body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+  Akoste's listing editor, an MCP Apps view (ADR 135) that acts: what edit_listing answers of a listing of the host's, in four
+  forms — its description and price, the length of a stay, the house rules, the amenities — each saved by its own tool through the
+  host on the host's gesture (describe_listing, set_stay_limits, declare_house_rules, declare_amenities): the same caller, scopes and
+  rules as the model's call, none that runs on an approval. The form checks a value's shape only (a field required, a number); which
+  values are allowed is the listing's to refuse, by name, and the view shows the refusal beside the form. Publishing is never done
+  here: it is the person's request in the conversation, approved on Akoste's page (ADR 100). The arrival instructions are not shown.
+  It never sees a token and fetches nothing itself. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 760px; }
+      form { border: 1px solid var(--os-border); border-radius: var(--os-radius); padding: 12px; margin: 12px 0; }
+      fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+      legend { font-weight: 700; font-size: 1.05rem; padding: 0; margin-bottom: 8px; }
+      .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+      .field { display: grid; gap: 4px; }
+      .field.wide { grid-column: 1 / -1; }
+      label { font-size: 0.875rem; color: var(--os-muted); }
+      input, select, textarea {
+        font: inherit; color: var(--os-text); background: var(--os-bg); border: 1px solid var(--os-border);
+        border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box;
+      }
+      textarea { min-height: 120px; resize: vertical; }
+      select:not([multiple]):not([size]) {
+        -webkit-appearance: none; appearance: none; padding-right: 30px; background-repeat: no-repeat; background-size: 7px 7px;
+        background-image: linear-gradient(45deg, transparent 43%, currentColor 43%, currentColor 57%, transparent 57%),
+          linear-gradient(-45deg, transparent 43%, currentColor 43%, currentColor 57%, transparent 57%);
+        background-position: right 17px center, right 11px center;
+      }
+      .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+      .checks label { color: var(--os-text); font-size: 0.95rem; display: inline-flex; gap: 6px; align-items: center; }
+      .checks input { width: auto; }
+      .save { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .saved { color: var(--os-accent); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 320px"></div>
+      <p class="muted">Chargement de l’annonce…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

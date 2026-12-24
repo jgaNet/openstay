@@ -11,6 +11,7 @@ import {
   PassportToggles,
 } from '@web/components/organisms/PassportSettings';
 import { lang, S, words } from '@web/lib/akoste';
+import { siteCardWords, siteStamps } from '@web/lib/passportWords';
 import { useAlert } from '@web/stores/alert';
 import { usePassport, type Passport } from '@web/stores/passport';
 
@@ -52,6 +53,7 @@ export default function PassportPage() {
   const configured = Boolean(S().api);
   const show = useAlert(state => state.show);
   const take = usePassport(state => state.take);
+  const { passport, photoUrl, rating } = usePassport();
   const [auth] = useState(() => S().token.get());
   const [traveller] = useState(() => decodeURIComponent(location.hash.slice(1)));
   const [settings, setSettings] = useState<Setting[] | null>(null);
@@ -98,7 +100,14 @@ export default function PassportPage() {
             <span class="kicker">{copy.kicker}</span>
             <p hidden={reading}>{copy.cover}</p>
           </div>
-          <PassportCardBody />
+          <PassportCardBody
+            passport={passport}
+            photoUrl={photoUrl}
+            rating={rating}
+            words={siteCardWords()}
+            locale={T.locale}
+            stamps={siteStamps()}
+          />
         </section>
 
         <div class="passport-side" hidden={reading}>

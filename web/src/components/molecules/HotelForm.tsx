@@ -1,23 +1,10 @@
-import type { ComponentChildren, JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 
 import { useBusy } from '@web/hooks/useBusy';
 import { useAlert } from '@web/stores/alert';
 
-let fields = 0;
-
-type FieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'label'> & { name: string; label: string };
-
-/** A field of a hotel's form: a text field unless it says its type, named by its label (an id of its own on the page). */
-export function HotelField({ name, label, type = 'text', ...rest }: FieldProps) {
-  const [id] = useState(() => `field-${name}-${++fields}`);
-  return (
-    <div class="field">
-      <label for={id}>{label}</label>
-      <input id={id} name={name} type={type} {...rest} />
-    </div>
-  );
-}
+// The field lives in its own module, so that a page or a view that draws fields only does not take the alert box with it.
+export { HotelField } from './HotelField';
 
 /** A longer text of a hotel's form. */
 export function HotelArea({ name, label, value = '' }: { name: string; label: string; value?: string }) {

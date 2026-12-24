@@ -126,7 +126,7 @@ describe('the MCP Apps views', () => {
     for (const view of VIEWS) {
       const html = loadViewHtml(view);
       expect(html).not.toMatch(/data-include/);
-      expect(html).toContain('globalThis.akosteView = function akosteView(');
+      expect(html).toMatch(/function akosteView\(/);
       expect(html).toContain('--os-accent');
       expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|https?:\/\/(?!www\.w3\.org)/);
     }
@@ -147,7 +147,7 @@ describe('the MCP Apps views', () => {
         'ui/resource-teardown',
         'tools/call',
       ])
-        expect(html).toContain(`'${method}'`);
+        expect([`'${method}'`, `"${method}"`].some(quoted => html.includes(quoted))).toBe(true);
       // The script itself handles no credential and keeps nothing of its own.
       const script = html.slice(html.indexOf('<script>'));
       expect(script).not.toMatch(/token|authorization|localStorage|sessionStorage|document\.cookie/i);
@@ -212,7 +212,7 @@ describe('the MCP Apps views', () => {
   it('book, pay and cancel nothing from the summary: the person’s request goes in the conversation', () => {
     const html = loadViewHtml(VIEWS.find(view => view.name === 'booking-summary')!);
     const script = html.slice(html.indexOf('<script>'));
-    expect(script).toContain("'ui/message'");
+    expect(script).toMatch(/['"]ui\/message['"]/);
     // The only tools the view calls are its own reads.
     expect(script).not.toMatch(/(create_booking|pay_booking|cancel_booking|confirm_booking|request_approval)\b/);
   });
@@ -257,8 +257,9 @@ describe('the MCP Apps views', () => {
     for (const view of VIEWS) {
       const html = loadViewHtml(view);
       const script = html.slice(html.lastIndexOf('<script>'));
-      // Every tool name the view's own script names, in quotes: the ones it renders, reads beside, or runs.
-      const named = new Set([...script.matchAll(/'([a-z]+(?:_[a-z]+)+)'/g)].map(match => match[1]));
+      // Every tool name the view's own script names, in quotes (single in its source, double once bundled, ADR 232): the ones it
+      // renders, reads beside, or runs.
+      const named = new Set([...script.matchAll(/['"]([a-z]+(?:_[a-z]+)+)['"]/g)].map(match => match[1]));
       const called = exposures.filter(each => named.has(each.mcp.name)).map(each => each.mcp.name);
       if (view.name === 'photo-manager')
         expect(called).toEqual(expect.arrayContaining(['reorder_listing_photos', 'remove_listing_photo']));

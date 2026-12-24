@@ -3,8 +3,8 @@
 The site (`site/`) is being rewritten in React, page by page, **beside** the one it replaces: both are built and served while the
 migration runs (since the switch, `/` this client and `/v1/` the site). Nothing in `site/` changes for it.
 
-- **Preact** with its React API (`preact/compat`, `react` and `react-dom` are aliased to it): 4 kB, so that the same components can
-  later draw the assistant's views (`mcp-apps/`), which are one HTML file each.
+- **Preact** with its React API (`preact/compat`, `react` and `react-dom` are aliased to it): 4 kB, so that the same components
+  draw the assistant's views too (`src/views/`, below), which are one HTML file each.
 - **Zustand** for what several components share (`src/stores/`): who is signed in, the page's alert box, and a page's own store when
   its parts share state. A component's own state stays in `useState`.
 - **Atomic design** (`src/components/`): `atoms` (a button, a pill, a wheel), `molecules` (an alert box, one notification),
@@ -39,6 +39,15 @@ tests/site/<page>.browser.mjs`). A test is never changed to make the React page 
 - **Text, never markup.** The DOM is built from text: no `dangerouslySetInnerHTML`, no `innerHTML`. A word of the dictionary that
   carries markup is drawn as elements.
 - **No link from data** but `http(s)` (`S().followable`); no `new Date()` for a time the API decides.
+
+## The assistant's views (ADR 232)
+
+Each view of MCP Apps is `src/views/<name>/`: `shell.html`, its document (head, styles, the skeleton before it draws, where its
+script goes: `<script data-view></script>`), and `index.tsx`, which calls `akosteView` (`src/view/bridge.tsx`, the bridge with the
+host) with the component that draws the tool's answer from the kit it is handed (`src/views/my-todo/` is the example). A view has
+no API client and none of the site's globals: a component shared with a page takes what it shows as props.
+`yarn views:build [<name>]` writes `mcp-apps/<name>.html`, the document the server serves, which is committed and never edited;
+`yarn views:check` refuses one that is not what its sources build. The views' tests are `tests/site/mcp-app.browser.mjs`.
 
 ## From the site to the client
 

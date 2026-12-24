@@ -1,10 +1,10 @@
-import { AgendaItemRow, agendaKindOf } from '@web/components/organisms/AgendaItemRow';
-import { addDays, formatDay, longDay } from '@web/lib/agenda';
+import { AgendaMonth } from '@web/components/molecules/AgendaMonth';
+import { AgendaItemRow } from '@web/components/organisms/AgendaItemRow';
+import { addDays, formatDay, itemsOn, longDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import {
   firstOfMonth,
   monday,
-  rangeOf,
   today,
   useAgenda,
   type Agenda,
@@ -23,7 +23,7 @@ export type AgendaBoardCopy = {
   loading: string;
 };
 
-const on = (data: Agenda, d: string) => data.items.filter(i => (i.endDay ? i.day <= d && d < i.endDay : i.day === d));
+const on = (data: Agenda, d: string) => itemsOn(data.items, d);
 
 function AgendaDay({ day: d, items, data }: { day: string; items: AgendaItem[]; data: Agenda }) {
   const T = words();
@@ -49,44 +49,6 @@ function AgendaDay({ day: d, items, data }: { day: string; items: AgendaItem[]; 
         <p class="muted">{T.emptyDay}</p>
       )}
     </section>
-  );
-}
-
-function AgendaMonth({ anchor, data, open }: { anchor: string; data: Agenda; open: (day: string) => void }) {
-  const T = words();
-  const now = today();
-  const { from, to } = rangeOf('month', anchor);
-  const cells: string[] = [];
-  for (let d = from; d <= (to as string); d = addDays(d, 1)) cells.push(d);
-  return (
-    <div class="agenda-month">
-      {cells.slice(0, 7).map(d => (
-        <span class="head" key={'h' + d}>
-          {formatDay(d, T.locale, { weekday: 'short' })}
-        </span>
-      ))}
-      {cells.map(d => {
-        const items = on(data, d);
-        return (
-          <button
-            type="button"
-            key={d}
-            class={`cell${d.slice(0, 7) === anchor.slice(0, 7) ? '' : ' other'}${d === now ? ' today' : ''}`}
-            data-cell={d}
-            onClick={() => open(d)}
-          >
-            <span class="n">{Number(d.slice(8))}</span>
-            <span class="sr-only">{longDay(d, T.locale)}</span>{' '}
-            {items.slice(0, 3).map(i => (
-              <span key={i.id} class={`dot k-${agendaKindOf(i)}${i.booked ? '' : ' planned'}`}>
-                {i.title}
-              </span>
-            ))}{' '}
-            {items.length > 3 && <span class="more">+{items.length - 3}</span>}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -140,7 +102,10 @@ export function AgendaBoard({ copy }: { copy: AgendaBoardCopy }) {
       body = Array.from({ length: 7 }, (_, n) => addDays(monday(anchor), n)).map(d => (
         <AgendaDay key={d} day={d} data={data} items={on(data, d)} />
       ));
-    else body = <AgendaMonth anchor={anchor} data={data} open={d => go('week', d)} />;
+    else
+      body = (
+        <AgendaMonth anchor={anchor} items={data.items} open={d => go('week', d)} locale={T.locale} now={today()} />
+      );
   }
   if (failed) body = <p class="alert error">{failed}</p>;
   return (

@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
+import { useSwipe } from '@web/hooks/useSwipe';
 import { formatDay, httpLink, longDay } from '@web/lib/agenda';
 import { fill, S, words } from '@web/lib/akoste';
 import { isKind, KIND_ICONS, PIN_ICON } from '@web/lib/trip';
@@ -68,53 +69,7 @@ function When({ card }: { card: DeckCardData }) {
 export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (keep: boolean) => void }) {
   const T = words();
   const element = useRef<HTMLElement>(null);
-  const decide = useRef(onDecide);
-  decide.current = onDecide;
-  useEffect(() => {
-    const el = element.current;
-    if (!el) return;
-    let start: { x: number; id: number } | null = null;
-    const lean = (dx: number) => {
-      el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
-      el.dataset.lean = dx > 40 ? 'keep' : dx < -40 ? 'pass' : '';
-    };
-    const down = (e: PointerEvent) => {
-      if ((e.target as Element).closest('a, input, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      start = { x: e.clientX, id: e.pointerId };
-      el.setPointerCapture(e.pointerId);
-      el.classList.add('dragging');
-    };
-    const move = (e: PointerEvent) => {
-      if (start && e.pointerId === start.id) lean(e.clientX - start.x);
-    };
-    const release = (e: PointerEvent) => {
-      if (!start || e.pointerId !== start.id) return;
-      const dx = e.clientX - start.x;
-      start = null;
-      el.classList.remove('dragging');
-      if (Math.abs(dx) > Math.min(110, el.offsetWidth / 3)) return void decide.current(dx > 0);
-      el.style.transform = '';
-      el.dataset.lean = '';
-    };
-    const cancel = (e: PointerEvent) => {
-      if (start && e.pointerId === start.id) {
-        start = null;
-        el.classList.remove('dragging');
-        el.style.transform = '';
-        el.dataset.lean = '';
-      }
-    };
-    el.addEventListener('pointerdown', down);
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', release);
-    el.addEventListener('pointercancel', cancel);
-    return () => {
-      el.removeEventListener('pointerdown', down);
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', release);
-      el.removeEventListener('pointercancel', cancel);
-    };
-  }, []);
+  useSwipe(element, onDecide);
 
   const kind = isKind(card.kind) ? card.kind : 'activity';
   const image = httpLink(card.imageUrl);

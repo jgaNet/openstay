@@ -102,6 +102,11 @@ jobs:
       # mask of the severities it found: 4 moderate, 8 high, 16 critical).
       - name: Dependencies' advisories
         run: yarn audit:check
+
+      # The assistant's views are built from web/src/views into the documents the server serves (ADR 232).
+      - name: Views
+        run: yarn views:check
+
       - name: Format
         run: yarn format:check
 
