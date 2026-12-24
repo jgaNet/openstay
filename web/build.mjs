@@ -87,8 +87,13 @@ async function retire(out, prefix) {
   );
 }
 
-/** The document of a page taken over: its old scripts out, its <main> the React page's, the client's script in. */
-export function takeOver(html, { app, replaces }, depth) {
+/**
+ * The document of a page taken over: its old scripts out, its <main> the React page's, the client's script in. A page that takes
+ * over only a part of its document (`mount`: the id of an element of it) leaves the rest of its <main> as the site wrote it — what
+ * a page says without a script — and the React page is drawn in that element in place of what it held. `inline: true` also
+ * removes the page's own inline scripts (its words, `window.AKOSTE_…`, and data, `type="…"`, stay).
+ */
+export function takeOver(html, { app, replaces, mount, inline }, depth) {
   let page = html;
   for (const name of replaces) {
     const script = new RegExp(
@@ -98,9 +103,16 @@ export function takeOver(html, { app, replaces }, depth) {
     if (!script.test(page)) throw new Error(`${app}: the document loads no ${name}`);
     page = page.replace(script, '');
   }
-  const main = /<main([^>]*)>[\s\S]*?<\/main>/;
-  if (!main.test(page)) throw new Error(`${app}: the document has no <main>`);
-  page = page.replace(main, (_, attributes) => `<main${attributes} data-app="${app}"></main>`);
+  if (inline) page = page.replace(/\s*<script>(?!\s*window\.AKOSTE_)[\s\S]*?<\/script>/g, '');
+  if (mount) {
+    const part = new RegExp(`(<[a-z][a-z0-9-]*\\b[^>]*\\bid="${mount}")`);
+    if (!part.test(page)) throw new Error(`${app}: the document has no element #${mount}`);
+    page = page.replace(part, `$1 data-app="${app}"`);
+  } else {
+    const main = /<main([^>]*)>[\s\S]*?<\/main>/;
+    if (!main.test(page)) throw new Error(`${app}: the document has no <main>`);
+    page = page.replace(main, (_, attributes) => `<main${attributes} data-app="${app}"></main>`);
+  }
   return page.replace(
     '</body>',
     `    <script type="module" src="${'../'.repeat(depth)}app/${app}.js"></script>\n  </body>`,

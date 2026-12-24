@@ -7,5 +7,8 @@ import { render, type ComponentType } from 'preact';
  */
 export function mount(Page: ComponentType): void {
   const main = document.querySelector<HTMLElement>('[data-app]');
-  if (main) render(<Page />, main);
+  if (!main) return;
+  // A part of the document taken over (page.json's `mount`) holds what the site wrote there, until its page draws it.
+  main.replaceChildren();
+  render(<Page />, main);
 }

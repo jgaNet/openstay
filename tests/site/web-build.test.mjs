@@ -32,6 +32,20 @@ test('a page that no longer loads the script it says it replaces is refused, not
   assert.throws(() => takeOver(page, { app: 'notifications', replaces: ['bookings.js'] }, 1), /loads no bookings\.js/);
 });
 
+test("a part taken over: the rest of <main> stays as the site wrote it, the page's inline script goes, its words stay", () => {
+  const home = page
+    .replace('<ol id="list-body"></ol>', '<form id="ask"><p>Je cherche</p></form><p>Le reste</p>')
+    .replace(
+      '</body>',
+      '<script>window.AKOSTE_UI = {};</script>\n<script>\n  document.getElementById("ask");\n</script>\n</body>',
+    );
+  const html = takeOver(home, { app: 'home', replaces: ['notifications.js'], mount: 'ask', inline: true }, 0);
+  assert.match(html, /<form id="ask" data-app="home"><p>Je cherche<\/p><\/form><p>Le reste<\/p>/);
+  assert.match(html, /<script>window\.AKOSTE_UI = \{\};<\/script>/);
+  assert.doesNotMatch(html, /getElementById\("ask"\)/);
+  assert.throws(() => takeOver(home, { app: 'home', replaces: [], mount: 'nowhere' }, 0), /no element #nowhere/);
+});
+
 test('every document of the build is unindexed, once', () => {
   const once = unindexed(page);
   assert.match(once, /<meta name="robots" content="noindex, nofollow" \/>/);
