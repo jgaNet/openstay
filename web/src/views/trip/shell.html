@@ -1,0 +1,181 @@
+<!doctype html>
+<!--
+  A trip, an MCP Apps view (ADR 135, ADR 171, ADR 179): the stages plan_trip answers, one after the other, as a calendar of the
+  trip's nights, each night the colour of its stage, then each stage with its dates, how far its search was widened and the
+  accommodations free on its dates, each with the full price of the stay there. Presentation only: it ranks nothing and decides
+  nothing; the advice is the assistant's, in the conversation. Quoting a stay is the person's request sent in the conversation
+  (ui/message). It never sees a token, fetches nothing itself and loads images only from the photos' origins. What every view
+  shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 1100px; }
+      .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 12px 0; }
+      .calendar .weekday { font-size: 0.75rem; color: var(--os-muted); text-align: center; }
+      .calendar .night { border-radius: 6px; padding: 6px 4px; text-align: center; font-variant-numeric: tabular-nums; min-height: 2.4rem; color: #fff; }
+      .calendar .night small { display: block; font-size: 0.65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .s0 { background: #2f6f73; } .s1 { background: #a3452f; } .s2 { background: #6a5a9e; } .s3 { background: #3d7a3a; }
+      .s4 { background: #8a5a1e; } .s5 { background: #2f5d8f; } .s6 { background: #9b3f6b; } .s7 { background: #59666e; }
+      .leg { border-top: 1px solid var(--os-border); padding-top: 12px; margin-top: 16px; }
+      .leg h2 { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; margin: 0 0 4px; }
+      .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
+      .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 8px; }
+      .option { border: 1px solid var(--os-border); border-radius: var(--os-radius); overflow: hidden; display: flex; flex-direction: column; }
+      .option img, .option .missing { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+      .option .body { padding: 8px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+      .option .title { font-weight: 600; overflow-wrap: anywhere; }
+      .option .total { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .option button { margin-top: auto; }
+      .summary { font-size: 1.05rem; }
+      .booked { font-weight: 600; }
+      .booked small { display: block; font-weight: 400; color: var(--os-muted); }
+      .visits .what .resa { align-self: flex-start; font-size: 0.78rem; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; color: var(--os-accent); }
+      .visits .what .resa.needed { background: var(--os-warn-bg); color: var(--os-warn-text); border-color: transparent; }
+      .leg h3 { font-size: 0.95rem; margin: 12px 0 0; }
+      .agenda { border-top: 1px solid var(--os-border); padding-top: 12px; margin-top: 16px; }
+      .agenda h2 { font-size: 1.05rem; margin: 0 0 4px; }
+      .keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 0; }
+      .visit-day h4 { font-size: 1rem; margin: 18px 0 8px; }
+      .visit-day h4::first-letter { text-transform: uppercase; }
+      .visits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+      /* A visit is a card: its time and kind on top, then its title, place and note on the card's whole width, the route below. */
+      .visits li {
+        --kind: var(--os-muted); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--os-border);
+        border-radius: 14px; background: color-mix(in srgb, var(--kind) 6%, var(--os-bg));
+        box-shadow: inset 4px 0 0 var(--kind);
+      }
+      /* The card's body is a button: it asks the conversation about the visit in detail. */
+      .visits .visit-open {
+        display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: start;
+        width: 100%; box-sizing: border-box; padding: 12px 12px 10px 16px; border: 0; background: none; color: inherit;
+        font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+      }
+      .visits .visit-open:hover { background: color-mix(in srgb, var(--kind) 8%, transparent); }
+      .visits .more { grid-column: 3; grid-row: 1 / span 2; align-self: center; color: var(--os-muted); font-size: 1.4rem; line-height: 1; }
+      .day-map {
+        position: relative; overflow: hidden; aspect-ratio: 640 / 300; border-radius: 10px; border: 1px solid var(--os-border);
+        background: var(--os-bg-2); margin: 0 0 8px;
+      }
+      .day-map .tile { position: absolute; max-width: none; user-select: none; }
+      .day-map .path { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .day-map .path polyline { fill: none; stroke: var(--os-accent); stroke-width: 3; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+      .day-map .pin {
+        --kind: var(--os-muted); position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; border-radius: 50%;
+        display: grid; place-items: center; font-size: 0.78rem; font-weight: 700; color: #fff; background: var(--kind);
+        border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+      }
+      .day-map .pin.stage { --kind: #1b4a61; font-size: 0.9rem; }
+      /* The trip's map: each stage numbered in its colour, the same as the calendar's. */
+      .day-map .pin.stop { width: 28px; height: 28px; font-size: 0.85rem; line-height: 1; }
+      .day-map .pin.stop.s0 { --kind: #2f6f73; } .day-map .pin.stop.s1 { --kind: #a3452f; } .day-map .pin.stop.s2 { --kind: #6a5a9e; }
+      .day-map .pin.stop.s3 { --kind: #3d7a3a; } .day-map .pin.stop.s4 { --kind: #8a5a1e; } .day-map .pin.stop.s5 { --kind: #2f5d8f; }
+      .day-map .pin.stop.s6 { --kind: #9b3f6b; } .day-map .pin.stop.s7 { --kind: #59666e; }
+      .journey { margin: 16px 0 0; }
+      .journey h2 { font-size: 1.05rem; margin: 0 0 8px; }
+      .journey-route { display: inline-flex; align-items: center; gap: 8px; }
+      .journey-route svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .day-map .pin.k-meal { --kind: #e07a3f; }
+      .day-map .pin.k-walk { --kind: #3f9e5a; }
+      .day-map .pin.k-culture { --kind: #9466d6; }
+      .day-map .pin.k-nature { --kind: #2a9db5; }
+      .day-map .pin.k-activity { --kind: #d94f70; }
+      .day-map .pin.k-shopping { --kind: #c99a1e; }
+      .day-map .pin.k-transport { --kind: #5b7bd5; }
+      .day-map .credit {
+        position: absolute; right: 0; bottom: 0; padding: 1px 5px; font-size: 0.68rem; color: #333; background: rgb(255 255 255 / 0.8);
+        border-top-left-radius: 6px;
+      }
+      .day-route { margin: 0 0 8px; }
+      .now { margin: 12px 0; }
+      .now-card { border: 1px solid var(--os-border); border-radius: var(--os-radius); background: var(--os-bg-2); padding: 14px 16px; margin: 14px 0; display: grid; gap: 12px; }
+      .now-card h2 { font-size: 1.05rem; margin: 0; display: flex; align-items: baseline; gap: 8px; }
+      .now-card h2 small { font-size: 0.85rem; font-weight: 400; color: var(--os-muted); }
+      .now-card h2 .pip { margin-left: auto; font-size: 0.8rem; font-weight: 400; }
+      .now-card .thread { flex: 1 1 100%; }
+      .now-card .thread:empty { display: none; }
+      .now-card .messages { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+      .now-card ul.items .messages li { display: block; border-radius: 10px; padding: 6px 10px; background: var(--os-bg); border: 1px solid var(--os-border); color: var(--os-text); }
+      .now-card ul.items .messages li.from-me { margin-left: 24px; }
+      .now-card .messages p { margin: 2px 0 0; white-space: pre-wrap; }
+      .now-card .messages b { font-size: 0.8rem; color: var(--os-muted); font-weight: 600; }
+      .all { margin: 12px 0; }
+      .all button { width: 100%; }
+      .now-card h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--os-muted); margin: 0 0 6px; }
+      .now-card svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      .now-card .sky { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+      .now-card .sky .temp { font-size: 1.6rem; font-weight: 700; line-height: 1; display: flex; align-items: center; gap: 6px; }
+      .now-card .sky .temp svg { width: 30px; height: 30px; color: var(--os-accent); }
+      .now-card .sky span { display: inline-flex; align-items: center; gap: 4px; }
+      .now-card .sky .muted svg { width: 16px; height: 16px; }
+      .now-card .hours { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin: 0; list-style: none; padding-left: 0; }
+      .now-card .hours li { flex: none; min-width: 52px; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; background: var(--os-bg); border: 1px solid var(--os-border); font-size: 0.82rem; }
+      .now-card .hours li b { font-size: 0.95rem; }
+      .now-card .hours .rain { color: light-dark(#1c5f8c, #9fd0f0); font-size: 0.75rem; font-weight: 600; }
+      .now-card .todo { background: var(--os-warn-bg); color: var(--os-warn-text); border-radius: 10px; padding: 10px 12px; }
+      .now-card .todo h3 { color: inherit; }
+      .now-card ul.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .now-card ul.items li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+      .now-card ul.items li > span { flex: 1 1 200px; min-width: 0; }
+      .now-card .lodging { display: grid; gap: 6px; }
+      .now-card .lodging p { margin: 0; }
+      .now-card details { border-top: 1px solid var(--os-border); padding-top: 6px; }
+      .now-card details summary { cursor: pointer; font-weight: 600; }
+      .now-card details p { white-space: pre-line; margin: 6px 0 0; }
+      .now-card .program li.past { color: var(--os-muted); }
+      .now-card .program li.past b { text-decoration: line-through; }
+      .now-card .program b { display: inline-block; min-width: 3.2em; }
+      .now-card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+      .now-card .route-link { border: 0; background: none; color: var(--os-accent); padding: 4px; cursor: pointer; border-radius: 8px; }
+      .now-card .route-link:hover { background: color-mix(in srgb, var(--os-accent) 10%, transparent); }
+      .stage-more { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      /* The route to a visit's place: a button of its own under the visit, which the host opens on a map. */
+      .visits .route {
+        align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 12px 68px; padding: 5px 12px;
+        border: 1px solid color-mix(in srgb, var(--kind) 55%, var(--os-border)); border-radius: 999px; background: var(--os-bg);
+        color: inherit; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      }
+      .visits .route:hover { background: color-mix(in srgb, var(--kind) 12%, var(--os-bg)); }
+      .visits .route svg { width: 16px; height: 16px; fill: none; stroke: var(--kind); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      /* Each kind of visit its colour (the trips storm), legible on the light and the dark theme alike. */
+      .visits li.k-meal { --kind: #e07a3f; }
+      .visits li.k-walk { --kind: #3f9e5a; }
+      .visits li.k-culture { --kind: #9466d6; }
+      .visits li.k-nature { --kind: #2a9db5; }
+      .visits li.k-activity { --kind: #d94f70; }
+      .visits li.k-shopping { --kind: #c99a1e; }
+      .visits li.k-transport { --kind: #5b7bd5; }
+      .visits .kind {
+        grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+        color: var(--kind); background: color-mix(in srgb, var(--kind) 18%, transparent);
+      }
+      .visits .kind svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .visits .when {
+        grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+        font-variant-numeric: tabular-nums; line-height: 1.3;
+      }
+      .visits .when b { font-size: 1rem; white-space: nowrap; }
+      .visits .when small { color: var(--os-muted); font-size: 0.85rem; white-space: nowrap; }
+      .visits .when small::before { content: '· '; }
+      .visits .when .kind-name { color: var(--os-muted); font-size: 0.85rem; }
+      .visits .what { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.35; }
+      .visits .what .title { font-weight: 700; font-size: 1.05rem; }
+      .visits .place { display: flex; align-items: center; gap: 4px; color: var(--os-muted); font-size: 0.9rem; }
+      .visits .note {
+        color: var(--os-muted); font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 200px"></div>
+      <p class="muted">Préparation du voyage…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

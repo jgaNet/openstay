@@ -1,0 +1,97 @@
+<!doctype html>
+<!--
+  Akoste's cards for a stage of a trip, an MCP Apps view (ADR 135, ADR 189): what show_stage_outings or show_stage_sights answers
+  for a stage, one card at a time, as on the trip's page. First the visits proposed to the group for that stage (with a day for the
+  outings, with none for the places to visit), read from the trip through the host (get_trip), each named for who proposed it and
+  why; then the outings or the places DATAtourisme knows around it. A card kept (swiped right, the → key or the button) becomes a
+  visit: a visit proposed is kept (keep_trip_suggestion), anything else is added (add_trip_visits), on the day the card shows or the
+  one chosen among the days it is open. Passed (left), a visit proposed is passed for the whole group (pass_trip_suggestion); any
+  other card is only skipped. Each action is a tool of the server run through the host on the person's gesture: the same caller,
+  scopes and rules as the model's call. The view builds its elements from text only, never sees a token and fetches nothing itself.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      :root {
+        --keep: light-dark(#16703a, #7fd39a);
+        --pass: light-dark(#b0332a, #f3a1a6);
+        --kind: #3d5562;
+      }
+      main { max-width: 480px; }
+      h1 { font-size: 1.25rem; margin: 0 0 4px; }
+      .lead { margin: 0 0 12px; }
+      .progress { height: 4px; border-radius: 999px; background: var(--os-bg-2); overflow: hidden; margin: 0 0 14px; }
+      .progress span { display: block; height: 100%; background: var(--os-accent); border-radius: inherit; transition: width 0.3s ease; }
+      .deck { position: relative; outline: none; touch-action: pan-y; padding-bottom: 10px; }
+      .deck:focus-visible { outline: 2px solid var(--os-accent); outline-offset: 4px; border-radius: 22px; }
+      .under { position: absolute; inset: 14px 14px 0; border-radius: 22px; background: var(--os-bg-2); border: 1px solid var(--os-border); transform: rotate(-2deg); }
+      .card { position: relative; border-radius: 22px; background: var(--os-bg); overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--os-border); transition: transform 0.22s ease, opacity 0.22s ease; user-select: none; }
+      .card.dragging { transition: none; cursor: grabbing; }
+      .card.gone-keep { transform: translateX(130%) rotate(14deg); opacity: 0; }
+      .card.gone-pass { transform: translateX(-130%) rotate(-14deg); opacity: 0; }
+      .k-meal { --kind: #e07a3f; } .k-walk { --kind: #3f9e5a; } .k-culture { --kind: #9466d6; } .k-nature { --kind: #2a9db5; }
+      .k-activity { --kind: #d94f70; } .k-shopping { --kind: #c99a1e; } .k-transport { --kind: #5b7bd5; }
+      .hero { position: relative; aspect-ratio: 16 / 11; color: #fff; background: var(--kind); overflow: hidden; }
+      .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .art { position: absolute; inset: 0; background:
+          radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.28) 0 18%, transparent 19%),
+          radial-gradient(circle at 10% 90%, rgba(255, 255, 255, 0.16) 0 24%, transparent 25%),
+          linear-gradient(135deg, color-mix(in srgb, var(--kind) 70%, #fff) 0%, var(--kind) 45%, color-mix(in srgb, var(--kind) 55%, #000) 100%); }
+      .art svg { position: absolute; left: 50%; top: 40%; width: 34%; height: auto; transform: translate(-50%, -50%) rotate(-8deg); fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.2)); }
+      .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 28%, transparent 45%, rgba(0, 0, 0, 0.78) 100%); }
+      .top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; }
+      .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: rgba(0, 0, 0, 0.62); color: #fff; backdrop-filter: blur(6px); }
+      .chip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .chip.kind { background: color-mix(in srgb, var(--kind) 55%, #000); }
+      .bottom { position: absolute; left: 16px; right: 16px; bottom: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+      .bottom h2 { margin: 0; font-size: 1.5rem; line-height: 1.15; }
+      .bottom p { margin: 4px 0 0; opacity: 0.92; }
+      .by { display: inline-block; margin-bottom: 6px !important; padding: 3px 10px; border-radius: 999px; background: #16703a; color: #fff; font-size: 0.78rem; font-weight: 700; text-shadow: none; opacity: 1 !important; }
+      .stamp { position: absolute; top: 56px; padding: 2px 12px; border: 4px solid currentColor; border-radius: 12px; background: rgba(255, 255, 255, 0.9); font-size: 1.3rem; font-weight: 900; text-transform: uppercase; opacity: 0; pointer-events: none; z-index: 2; }
+      .stamp.keep { left: 18px; color: var(--keep); transform: rotate(-14deg); }
+      .stamp.pass { right: 18px; color: var(--pass); transform: rotate(14deg); }
+      .card[data-lean='keep'] .stamp.keep, .card[data-lean='pass'] .stamp.pass { opacity: 1; }
+      .body { padding: 14px 16px 16px; display: grid; gap: 10px; }
+      .body p { margin: 0; }
+      .reason { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--keep) 12%, var(--os-bg)); font-style: italic; }
+      .summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .when { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+      .when svg { width: 18px; height: 18px; fill: none; stroke: var(--kind); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      fieldset.days { border: 0; margin: 0; padding: 0; min-width: 0; }
+      fieldset.days legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
+      .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+      .chips label { position: relative; flex: none; display: grid; gap: 1px; min-width: 64px; padding: 6px 10px; border-radius: 14px; border: 1.5px solid var(--os-border); text-align: center; cursor: pointer; line-height: 1.2; }
+      .chips label strong { font-size: 1.05rem; }
+      .chips label small { color: var(--os-muted); font-size: 0.72rem; }
+      .chips input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+      .chips label:has(input:checked) { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 16%, var(--os-bg)); }
+      .chips label:has(input:focus-visible) { outline: 2px solid var(--os-accent); outline-offset: 2px; }
+      .note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--os-warn-bg); color: var(--os-warn-text); justify-self: start; }
+      .foot { font-size: 0.78rem; color: var(--os-muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+      .foot a { color: inherit; }
+      .open { font-weight: 700; color: var(--os-accent); }
+      .actions { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 14px 0 6px; }
+      .round { display: grid; justify-items: center; gap: 4px; background: none; border: 0; padding: 0; font-weight: 700; font-size: 0.85rem; cursor: pointer; color: var(--os-text); }
+      .round .disc { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--os-bg); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), 0 0 0 2px currentColor inset; transition: transform 0.15s ease; }
+      .round:hover .disc, .round:focus-visible .disc { transform: scale(1.08); }
+      .round.pass { color: var(--pass); } .round.keep { color: var(--keep); }
+      .round svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+      .round.keep svg { fill: currentColor; stroke-width: 0; }
+      .count { min-width: 56px; text-align: center; color: var(--os-muted); font-weight: 700; }
+      .hint { text-align: center; font-size: 0.8rem; }
+      @media (prefers-reduced-motion: reduce) { .card, .progress span, .round .disc { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 320px"></div>
+      <p class="muted">Chargement des propositions…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

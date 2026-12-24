@@ -1,19 +1,12 @@
 import { BusyButton } from '@web/components/atoms/BusyButton';
 import { LongText } from '@web/components/molecules/LongText';
 import { useCommand } from '@web/hooks/useCommand';
-import { formatDay, httpLink, isAgendaKind } from '@web/lib/agenda';
+import { agendaKindOf, endOf, formatDay, httpLink } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { useAgenda, type AgendaItem, type AgendaTrip } from '@web/stores/agenda';
 import { useAlert } from '@web/stores/alert';
 
-const end = (item: AgendaItem): string => {
-  if (!item.time || !item.duration) return '';
-  const m = Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3, 5)) + item.duration;
-  return `–${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-};
-
-export const agendaKindOf = (item: AgendaItem): string =>
-  item.origin === 'stage' ? 'stage' : isAgendaKind(item.kind) ? item.kind : 'other';
+export { agendaKindOf };
 
 /**
  * A thing of the calendar: when, what, its kind, booked or only planned, whether it overlaps another, the trip it belongs to;
@@ -30,7 +23,7 @@ export function AgendaItemRow({ item, trips }: { item: AgendaItem; trips: Agenda
     item.origin === 'stage'
       ? T.stay.replace('{from}', short(item.day)).replace('{to}', short(item.endDay || ''))
       : item.time
-        ? item.time + end(item)
+        ? item.time + endOf(item)
         : T.allDay;
   const url = httpLink(item.url);
   const hide = () => useAlert.getState().hide();

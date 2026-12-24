@@ -237,6 +237,7 @@ why, what it costs, and when to revisit it.
 | [229](0229-a-trips-legs-are-measured-or-estimated-and-say-which.md) | A trip's legs are measured or estimated, and say which |
 | [230](0230-a-test-account-reads-a-trips-now-on-another-day.md) | A test account reads a trip's « now » on another day |
 | [231](0231-the-site-is-rewritten-in-react-beside-itself.md) | The site is rewritten in React beside itself, and its browser tests hold both |
+| [232](0232-the-assistant-s-views-are-drawn-with-the-client-s-components.md) | The assistant's views are drawn with the web client's components, and built into the one document each |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

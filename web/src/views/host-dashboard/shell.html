@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  Akoste's host dashboard, an MCP Apps view (ADR 135): the bookings show_host_dashboard answers for a host over a range — the
+  requests waiting for them, the arrivals and departures, the payments still due — and each listing's occupancy over the same range.
+  Presentation only: it counts what it was answered and decides nothing. To name the listings and show their occupancy it reads two
+  other tools through the host (get_my_listings, get_host_occupancy), with the host's own connection; without them it shows the
+  bookings alone. Accepting or declining a request, and opening a booking, are the person's request sent in the conversation
+  (ui/message): the model reads the booking and asks for their approval on Akoste's page (ADR 100). It never sees a token, fetches
+  nothing itself and shows neither the traveller's contact nor anything private to a listing. What every view shares is inlined.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 960px; }
+      .tiles { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+      .tiles li { background: var(--os-bg-2); border-radius: var(--os-radius); padding: 10px 12px; }
+      .tiles strong { display: block; font-size: 1.6rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+      .tiles span { color: var(--os-muted); font-size: 0.875rem; }
+      .bookings { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+      .booking { border: 1px solid var(--os-border); border-radius: var(--os-radius); padding: 10px 12px; }
+      .booking h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+      .booking .row { margin-top: 6px; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--os-border); vertical-align: middle; }
+      td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .name { display: block; overflow-wrap: anywhere; margin-bottom: 4px; }
+      .bar { height: 8px; border-radius: 999px; background: var(--os-bg-2); overflow: hidden; min-width: 40px; flex: 1 1 40px; }
+      .bar span { display: block; height: 100%; background: var(--os-accent); }
+      .nav-range { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 240px"></div>
+      <p class="muted">Chargement du tableau de bord…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

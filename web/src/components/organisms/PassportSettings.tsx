@@ -5,6 +5,7 @@ import { StampList } from '@web/components/molecules/StampList';
 import { useBusy } from '@web/hooks/useBusy';
 import { useCommand } from '@web/hooks/useCommand';
 import { lang, S, words } from '@web/lib/akoste';
+import { siteStamps } from '@web/lib/passportWords';
 import { useAlert } from '@web/stores/alert';
 import { usePassport } from '@web/stores/passport';
 
@@ -374,7 +375,14 @@ export function PassportCarnet({ own }: { own: boolean }) {
       <p class="lede">{copy.carnetLede}</p>
       <div id="carnet">
         {passport && (passport.stamps.length > 0 || passport.welcome) && (
-          <StampList stamps={passport.stamps} withCountry welcome={passport.welcome} accountId={passport.accountId} />
+          <StampList
+            stamps={passport.stamps}
+            withCountry
+            welcome={passport.welcome}
+            accountId={passport.accountId}
+            locale={T.locale}
+            {...siteStamps()}
+          />
         )}
         {passport && !passport.stamps.length && <p class="muted">{T.noStamps}</p>}
       </div>

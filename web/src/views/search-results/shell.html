@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  Akoste's search results, an MCP Apps view (ADR 135): the published accommodations show_search_results finds, as cards
+  (ListingCard), in the order the search states, with what was searched for. Presentation only: the search is the one every channel
+  runs; the view shows what it answered, runs it again only through the host (tools/call), and asks for a listing's preview by
+  sending the person's request in the conversation (ui/message), so that the model calls the tool, as for anything else. It never
+  sees a token, fetches nothing itself and loads images only from the photos' origins. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      .criteria { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .criteria li { background: var(--os-bg-2); border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; }
+      main { max-width: 1100px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 220px"></div>
+      <p class="muted">Recherche des logements…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

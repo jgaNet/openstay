@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Built by `yarn views:build` from web/src/views/activity-search/ (ADR 232): edit the view there, never here. -->
 <!--
   Akoste's things to do around a place, an MCP Apps view (ADR 135, ADR 193): what show_activity_search answers, with no trip needed.
   Each card says what it is, when, where and how far, and offers « Passer » (hidden from the list, nothing kept), « Ajouter au
@@ -52,260 +53,1277 @@
       <div class="skeleton" style="height: 240px"></div>
       <p class="muted">Recherche des activités…</p>
     </main>
-    <script data-include="shared/view.js"></script>
     <script>
-      (() => {
-        'use strict';
-        const TEXTS = {
-          fr: {
-            loading: 'Recherche des activités…',
-            refreshing: 'Actualisation…',
-            refresh: 'Actualiser',
-            refreshed: 'Activités actualisées.',
-            fullscreen: 'Plein écran',
-            exitFullscreen: 'Quitter le plein écran',
-            refused: 'Akoste a refusé',
-            failed: 'L’opération n’a pas abouti.',
-            cancelled: 'La lecture a été annulée.',
-            colon: ' : ',
-            title: place => (place ? `À faire autour de ${place}` : 'À faire autour de vous'),
-            days: (a, b) => (a === b ? `Le ${a}` : `Du ${a} au ${b}`),
-            all: 'Tout',
-            events: 'Sorties',
-            sights: 'À visiter',
-            pass: 'Passer',
-            passOf: title => `Passer « ${title} »`,
-            add: 'Ajouter au calendrier',
-            addOf: title => `Ajouter « ${title} » à mon calendrier`,
-            details: 'Voir les détails',
-            hide: 'Masquer les détails',
-            attach: name => `Associer au voyage ${name}`,
-            working: 'Enregistrement…',
-            added: (title, day) => `Ajouté à votre calendrier : ${title}, le ${day}.`,
-            attached: (title, name) => `Ajouté au voyage ${name} : ${title}.`,
-            already: 'Déjà dans votre calendrier ce jour-là.',
-            passed: 'Passé.',
-            away: km => `à ${String(km).replace('.', ',')} km`,
-            open: (opens, closes) => `ouvert ${opens}–${closes || ''}`,
-            hoursUnknown: 'Horaires inconnus : vérifiez avant d’y aller.',
-            openLink: 'Ouvrir la page',
-            publisher: name => `Publié par ${name}`,
-            photo: credit => `Photo : ${credit || 'Wikimedia Commons'}`,
-            empty: 'Rien à proposer ces jours-là autour de ce lieu.',
-            allPassed: 'Vous avez tout passé.',
-            credit: (name, licence) => `Source : ${name}, ${licence}`,
-            tell: 'Le dire dans la conversation',
-            told: titles => `J’ai ajouté à mon calendrier : ${titles.join(', ')}.`,
-            toldNone: 'Je n’ai rien ajouté à mon calendrier.',
-            asked: 'Message envoyé dans la conversation.',
-            notAsked: 'L’hôte de la conversation n’a pas transmis le message.',
-            kinds: { meal: 'Repas', walk: 'Balade', culture: 'Culture', nature: 'Nature', activity: 'Activité', shopping: 'Marché et boutiques', transport: 'Trajet', other: 'Autre' },
-          },
-          en: {
-            loading: 'Looking for things to do…',
-            refreshing: 'Refreshing…',
-            refresh: 'Refresh',
-            refreshed: 'Things to do refreshed.',
-            fullscreen: 'Full screen',
-            exitFullscreen: 'Exit full screen',
-            refused: 'Akoste refused',
-            failed: 'The operation did not complete.',
-            cancelled: 'The read was cancelled.',
-            colon: ': ',
-            title: place => (place ? `Things to do around ${place}` : 'Things to do around you'),
-            days: (a, b) => (a === b ? `On ${a}` : `From ${a} to ${b}`),
-            all: 'All',
-            events: 'Outings',
-            sights: 'To visit',
-            pass: 'Pass',
-            passOf: title => `Pass “${title}”`,
-            add: 'Add to my calendar',
-            addOf: title => `Add “${title}” to my calendar`,
-            details: 'See the details',
-            hide: 'Hide the details',
-            attach: name => `Add to the trip ${name}`,
-            working: 'Saving…',
-            added: (title, day) => `Added to your calendar: ${title}, on ${day}.`,
-            attached: (title, name) => `Added to the trip ${name}: ${title}.`,
-            already: 'Already in your calendar that day.',
-            passed: 'Passed.',
-            away: km => `${km} km away`,
-            open: (opens, closes) => `open ${opens}–${closes || ''}`,
-            hoursUnknown: 'Opening hours unknown: check before you go.',
-            openLink: 'Open the page',
-            publisher: name => `Published by ${name}`,
-            photo: credit => `Photo: ${credit || 'Wikimedia Commons'}`,
-            empty: 'Nothing to propose around this place on those days.',
-            allPassed: 'You passed everything.',
-            credit: (name, licence) => `Source: ${name}, ${licence}`,
-            tell: 'Say it in the conversation',
-            told: titles => `I added to my calendar: ${titles.join(', ')}.`,
-            toldNone: 'I added nothing to my calendar.',
-            asked: 'Message sent in the conversation.',
-            notAsked: 'The conversation’s host did not pass the message on.',
-            kinds: { meal: 'Meal', walk: 'Walk', culture: 'Culture', nature: 'Nature', activity: 'Activity', shopping: 'Markets and shops', transport: 'Journey', other: 'Other' },
-          },
-        };
-        const ICONS = {
-          meal: 'M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12',
-          walk: 'M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
-          culture: 'M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z',
-          nature: 'm8 3 4 8 5-5 5 15H2L8 3Z',
-          activity: 'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
-          shopping: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
-          transport: 'M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2',
-          other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
-        };
-        const KINDS = Object.keys(ICONS);
-        const link = url => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
-
-        async function render(answer, kit, { refreshed }) {
-          const { el, fill, toolbar, status, message, command, call, t } = kit;
-          const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
-          const long = iso => new Date(iso + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
-          const cards = [
-            ...answer.events.map(e => ({ ...e, pack: 'events' })),
-            ...answer.sights.map(s => ({ ...s, pack: 'sights', time: null })),
-          ];
-          const state = { filter: 'all', passed: new Set(), added: new Map(), open: new Set(), busy: false, trips: [] };
-          draw();
-          const calendar = await call('get_my_calendar', { from: answer.from, to: answer.to });
-          if (calendar && Array.isArray(calendar.trips)) {
-            state.trips = calendar.trips;
-            draw();
+(function() {
+  "use strict";
+  var n, l$1, u$2, i$1, r$1, o$1, e$1, f$2, c$1, a$1, s$1, h$1, p$1, v$1, y$1, d = {}, w$1 = [], _ = /acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i, g = Array.isArray;
+  function m$1(n2, l2) {
+    for (var u2 in l2) n2[u2] = l2[u2];
+    return n2;
+  }
+  function b(n2) {
+    n2 && n2.parentNode && n2.parentNode.removeChild(n2);
+  }
+  function k$1(l2, u2, t2) {
+    var i2, r2, o2, e2 = {};
+    for (o2 in u2) "key" == o2 ? i2 = u2[o2] : "ref" == o2 ? r2 = u2[o2] : e2[o2] = u2[o2];
+    if (arguments.length > 2 && (e2.children = arguments.length > 3 ? n.call(arguments, 2) : t2), "function" == typeof l2 && null != l2.defaultProps) for (o2 in l2.defaultProps) void 0 === e2[o2] && (e2[o2] = l2.defaultProps[o2]);
+    return x$1(l2, e2, i2, r2, null);
+  }
+  function x$1(n2, t2, i2, r2, o2) {
+    var e2 = { type: n2, props: t2, key: i2, ref: r2, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: void 0, __v: null == o2 ? ++u$2 : o2, __i: -1, __u: 0 };
+    return null == o2 && null != l$1.vnode && l$1.vnode(e2), e2;
+  }
+  function S(n2) {
+    return n2.children;
+  }
+  function C$1(n2, l2) {
+    this.props = n2, this.context = l2;
+  }
+  function $(n2, l2) {
+    if (null == l2) return n2.__ ? $(n2.__, n2.__i + 1) : null;
+    for (var u2; l2 < n2.__k.length; l2++) if (null != (u2 = n2.__k[l2]) && null != u2.__e) return u2.__e;
+    return "function" == typeof n2.type ? $(n2) : null;
+  }
+  function I(n2) {
+    if (n2.__P && n2.__d) {
+      var u2 = n2.__v, t2 = u2.__e, i2 = [], r2 = [], o2 = m$1({}, u2);
+      o2.__v = u2.__v + 1, l$1.vnode && l$1.vnode(o2), q(n2.__P, o2, u2, n2.__n, n2.__P.namespaceURI, 32 & u2.__u ? [t2] : null, i2, null == t2 ? $(u2) : t2, !!(32 & u2.__u), r2), o2.__v = u2.__v, o2.__.__k[o2.__i] = o2, D$1(i2, o2, r2), u2.__e = u2.__ = null, o2.__e != t2 && P(o2);
+    }
+  }
+  function P(n2) {
+    if (null != (n2 = n2.__) && null != n2.__c) return n2.__e = n2.__c.base = null, n2.__k.some(function(l2) {
+      if (null != l2 && null != l2.__e) return n2.__e = n2.__c.base = l2.__e;
+    }), P(n2);
+  }
+  function A$1(n2) {
+    (!n2.__d && (n2.__d = true) && i$1.push(n2) && !H.__r++ || r$1 != l$1.debounceRendering) && ((r$1 = l$1.debounceRendering) || o$1)(H);
+  }
+  function H() {
+    try {
+      for (var n2, l2 = 1; i$1.length; ) i$1.length > l2 && i$1.sort(e$1), n2 = i$1.shift(), l2 = i$1.length, I(n2);
+    } finally {
+      i$1.length = H.__r = 0;
+    }
+  }
+  function L(n2, l2, u2, t2, i2, r2, o2, e2, f2, c2, a2) {
+    var s2, h2, p2, v2, y2, _2, g2 = t2 && t2.__k || w$1, m2 = l2.length;
+    for (f2 = T$1(u2, l2, g2, f2, m2), s2 = 0; s2 < m2; s2++) null != (p2 = u2.__k[s2]) && (h2 = -1 != p2.__i && g2[p2.__i] || d, p2.__i = s2, _2 = q(n2, p2, h2, i2, r2, o2, e2, f2, c2, a2), v2 = p2.__e, p2.ref && h2.ref != p2.ref && (h2.ref && J(h2.ref, null, p2), a2.push(p2.ref, p2.__c || v2, p2)), null == y2 && null != v2 && (y2 = v2), 4 & p2.__u ? (f2 = j$1(p2, f2, n2), h2.__e && (h2.__e = null)) : "function" == typeof p2.type && void 0 !== _2 ? f2 = _2 : v2 && (f2 = v2.nextSibling), p2.__u &= -7);
+    return u2.__e = y2, f2;
+  }
+  function T$1(n2, l2, u2, t2, i2) {
+    var r2, o2, e2, f2, c2, a2 = u2.length, s2 = a2, h2 = 0;
+    for (n2.__k = new Array(i2), r2 = 0; r2 < i2; r2++) null != (o2 = l2[r2]) && "boolean" != typeof o2 && "function" != typeof o2 ? ("string" == typeof o2 || "number" == typeof o2 || "bigint" == typeof o2 || o2.constructor == String ? o2 = n2.__k[r2] = x$1(null, o2, null, null, null) : g(o2) ? o2 = n2.__k[r2] = x$1(S, { children: o2 }, null, null, null) : void 0 === o2.constructor && o2.__b > 0 ? o2 = n2.__k[r2] = x$1(o2.type, o2.props, o2.key, o2.ref ? o2.ref : null, o2.__v) : n2.__k[r2] = o2, f2 = r2 + h2, o2.__ = n2, o2.__b = n2.__b + 1, e2 = null, -1 != (c2 = o2.__i = O(o2, u2, f2, s2)) && (s2--, (e2 = u2[c2]) && (e2.__u |= 2)), null == e2 || null == e2.__v ? (-1 == c2 && (i2 > a2 ? h2-- : i2 < a2 && h2++), "function" != typeof o2.type && (o2.__u |= 4)) : c2 != f2 && (c2 == f2 - 1 ? h2-- : c2 == f2 + 1 ? h2++ : (c2 > f2 ? h2-- : h2++, o2.__u |= 4))) : n2.__k[r2] = null;
+    if (s2) for (r2 = 0; r2 < a2; r2++) null != (e2 = u2[r2]) && 0 == (2 & e2.__u) && (e2.__e == t2 && (t2 = $(e2)), K(e2, e2));
+    return t2;
+  }
+  function j$1(n2, l2, u2) {
+    var t2, i2;
+    if ("function" == typeof n2.type) {
+      for (t2 = n2.__k, i2 = 0; t2 && i2 < t2.length; i2++) t2[i2] && (t2[i2].__ = n2, l2 = j$1(t2[i2], l2, u2));
+      return l2;
+    }
+    n2.__e != l2 && (l2 && n2.type && !l2.parentNode && (l2 = $(n2)), l2 = u2.insertBefore(n2.__e, l2 || null));
+    do {
+      l2 = l2 && l2.nextSibling;
+    } while (null != l2 && 8 == l2.nodeType);
+    return l2;
+  }
+  function O(n2, l2, u2, t2) {
+    var i2, r2, o2, e2 = n2.key, f2 = n2.type, c2 = l2[u2], a2 = null != c2 && 0 == (2 & c2.__u);
+    if (null === c2 && null == e2 || a2 && e2 == c2.key && f2 == c2.type) return u2;
+    if (t2 > (a2 ? 1 : 0)) {
+      for (i2 = u2 - 1, r2 = u2 + 1; i2 >= 0 || r2 < l2.length; ) if (null != (c2 = l2[o2 = i2 >= 0 ? i2-- : r2++]) && 0 == (2 & c2.__u) && e2 == c2.key && f2 == c2.type) return o2;
+    }
+    return -1;
+  }
+  function z$1(n2, l2, u2) {
+    "-" == l2[0] ? n2.setProperty(l2, null == u2 ? "" : u2) : n2[l2] = null == u2 ? "" : "number" != typeof u2 || _.test(l2) ? u2 : u2 + "px";
+  }
+  function N(n2, l2, u2, t2, i2) {
+    var r2, o2;
+    n: if ("style" == l2) if ("string" == typeof u2) n2.style.cssText = u2;
+    else {
+      if ("string" == typeof t2 && (n2.style.cssText = t2 = ""), t2) for (l2 in t2) u2 && l2 in u2 || z$1(n2.style, l2, "");
+      if (u2) for (l2 in u2) t2 && u2[l2] == t2[l2] || z$1(n2.style, l2, u2[l2]);
+    }
+    else if ("o" == l2[0] && "n" == l2[1]) r2 = l2 != (l2 = l2.replace(s$1, "$1")), o2 = l2.toLowerCase(), l2 = o2 in n2 || "onFocusOut" == l2 || "onFocusIn" == l2 ? o2.slice(2) : l2.slice(2), n2.l || (n2.l = {}), n2.l[l2 + r2] = u2, u2 ? t2 ? u2[a$1] = t2[a$1] : (u2[a$1] = h$1, n2.addEventListener(l2, r2 ? v$1 : p$1, r2)) : n2.removeEventListener(l2, r2 ? v$1 : p$1, r2);
+    else {
+      if ("http://www.w3.org/2000/svg" == i2) l2 = l2.replace(/xlink(H|:h)/, "h").replace(/sName$/, "s");
+      else if ("width" != l2 && "height" != l2 && "href" != l2 && "list" != l2 && "form" != l2 && "tabIndex" != l2 && "download" != l2 && "rowSpan" != l2 && "colSpan" != l2 && "role" != l2 && "popover" != l2 && l2 in n2) try {
+        n2[l2] = null == u2 ? "" : u2;
+        break n;
+      } catch (n3) {
+      }
+      "function" == typeof u2 || (null == u2 || false === u2 && "-" != l2[4] ? n2.removeAttribute(l2) : n2.setAttribute(l2, "popover" == l2 && 1 == u2 ? "" : u2));
+    }
+  }
+  function V(n2) {
+    return function(u2) {
+      if (this.l) {
+        var t2 = this.l[u2.type + n2];
+        if (null == u2[c$1]) u2[c$1] = h$1++;
+        else if (u2[c$1] < t2[a$1]) return;
+        return t2(l$1.event ? l$1.event(u2) : u2);
+      }
+    };
+  }
+  function q(n2, u2, t2, i2, r2, o2, e2, f2, c2, a2) {
+    var s2, h2, p2, v2, y2, d2, _2, k2, x2, M, I2, P2, A2, H2, T2, j2, F = u2.type;
+    if (void 0 !== u2.constructor) return null;
+    128 & t2.__u && (c2 = !!(32 & t2.__u), o2 = [f2 = u2.__e = t2.__e]), (s2 = l$1.__b) && s2(u2);
+    n: if ("function" == typeof F) {
+      h2 = e2.length;
+      try {
+        if (x2 = u2.props, M = F.prototype && F.prototype.render, I2 = (s2 = F.contextType) && i2[s2.__c], P2 = s2 ? I2 ? I2.props.value : s2.__ : i2, t2.__c ? k2 = (p2 = u2.__c = t2.__c).__ = p2.__E : (M ? u2.__c = p2 = new F(x2, P2) : (u2.__c = p2 = new C$1(x2, P2), p2.constructor = F, p2.render = Q), I2 && I2.sub(p2), p2.state || (p2.state = {}), p2.__n = i2, v2 = p2.__d = true, p2.__h = [], p2._sb = []), M && null == p2.__s && (p2.__s = p2.state), M && null != F.getDerivedStateFromProps && (p2.__s == p2.state && (p2.__s = m$1({}, p2.__s)), m$1(p2.__s, F.getDerivedStateFromProps(x2, p2.__s))), y2 = p2.props, d2 = p2.state, p2.__v = u2, v2) M && null == F.getDerivedStateFromProps && null != p2.componentWillMount && p2.componentWillMount(), M && null != p2.componentDidMount && p2.__h.push(p2.componentDidMount);
+        else {
+          if (M && null == F.getDerivedStateFromProps && x2 !== y2 && null != p2.componentWillReceiveProps && p2.componentWillReceiveProps(x2, P2), u2.__v == t2.__v || !p2.__e && null != p2.shouldComponentUpdate && false === p2.shouldComponentUpdate(x2, p2.__s, P2)) {
+            u2.__v != t2.__v && (p2.props = x2, p2.state = p2.__s, p2.__d = false), u2.__e = t2.__e, u2.__k = t2.__k, u2.__k.some(function(n3) {
+              n3 && (n3.__ = u2);
+            }), w$1.push.apply(p2.__h, p2._sb), p2._sb = [], p2.__h.length && e2.push(p2), f2 = $(t2);
+            break n;
           }
-          if (refreshed) status(t.refreshed);
-
-          function icon(path) {
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('viewBox', '0 0 24 24');
-            svg.setAttribute('aria-hidden', 'true');
-            const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            shape.setAttribute('d', path);
-            svg.append(shape);
-            return svg;
-          }
-
-          function entryOf(item) {
-            const kind = KINDS.includes(item.kind) ? item.kind : 'activity';
-            return {
-              title: item.title.slice(0, 120),
-              kind,
-              day: item.day,
-              time: item.time || null,
-              place: item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng) ? item.place : null,
-              note: item.summary ? item.summary.slice(0, 2000) : null,
-              url: link(item.url),
-              source: { provider: answer.source ? answer.source.name : 'DATAtourisme', externalId: String(item.id).slice(0, 200) },
-            };
-          }
-
-          async function add(item, trip) {
-            if (state.busy) return;
-            state.busy = true;
-            status(t.working);
-            let id = state.added.get(item.id)?.id;
-            if (!id) {
-              const kept = await command('add_calendar_entry', entryOf(item));
-              if (kept.refusal) {
-                state.busy = false;
-                return void status(kept.refusal.error === 'DuplicateAgendaEntry' ? t.already : `${t.refused}${t.colon}${kept.refusal.error}`);
-              }
-              id = kept.data && kept.data.id;
-              state.added.set(item.id, { id, trip: null });
-            }
-            if (trip && id) {
-              const attached = await command('attach_calendar_entry_to_trip', { entryId: id, tripId: trip.id });
-              state.busy = false;
-              if (attached.refusal) {
-                draw();
-                return void status(`${t.refused}${t.colon}${attached.refusal.error}`);
-              }
-              state.added.set(item.id, { id, trip: trip.name });
-              draw();
-              return void status(t.attached(item.title, trip.name));
-            }
-            state.busy = false;
-            draw();
-            status(t.added(item.title, long(item.day)));
-          }
-
-          function card(item) {
-            const kind = KINDS.includes(item.kind) ? item.kind : 'activity';
-            const image = link(item.imageUrl);
-            const url = link(item.url);
-            const credit = item.imageCredit && link(item.imageCredit.page) ? item.imageCredit : null;
-            const added = state.added.get(item.id);
-            const open = state.open.has(item.id);
-            const trips = state.trips.filter(trip => trip.from <= item.day && item.day <= trip.to);
-            const hours = item.pack === 'sights'
-              ? (item.openDays || []).find(d => d.day === item.day)
-              : null;
-            const when = [long(item.day), item.time ? item.time : null, hours && hours.opens ? t.open(hours.opens, hours.closes) : null].filter(Boolean).join(' · ');
-            return el('li', { class: `act k-${kind}${added ? ' added' : ''}`, 'data-activity': item.id },
-              el('div', { class: 'thumb', 'aria-hidden': 'true' },
-                image ? el('img', { src: image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : icon(ICONS[kind])),
-              el('div', { class: 'info' },
-                el('h2', { text: item.title }),
-                el('p', { class: 'meta' },
-                  el('span', { class: 'kind', text: t.kinds[kind] }),
-                  el('span', { text: when }),
-                  typeof item.distanceKm === 'number' ? el('span', { text: t.away(item.distanceKm) }) : null),
-                open
-                  ? el('div', { class: 'details', 'data-details': '' },
-                      item.place && item.place.name ? el('p', { text: item.place.name }) : null,
-                      item.summary ? el('p', { text: item.summary }) : null,
-                      item.hoursKnown === false ? el('p', { class: 'muted', text: t.hoursUnknown }) : null,
-                      url ? el('p', {}, el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: t.openLink })) : null,
-                      item.publisher || credit
-                        ? el('p', { class: 'foot' },
-                            item.publisher ? el('span', { text: t.publisher(item.publisher) }) : null,
-                            credit ? el('a', { href: link(credit.page), target: '_blank', rel: 'noopener noreferrer', text: ` ${t.photo([credit.author, credit.licence].filter(Boolean).join(', '))}` }) : null)
-                        : null)
-                  : null,
-                added
-                  ? el('p', { class: 'done', 'data-added': '', text: added.trip ? t.attached(item.title, added.trip) : t.added(item.title, long(item.day)) })
-                  : null,
-                el('div', { class: 'buttons' },
-                  added ? null : el('button', { type: 'button', 'data-action': 'pass', 'aria-label': t.passOf(item.title), onclick: () => { state.passed.add(item.id); draw(); status(t.passed); }, text: t.pass }),
-                  added ? null : el('button', { type: 'button', class: 'primary', 'data-action': 'add', 'aria-label': t.addOf(item.title), onclick: () => add(item, null), text: t.add }),
-                  el('button', { type: 'button', 'data-action': 'details', 'aria-expanded': open ? 'true' : 'false', onclick: () => { open ? state.open.delete(item.id) : state.open.add(item.id); draw(); }, text: open ? t.hide : t.details }),
-                  added && added.trip ? null : trips.map(trip => el('button', { type: 'button', 'data-action': 'attach', 'data-trip': trip.id, onclick: () => add(item, trip), text: t.attach(trip.name) })))));
-          }
-
-          function draw() {
-            const shown = cards.filter(c => !state.passed.has(c.id) && (state.filter === 'all' || c.pack === state.filter));
-            const credit = answer.source ? el('p', { class: 'foot' }, el('a', { href: link(answer.source.url) || '#', target: '_blank', rel: 'noopener noreferrer', text: t.credit(answer.source.name, answer.source.licence) })) : null;
-            const tab = (key, label, n) => el('button', { type: 'button', 'aria-pressed': state.filter === key ? 'true' : 'false', 'data-filter': key, onclick: () => { state.filter = key; draw(); }, text: `${label} (${n})` });
-            const titles = cards.filter(c => state.added.has(c.id)).map(c => c.title);
-            fill(document.getElementById('app'),
-              el('h1', { text: t.title(answer.place && answer.place.name) }),
-              el('p', { class: 'muted lead', text: t.days(long(answer.from), long(answer.to)) }),
-              el('div', { class: 'tabs', role: 'group' },
-                tab('all', t.all, cards.length),
-                tab('events', t.events, answer.events.length),
-                tab('sights', t.sights, answer.sights.length)),
-              shown.length
-                ? el('ul', { class: 'list' }, shown.map(card))
-                : el('p', { 'data-empty': '', text: cards.length ? t.allPassed : t.empty }),
-              el('div', { class: 'row' }, el('button', { type: 'button', 'data-action': 'tell',
-                onclick: async () => status((await message(titles.length ? t.told(titles) : t.toldNone)) ? t.asked : t.notAsked), text: t.tell })),
-              credit, toolbar());
-          }
+          null != p2.componentWillUpdate && p2.componentWillUpdate(x2, p2.__s, P2), M && null != p2.componentDidUpdate && p2.__h.push(function() {
+            p2.componentDidUpdate(y2, d2, _2);
+          });
         }
-
-        akosteView({
-          appName: 'akoste-activity-search',
-          tool: () => 'show_activity_search',
-          texts: TEXTS,
-          argsOf: (answer, input) =>
-            Number.isFinite(input.lat) && Number.isFinite(input.lng)
-              ? { lat: input.lat, lng: input.lng, ...(input.place ? { place: input.place } : {}), ...(input.from ? { from: input.from } : {}), ...(input.to ? { to: input.to } : {}), ...(input.lang ? { lang: input.lang } : {}) }
-              : null,
-          isAnswer: data => data && data.place && Array.isArray(data.events) && Array.isArray(data.sights),
-          render,
+        if (p2.context = P2, p2.props = x2, p2.__P = n2, p2.__e = false, A2 = l$1.__r, H2 = 0, M) p2.state = p2.__s, p2.__d = false, A2 && A2(u2), s2 = p2.render(p2.props, p2.state, p2.context), w$1.push.apply(p2.__h, p2._sb), p2._sb = [];
+        else do {
+          p2.__d = false, A2 && A2(u2), s2 = p2.render(p2.props, p2.state, p2.context), p2.state = p2.__s;
+        } while (p2.__d && ++H2 < 25);
+        p2.state = p2.__s, null != p2.getChildContext && (i2 = m$1(m$1({}, i2), p2.getChildContext())), M && !v2 && null != p2.getSnapshotBeforeUpdate && (_2 = p2.getSnapshotBeforeUpdate(y2, d2)), T2 = null != s2 && s2.type === S && null == s2.key ? E(s2.props.children) : s2, f2 = L(n2, g(T2) ? T2 : [T2], u2, t2, i2, r2, o2, e2, f2, c2, a2), p2.base = u2.__e, u2.__u &= -161, p2.__h.length && e2.push(p2), k2 && (p2.__E = p2.__ = null);
+      } catch (n3) {
+        if (e2.length = h2, u2.__v = null, c2 || null != o2) {
+          if (n3.then) {
+            for (u2.__u |= c2 ? 160 : 128; f2 && 8 == f2.nodeType && f2.nextSibling; ) f2 = f2.nextSibling;
+            null != o2 && (o2[o2.indexOf(f2)] = null), u2.__e = f2;
+          } else if (null != o2) for (j2 = o2.length; j2--; ) b(o2[j2]);
+        } else u2.__e = t2.__e;
+        null == u2.__k && (u2.__k = t2.__k || []), n3.then || B$1(u2), l$1.__e(n3, u2, t2);
+      }
+    } else null == o2 && u2.__v == t2.__v ? (u2.__k = t2.__k, u2.__e = t2.__e) : f2 = u2.__e = G(t2.__e, u2, t2, i2, r2, o2, e2, c2, a2);
+    return (s2 = l$1.diffed) && s2(u2), 128 & u2.__u ? void 0 : f2;
+  }
+  function B$1(n2) {
+    n2 && (n2.__c && (n2.__c.__e = true), n2.__k && n2.__k.some(B$1));
+  }
+  function D$1(n2, u2, t2) {
+    for (var i2 = 0; i2 < t2.length; i2++) J(t2[i2], t2[++i2], t2[++i2]);
+    l$1.__c && l$1.__c(u2, n2), n2.some(function(u3) {
+      try {
+        n2 = u3.__h, u3.__h = [], n2.some(function(n3) {
+          n3.call(u3);
         });
+      } catch (n3) {
+        l$1.__e(n3, u3.__v);
+      }
+    });
+  }
+  function E(n2) {
+    return "object" != typeof n2 || null == n2 || n2.__b > 0 ? n2 : g(n2) ? n2.map(E) : void 0 !== n2.constructor ? null : m$1({}, n2);
+  }
+  function G(u2, t2, i2, r2, o2, e2, f2, c2, a2) {
+    var s2, h2, p2, v2, y2, w2, _2, m2 = i2.props || d, k2 = t2.props, x2 = t2.type;
+    if ("svg" == x2 ? o2 = "http://www.w3.org/2000/svg" : "math" == x2 ? o2 = "http://www.w3.org/1998/Math/MathML" : o2 || (o2 = "http://www.w3.org/1999/xhtml"), null != e2) {
+      for (s2 = 0; s2 < e2.length; s2++) if ((y2 = e2[s2]) && "setAttribute" in y2 == !!x2 && (x2 ? y2.localName == x2 : 3 == y2.nodeType)) {
+        u2 = y2, e2[s2] = null;
+        break;
+      }
+    }
+    if (null == u2) {
+      if (null == x2) return document.createTextNode(k2);
+      u2 = document.createElementNS(o2, x2, k2.is && k2), c2 && (l$1.__m && l$1.__m(t2, e2), c2 = false), e2 = null;
+    }
+    if (null == x2) m2 === k2 || c2 && u2.data == k2 || (u2.data = k2);
+    else {
+      if (e2 = "textarea" == x2 && null != k2.defaultValue ? null : e2 && n.call(u2.childNodes), !c2 && null != e2) for (m2 = {}, s2 = 0; s2 < u2.attributes.length; s2++) m2[(y2 = u2.attributes[s2]).name] = y2.value;
+      for (s2 in m2) y2 = m2[s2], "dangerouslySetInnerHTML" == s2 ? p2 = y2 : "children" == s2 || s2 in k2 || "value" == s2 && "defaultValue" in k2 || "checked" == s2 && "defaultChecked" in k2 || N(u2, s2, null, y2, o2);
+      for (s2 in k2) y2 = k2[s2], "children" == s2 ? v2 = y2 : "dangerouslySetInnerHTML" == s2 ? h2 = y2 : "value" == s2 ? w2 = y2 : "checked" == s2 ? _2 = y2 : c2 && "function" != typeof y2 || m2[s2] === y2 || N(u2, s2, y2, m2[s2], o2);
+      if (h2) c2 || p2 && (h2.__html == p2.__html || h2.__html == u2.textContent) || (u2.textContent = h2.__html), t2.__k = [];
+      else if (p2 && (u2.textContent = ""), L("template" == t2.type ? u2.content : u2, g(v2) ? v2 : [v2], t2, i2, r2, "foreignObject" == x2 ? "http://www.w3.org/1999/xhtml" : o2, e2, f2, e2 ? e2[0] : i2.__k && $(i2, 0), c2, a2), null != e2) for (s2 = e2.length; s2--; ) b(e2[s2]);
+      c2 && "textarea" != x2 || (s2 = "value", "progress" == x2 && null == w2 ? u2.removeAttribute("value") : null != w2 && (w2 !== u2[s2] || "progress" == x2 && !w2 || "option" == x2 && w2 != m2[s2]) && N(u2, s2, w2, m2[s2], o2), s2 = "checked", null != _2 && _2 != u2[s2] && N(u2, s2, _2, m2[s2], o2));
+    }
+    return u2;
+  }
+  function J(n2, u2, t2) {
+    try {
+      if ("function" == typeof n2) {
+        var i2 = "function" == typeof n2.__u;
+        i2 && n2.__u(), i2 && null == u2 || (n2.__u = n2(u2));
+      } else n2.current = u2;
+    } catch (n3) {
+      l$1.__e(n3, t2);
+    }
+  }
+  function K(n2, u2, t2) {
+    var i2, r2;
+    if (l$1.unmount && l$1.unmount(n2), (i2 = n2.ref) && (i2.current && i2.current != n2.__e || J(i2, null, u2)), null != (i2 = n2.__c)) {
+      if (i2.componentWillUnmount) try {
+        i2.componentWillUnmount();
+      } catch (n3) {
+        l$1.__e(n3, u2);
+      }
+      i2.base = i2.__P = i2.__n = null;
+    }
+    if (i2 = n2.__k) for (r2 = 0; r2 < i2.length; r2++) i2[r2] && K(i2[r2], u2, t2 || "function" != typeof n2.type);
+    t2 || b(n2.__e), n2.__c = n2.__ = n2.__e = void 0;
+  }
+  function Q(n2, l2, u2) {
+    return this.constructor(n2, u2);
+  }
+  function R(u2, t2, i2) {
+    var r2, o2, e2, f2;
+    t2 == document && (t2 = document.documentElement), l$1.__ && l$1.__(u2, t2), o2 = (r2 = false) ? null : t2.__k, e2 = [], f2 = [], q(t2, u2 = t2.__k = k$1(S, null, [u2]), o2 || d, d, t2.namespaceURI, o2 ? null : t2.firstChild ? n.call(t2.childNodes) : null, e2, o2 ? o2.__e : t2.firstChild, r2, f2), D$1(e2, u2, f2), u2.props.children = null;
+  }
+  function X(n2) {
+    function l2(n3) {
+      var u2, t2;
+      return this.getChildContext || (u2 = /* @__PURE__ */ new Set(), (t2 = {})[l2.__c] = this, this.getChildContext = function() {
+        return t2;
+      }, this.componentWillUnmount = function() {
+        u2 = null;
+      }, this.shouldComponentUpdate = function(n4) {
+        this.props.value != n4.value && u2.forEach(function(n5) {
+          n5.__e = true, A$1(n5);
+        });
+      }, this.sub = function(n4) {
+        u2.add(n4);
+        var l3 = n4.componentWillUnmount;
+        n4.componentWillUnmount = function() {
+          u2 && u2.delete(n4), l3 && l3.call(n4);
+        };
+      }), n3.children;
+    }
+    return l2.__c = "__cC" + y$1++, l2.__ = n2, l2.Provider = l2.__l = (l2.Consumer = function(n3, l3) {
+      return n3.children(l3);
+    }).contextType = l2, l2;
+  }
+  n = w$1.slice, l$1 = { __e: function(n2, l2, u2, t2) {
+    for (var i2, r2, o2; l2 = l2.__; ) if ((i2 = l2.__c) && !i2.__) try {
+      if ((r2 = i2.constructor) && null != r2.getDerivedStateFromError && (i2.setState(r2.getDerivedStateFromError(n2)), o2 = i2.__d), null != i2.componentDidCatch && (i2.componentDidCatch(n2, t2 || {}), o2 = i2.__d), o2) return i2.__E = i2;
+    } catch (l3) {
+      n2 = l3;
+    }
+    throw n2;
+  } }, u$2 = 0, C$1.prototype.setState = function(n2, l2) {
+    var u2;
+    u2 = null != this.__s && this.__s != this.state ? this.__s : this.__s = m$1({}, this.state), "function" == typeof n2 && (n2 = n2(m$1({}, u2), this.props)), n2 && m$1(u2, n2), null != n2 && this.__v && (l2 && this._sb.push(l2), A$1(this));
+  }, C$1.prototype.forceUpdate = function(n2) {
+    this.__v && (this.__e = true, n2 && this.__h.push(n2), A$1(this));
+  }, C$1.prototype.render = S, i$1 = [], o$1 = "function" == typeof Promise ? Promise.prototype.then.bind(Promise.resolve()) : setTimeout, e$1 = function(n2, l2) {
+    return n2.__v.__b - l2.__v.__b;
+  }, H.__r = 0, f$2 = Math.random().toString(8), c$1 = "__d" + f$2, a$1 = "__a" + f$2, s$1 = /(PointerCapture)$|Capture$/i, h$1 = 0, p$1 = V(false), v$1 = V(true), y$1 = 0;
+  var f$1 = 0;
+  function u$1(e2, t2, n2, o2, i2, u2) {
+    t2 || (t2 = {});
+    var a2, c2, p2 = t2;
+    if ("ref" in p2) for (c2 in p2 = {}, t2) "ref" == c2 ? a2 = t2[c2] : p2[c2] = t2[c2];
+    var l2 = { type: e2, props: p2, key: n2, ref: a2, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: void 0, __v: --f$1, __i: -1, __u: 0, __source: i2, __self: u2 };
+    if ("function" == typeof e2 && (a2 = e2.defaultProps)) for (c2 in a2) void 0 === p2[c2] && (p2[c2] = a2[c2]);
+    return l$1.vnode && l$1.vnode(l2), l2;
+  }
+  var t, r, u, i, o = 0, f = [], c = l$1, e = c.__b, a = c.__r, v = c.diffed, l = c.__c, m = c.unmount, p = c.__;
+  function s(n2, t2) {
+    c.__h && c.__h(r, n2, o || t2), o = 0;
+    var u2 = r.__H || (r.__H = { __: [], __h: [] });
+    return n2 >= u2.__.length && u2.__.push({}), u2.__[n2];
+  }
+  function y(n2, u2, i2) {
+    var o2 = s(t++, 2);
+    if (o2.t = n2, !o2.__c && (o2.__ = [D(void 0, u2), function(n3) {
+      var t2 = o2.__N ? o2.__N[0] : o2.__[0], r2 = o2.t(t2, n3);
+      t2 !== r2 && (o2.__N = [r2, o2.__[1]], o2.__c.setState({}));
+    }], o2.__c = r, !r.__f)) {
+      var f2 = function(n3, t2, r2) {
+        if (!o2.__c.__H) return true;
+        var u3 = false, i3 = o2.__c.props !== n3;
+        if (o2.__c.__H.__.some(function(n4) {
+          if (n4.__N) {
+            u3 = true;
+            var t3 = n4.__[0];
+            n4.__ = n4.__N, n4.__N = void 0, t3 !== n4.__[0] && (i3 = true);
+          }
+        }), c2) {
+          var f3 = c2.call(this, n3, t2, r2);
+          return u3 ? f3 || i3 : f3;
+        }
+        return !u3 || i3;
+      };
+      r.__f = true;
+      var c2 = r.shouldComponentUpdate, e2 = r.componentWillUpdate;
+      r.componentWillUpdate = function(n3, t2, r2) {
+        if (this.__e) {
+          var u3 = c2;
+          c2 = void 0, f2(n3, t2, r2), c2 = u3;
+        }
+        e2 && e2.call(this, n3, t2, r2);
+      }, r.shouldComponentUpdate = f2;
+    }
+    return o2.__N || o2.__;
+  }
+  function h(n2, u2) {
+    var i2 = s(t++, 3);
+    !c.__s && C(i2.__H, u2) && (i2.__ = n2, i2.u = u2, r.__H.__h.push(i2));
+  }
+  function A(n2) {
+    return o = 5, T(function() {
+      return { current: n2 };
+    }, []);
+  }
+  function T(n2, r2) {
+    var u2 = s(t++, 7);
+    return C(u2.__H, r2) && (u2.__ = n2(), u2.__H = r2, u2.__h = n2), u2.__;
+  }
+  function x(n2) {
+    var u2 = r.context[n2.__c], i2 = s(t++, 9);
+    return i2.c = n2, u2 ? (null == i2.__ && (i2.__ = true, u2.sub(r)), u2.props.value) : n2.__;
+  }
+  function j() {
+    for (var n2; n2 = f.shift(); ) {
+      var t2 = n2.__H;
+      if (n2.__P && t2) try {
+        t2.__h.some(z), t2.__h.some(B), t2.__h = [];
+      } catch (r2) {
+        t2.__h = [], c.__e(r2, n2.__v);
+      }
+    }
+  }
+  c.__b = function(n2) {
+    r = null, e && e(n2);
+  }, c.__ = function(n2, t2) {
+    n2 && t2.__k && t2.__k.__m && (n2.__m = t2.__k.__m), p && p(n2, t2);
+  }, c.__r = function(n2) {
+    a && a(n2), t = 0;
+    var i2 = (r = n2.__c).__H;
+    i2 && (u === r ? (i2.__h = [], r.__h = [], i2.__.some(function(n3) {
+      n3.__N && (n3.__ = n3.__N), n3.u = n3.__N = void 0;
+    })) : (i2.__h.some(z), i2.__h.some(B), i2.__h = [], t = 0)), u = r;
+  }, c.diffed = function(n2) {
+    v && v(n2);
+    var t2 = n2.__c;
+    t2 && t2.__H && (t2.__H.__h.length && (1 !== f.push(t2) && i === c.requestAnimationFrame || ((i = c.requestAnimationFrame) || w)(j)), t2.__H.__.some(function(n3) {
+      n3.u && (n3.__H = n3.u, n3.u = void 0);
+    })), u = r = null;
+  }, c.__c = function(n2, t2) {
+    t2.some(function(n3) {
+      try {
+        n3.__h.some(z), n3.__h = n3.__h.filter(function(n4) {
+          return !n4.__ || B(n4);
+        });
+      } catch (r2) {
+        t2.some(function(n4) {
+          n4.__h && (n4.__h = []);
+        }), t2 = [], c.__e(r2, n3.__v);
+      }
+    }), l && l(n2, t2);
+  }, c.unmount = function(n2) {
+    m && m(n2);
+    var t2, r2 = n2.__c;
+    r2 && r2.__H && (r2.__H.__.some(function(n3) {
+      try {
+        z(n3);
+      } catch (n4) {
+        t2 = n4;
+      }
+    }), r2.__H = void 0, t2 && c.__e(t2, r2.__v));
+  };
+  var k = "function" == typeof requestAnimationFrame;
+  function w(n2) {
+    var t2, r2 = function() {
+      clearTimeout(u2), k && cancelAnimationFrame(t2), setTimeout(n2);
+    }, u2 = setTimeout(r2, 35);
+    k && (t2 = requestAnimationFrame(r2));
+  }
+  function z(n2) {
+    var t2 = r, u2 = n2.__c;
+    "function" == typeof u2 && (n2.__c = void 0, u2()), r = t2;
+  }
+  function B(n2) {
+    var t2 = r;
+    n2.__c = n2.__(), r = t2;
+  }
+  function C(n2, t2) {
+    return !n2 || n2.length !== t2.length || t2.some(function(t3, r2) {
+      return t3 !== n2[r2];
+    });
+  }
+  function D(n2, t2) {
+    return "function" == typeof t2 ? t2(n2) : t2;
+  }
+  function IconSvg({ path }) {
+    return /* @__PURE__ */ u$1("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ u$1("path", { d: path }) });
+  }
+  const formatDay = (iso, locale, options) => (/* @__PURE__ */ new Date(iso + "T00:00:00")).toLocaleDateString(locale, options);
+  const longDay = (iso, locale) => formatDay(iso, locale, { weekday: "long", day: "numeric", month: "long" });
+  const httpLink = (url) => /^https?:\/\//i.test(String(url || "")) ? String(url) : null;
+  const KINDS = ["meal", "walk", "culture", "nature", "activity", "shopping", "transport", "other"];
+  const isAgendaKind = (kind) => KINDS.includes(kind);
+  const KIND_ICONS = {
+    meal: "M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12",
+    walk: "M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4",
+    culture: "M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z",
+    nature: "m8 3 4 8 5-5 5 15H2L8 3Z",
+    activity: "M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2",
+    shopping: "M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0",
+    transport: "M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2",
+    other: "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"
+  };
+  function ActivityCard({
+    item,
+    kind,
+    kindLabel,
+    when,
+    away,
+    details,
+    done,
+    children
+  }) {
+    const image = httpLink(item.imageUrl);
+    const url = httpLink(item.url);
+    const credit = item.imageCredit && httpLink(item.imageCredit.page) ? item.imageCredit : null;
+    return /* @__PURE__ */ u$1("li", { class: `act k-${kind}${done ? " added" : ""}`, "data-activity": item.id, children: [
+      /* @__PURE__ */ u$1("div", { class: "thumb", "aria-hidden": "true", children: image ? /* @__PURE__ */ u$1("img", { src: image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : /* @__PURE__ */ u$1(IconSvg, { path: KIND_ICONS[kind] }) }),
+      /* @__PURE__ */ u$1("div", { class: "info", children: [
+        /* @__PURE__ */ u$1("h2", { children: item.title }),
+        /* @__PURE__ */ u$1("p", { class: "meta", children: [
+          /* @__PURE__ */ u$1("span", { class: "kind", children: kindLabel }),
+          /* @__PURE__ */ u$1("span", { children: when }),
+          away ? /* @__PURE__ */ u$1("span", { children: away }) : null
+        ] }),
+        details ? /* @__PURE__ */ u$1("div", { class: "details", "data-details": "", children: [
+          item.place && item.place.name ? /* @__PURE__ */ u$1("p", { children: item.place.name }) : null,
+          item.summary ? /* @__PURE__ */ u$1("p", { children: item.summary }) : null,
+          item.hoursKnown === false ? /* @__PURE__ */ u$1("p", { class: "muted", children: details.hoursUnknown }) : null,
+          url ? /* @__PURE__ */ u$1("p", { children: /* @__PURE__ */ u$1("a", { href: url, target: "_blank", rel: "noopener noreferrer", children: details.openLink }) }) : null,
+          item.publisher || credit ? /* @__PURE__ */ u$1("p", { class: "foot", children: [
+            item.publisher ? /* @__PURE__ */ u$1("span", { children: details.publisher(item.publisher) }) : null,
+            credit ? /* @__PURE__ */ u$1("a", { href: httpLink(credit.page), target: "_blank", rel: "noopener noreferrer", children: ` ${details.photo([credit.author, credit.licence].filter(Boolean).join(", "))}` }) : null
+          ] }) : null
+        ] }) : null,
+        done ? /* @__PURE__ */ u$1("p", { class: "done", "data-added": "", children: done }) : null,
+        /* @__PURE__ */ u$1("div", { class: "buttons", children })
+      ] })
+    ] });
+  }
+  function money(minor, currency = "EUR", locale = "fr") {
+    try {
+      const format = new Intl.NumberFormat(locale, { style: "currency", currency });
+      return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+    } catch {
+      return `${minor} ${currency}`;
+    }
+  }
+  const score = (value, locale = "fr") => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+  function bytes(size, locale = "fr") {
+    const units = locale.startsWith("en") ? ["B", "KB", "MB"] : ["o", "Ko", "Mo"];
+    let value = size;
+    let unit = 0;
+    while (value >= 1e3 && unit < units.length - 1) {
+      value /= 1e3;
+      unit++;
+    }
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit ? 1 : 0 }).format(value)} ${units[unit]}`;
+  }
+  const KitContext = X(null);
+  function useKit() {
+    const kit = x(KitContext);
+    if (!kit) throw new Error("useKit: outside a view");
+    return kit;
+  }
+  l$1.requestAnimationFrame = (callback) => queueMicrotask(callback);
+  function akosteView({
+    appName,
+    tool,
+    texts,
+    argsOf,
+    View,
+    Loading,
+    isAnswer = (answer) => answer && typeof answer.id === "string"
+  }) {
+    const PROTOCOL_VERSION = "2026-01-26";
+    const root = document.documentElement;
+    const app = document.getElementById("app");
+    let locale = navigator.language || "fr";
+    let t2 = texts[locale.startsWith("en") ? "en" : "fr"];
+    let data = null;
+    let toolInput = {};
+    let inputKnown = false;
+    let displayModes = [];
+    let displayMode = "inline";
+    let hostCapabilities = {};
+    let viewState = {};
+    let stateKnown = false;
+    let about = null;
+    let pendingFocus = null;
+    let reading = false;
+    let notice = null;
+    let nextId = 1;
+    const pending = /* @__PURE__ */ new Map();
+    const send = (message2) => window.parent.postMessage({ jsonrpc: "2.0", ...message2 }, "*");
+    const request = (method, params, timeout) => new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      send({ id, method, params });
+      if (timeout)
+        setTimeout(() => {
+          if (!pending.delete(id)) return;
+          reject(new Error(`${method}: no answer`));
+        }, timeout);
+    });
+    const READ_TIMEOUT = 3e4;
+    const notify = (method, params = {}) => send({ method, params });
+    window.addEventListener("message", (event) => {
+      if (event.source !== window.parent) return;
+      const message2 = event.data;
+      if (!message2 || message2.jsonrpc !== "2.0") return;
+      if (message2.id !== void 0 && !message2.method) {
+        const waiting = pending.get(message2.id);
+        if (!waiting) return;
+        pending.delete(message2.id);
+        if (message2.error) waiting.reject(message2.error);
+        else waiting.resolve(message2.result);
+        return;
+      }
+      switch (message2.method) {
+        case "ui/notifications/tool-input":
+          given(message2.params && message2.params.arguments || {});
+          break;
+        case "ui/notifications/tool-result":
+          receive(message2.params);
+          break;
+        case "ui/notifications/tool-cancelled":
+          renderNotice("warn", t2.cancelled);
+          break;
+        case "ui/notifications/host-context-changed":
+          applyContext(message2.params || {});
+          break;
+        case "ui/resource-teardown":
+          send({ id: message2.id, result: {} });
+          break;
+        default:
+          if (message2.id !== void 0) send({ id: message2.id, error: { code: -32601, message: "Method not found" } });
+      }
+    });
+    function inset(insets) {
+      if (!insets || typeof insets !== "object") return;
+      for (const side of ["top", "right", "bottom", "left"])
+        if (Number.isFinite(insets[side])) root.style.setProperty(`--os-inset-${side}`, `${Math.max(0, insets[side])}px`);
+    }
+    function displayed(mode) {
+      const back = displayMode === "fullscreen" && mode !== "fullscreen";
+      displayMode = mode;
+      root.dataset.display = mode;
+      if (back) {
+        lastHeight = 0;
+        requestAnimationFrame(() => resized());
+      }
+    }
+    function applyContext(context) {
+      inset(context.safeAreaInsets);
+      if (context.theme === "light" || context.theme === "dark") root.dataset.theme = context.theme;
+      const variables = context.styles && context.styles.variables;
+      if (variables) {
+        for (const [name, value] of Object.entries(variables))
+          if (name.startsWith("--") && typeof value === "string") root.style.setProperty(name, value);
+      }
+      if (Array.isArray(context.availableDisplayModes)) displayModes = context.availableDisplayModes;
+      if (typeof context.displayMode === "string") displayed(context.displayMode);
+      if (!stateKnown && context.viewState && typeof context.viewState === "object") restore(context.viewState);
+      if (typeof context.locale === "string") {
+        locale = context.locale;
+        root.lang = locale.slice(0, 2);
+        t2 = texts[locale.startsWith("en") ? "en" : "fr"];
+      }
+      if (data) draw();
+    }
+    function given(args) {
+      const changed = JSON.stringify(args) !== JSON.stringify(toolInput);
+      toolInput = args;
+      inputKnown = true;
+      if (!data) renderLoading();
+      else if (changed) draw();
+    }
+    function fromOpenAi() {
+      const openai = window.openai;
+      if (!openai) return;
+      inset(openai.safeArea && openai.safeArea.insets);
+      if (typeof openai.displayMode === "string") displayed(openai.displayMode);
+      if (!inputKnown && openai.toolInput && typeof openai.toolInput === "object") given(openai.toolInput);
+      if (!stateKnown && openai.widgetState && typeof openai.widgetState === "object") {
+        const kept2 = openai.widgetState.privateContent;
+        restore(kept2 && typeof kept2 === "object" ? kept2 : openai.widgetState);
+      }
+      if (!data && openai.toolOutput && typeof openai.toolOutput === "object")
+        receive({ structuredContent: openai.toolOutput });
+    }
+    function restore(state) {
+      stateKnown = true;
+      viewState = { ...state };
+      if (data) draw();
+    }
+    function remember(patch) {
+      viewState = { ...viewState, ...patch };
+      stateKnown = true;
+      keep();
+    }
+    function keep() {
+      const openai = window.openai;
+      if (openai && typeof openai.setWidgetState === "function") {
+        try {
+          openai.setWidgetState(
+            about ? { modelContent: about, privateContent: viewState } : { privateContent: viewState }
+          );
+        } catch {
+        }
+        return;
+      }
+      if (hostCapabilities.viewState) request("ui/set-view-state", { state: viewState }, READ_TIMEOUT).catch(() => {
+      });
+    }
+    async function tell(context) {
+      about = { view: appName, ...context };
+      const openai = window.openai;
+      if (openai && typeof openai.setWidgetState === "function") return keep();
+      try {
+        await request(
+          "ui/update-model-context",
+          { content: [{ type: "text", text: JSON.stringify(about) }], structuredContent: about },
+          // A host that does not know the request answers at once that it does not; one that never answers holds the message a moment only.
+          1e3
+        );
+      } catch {
+      }
+    }
+    window.addEventListener("openai:set_globals", fromOpenAi, { passive: true });
+    const textOf = (result) => result && result.content && result.content[0] && result.content[0].text;
+    function parsed(text) {
+      try {
+        return JSON.parse(text);
+      } catch {
+        return void 0;
+      }
+    }
+    function receive(result, { refreshed = false } = {}) {
+      if (result && result.isError) {
+        const refusal = parsed(textOf(result)) || { error: "Failed", message: t2.failed };
+        return renderNotice("error", `${t2.refused}${t2.colon}${refusal.error}. ${refusal.message || ""}`);
+      }
+      const answer = result && (result.structuredContent || parsed(textOf(result)));
+      if (!isAnswer(answer)) return renderNotice("error", t2.failed);
+      const before = data;
+      data = answer;
+      draw({ before, refreshed });
+    }
+    async function refresh() {
+      return read(argsOf(data, toolInput));
+    }
+    async function read(args) {
+      if (!args) return;
+      pendingFocus = focused();
+      reading = true;
+      app.setAttribute("aria-busy", "true");
+      if (data) paint();
+      try {
+        const name = typeof tool === "function" ? tool(data, toolInput) : tool;
+        const answer = await request("tools/call", { name, arguments: args }, READ_TIMEOUT);
+        if (!(answer && answer.isError)) {
+          toolInput = args;
+          inputKnown = true;
+        }
+        reading = false;
+        receive(answer, { refreshed: true });
+      } catch (error) {
+        reading = false;
+        renderNotice("error", `${t2.failed} ${error && error.message || ""}`);
+      }
+    }
+    async function call(name, args = {}) {
+      try {
+        const answer = await request("tools/call", { name, arguments: args }, READ_TIMEOUT);
+        if (!answer || answer.isError) return null;
+        return answer.structuredContent || parsed(textOf(answer)) || null;
+      } catch {
+        return null;
+      }
+    }
+    async function command(name, args) {
+      try {
+        const answer = await request("tools/call", { name, arguments: args });
+        if (answer && answer.isError)
+          return { refusal: parsed(textOf(answer)) || { error: "Failed", message: t2.failed } };
+        return { data: answer && (answer.structuredContent || parsed(textOf(answer))) || {} };
+      } catch (error) {
+        return { refusal: { error: "Failed", message: error && error.message || t2.failed } };
+      }
+    }
+    async function fullscreen(mode) {
+      try {
+        const answer = await request("ui/request-display-mode", {
+          mode: typeof mode === "string" ? mode : displayMode === "fullscreen" ? "inline" : "fullscreen"
+        });
+        if (answer && typeof answer.mode === "string") displayed(answer.mode);
+        if (data) draw();
+      } catch {
+      }
+    }
+    async function inline() {
+      try {
+        const answer = await request("ui/request-display-mode", { mode: "inline" });
+        if (answer && typeof answer.mode === "string") displayed(answer.mode);
+        if (data) draw();
+      } catch {
+      }
+    }
+    let lastHeight = 0;
+    function resized() {
+      if (displayMode === "fullscreen") return;
+      const height = Math.ceil(document.body.getBoundingClientRect().height);
+      if (height === lastHeight) return;
+      lastHeight = height;
+      notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height });
+      const openai = window.openai;
+      if (openai && typeof openai.notifyIntrinsicHeight === "function")
+        try {
+          openai.notifyIntrinsicHeight(height);
+        } catch {
+        }
+    }
+    if ("ResizeObserver" in window) new ResizeObserver(resized).observe(document.body);
+    async function message(text, context) {
+      const button = pressed();
+      if (button) button.disabled = true;
+      if (displayMode === "fullscreen") await inline();
+      if (context && typeof context === "object") await tell(context);
+      const sent = await post(text);
+      if (button) settle(button, sent);
+      return sent;
+    }
+    async function post(text) {
+      const openai = window.openai;
+      if (openai && typeof openai.sendFollowUpMessage === "function") {
+        try {
+          await openai.sendFollowUpMessage({ prompt: text, scrollToBottom: true });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      try {
+        const result = await request("ui/message", { role: "user", content: [{ type: "text", text }] });
+        return !(result && result.isError);
+      } catch {
+        return false;
+      }
+    }
+    let lastPress = null;
+    document.addEventListener(
+      "click",
+      (event) => {
+        const button = event.target instanceof Element ? event.target.closest("button") : null;
+        lastPress = button ? { button, at: Date.now() } : null;
+      },
+      true
+    );
+    function pressed() {
+      const press = lastPress;
+      lastPress = null;
+      return press && Date.now() - press.at < 1500 && press.button.isConnected ? press.button : null;
+    }
+    const RESTING = 4e3;
+    function say(button, words) {
+      const only = button.childNodes.length === 1 && button.firstChild instanceof Text ? button.firstChild : null;
+      if (only) only.data = words;
+      else button.textContent = words;
+    }
+    function settle(button, sent) {
+      if (!sent || !button.isConnected) {
+        button.disabled = false;
+        return;
+      }
+      const label = button.textContent ?? "";
+      say(button, t2.sent || (locale.startsWith("en") ? "Sent ↓" : "Envoyé ↓"));
+      button.dataset.sent = "";
+      setTimeout(() => {
+        if (!button.isConnected) return;
+        say(button, label);
+        button.disabled = false;
+        delete button.dataset.sent;
+        if (document.activeElement === document.body) button.focus({ preventScroll: true });
+      }, RESTING);
+    }
+    async function openLink(url) {
+      const openai = window.openai;
+      if (openai && typeof openai.openExternal === "function") {
+        try {
+          await openai.openExternal({ href: url });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      try {
+        const result = await request("ui/open-link", { url }, READ_TIMEOUT);
+        return !(result && result.isError);
+      } catch {
+        return false;
+      }
+    }
+    function status(text) {
+      const live = document.getElementById("status");
+      if (live) live.textContent = text;
+    }
+    const kit = () => ({
+      t: t2,
+      locale,
+      input: toolInput,
+      state: viewState,
+      displayMode,
+      displayModes,
+      reading,
+      data,
+      money: (minor, currency = "EUR") => money(minor, currency, locale),
+      score: (value) => score(value, locale),
+      bytes: (size) => bytes(size, locale),
+      message,
+      openLink,
+      refresh,
+      read,
+      call,
+      command,
+      status,
+      remember,
+      fullscreen,
+      resized
+    });
+    let drawn = false;
+    function show(children, current) {
+      if (!drawn) {
+        app.replaceChildren();
+        drawn = true;
+      }
+      R(/* @__PURE__ */ u$1(KitContext.Provider, { value: current, children }), app);
+    }
+    function Skeleton({ t: words }) {
+      return /* @__PURE__ */ u$1(S, { children: [
+        /* @__PURE__ */ u$1("div", { class: "skeleton", style: "aspect-ratio: 3 / 2" }),
+        /* @__PURE__ */ u$1("p", { class: "muted", children: words.loading })
+      ] });
+    }
+    function renderLoading() {
+      app.setAttribute("aria-busy", "true");
+      notice = null;
+      const Shown = Loading ?? Skeleton;
+      show(/* @__PURE__ */ u$1(Shown, { t: t2 }), kit());
+    }
+    function Notice({ kind, text }) {
+      return /* @__PURE__ */ u$1("p", { class: `notice ${kind}`, role: kind === "error" ? "alert" : "status", children: text });
+    }
+    let last = { before: null, refreshed: false };
+    function paint() {
+      const current = kit();
+      show(
+        /* @__PURE__ */ u$1(S, { children: [
+          notice ? /* @__PURE__ */ u$1(Notice, { ...notice }) : null,
+          /* @__PURE__ */ u$1(View, { data, kit: current, before: last.before, refreshed: last.refreshed })
+        ] }),
+        current
+      );
+    }
+    function renderNotice(kind, text) {
+      app.setAttribute("aria-busy", "false");
+      notice = { kind, text };
+      if (data) paint();
+      else {
+        const current = kit();
+        show(
+          /* @__PURE__ */ u$1(S, { children: [
+            /* @__PURE__ */ u$1(Notice, { kind, text }),
+            argsOf(null, toolInput) ? /* @__PURE__ */ u$1("button", { type: "button", onClick: () => void refresh(), children: t2.refresh }) : null
+          ] }),
+          current
+        );
+      }
+      resized();
+    }
+    function draw({ before = data, refreshed = false } = {}) {
+      app.setAttribute("aria-busy", "false");
+      const focus = pendingFocus || focused();
+      pendingFocus = null;
+      notice = null;
+      last = { before, refreshed };
+      paint();
+      kept();
+      if (focus) {
+        const again = app.querySelector(focus);
+        if (again && again !== document.activeElement) again.focus({ preventScroll: true });
+      }
+      resized();
+    }
+    const watched = /* @__PURE__ */ new WeakSet();
+    function kept() {
+      const open = new Set(Array.isArray(viewState.open) ? viewState.open : []);
+      for (const details of app.querySelectorAll("details[data-keep]")) {
+        const key = details.dataset.keep;
+        if (open.has(key)) details.open = true;
+        if (watched.has(details)) continue;
+        watched.add(details);
+        details.addEventListener("toggle", () => {
+          const now = new Set(Array.isArray(viewState.open) ? viewState.open : []);
+          if (details.open) now.add(key);
+          else now.delete(key);
+          remember({ open: [...now] });
+        });
+      }
+    }
+    function focused() {
+      const active = document.activeElement;
+      if (!active || active === document.body || !app.contains(active)) return null;
+      const tag = active.tagName.toLowerCase();
+      if (active.id) return `#${CSS.escape(active.id)}`;
+      const named = [...active.attributes].find((attribute) => attribute.name.startsWith("data-"));
+      return named ? `${tag}[${named.name}="${CSS.escape(named.value)}"]` : null;
+    }
+    request("ui/initialize", {
+      protocolVersion: PROTOCOL_VERSION,
+      appInfo: { name: appName, version: "1.0.0" },
+      appCapabilities: { availableDisplayModes: ["inline", "fullscreen", "pip"] }
+    }).then((result) => {
+      if (result && result.hostCapabilities && typeof result.hostCapabilities === "object")
+        hostCapabilities = result.hostCapabilities;
+      if (result && result.hostContext) applyContext(result.hostContext);
+      notify("ui/notifications/initialized");
+      fromOpenAi();
+    }).catch(() => {
+      notify("ui/notifications/initialized");
+      fromOpenAi();
+    });
+    renderLoading();
+    fromOpenAi();
+  }
+  function Toolbar({ children }) {
+    const kit = useKit();
+    const { t: t2 } = kit;
+    return /* @__PURE__ */ u$1("footer", { class: "toolbar", children: [
+      /* @__PURE__ */ u$1("button", { type: "button", id: "refresh", disabled: kit.reading, onClick: () => void kit.refresh(), children: kit.reading ? t2.refreshing : t2.refresh }),
+      kit.displayModes.includes("fullscreen") ? /* @__PURE__ */ u$1("button", { type: "button", id: "fullscreen", onClick: () => void kit.fullscreen(), children: kit.displayMode === "fullscreen" ? t2.exitFullscreen : t2.fullscreen }) : null,
+      children,
+      /* @__PURE__ */ u$1("span", { id: "status", class: "sr-only", role: "status" })
+    ] });
+  }
+  const TEXTS = {
+    fr: {
+      loading: "Recherche des activités…",
+      refreshing: "Actualisation…",
+      refresh: "Actualiser",
+      refreshed: "Activités actualisées.",
+      fullscreen: "Plein écran",
+      exitFullscreen: "Quitter le plein écran",
+      refused: "Akoste a refusé",
+      failed: "L’opération n’a pas abouti.",
+      cancelled: "La lecture a été annulée.",
+      colon: " : ",
+      title: (place) => place ? `À faire autour de ${place}` : "À faire autour de vous",
+      days: (a2, b2) => a2 === b2 ? `Le ${a2}` : `Du ${a2} au ${b2}`,
+      all: "Tout",
+      events: "Sorties",
+      sights: "À visiter",
+      pass: "Passer",
+      passOf: (title) => `Passer « ${title} »`,
+      add: "Ajouter au calendrier",
+      addOf: (title) => `Ajouter « ${title} » à mon calendrier`,
+      details: "Voir les détails",
+      hide: "Masquer les détails",
+      attach: (name) => `Associer au voyage ${name}`,
+      working: "Enregistrement…",
+      added: (title, day) => `Ajouté à votre calendrier : ${title}, le ${day}.`,
+      attached: (title, name) => `Ajouté au voyage ${name} : ${title}.`,
+      already: "Déjà dans votre calendrier ce jour-là.",
+      passed: "Passé.",
+      away: (km) => `à ${String(km).replace(".", ",")} km`,
+      open: (opens, closes) => `ouvert ${opens}–${closes || ""}`,
+      hoursUnknown: "Horaires inconnus : vérifiez avant d’y aller.",
+      openLink: "Ouvrir la page",
+      publisher: (name) => `Publié par ${name}`,
+      photo: (credit) => `Photo : ${credit || "Wikimedia Commons"}`,
+      empty: "Rien à proposer ces jours-là autour de ce lieu.",
+      allPassed: "Vous avez tout passé.",
+      credit: (name, licence) => `Source : ${name}, ${licence}`,
+      tell: "Le dire dans la conversation",
+      told: (titles) => `J’ai ajouté à mon calendrier : ${titles.join(", ")}.`,
+      toldNone: "Je n’ai rien ajouté à mon calendrier.",
+      asked: "Message envoyé dans la conversation.",
+      notAsked: "L’hôte de la conversation n’a pas transmis le message.",
+      kinds: {
+        meal: "Repas",
+        walk: "Balade",
+        culture: "Culture",
+        nature: "Nature",
+        activity: "Activité",
+        shopping: "Marché et boutiques",
+        transport: "Trajet",
+        other: "Autre"
+      }
+    },
+    en: {
+      loading: "Looking for things to do…",
+      refreshing: "Refreshing…",
+      refresh: "Refresh",
+      refreshed: "Things to do refreshed.",
+      fullscreen: "Full screen",
+      exitFullscreen: "Exit full screen",
+      refused: "Akoste refused",
+      failed: "The operation did not complete.",
+      cancelled: "The read was cancelled.",
+      colon: ": ",
+      title: (place) => place ? `Things to do around ${place}` : "Things to do around you",
+      days: (a2, b2) => a2 === b2 ? `On ${a2}` : `From ${a2} to ${b2}`,
+      all: "All",
+      events: "Outings",
+      sights: "To visit",
+      pass: "Pass",
+      passOf: (title) => `Pass “${title}”`,
+      add: "Add to my calendar",
+      addOf: (title) => `Add “${title}” to my calendar`,
+      details: "See the details",
+      hide: "Hide the details",
+      attach: (name) => `Add to the trip ${name}`,
+      working: "Saving…",
+      added: (title, day) => `Added to your calendar: ${title}, on ${day}.`,
+      attached: (title, name) => `Added to the trip ${name}: ${title}.`,
+      already: "Already in your calendar that day.",
+      passed: "Passed.",
+      away: (km) => `${km} km away`,
+      open: (opens, closes) => `open ${opens}–${closes || ""}`,
+      hoursUnknown: "Opening hours unknown: check before you go.",
+      openLink: "Open the page",
+      publisher: (name) => `Published by ${name}`,
+      photo: (credit) => `Photo: ${credit || "Wikimedia Commons"}`,
+      empty: "Nothing to propose around this place on those days.",
+      allPassed: "You passed everything.",
+      credit: (name, licence) => `Source: ${name}, ${licence}`,
+      tell: "Say it in the conversation",
+      told: (titles) => `I added to my calendar: ${titles.join(", ")}.`,
+      toldNone: "I added nothing to my calendar.",
+      asked: "Message sent in the conversation.",
+      notAsked: "The conversation’s host did not pass the message on.",
+      kinds: {
+        meal: "Meal",
+        walk: "Walk",
+        culture: "Culture",
+        nature: "Nature",
+        activity: "Activity",
+        shopping: "Markets and shops",
+        transport: "Journey",
+        other: "Other"
+      }
+    }
+  };
+  const fresh = () => ({
+    filter: "all",
+    passed: /* @__PURE__ */ new Set(),
+    added: /* @__PURE__ */ new Map(),
+    open: /* @__PURE__ */ new Set(),
+    busy: false,
+    trips: []
+  });
+  const kindOf = (item) => isAgendaKind(item.kind) ? item.kind : "activity";
+  function ActivitySearch({ data: answer, kit, refreshed }) {
+    const { t: t2, status } = kit;
+    const [, redraw] = y((n2) => n2 + 1, 0);
+    const gestures = A({ answer: null, state: fresh() });
+    if (gestures.current.answer !== answer) gestures.current = { answer, state: fresh() };
+    const state = gestures.current.state;
+    const locale = document.documentElement.lang === "en" ? "en-GB" : "fr-FR";
+    const long = (iso) => longDay(iso, locale);
+    const cards = [
+      ...answer.events.map((e2) => ({ ...e2, pack: "events" })),
+      ...answer.sights.map((s2) => ({ ...s2, pack: "sights", time: null }))
+    ];
+    h(() => {
+      let current = true;
+      void (async () => {
+        const calendar = await kit.call("get_my_calendar", {
+          from: answer.from,
+          to: answer.to
+        });
+        if (!current) return;
+        if (calendar && Array.isArray(calendar.trips)) {
+          state.trips = calendar.trips;
+          redraw(0);
+        }
+        if (refreshed) status(t2.refreshed);
       })();
-    </script>
+      return () => {
+        current = false;
+      };
+    }, [answer]);
+    function entryOf(item) {
+      return {
+        title: item.title.slice(0, 120),
+        kind: kindOf(item),
+        day: item.day,
+        time: item.time || null,
+        place: item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng) ? item.place : null,
+        note: item.summary ? item.summary.slice(0, 2e3) : null,
+        url: httpLink(item.url),
+        source: {
+          provider: answer.source ? answer.source.name : "DATAtourisme",
+          externalId: String(item.id).slice(0, 200)
+        }
+      };
+    }
+    async function add(item, trip) {
+      if (state.busy) return;
+      state.busy = true;
+      status(t2.working);
+      let id = state.added.get(item.id)?.id;
+      if (!id) {
+        const kept = await kit.command("add_calendar_entry", entryOf(item));
+        if (kept.refusal) {
+          state.busy = false;
+          return void status(
+            kept.refusal.error === "DuplicateAgendaEntry" ? t2.already : `${t2.refused}${t2.colon}${kept.refusal.error}`
+          );
+        }
+        id = kept.data && kept.data.id;
+        state.added.set(item.id, { id, trip: null });
+      }
+      if (trip && id) {
+        const attached = await kit.command("attach_calendar_entry_to_trip", { entryId: id, tripId: trip.id });
+        state.busy = false;
+        if (attached.refusal) {
+          redraw(0);
+          return void status(`${t2.refused}${t2.colon}${attached.refusal.error}`);
+        }
+        state.added.set(item.id, { id, trip: trip.name });
+        redraw(0);
+        return void status(t2.attached(item.title, trip.name));
+      }
+      state.busy = false;
+      redraw(0);
+      status(t2.added(item.title, long(item.day)));
+    }
+    function card(item) {
+      const kind = kindOf(item);
+      const added = state.added.get(item.id);
+      const open = state.open.has(item.id);
+      const trips = state.trips.filter((trip) => trip.from <= item.day && item.day <= trip.to);
+      const hours = item.pack === "sights" ? (item.openDays || []).find((d2) => d2.day === item.day) : null;
+      const when = [
+        long(item.day),
+        item.time ? item.time : null,
+        hours && hours.opens ? t2.open(hours.opens, hours.closes) : null
+      ].filter(Boolean).join(" · ");
+      return /* @__PURE__ */ u$1(
+        ActivityCard,
+        {
+          item,
+          kind,
+          kindLabel: t2.kinds[kind],
+          when,
+          away: typeof item.distanceKm === "number" ? t2.away(item.distanceKm) : null,
+          details: open ? t2 : null,
+          done: added ? added.trip ? t2.attached(item.title, added.trip) : t2.added(item.title, long(item.day)) : null,
+          children: [
+            added ? null : /* @__PURE__ */ u$1(
+              "button",
+              {
+                type: "button",
+                "data-action": "pass",
+                "aria-label": t2.passOf(item.title),
+                onClick: () => {
+                  state.passed.add(item.id);
+                  redraw(0);
+                  status(t2.passed);
+                },
+                children: t2.pass
+              }
+            ),
+            added ? null : /* @__PURE__ */ u$1(
+              "button",
+              {
+                type: "button",
+                class: "primary",
+                "data-action": "add",
+                "aria-label": t2.addOf(item.title),
+                onClick: () => void add(item, null),
+                children: t2.add
+              }
+            ),
+            /* @__PURE__ */ u$1(
+              "button",
+              {
+                type: "button",
+                "data-action": "details",
+                "aria-expanded": open ? "true" : "false",
+                onClick: () => {
+                  if (open) state.open.delete(item.id);
+                  else state.open.add(item.id);
+                  redraw(0);
+                },
+                children: open ? t2.hide : t2.details
+              }
+            ),
+            added && added.trip ? null : trips.map((trip) => /* @__PURE__ */ u$1("button", { type: "button", "data-action": "attach", "data-trip": trip.id, onClick: () => void add(item, trip), children: t2.attach(trip.name) }))
+          ]
+        },
+        item.id
+      );
+    }
+    const shown = cards.filter((c2) => !state.passed.has(c2.id) && (state.filter === "all" || c2.pack === state.filter));
+    const titles = cards.filter((c2) => state.added.has(c2.id)).map((c2) => c2.title);
+    const tab = (key, label, n2) => /* @__PURE__ */ u$1(
+      "button",
+      {
+        type: "button",
+        "aria-pressed": state.filter === key ? "true" : "false",
+        "data-filter": key,
+        onClick: () => {
+          state.filter = key;
+          redraw(0);
+        },
+        children: `${label} (${n2})`
+      }
+    );
+    return /* @__PURE__ */ u$1(S, { children: [
+      /* @__PURE__ */ u$1("h1", { children: t2.title(answer.place && answer.place.name) }),
+      /* @__PURE__ */ u$1("p", { class: "muted lead", children: t2.days(long(answer.from), long(answer.to)) }),
+      /* @__PURE__ */ u$1("div", { class: "tabs", role: "group", children: [
+        tab("all", t2.all, cards.length),
+        tab("events", t2.events, answer.events.length),
+        tab("sights", t2.sights, answer.sights.length)
+      ] }),
+      shown.length ? /* @__PURE__ */ u$1("ul", { class: "list", children: shown.map(card) }) : /* @__PURE__ */ u$1("p", { "data-empty": "", children: cards.length ? t2.allPassed : t2.empty }),
+      /* @__PURE__ */ u$1("div", { class: "row", children: /* @__PURE__ */ u$1(
+        "button",
+        {
+          type: "button",
+          "data-action": "tell",
+          onClick: async () => status(await kit.message(titles.length ? t2.told(titles) : t2.toldNone) ? t2.asked : t2.notAsked),
+          children: t2.tell
+        }
+      ) }),
+      answer.source ? /* @__PURE__ */ u$1("p", { class: "foot", children: /* @__PURE__ */ u$1("a", { href: httpLink(answer.source.url) || "#", target: "_blank", rel: "noopener noreferrer", children: t2.credit(answer.source.name, answer.source.licence) }) }) : null,
+      /* @__PURE__ */ u$1(Toolbar, {})
+    ] });
+  }
+  const finite = (value) => Number.isFinite(value);
+  akosteView({
+    appName: "akoste-activity-search",
+    tool: () => "show_activity_search",
+    texts: TEXTS,
+    argsOf: (_answer, input) => finite(input.lat) && finite(input.lng) ? {
+      lat: input.lat,
+      lng: input.lng,
+      ...input.place ? { place: input.place } : {},
+      ...input.from ? { from: input.from } : {},
+      ...input.to ? { to: input.to } : {},
+      ...input.lang ? { lang: input.lang } : {}
+    } : null,
+    isAnswer: (data) => data && data.place && Array.isArray(data.events) && Array.isArray(data.sights),
+    View: ActivitySearch
+  });
+})();
+</script>
   </body>
 </html>

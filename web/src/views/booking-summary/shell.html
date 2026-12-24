@@ -1,0 +1,48 @@
+<!doctype html>
+<!--
+  Akoste's booking summary, an MCP Apps view (ADR 135): a quote (show_quote) or a booking (show_booking) as its reader may read
+  it — the stay, each night's price, the lines and the total in the listing's currency, the cancellation policy and the house rules;
+  for a quote, until when it holds; for a booking, its status, its payment and what cancelling it now would refund the reader.
+  Presentation only: every figure is the one Akoste answered, the view computes no price, judges no deadline and decides no rule.
+  It reads again only through the host (tools/call), and it books, pays and cancels nothing: the person's request is sent in the
+  conversation (ui/message), and the model asks for their approval on Akoste's page (ADR 100), as for any other channel. The
+  approval's digest and the other party's contact are not in the answer the view is given. What every view shares is inlined.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 720px; }
+      .stay { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
+      .stay div { background: var(--os-bg-2); border-radius: var(--os-radius); padding: 8px 12px; }
+      .stay dt { color: var(--os-muted); font-size: 0.85rem; }
+      .stay dd { margin: 0; font-weight: 600; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--os-border); vertical-align: top; }
+      td.amount, th.amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      tfoot td, tfoot th { border-bottom: 0; font-size: 1.1rem; font-weight: 700; }
+      .tag { font-size: 0.8rem; color: var(--os-muted); display: block; }
+      details { margin: 8px 0; }
+      summary { cursor: pointer; }
+      dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+      dl.facts dt { color: var(--os-muted); }
+      dl.facts dd { margin: 0; }
+      .badge[data-status='cancelled'], .badge[data-status='declined'], .badge[data-status='expired'],
+      .badge[data-status='lapsed'], .badge[data-status='withdrawn'], .badge[data-status='disputed'] {
+        background: var(--os-error-bg); color: var(--os-error-text); border-color: transparent;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 220px"></div>
+      <p class="muted">Chargement…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

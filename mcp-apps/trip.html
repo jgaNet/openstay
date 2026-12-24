@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Built by `yarn views:build` from web/src/views/trip/ (ADR 232): edit the view there, never here. -->
 <!--
   A trip, an MCP Apps view (ADR 135, ADR 171, ADR 179): the stages plan_trip answers, one after the other, as a calendar of the
   trip's nights, each night the colour of its stage, then each stage with its dates, how far its search was widened and the
@@ -176,1014 +177,1993 @@
       <div class="skeleton" style="height: 200px"></div>
       <p class="muted">Préparation du voyage…</p>
     </main>
-    <script data-include="shared/view.js"></script>
     <script>
-      (() => {
-        'use strict';
-        const TEXTS = {
-          fr: {
-            locale: 'fr-FR',
-            loading: 'Préparation du voyage…',
-            refreshing: 'Actualisation…',
-            refresh: 'Actualiser',
-            refreshed: 'Voyage actualisé.',
-            fullscreen: 'Plein écran',
-            exitFullscreen: 'Quitter le plein écran',
-            refused: 'Akoste a refusé ce voyage',
-            failed: 'Le voyage n’a pas abouti.',
-            cancelled: 'Le voyage a été annulé.',
-            colon: ' : ',
-            photoMissing: 'Photo indisponible',
-            noCover: 'Pas encore de photo',
-            coverOf: 'Photo de couverture',
-            title: 'Votre voyage',
-            calendar: 'Les nuits du voyage',
-            agenda: 'Mon calendrier sur ces dates',
-            agendaNote: 'Ce que vous avez gardé pour vous, hors de ce voyage : associez-le pour le partager avec le groupe.',
-            agendaEmpty: 'Rien d’autre dans votre calendrier sur ces dates.',
-            agendaAttach: 'Associer au voyage',
-            agendaAttached: title => `Associé au voyage : ${title}. Actualisez pour le voir dans son étape.`,
-            agendaRefused: error => `Akoste a refusé : ${error}`,
-            agendaOtherTrip: name => `Voyage : ${name}`,
-            agendaOverlap: 'Chevauche',
-            journey: 'L’itinéraire du voyage',
-            journeyRoute: n => `Itinéraire complet · ${n} étapes`,
-            journeyMap: names => `Carte du voyage : ${names.join(', ')}`,
-            trip: (from, to, nights, stages) => `Du ${from} au ${to} · ${nights} nuit${nights > 1 ? 's' : ''} · ${stages} étape${stages > 1 ? 's' : ''}`,
-            cheapest: total => `À partir de ${total} pour tout le séjour`,
-            incomplete: 'Une étape n’a pas encore d’hébergement libre : changez ses dates, son lieu ou élargissez la recherche.',
-            weekdays: ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'],
-            stage: (n, label) => `Étape ${n} · ${label}`,
-            dates: (from, to, nights) => `Du ${from} au ${to} (${nights} nuit${nights > 1 ? 's' : ''})`,
-            none: 'Aucun hébergement libre à ces dates.',
-            widenedKm: km => `Rien à proximité : recherche élargie à ${km} km.`,
-            widenedArea: 'Rien dans la zone : zone élargie.',
-            noRating: 'Pas encore d’avis',
-            quote: 'Demander un devis',
-            ask: (title, from, to) => `Fais-moi un devis pour « ${title} » du ${from} au ${to}`,
-            asked: 'Demande envoyée.',
-            notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
-            booked: title => `Réservé${title ? ` : ${title}` : ''}`,
-            bookedElsewhere: name => `Réservé ailleurs${name ? ` : ${name}` : ''}`,
-            resaNeeded: 'À réserver',
-            resaBooked: ref => `Réservé${ref ? ` · ${ref}` : ''}`,
-            bookingCancelled: 'La réservation de cette étape a été annulée : choisissez un autre hébergement.',
-            visits: 'À visiter',
-            otherVisits: 'Autres visites du voyage',
-            keep: 'Garder ce voyage',
-            keepAsk: 'Garde ce voyage dans mes voyages, pour le partager avec mon groupe.',
-            nowTitle: 'Maintenant',
-            nowAt: (day, time) => (time ? `${day} · ${time}` : day),
-            skies: { clear: 'Ciel dégagé', partlyCloudy: 'Partiellement nuageux', cloudy: 'Nuageux', fog: 'Brouillard', drizzle: 'Bruine', rain: 'Pluie', freezingRain: 'Pluie verglaçante', snow: 'Neige', showers: 'Averses', snowShowers: 'Averses de neige', thunderstorm: 'Orage' },
-            range: (min, max) => `${min}–${max} °C`,
-            sunrise: 'Lever du soleil',
-            sunset: 'Coucher du soleil',
-            rainChance: p => `pluie ${p} %`,
-            weatherAt: place => `Météo à ${place}`,
-            weatherMissing: 'Météo indisponible pour le moment.',
-            toSettle: 'À régler',
-            payDue: (title, amount, by) => `Payer «\u00a0${title}\u00a0»\u00a0: ${amount}${by ? `, avant ${by}` : ''}`,
-            pay: 'Payer',
-            payAsk: title => `Je veux payer la réservation de «\u00a0${title}\u00a0».`,
-            unread: (n, title) => `${n} message${n > 1 ? 's' : ''} non lu${n > 1 ? 's' : ''} de l’hôte de «\u00a0${title}\u00a0»`,
-            read: 'Lire',
-            readAsk: title => `Montre-moi les messages de l’hôte de «\u00a0${title}\u00a0».`,
-            replyAsk: title => `Aide-moi à répondre à l’hôte de «\u00a0${title}\u00a0».`,
-            reply: 'Répondre',
-            hide: 'Masquer',
-            host: 'L’hôte',
-            you: 'Vous',
-            noMessages: 'Aucun message.',
-            all: n => `Voir tout le voyage (${n} étape${n > 1 ? 's' : ''})`,
-            pip: 'Garder à l’écran',
-            toBook: (title, time) => `Réserver «\u00a0${title}\u00a0»${time ? ` (${time})` : ''}`,
-            book: 'Réserver',
-            bookAsk: (title, day) => `La visite «\u00a0${title}\u00a0» du ${day} est à réserver : aide-moi à la réserver, puis note-la comme réservée.`,
-            problem: {
-              nightsWithoutStage: day => `Pas d’hébergement à partir du ${day}`,
-              stageNotBooked: (day, place) => `Hébergement à réserver à ${place} (${day})`,
-              bookingCancelled: (day, place) => `Réservation annulée à ${place} (${day})`,
-              bookingAwaitingHost: (day, place) => `Réservation à ${place} en attente de l’hôte (${day})`,
-            },
-            tonight: 'Ce soir',
-            tomorrow: 'Demain',
-            arrivesFrom: time => `Arrivée à partir de ${time}`,
-            instructions: 'Instructions d’arrivée',
-            tips: 'Les bons plans de l’hôte',
-            confirm: 'Confirmer mon arrivée',
-            confirmAsk: title => `Je suis arrivé : confirme mon arrivée pour la réservation de «\u00a0${title}\u00a0».`,
-            leaving: (title, time) => `Départ de «\u00a0${title}\u00a0»${time ? ` avant ${time}` : ' aujourd’hui'}`,
-            leavingTitle: 'Départ',
-            program: 'Programme du jour',
-            nothingLeft: 'Plus rien de prévu aujourd’hui.',
-            dayRound: 'Itinéraire de la journée',
-            toNext: place => `Route vers ${place}`,
-            now: 'Que faire maintenant ?',
-            nowAsk: (name, today, where, titles) =>
-              `Que faire maintenant ? Nous sommes le ${today}, ${where ? `à l’étape ${where.n} de mon voyage « ${name} » (${where.label})` : `pendant mon voyage « ${name} »`}. ${titles.length ? `Au programme aujourd’hui : ${titles.join(', ')}.` : 'Rien n’est prévu aujourd’hui.'} Propose-moi quoi faire à partir de maintenant, selon l’heure et le temps qu’il fait, avec l’itinéraire pour y aller.`,
-            prepareAsk: (name, from, to) =>
-              `Que faire maintenant pour préparer mon voyage « ${name} », du ${from} au ${to} ? Dis-moi ce qu’il reste à réserver ou à prévoir, étape par étape.`,
-            keepNote: 'Vous le retrouverez dans vos voyages sur Akoste, à partager avec votre groupe.',
-            visitsOn: n => `${n} visite${n > 1 ? 's' : ''}`,
-            allDay: 'Journée',
-            route: 'Itinéraire',
-            routeFrom: place => `Itinéraire depuis ${place}`,
-            routeTo: place => `Itinéraire jusqu’à ${place}`,
-            notOpened: 'Le lien ne s’est pas ouvert : réessayez.',
-            dayRoute: 'Itinéraire du jour',
-            dayMap: names => `Carte du jour : ${names.join(', ')}`,
-            stageMore: 'Détails de l’étape et itinéraire',
-            stageAsk: (n, label, from, to, previous, titles) =>
-              `Détaille l’étape ${n} de mon voyage, ${label}, du ${from} au ${to} : l’itinéraire ${previous ? `depuis ${previous}` : 'pour y arriver'} (le trajet, sa durée, ce qu’il y a à voir en chemin), puis ${titles.length ? `chaque visite prévue en détail (${titles.join(', ')})` : 'ce qu’il y a à voir et à faire sur place'}, avec des conseils pratiques.`,
-            visitMore: title => `Détails de « ${title} »`,
-            visitAsk: (title, place, day, time) =>
-              `Parle-moi en détail de « ${title} »${place ? ` (${place})` : ''}, prévu le ${day}${time ? ` à ${time}` : ''} : ce qu’on y fait, combien de temps prévoir, comment y aller depuis l’hébergement de l’étape, et des conseils pratiques.`,
-            kinds: { meal: 'Repas', walk: 'Balade', culture: 'Culture', nature: 'Nature', activity: 'Activité', shopping: 'Marché et boutiques', transport: 'Trajet', other: 'Autre' },
-            minutes: m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`),
-          },
-          en: {
-            locale: 'en-GB',
-            loading: 'Planning the trip…',
-            refreshing: 'Refreshing…',
-            refresh: 'Refresh',
-            refreshed: 'Trip refreshed.',
-            fullscreen: 'Full screen',
-            exitFullscreen: 'Exit full screen',
-            refused: 'Akoste refused this trip',
-            failed: 'The trip did not complete.',
-            cancelled: 'The trip was cancelled.',
-            colon: ': ',
-            photoMissing: 'Photo unavailable',
-            noCover: 'No photo yet',
-            coverOf: 'Cover photo',
-            title: 'Your trip',
-            calendar: 'The trip’s nights',
-            agenda: 'My calendar on these dates',
-            agendaNote: 'What you kept for yourself, outside this trip: add it to share it with the group.',
-            agendaEmpty: 'Nothing else in your calendar on these dates.',
-            agendaAttach: 'Add to the trip',
-            agendaAttached: title => `Added to the trip: ${title}. Refresh to see it in its stage.`,
-            agendaRefused: error => `Akoste refused: ${error}`,
-            agendaOtherTrip: name => `Trip: ${name}`,
-            agendaOverlap: 'Overlaps',
-            journey: 'The trip’s route',
-            journeyRoute: n => `Whole route · ${n} stages`,
-            journeyMap: names => `The trip’s map: ${names.join(', ')}`,
-            trip: (from, to, nights, stages) => `${from} to ${to} · ${nights} night${nights > 1 ? 's' : ''} · ${stages} stage${stages > 1 ? 's' : ''}`,
-            cheapest: total => `From ${total} for the whole trip`,
-            incomplete: 'A stage has no free accommodation yet: change its dates or its place, or widen the search.',
-            weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-            stage: (n, label) => `Stage ${n} · ${label}`,
-            dates: (from, to, nights) => `${from} to ${to} (${nights} night${nights > 1 ? 's' : ''})`,
-            none: 'No accommodation free on these dates.',
-            widenedKm: km => `Nothing nearby: search widened to ${km} km.`,
-            widenedArea: 'Nothing in the area: area widened.',
-            noRating: 'No reviews yet',
-            quote: 'Ask for a quote',
-            ask: (title, from, to) => `Quote “${title}” from ${from} to ${to}`,
-            asked: 'Request sent.',
-            notAsked: 'The request could not be sent in the conversation.',
-            booked: title => `Booked${title ? `: ${title}` : ''}`,
-            bookedElsewhere: name => `Booked elsewhere${name ? `: ${name}` : ''}`,
-            resaNeeded: 'To book',
-            resaBooked: ref => `Booked${ref ? ` · ${ref}` : ''}`,
-            bookingCancelled: 'This stage’s booking was cancelled: choose another place to stay.',
-            visits: 'To visit',
-            otherVisits: 'The trip’s other visits',
-            keep: 'Keep this trip',
-            keepAsk: 'Keep this trip in my trips, to share it with my group.',
-            nowTitle: 'Now',
-            nowAt: (day, time) => (time ? `${day} · ${time}` : day),
-            skies: { clear: 'Clear sky', partlyCloudy: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', freezingRain: 'Freezing rain', snow: 'Snow', showers: 'Showers', snowShowers: 'Snow showers', thunderstorm: 'Thunderstorm' },
-            range: (min, max) => `${min}–${max} °C`,
-            sunrise: 'Sunrise',
-            sunset: 'Sunset',
-            rainChance: p => `rain ${p}%`,
-            weatherAt: place => `Weather in ${place}`,
-            weatherMissing: 'No weather for now.',
-            toSettle: 'To settle',
-            payDue: (title, amount, by) => `Pay “${title}”: ${amount}${by ? `, by ${by}` : ''}`,
-            pay: 'Pay',
-            payAsk: title => `I want to pay the booking of “${title}”.`,
-            unread: (n, title) => `${n} unread message${n > 1 ? 's' : ''} from the host of “${title}”`,
-            read: 'Read',
-            readAsk: title => `Show me the messages from the host of “${title}”.`,
-            replyAsk: title => `Help me answer the host of “${title}”.`,
-            reply: 'Reply',
-            hide: 'Hide',
-            host: 'The host',
-            you: 'You',
-            noMessages: 'No messages.',
-            all: n => `See the whole trip (${n} stage${n > 1 ? 's' : ''})`,
-            pip: 'Keep on screen',
-            toBook: (title, time) => `Book “${title}”${time ? ` (${time})` : ''}`,
-            book: 'Book',
-            bookAsk: (title, day) => `The visit “${title}” on ${day} is still to book: help me book it, then mark it as booked.`,
-            problem: {
-              nightsWithoutStage: day => `Nowhere to sleep from ${day}`,
-              stageNotBooked: (day, place) => `A place to stay to book in ${place} (${day})`,
-              bookingCancelled: (day, place) => `Booking cancelled in ${place} (${day})`,
-              bookingAwaitingHost: (day, place) => `Booking in ${place} awaiting the host (${day})`,
-            },
-            tonight: 'Tonight',
-            tomorrow: 'Tomorrow',
-            arrivesFrom: time => `Arrival from ${time}`,
-            instructions: 'Arrival instructions',
-            tips: 'The host’s local tips',
-            confirm: 'Confirm my arrival',
-            confirmAsk: title => `I have arrived: confirm my arrival for the booking of “${title}”.`,
-            leaving: (title, time) => `Leave “${title}”${time ? ` by ${time}` : ' today'}`,
-            leavingTitle: 'Departure',
-            program: 'Today’s plan',
-            nothingLeft: 'Nothing else planned today.',
-            dayRound: 'The day’s route',
-            toNext: place => `Route to ${place}`,
-            now: 'What to do now?',
-            nowAsk: (name, today, where, titles) =>
-              `What should I do now? Today is ${today}, ${where ? `at stage ${where.n} of my trip “${name}” (${where.label})` : `during my trip “${name}”`}. ${titles.length ? `Planned today: ${titles.join(', ')}.` : 'Nothing is planned today.'} Suggest what to do from now on, given the time and the weather, with the route to get there.`,
-            prepareAsk: (name, from, to) =>
-              `What should I do now to prepare my trip “${name}”, from ${from} to ${to}? Tell me what is left to book or plan, stage by stage.`,
-            keepNote: 'You will find it in your trips on Akoste, to share with your group.',
-            visitsOn: n => `${n} visit${n > 1 ? 's' : ''}`,
-            allDay: 'Any time',
-            route: 'Route',
-            routeFrom: place => `Route from ${place}`,
-            routeTo: place => `Route to ${place}`,
-            notOpened: 'The link did not open: try again.',
-            dayRoute: 'The day’s route',
-            dayMap: names => `The day’s map: ${names.join(', ')}`,
-            stageMore: 'Stage details and route',
-            stageAsk: (n, label, from, to, previous, titles) =>
-              `Tell me about stage ${n} of my trip, ${label}, from ${from} to ${to}: the route ${previous ? `from ${previous}` : 'to get there'} (the journey, how long it takes, what to see on the way), then ${titles.length ? `each planned visit in detail (${titles.join(', ')})` : 'what to see and do there'}, with practical tips.`,
-            visitMore: title => `Details of “${title}”`,
-            visitAsk: (title, place, day, time) =>
-              `Tell me about “${title}”${place ? ` (${place})` : ''} in detail, planned on ${day}${time ? ` at ${time}` : ''}: what to do there, how long to allow, how to get there from the stage’s accommodation, and practical tips.`,
-            kinds: { meal: 'Meal', walk: 'Walk', culture: 'Culture', nature: 'Nature', activity: 'Activity', shopping: 'Market and shops', transport: 'Journey', other: 'Other' },
-            minutes: m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`),
-          },
-        };
-
-        const STAGE_COLOURS = 8;
-        // The host's messages the person read in place, by conversation: kept while the view lives, read again when it comes back.
-        const threads = new Map();
-        const asDate = day => new Date(`${day}T00:00:00Z`);
-        const nextDay = day => {
-          const date = asDate(day);
-          date.setUTCDate(date.getUTCDate() + 1);
-          return date.toISOString().slice(0, 10);
-        };
-
-        // Each kind of visit its icon: drawn here, in the trip's colours, the same as the trip's page on the site.
-        const KIND_ICONS = {
-          meal: 'M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12',
-          walk: 'M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
-          culture: 'M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z',
-          nature: 'm8 3 4 8 5-5 5 15H2L8 3Z',
-          activity: 'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
-          shopping: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
-          transport: 'M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2',
-          other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
-        };
-        const kindOf = visit => (Object.hasOwn(KIND_ICONS, visit.kind) ? visit.kind : 'other');
-        const kindIcon = kind => {
-          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          svg.setAttribute('viewBox', '0 0 24 24');
-          svg.setAttribute('aria-hidden', 'true');
-          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-          path.setAttribute('d', KIND_ICONS[kind]);
-          svg.append(path);
-          return svg;
-        };
-
-        // The sky and the sun, drawn here as the kinds are: a word of the forecast its icon.
-        const SKY_ICONS = {
-          sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
-          partly: 'M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.6a4 4 0 0 0-6.8-4.1M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z',
-          cloud: 'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z',
-          fog: 'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 17H7M17 21H9',
-          rain: 'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 14v6M8 14v6M12 16v6',
-          snow: 'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01',
-          storm: 'M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.2M13 11l-4 6h6l-4 6',
-          sunrise: 'M12 2v8M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0',
-          sunset: 'M12 10V2M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M16 6l-4 4-4-4M16 18a4 4 0 0 0-8 0',
-        };
-        const SKY_OF = {
-          clear: 'sun', partlyCloudy: 'partly', cloudy: 'cloud', fog: 'fog', drizzle: 'rain', rain: 'rain', freezingRain: 'rain',
-          showers: 'rain', snow: 'snow', snowShowers: 'snow', thunderstorm: 'storm',
-        };
-        const skyIcon = name => {
-          const svg = kindIcon('other');
-          svg.firstChild.setAttribute('d', SKY_ICONS[name] || SKY_ICONS.cloud);
-          return svg;
-        };
-
-        // A route on a map: the address plan_trip answers for each stage and each visit with a place, opened by the host.
-        const ROUTE_ICON = 'M3 11 22 2l-9 19-2-8-8-2Z';
-        const routeIcon = () => {
-          const svg = kindIcon('other');
-          svg.firstChild.setAttribute('d', ROUTE_ICON);
-          return svg;
-        };
-
-        // A day's map (ADR 187): OpenStreetMap's tiles, from the address the answer gives, as images, and the day's points over them,
-        // the stage a house and each visit its number in the day's order, joined in that order. No library and no script loaded.
-        const MAP_W = 640;
-        const MAP_H = 300;
-        const TILE = 256;
-        const project = (lat, lng, zoom) => {
-          const scale = TILE * 2 ** zoom;
-          const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
-          return { x: ((lng + 180) / 360) * scale, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale };
-        };
-        function dayMap(el, points, tiles, label) {
-          const fits = zoom => {
-            const placed = points.map(point => project(point.lat, point.lng, zoom));
-            const xs = placed.map(point => point.x);
-            const ys = placed.map(point => point.y);
-            return Math.max(...xs) - Math.min(...xs) <= MAP_W - 80 && Math.max(...ys) - Math.min(...ys) <= MAP_H - 70;
-          };
-          let zoom = 17;
-          while (zoom > 2 && !fits(zoom)) zoom -= 1;
-          const placed = points.map(point => ({ ...point, ...project(point.lat, point.lng, zoom) }));
-          const xs = placed.map(point => point.x);
-          const ys = placed.map(point => point.y);
-          const left = (Math.min(...xs) + Math.max(...xs)) / 2 - MAP_W / 2;
-          const top = (Math.min(...ys) + Math.max(...ys)) / 2 - MAP_H / 2;
-          const pc = (value, whole) => `${((value / whole) * 100).toFixed(3)}%`;
-          const count = 2 ** zoom;
-          const images = [];
-          for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + MAP_H) / TILE); ty++) {
-            if (ty < 0 || ty >= count) continue;
-            for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + MAP_W) / TILE); tx++) {
-              const src = tiles.url
-                .replace('{z}', String(zoom))
-                .replace('{x}', String(((tx % count) + count) % count))
-                .replace('{y}', String(ty));
-              const img = el('img', { src, alt: '', loading: 'lazy', class: 'tile', draggable: 'false' });
-              // A tile that does not load leaves the map's ground, never a broken picture.
-              img.addEventListener('error', () => img.remove());
-              img.style.left = pc(tx * TILE - left, MAP_W);
-              img.style.top = pc(ty * TILE - top, MAP_H);
-              img.style.width = pc(TILE, MAP_W);
-              img.style.height = pc(TILE, MAP_H);
-              images.push(img);
-            }
+(function() {
+  "use strict";
+  var n, l$1, u$2, i$1, r$1, o$1, e$1, f$2, c$1, a$1, s$1, h$1, p$1, v$1, y$1, d$1 = {}, w$1 = [], _ = /acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i, g = Array.isArray;
+  function m$1(n2, l2) {
+    for (var u2 in l2) n2[u2] = l2[u2];
+    return n2;
+  }
+  function b(n2) {
+    n2 && n2.parentNode && n2.parentNode.removeChild(n2);
+  }
+  function k$1(l2, u2, t2) {
+    var i2, r2, o2, e2 = {};
+    for (o2 in u2) "key" == o2 ? i2 = u2[o2] : "ref" == o2 ? r2 = u2[o2] : e2[o2] = u2[o2];
+    if (arguments.length > 2 && (e2.children = arguments.length > 3 ? n.call(arguments, 2) : t2), "function" == typeof l2 && null != l2.defaultProps) for (o2 in l2.defaultProps) void 0 === e2[o2] && (e2[o2] = l2.defaultProps[o2]);
+    return x$1(l2, e2, i2, r2, null);
+  }
+  function x$1(n2, t2, i2, r2, o2) {
+    var e2 = { type: n2, props: t2, key: i2, ref: r2, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: void 0, __v: null == o2 ? ++u$2 : o2, __i: -1, __u: 0 };
+    return null == o2 && null != l$1.vnode && l$1.vnode(e2), e2;
+  }
+  function S(n2) {
+    return n2.children;
+  }
+  function C$1(n2, l2) {
+    this.props = n2, this.context = l2;
+  }
+  function $(n2, l2) {
+    if (null == l2) return n2.__ ? $(n2.__, n2.__i + 1) : null;
+    for (var u2; l2 < n2.__k.length; l2++) if (null != (u2 = n2.__k[l2]) && null != u2.__e) return u2.__e;
+    return "function" == typeof n2.type ? $(n2) : null;
+  }
+  function I(n2) {
+    if (n2.__P && n2.__d) {
+      var u2 = n2.__v, t2 = u2.__e, i2 = [], r2 = [], o2 = m$1({}, u2);
+      o2.__v = u2.__v + 1, l$1.vnode && l$1.vnode(o2), q(n2.__P, o2, u2, n2.__n, n2.__P.namespaceURI, 32 & u2.__u ? [t2] : null, i2, null == t2 ? $(u2) : t2, !!(32 & u2.__u), r2), o2.__v = u2.__v, o2.__.__k[o2.__i] = o2, D$1(i2, o2, r2), u2.__e = u2.__ = null, o2.__e != t2 && P(o2);
+    }
+  }
+  function P(n2) {
+    if (null != (n2 = n2.__) && null != n2.__c) return n2.__e = n2.__c.base = null, n2.__k.some(function(l2) {
+      if (null != l2 && null != l2.__e) return n2.__e = n2.__c.base = l2.__e;
+    }), P(n2);
+  }
+  function A$1(n2) {
+    (!n2.__d && (n2.__d = true) && i$1.push(n2) && !H.__r++ || r$1 != l$1.debounceRendering) && ((r$1 = l$1.debounceRendering) || o$1)(H);
+  }
+  function H() {
+    try {
+      for (var n2, l2 = 1; i$1.length; ) i$1.length > l2 && i$1.sort(e$1), n2 = i$1.shift(), l2 = i$1.length, I(n2);
+    } finally {
+      i$1.length = H.__r = 0;
+    }
+  }
+  function L(n2, l2, u2, t2, i2, r2, o2, e2, f2, c2, a2) {
+    var s2, h2, p2, v2, y2, _2, g2 = t2 && t2.__k || w$1, m2 = l2.length;
+    for (f2 = T$1(u2, l2, g2, f2, m2), s2 = 0; s2 < m2; s2++) null != (p2 = u2.__k[s2]) && (h2 = -1 != p2.__i && g2[p2.__i] || d$1, p2.__i = s2, _2 = q(n2, p2, h2, i2, r2, o2, e2, f2, c2, a2), v2 = p2.__e, p2.ref && h2.ref != p2.ref && (h2.ref && J(h2.ref, null, p2), a2.push(p2.ref, p2.__c || v2, p2)), null == y2 && null != v2 && (y2 = v2), 4 & p2.__u ? (f2 = j$1(p2, f2, n2), h2.__e && (h2.__e = null)) : "function" == typeof p2.type && void 0 !== _2 ? f2 = _2 : v2 && (f2 = v2.nextSibling), p2.__u &= -7);
+    return u2.__e = y2, f2;
+  }
+  function T$1(n2, l2, u2, t2, i2) {
+    var r2, o2, e2, f2, c2, a2 = u2.length, s2 = a2, h2 = 0;
+    for (n2.__k = new Array(i2), r2 = 0; r2 < i2; r2++) null != (o2 = l2[r2]) && "boolean" != typeof o2 && "function" != typeof o2 ? ("string" == typeof o2 || "number" == typeof o2 || "bigint" == typeof o2 || o2.constructor == String ? o2 = n2.__k[r2] = x$1(null, o2, null, null, null) : g(o2) ? o2 = n2.__k[r2] = x$1(S, { children: o2 }, null, null, null) : void 0 === o2.constructor && o2.__b > 0 ? o2 = n2.__k[r2] = x$1(o2.type, o2.props, o2.key, o2.ref ? o2.ref : null, o2.__v) : n2.__k[r2] = o2, f2 = r2 + h2, o2.__ = n2, o2.__b = n2.__b + 1, e2 = null, -1 != (c2 = o2.__i = O(o2, u2, f2, s2)) && (s2--, (e2 = u2[c2]) && (e2.__u |= 2)), null == e2 || null == e2.__v ? (-1 == c2 && (i2 > a2 ? h2-- : i2 < a2 && h2++), "function" != typeof o2.type && (o2.__u |= 4)) : c2 != f2 && (c2 == f2 - 1 ? h2-- : c2 == f2 + 1 ? h2++ : (c2 > f2 ? h2-- : h2++, o2.__u |= 4))) : n2.__k[r2] = null;
+    if (s2) for (r2 = 0; r2 < a2; r2++) null != (e2 = u2[r2]) && 0 == (2 & e2.__u) && (e2.__e == t2 && (t2 = $(e2)), K(e2, e2));
+    return t2;
+  }
+  function j$1(n2, l2, u2) {
+    var t2, i2;
+    if ("function" == typeof n2.type) {
+      for (t2 = n2.__k, i2 = 0; t2 && i2 < t2.length; i2++) t2[i2] && (t2[i2].__ = n2, l2 = j$1(t2[i2], l2, u2));
+      return l2;
+    }
+    n2.__e != l2 && (l2 && n2.type && !l2.parentNode && (l2 = $(n2)), l2 = u2.insertBefore(n2.__e, l2 || null));
+    do {
+      l2 = l2 && l2.nextSibling;
+    } while (null != l2 && 8 == l2.nodeType);
+    return l2;
+  }
+  function O(n2, l2, u2, t2) {
+    var i2, r2, o2, e2 = n2.key, f2 = n2.type, c2 = l2[u2], a2 = null != c2 && 0 == (2 & c2.__u);
+    if (null === c2 && null == e2 || a2 && e2 == c2.key && f2 == c2.type) return u2;
+    if (t2 > (a2 ? 1 : 0)) {
+      for (i2 = u2 - 1, r2 = u2 + 1; i2 >= 0 || r2 < l2.length; ) if (null != (c2 = l2[o2 = i2 >= 0 ? i2-- : r2++]) && 0 == (2 & c2.__u) && e2 == c2.key && f2 == c2.type) return o2;
+    }
+    return -1;
+  }
+  function z$1(n2, l2, u2) {
+    "-" == l2[0] ? n2.setProperty(l2, null == u2 ? "" : u2) : n2[l2] = null == u2 ? "" : "number" != typeof u2 || _.test(l2) ? u2 : u2 + "px";
+  }
+  function N(n2, l2, u2, t2, i2) {
+    var r2, o2;
+    n: if ("style" == l2) if ("string" == typeof u2) n2.style.cssText = u2;
+    else {
+      if ("string" == typeof t2 && (n2.style.cssText = t2 = ""), t2) for (l2 in t2) u2 && l2 in u2 || z$1(n2.style, l2, "");
+      if (u2) for (l2 in u2) t2 && u2[l2] == t2[l2] || z$1(n2.style, l2, u2[l2]);
+    }
+    else if ("o" == l2[0] && "n" == l2[1]) r2 = l2 != (l2 = l2.replace(s$1, "$1")), o2 = l2.toLowerCase(), l2 = o2 in n2 || "onFocusOut" == l2 || "onFocusIn" == l2 ? o2.slice(2) : l2.slice(2), n2.l || (n2.l = {}), n2.l[l2 + r2] = u2, u2 ? t2 ? u2[a$1] = t2[a$1] : (u2[a$1] = h$1, n2.addEventListener(l2, r2 ? v$1 : p$1, r2)) : n2.removeEventListener(l2, r2 ? v$1 : p$1, r2);
+    else {
+      if ("http://www.w3.org/2000/svg" == i2) l2 = l2.replace(/xlink(H|:h)/, "h").replace(/sName$/, "s");
+      else if ("width" != l2 && "height" != l2 && "href" != l2 && "list" != l2 && "form" != l2 && "tabIndex" != l2 && "download" != l2 && "rowSpan" != l2 && "colSpan" != l2 && "role" != l2 && "popover" != l2 && l2 in n2) try {
+        n2[l2] = null == u2 ? "" : u2;
+        break n;
+      } catch (n3) {
+      }
+      "function" == typeof u2 || (null == u2 || false === u2 && "-" != l2[4] ? n2.removeAttribute(l2) : n2.setAttribute(l2, "popover" == l2 && 1 == u2 ? "" : u2));
+    }
+  }
+  function V(n2) {
+    return function(u2) {
+      if (this.l) {
+        var t2 = this.l[u2.type + n2];
+        if (null == u2[c$1]) u2[c$1] = h$1++;
+        else if (u2[c$1] < t2[a$1]) return;
+        return t2(l$1.event ? l$1.event(u2) : u2);
+      }
+    };
+  }
+  function q(n2, u2, t2, i2, r2, o2, e2, f2, c2, a2) {
+    var s2, h2, p2, v2, y2, d2, _2, k2, x2, M, I2, P2, A2, H2, T2, j2, F = u2.type;
+    if (void 0 !== u2.constructor) return null;
+    128 & t2.__u && (c2 = !!(32 & t2.__u), o2 = [f2 = u2.__e = t2.__e]), (s2 = l$1.__b) && s2(u2);
+    n: if ("function" == typeof F) {
+      h2 = e2.length;
+      try {
+        if (x2 = u2.props, M = F.prototype && F.prototype.render, I2 = (s2 = F.contextType) && i2[s2.__c], P2 = s2 ? I2 ? I2.props.value : s2.__ : i2, t2.__c ? k2 = (p2 = u2.__c = t2.__c).__ = p2.__E : (M ? u2.__c = p2 = new F(x2, P2) : (u2.__c = p2 = new C$1(x2, P2), p2.constructor = F, p2.render = Q), I2 && I2.sub(p2), p2.state || (p2.state = {}), p2.__n = i2, v2 = p2.__d = true, p2.__h = [], p2._sb = []), M && null == p2.__s && (p2.__s = p2.state), M && null != F.getDerivedStateFromProps && (p2.__s == p2.state && (p2.__s = m$1({}, p2.__s)), m$1(p2.__s, F.getDerivedStateFromProps(x2, p2.__s))), y2 = p2.props, d2 = p2.state, p2.__v = u2, v2) M && null == F.getDerivedStateFromProps && null != p2.componentWillMount && p2.componentWillMount(), M && null != p2.componentDidMount && p2.__h.push(p2.componentDidMount);
+        else {
+          if (M && null == F.getDerivedStateFromProps && x2 !== y2 && null != p2.componentWillReceiveProps && p2.componentWillReceiveProps(x2, P2), u2.__v == t2.__v || !p2.__e && null != p2.shouldComponentUpdate && false === p2.shouldComponentUpdate(x2, p2.__s, P2)) {
+            u2.__v != t2.__v && (p2.props = x2, p2.state = p2.__s, p2.__d = false), u2.__e = t2.__e, u2.__k = t2.__k, u2.__k.some(function(n3) {
+              n3 && (n3.__ = u2);
+            }), w$1.push.apply(p2.__h, p2._sb), p2._sb = [], p2.__h.length && e2.push(p2), f2 = $(t2);
+            break n;
           }
-          // The day's order: where it starts, its visits by their number, where it ends.
-          const stagesOf = placed.filter(point => point.kind === 'stage');
-          const order = [stagesOf[0], ...placed.filter(point => point.kind !== 'stage'), stagesOf[stagesOf.length - 1]].filter(Boolean);
-          const svgNs = 'http://www.w3.org/2000/svg';
-          const svg = document.createElementNS(svgNs, 'svg');
-          svg.setAttribute('viewBox', `0 0 ${MAP_W} ${MAP_H}`);
-          svg.setAttribute('preserveAspectRatio', 'none');
-          svg.setAttribute('aria-hidden', 'true');
-          svg.setAttribute('class', 'path');
-          if (order.length > 1) {
-            const line = document.createElementNS(svgNs, 'polyline');
-            line.setAttribute('points', order.map(point => `${(point.x - left).toFixed(1)},${(point.y - top).toFixed(1)}`).join(' '));
-            svg.append(line);
-          }
-          const pins = placed.map(point => {
-            const pin = el('span', {
-              class:
-                point.kind === 'stage'
-                  ? 'pin stage'
-                  : point.kind === 'leg'
-                  ? `pin stop s${(Number(point.n) - 1) % STAGE_COLOURS}`
-                  : `pin k-${Object.hasOwn(KIND_ICONS, point.kind) ? point.kind : 'other'}`,
-              'aria-hidden': 'true',
-              text: point.kind === 'stage' ? '⌂' : String(point.n),
-            });
-            pin.style.left = pc(point.x - left, MAP_W);
-            pin.style.top = pc(point.y - top, MAP_H);
-            return pin;
+          null != p2.componentWillUpdate && p2.componentWillUpdate(x2, p2.__s, P2), M && null != p2.componentDidUpdate && p2.__h.push(function() {
+            p2.componentDidUpdate(y2, d2, _2);
           });
-          return el(
-            'div',
-            { class: 'day-map', role: 'img', 'aria-label': label },
-            images,
-            svg,
-            pins,
-            el('small', { class: 'credit', text: tiles.attribution }),
-          );
         }
-
-        function render(trip, kit, { refreshed }) {
-          const { el, fill, toolbar, status, message, openLink, money, score, call, command, remember, t } = kit;
-          const reading = Array.isArray(kit.state.reading) ? kit.state.reading : [];
-          const open = async url => {
-            if (!(await openLink(url))) status(t.notOpened);
-          };
-          const stages = Array.isArray(trip.stages) ? trip.stages : [];
-          const long = day => asDate(day).toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-          const colour = index => `s${index % STAGE_COLOURS}`;
-          // A kept trip's visits (ADR 179): each under the stage whose days hold it, the rest after the stages.
-          const visits = (Array.isArray(trip.visits) ? trip.visits : [])
-            .filter(visit => visit && typeof visit.day === 'string')
-            .sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')));
-          const within = stage => visit => visit.day >= stage.checkIn && visit.day < stage.checkOut;
-          const onDay = day => visits.filter(visit => visit.day === day).length;
-          const elsewhereOf = stage => (stage.bookedElsewhere && typeof stage.bookedElsewhere === 'object' ? stage.bookedElsewhere : null);
-          const booked = stage => Boolean((stage.booking && !stage.booking.cancelled) || elsewhereOf(stage));
-          // The tiles' address as the answer gives it; the frame's policy decides whether its images load.
-          const tiles = trip.map && typeof trip.map.url === 'string' && trip.map.url.includes('{z}') ? trip.map : null;
-          const dayOf = day => (Array.isArray(trip.days) ? trip.days.find(each => each && each.day === day) : null);
-          const dayExtras = day => {
-            const found = dayOf(day);
-            if (!found) return [];
-            const points = (Array.isArray(found.points) ? found.points : []).filter(
-              point => point && Number.isFinite(point.lat) && Number.isFinite(point.lng),
-            );
-            return [
-              tiles && points.length
-                ? dayMap(el, points, tiles, t.dayMap(points.map(point => (point.n ? `${point.n}. ${point.label}` : point.label))))
-                : null,
-              typeof found.route === 'string'
-                ? el(
-                    'p',
-                    { class: 'day-route' },
-                    el('button', { type: 'button', 'data-day-route': day, onclick: () => open(found.route), text: t.dayRoute }),
-                  )
-                : null,
-            ];
-          };
-          // Visits by day, under the day's date: the time and the duration in a column, then the title, the place and the note,
-          // each on its own line, so that a phone does not run them together.
-          const visitList = list =>
-            [...new Set(list.map(visit => visit.day))].map(day =>
-              el(
-                'div',
-                { class: 'visit-day' },
-                el('h4', { text: long(day) }),
-                dayExtras(day),
-                el(
-                  'ul',
-                  { class: 'visits' },
-                  list
-                    .filter(visit => visit.day === day)
-                    .map(visit =>
-                      el(
-                        'li',
-                        { 'data-visit': visit.id, 'data-kind': kindOf(visit), class: `k-${kindOf(visit)}` },
-                        el(
-                          'button',
-                          {
-                            type: 'button',
-                            class: 'visit-open',
-                            title: t.visitMore(visit.title),
-                            onclick: async () =>
-                              status(
-                                (await message(t.visitAsk(visit.title, visit.place && visit.place.name, long(visit.day), visit.time)))
-                                  ? t.asked
-                                  : t.notAsked,
-                              ),
-                          },
-                          el('span', { class: 'kind', role: 'img', 'aria-label': t.kinds[kindOf(visit)] }, kindIcon(kindOf(visit))),
-                          el(
-                            'span',
-                            { class: 'when' },
-                            el('b', { text: visit.time || t.allDay }),
-                            visit.duration ? el('small', { text: t.minutes(Number(visit.duration)) }) : null,
-                            el('span', { class: 'kind-name', 'aria-hidden': 'true', text: t.kinds[kindOf(visit)] }),
-                          ),
-                          el(
-                            'span',
-                            { class: 'what' },
-                            el('span', { class: 'title', text: visit.title }),
-                            visit.place && visit.place.name ? el('span', { class: 'place', text: visit.place.name }) : null,
-                            visit.note ? el('span', { class: 'note', text: visit.note }) : null,
-                            visit.reservation === 'needed'
-                              ? el('span', { class: 'resa needed', 'data-resa': 'needed', text: t.resaNeeded })
-                              : visit.reservation === 'booked'
-                              ? el('span', { class: 'resa', 'data-resa': 'booked', text: t.resaBooked(visit.reservationRef) })
-                              : null,
-                          ),
-                          el('span', { class: 'more', 'aria-hidden': 'true', text: '›' }),
-                        ),
-                        // The route to the visit's place, from where the person is, opened by the host on a map.
-                        typeof visit.route === 'string'
-                          ? el(
-                              'button',
-                              {
-                                type: 'button',
-                                class: 'route',
-                                'data-route': visit.id,
-                                title: t.routeTo((visit.place && visit.place.name) || visit.title),
-                                'aria-label': t.routeTo((visit.place && visit.place.name) || visit.title),
-                                onclick: () => open(visit.route),
-                              },
-                              routeIcon(),
-                              el('span', { 'aria-hidden': 'true', text: t.route }),
-                            )
-                          : null,
-                      ),
-                    ),
-                ),
-              ),
-            );
-
-          // The calendar: every night of the trip, Monday first, each the colour of its stage.
-          const nights = [];
-          stages.forEach((stage, index) => {
-            for (let day = stage.checkIn; day < stage.checkOut; day = nextDay(day)) nights.push({ day, index, label: stage.label });
-          });
-          const offset = nights.length ? (asDate(nights[0].day).getUTCDay() + 6) % 7 : 0;
-          const calendar = el(
-            'div',
-            { class: 'calendar', role: 'group', 'aria-label': t.calendar },
-            t.weekdays.map(name => el('div', { class: 'weekday', text: name })),
-            Array.from({ length: offset }, () => el('div', {})),
-            nights.map(night =>
-              el(
-                'div',
-                { class: `night ${colour(night.index)}`, title: `${long(night.day)} · ${night.label}` },
-                String(asDate(night.day).getUTCDate()),
-                el('small', { text: night.label }),
-                onDay(night.day) ? el('small', { text: t.visitsOn(onDay(night.day)) }) : null,
-              ),
-            ),
-          );
-
-          const nowButton =
-            trip.trip && typeof trip.today === 'string' && trip.end && trip.today <= trip.end
-              ? el(
-                  'p',
-                  { class: 'now' },
-                  el('button', {
-                    type: 'button',
-                    'data-now': '',
-                    onclick: async () => {
-                      const today = trip.today;
-                      const index = stages.findIndex(stage => stage.checkIn <= today && today < stage.checkOut);
-                      const text =
-                        today < trip.start
-                          ? t.prepareAsk(trip.trip.name, long(trip.start), long(trip.end))
-                          : t.nowAsk(
-                              trip.trip.name,
-                              long(today),
-                              index >= 0 ? { n: index + 1, label: stages[index].label } : null,
-                              visits.filter(visit => visit.day === today).map(visit => (visit.time ? `${visit.time} ${visit.title}` : visit.title)),
-                            );
-                      status((await message(text)) ? t.asked : t.notAsked);
-                    },
-                    text: t.now,
-                  }),
-                )
-              : null;
-
-          // The person's own calendar on the trip's dates (ADR 193): their entries, and what other trips of theirs hold then, read
-          // through the host once the view is drawn; an entry of theirs is attached to this trip on their gesture, said done only
-          // once Akoste answered. A trip only planned shows the calendar without the button.
-          const agenda = el('section', { class: 'agenda', 'data-agenda': '', hidden: true });
-          async function readAgenda() {
-            if (!trip.start || !trip.end || typeof call !== 'function') return;
-            const read = await call('get_my_calendar', { from: trip.start, to: trip.end });
-            if (!read || !Array.isArray(read.items)) return;
-            const tripId = trip.trip && trip.trip.id;
-            const others = read.items.filter(item => item.origin !== 'stage' && item.tripId !== tripId);
-            const draw = () =>
-              fill(
-                agenda,
-                el('h2', { text: t.agenda }),
-                el('p', { class: 'muted', text: t.agendaNote }),
-                others.length
-                  ? el(
-                      'ul',
-                      { class: 'visits' },
-                      others.map(item =>
-                        el(
-                          'li',
-                          { 'data-entry': item.id, class: `k-${kindOf(item)}` },
-                          el(
-                            'span',
-                            { class: 'visit-open' },
-                            el('span', { class: 'kind', role: 'img', 'aria-label': t.kinds[kindOf(item)] }, kindIcon(kindOf(item))),
-                            el('span', { class: 'when' }, el('b', { text: item.time || t.allDay }), el('small', { text: long(item.day) })),
-                            el(
-                              'span',
-                              { class: 'what' },
-                              el('span', { class: 'title', text: item.title }),
-                              item.tripName ? el('span', { class: 'place', text: t.agendaOtherTrip(item.tripName) }) : null,
-                              item.overlaps && item.overlaps.length ? el('span', { class: 'resa needed', text: t.agendaOverlap }) : null,
-                            ),
-                          ),
-                          item.origin === 'entry' && tripId
-                            ? el('button', {
-                                type: 'button',
-                                class: 'route',
-                                'data-attach': item.id,
-                                onclick: async () => {
-                                  const outcome = await command('attach_calendar_entry_to_trip', { entryId: item.id, tripId });
-                                  if (outcome.refusal) return void status(t.agendaRefused(outcome.refusal.error));
-                                  others.splice(others.indexOf(item), 1);
-                                  draw();
-                                  status(t.agendaAttached(item.title));
-                                },
-                                text: t.agendaAttach,
-                              })
-                            : null,
-                        ),
-                      ),
-                    )
-                  : el('p', { class: 'muted', text: t.agendaEmpty }),
-              );
-            draw();
-            agenda.hidden = false;
-          }
-
-          // The « Maintenant » card: where the trip is at this hour, what is left to settle first, tonight's and tomorrow's lodgings,
-          // the day's programme. Each action is asked in the conversation; the view writes nothing (ADR 171).
-          function nowCard(now) {
-            const asks = async (text, context) => status((await message(text, context)) ? t.asked : t.notAsked);
-            const zone = now.timeZone || 'UTC';
-            const clock = (instant, timeZone) => {
-              const at = new Date(instant);
-              if (Number.isNaN(at.getTime())) return null;
-              const day = at.toLocaleDateString('en-CA', { timeZone });
-              const time = at.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit', timeZone });
-              return day === now.today ? time : `${long(day)} ${time}`;
-            };
-            const weather = now.weather && Array.isArray(now.weather.days) ? now.weather : null;
-            const day = weather ? weather.days.find(each => each.day === now.today) || weather.days[0] : null;
-            const hours = weather && Array.isArray(weather.hours) ? weather.hours.slice(0, 8) : [];
-            const current = hours[0];
-            const sky = day
-              ? el(
-                  'div',
-                  { class: 'sky', 'data-weather': '' },
-                  el(
-                    'span',
-                    { class: 'temp' },
-                    skyIcon(SKY_OF[(current || day).sky]),
-                    `${Math.round(current ? current.temperatureC : day.maxC)} °C`,
-                  ),
-                  el('span', { text: t.skies[(current || day).sky] || '' }),
-                  el('span', { class: 'muted', text: t.range(Math.round(day.minC), Math.round(day.maxC)) }),
-                  day.sunrise ? el('span', { class: 'muted', title: t.sunrise, 'data-sunrise': '' }, skyIcon('sunrise'), day.sunrise) : null,
-                  day.sunset ? el('span', { class: 'muted', title: t.sunset, 'data-sunset': '' }, skyIcon('sunset'), day.sunset) : null,
-                )
-              : el('p', { class: 'muted', text: t.weatherMissing });
-            const strip = hours.length
-              ? el(
-                  'ul',
-                  { class: 'hours', 'aria-label': weather.place ? t.weatherAt(weather.place) : t.nowTitle },
-                  hours.map(hour =>
-                    el(
-                      'li',
-                      { title: t.skies[hour.sky] || '' },
-                      el('span', { class: 'muted', text: String(hour.time).slice(11, 16) }),
-                      skyIcon(SKY_OF[hour.sky]),
-                      el('b', { text: `${Math.round(hour.temperatureC)}°` }),
-                      typeof hour.rainChance === 'number' && hour.rainChance >= 30
-                        ? el('span', { class: 'rain', text: `${hour.rainChance} %` })
-                        : null,
-                    ),
-                  ),
-                )
-              : null;
-
-            const payments = Array.isArray(now.payments) ? now.payments : [];
-            const messages = Array.isArray(now.messages) ? now.messages : [];
-            const problems = Array.isArray(now.problems) ? now.problems : [];
-            const item = (text, action, attrs = {}) =>
-              el('li', attrs, el('span', { text }), action ? el('button', { type: 'button', onclick: action.run, text: action.label }) : null);
-
-            // A host's messages, read in place (get_conversation through the host, the same caller as the model's): no round trip
-            // through the conversation to read them; answering them is asked there, where the person agrees to what is sent.
-            const unreadItem = conversation => {
-              const id = conversation.conversationId;
-              const title = conversation.listingTitle || '';
-              const thread = el('div', { class: 'thread', 'data-thread': id });
-              const shown = threads.get(id);
-              const draw = found => {
-                const all = Array.isArray(found.messages) ? found.messages : [];
-                const last = all.slice(-5);
-                fill(
-                  thread,
-                  last.length
-                    ? el(
-                        'ol',
-                        { class: 'messages' },
-                        last.map(each =>
-                          el(
-                            'li',
-                            { class: each.senderId === found.hostId ? 'from-host' : 'from-me' },
-                            el('b', { text: `${each.senderId === found.hostId ? t.host : t.you} · ${clock(each.sentAt, zone) || ''}` }),
-                            el('p', { text: String(each.text || '') }),
-                          ),
-                        ),
-                      )
-                    : el('p', { class: 'muted', text: t.noMessages }),
-                  el(
-                    'p',
-                    { class: 'actions' },
-                    el('button', { type: 'button', 'data-reply': id, onclick: () => asks(t.replyAsk(title), { conversationId: id }), text: t.reply }),
-                    el('button', { type: 'button', 'data-hide': id, onclick: () => { threads.delete(id); remember({ reading: [...threads.keys()] }); fill(thread); }, text: t.hide }),
-                  ),
-                );
-              };
-              if (shown) draw(shown);
-              else if (reading.includes(id)) call('get_conversation', { conversationId: id }).then(found => found && (threads.set(id, found), draw(found)));
-              return el(
-                'li',
-                { 'data-unread': id },
-                el('span', { text: t.unread(Number(conversation.unread), title) }),
-                el('button', {
-                  type: 'button',
-                  'data-read': id,
-                  onclick: async () => {
-                    const found = await call('get_conversation', { conversationId: id });
-                    if (!found) return asks(t.readAsk(title), { conversationId: id });
-                    threads.set(id, found);
-                    remember({ reading: [...threads.keys()] });
-                    draw(found);
-                    const first = thread.querySelector('button');
-                    if (first) first.focus({ preventScroll: true });
-                  },
-                  text: t.read,
-                }),
-                thread,
-              );
-            };
-            const settle = [
-              ...payments.map(payment =>
-                item(
-                  t.payDue(payment.listingTitle || '', money(Number(payment.amount), payment.currency), payment.dueBy ? clock(payment.dueBy, zone) : null),
-                  { label: t.pay, run: () => asks(t.payAsk(payment.listingTitle || ''), { bookingId: payment.bookingId }) },
-                  { 'data-pay': payment.bookingId },
-                ),
-              ),
-              ...messages.map(conversation => unreadItem(conversation)),
-              ...problems.map(problem =>
-                problem.kind === 'visitToBook'
-                  ? item(
-                      t.toBook(problem.title, problem.time),
-                      { label: t.book, run: () => asks(t.bookAsk(problem.title, long(problem.day))) },
-                      { 'data-problem': problem.kind },
-                    )
-                  : t.problem[problem.kind]
-                  ? item(t.problem[problem.kind](long(problem.day), problem.place || ''), null, { 'data-problem': problem.kind })
-                  : null,
-              ),
-            ].filter(Boolean);
-
-            const lodging = (stay, title) => {
-              if (!stay) return null;
-              const arrives = stay.arrivesAt ? clock(stay.arrivesAt, stay.timeZone || zone) : null;
-              return el(
-                'section',
-                { class: 'lodging', 'data-stay': stay.bookingId },
-                el('h3', { text: title }),
-                el('p', {}, el('b', { text: stay.listingTitle || '' }), arrives && stay.arrivingToday !== false ? el('span', { class: 'muted', text: ` · ${t.arrivesFrom(arrives)}` }) : null),
-                stay.instructions ? el('details', { 'data-keep': `instructions-${stay.bookingId}` }, el('summary', { text: t.instructions }), el('p', { text: stay.instructions })) : null,
-                stay.localTips ? el('details', { 'data-tips': '', 'data-keep': `tips-${stay.bookingId}` }, el('summary', { text: t.tips }), el('p', { text: stay.localTips })) : null,
-                stay.confirmable
-                  ? el('p', { class: 'actions' }, el('button', { type: 'button', 'data-confirm': stay.bookingId, onclick: () => asks(t.confirmAsk(stay.listingTitle || ''), { bookingId: stay.bookingId }), text: t.confirm }))
-                  : null,
-              );
-            };
-            const departure = now.departure
-              ? el(
-                  'section',
-                  { class: 'lodging', 'data-departure': now.departure.bookingId },
-                  el('h3', { text: t.leavingTitle }),
-                  el('p', { text: t.leaving(now.departure.listingTitle || '', now.departure.leaveBefore) }),
-                )
-              : null;
-
-            const today = (Array.isArray(now.visits) ? now.visits : []).filter(visit => visit && visit.title);
-            const program = el(
-              'section',
-              { class: 'program' },
-              el('h3', { text: t.program }),
-              today.some(visit => !visit.past)
-                ? el(
-                    'ul',
-                    { class: 'items' },
-                    today.map(visit =>
-                      el(
-                        'li',
-                        { class: visit.past ? 'past' : '', 'data-now-visit': visit.id },
-                        el('span', {}, el('b', { text: visit.time || t.allDay }), ` ${visit.title}`),
-                        !visit.past && typeof visit.route === 'string'
-                          ? el('button', { type: 'button', class: 'route-link', title: t.routeTo((visit.place && visit.place.name) || visit.title), 'aria-label': t.routeTo((visit.place && visit.place.name) || visit.title), onclick: () => open(visit.route) }, routeIcon())
-                          : null,
-                      ),
-                    ),
-                  )
-                : el('p', { class: 'muted', text: t.nothingLeft }),
-              el(
-                'p',
-                { class: 'actions' },
-                typeof now.dayRoute === 'string'
-                  ? el('button', { type: 'button', 'data-now-route': '', onclick: () => open(now.dayRoute), text: t.dayRound })
-                  : null,
-                now.nextStage && typeof now.nextStage.route === 'string' && (now.departure || now.nextStage.checkIn === nextDay(now.today))
-                  ? el('button', { type: 'button', onclick: () => open(now.nextStage.route), text: t.toNext(now.nextStage.place.name) })
-                  : null,
-              ),
-            );
-
-            return el(
-              'section',
-              { class: 'now-card', 'data-now-card': '', 'aria-label': t.nowTitle },
-              el(
-                'h2',
-                {},
-                t.nowTitle,
-                el('small', { text: t.nowAt(long(now.today), now.localTime) }),
-                // Where the host offers it, the card stays on screen beside the conversation (picture in picture).
-                kit.displayModes.includes('pip') && kit.displayMode !== 'pip'
-                  ? el('button', { type: 'button', class: 'pip', 'data-pip': '', onclick: () => kit.fullscreen('pip'), text: t.pip })
-                  : null,
-              ),
-              sky,
-              strip,
-              settle.length ? el('section', { class: 'todo', 'data-settle': '' }, el('h3', { text: t.toSettle }), el('ul', { class: 'items' }, settle)) : null,
-              departure,
-              lodging(now.stay, t.tonight),
-              lodging(now.nextStay, t.tomorrow),
-              program,
-            );
-          }
-
-          const ask = async (option, stage) =>
-            status(
-              (await message(t.ask(option.title, long(stage.checkIn), long(stage.checkOut)), {
-                listingId: option.id,
-                checkIn: stage.checkIn,
-                checkOut: stage.checkOut,
-              }))
-                ? t.asked
-                : t.notAsked,
-            );
-          const cover = option => {
-            const photo = Array.isArray(option.photos) ? option.photos[0] : null;
-            if (!photo) return el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover });
-            const img = el('img', { src: photo.url, alt: `${t.coverOf} – ${option.title}`, loading: 'lazy', referrerpolicy: 'no-referrer' });
-            img.addEventListener('error', () => img.replaceWith(el('div', { class: 'missing', role: 'img', 'aria-label': t.photoMissing, text: t.photoMissing })));
-            return img;
-          };
-          const section = (stage, index) =>
-            el(
-              'section',
-              { class: 'leg', 'data-stage': String(index) },
-              el('h2', {}, el('span', { class: `dot ${colour(index)}`, 'aria-hidden': 'true' }), el('span', { text: t.stage(index + 1, stage.label) })),
-              el('p', { class: 'muted', text: t.dates(long(stage.checkIn), long(stage.checkOut), Number(stage.nights)) }),
-              // The stage in detail, asked in the conversation: the route from the stage before, and each of its visits explained.
-              el(
-                'p',
-                { class: 'stage-more' },
-                el('button', {
-                  type: 'button',
-                  'data-stage-more': String(index),
-                  onclick: async () =>
-                    status(
-                      (await message(
-                        t.stageAsk(
-                          index + 1,
-                          stage.label,
-                          long(stage.checkIn),
-                          long(stage.checkOut),
-                          index > 0 ? stages[index - 1].label : null,
-                          visits.filter(within(stage)).map(visit => visit.title),
-                        ),
-                      ))
-                        ? t.asked
-                        : t.notAsked,
-                    ),
-                  text: t.stageMore,
-                }),
-                // The route to the stage, from the stage before, or from where the person is for the first, opened on a map.
-                typeof stage.route === 'string'
-                  ? el('button', {
-                      type: 'button',
-                      class: 'route-stage',
-                      'data-stage-route': String(index),
-                      onclick: () => open(stage.route),
-                      text: index > 0 && /[?&]origin=/.test(stage.route) ? t.routeFrom(stages[index - 1].label) : t.route,
-                    })
-                  : null,
-              ),
-              stage.widenedToKm ? el('p', { class: 'notice', text: t.widenedKm(stage.widenedToKm) }) : stage.widenedTo ? el('p', { class: 'notice', text: t.widenedArea }) : null,
-              stage.booking && stage.booking.cancelled ? el('p', { class: 'notice warn', text: t.bookingCancelled }) : null,
-              elsewhereOf(stage)
-                ? el(
-                    'p',
-                    { class: 'booked', 'data-elsewhere': '' },
-                    t.bookedElsewhere(elsewhereOf(stage).name),
-                    [elsewhereOf(stage).address, elsewhereOf(stage).reference].filter(Boolean).length
-                      ? el('small', { text: [elsewhereOf(stage).address, elsewhereOf(stage).reference].filter(Boolean).join(' · ') })
-                      : null,
-                  )
-                : booked(stage)
-                ? el('p', { class: 'booked', text: t.booked(stage.booking.listingTitle) })
-                : Array.isArray(stage.options) && stage.options.length
-                ? el(
-                    'div',
-                    { class: 'options' },
-                    stage.options.map(option =>
-                      el(
-                        'article',
-                        { class: 'option', 'data-listing': option.id },
-                        cover(option),
-                        el(
-                          'div',
-                          { class: 'body' },
-                          el('span', { class: 'title', text: option.title }),
-                          el('span', { class: 'muted', text: [option.city, option.rating && option.rating.count ? `★ ${score(option.rating.overall)} (${option.rating.count})` : t.noRating].filter(Boolean).join(' · ') }),
-                          el('span', { class: 'total', text: money(Number(option.total), option.currency) }),
-                          el('button', { type: 'button', onclick: () => ask(option, stage), text: t.quote }),
-                        ),
-                      ),
-                    ),
-                  )
-                : el('p', { class: 'notice warn', text: t.none }),
-              visits.some(within(stage)) ? el('h3', { text: t.visits }) : null,
-              visits.some(within(stage)) ? visitList(visits.filter(within(stage))) : null,
-            );
-          const elsewhere = visits.filter(visit => !stages.some(stage => within(stage)(visit)));
-
-          // The whole trip (ADR 191): its stages on one map, numbered in their colours, and its route through them all, in order.
-          const journey = trip.journey && typeof trip.journey === 'object' ? trip.journey : null;
-          const legs = journey && Array.isArray(journey.points)
-            ? journey.points.filter(point => point && Number.isFinite(point.lat) && Number.isFinite(point.lng))
-            : [];
-          const journeySection =
-            journey && (typeof journey.route === 'string' || legs.length > 1)
-              ? el(
-                  'section',
-                  { class: 'journey', 'data-journey': '' },
-                  el('h2', { text: t.journey }),
-                  tiles && legs.length > 1 ? dayMap(el, legs, tiles, t.journeyMap(legs.map(point => `${point.n}. ${point.label}`))) : null,
-                  typeof journey.route === 'string'
-                    ? el(
-                        'button',
-                        { type: 'button', class: 'journey-route', 'data-journey-route': '', onclick: () => open(journey.route) },
-                        routeIcon(),
-                        t.journeyRoute(stages.length),
-                      )
-                    : null,
-                )
-              : null;
-
-          const complete = stages.every(stage => booked(stage) || (Array.isArray(stage.options) && stage.options.length));
-          // In picture in picture, the « Maintenant » card alone; in its place in the conversation, where the host offers the full
-          // screen, the card, the calendar and the way to the rest: the whole trip reads in full screen, not in a long scroll.
-          if (kit.displayMode === 'pip' && trip.now) return fill(document.getElementById('app'), nowCard(trip.now), toolbar());
-          const compact = kit.displayMode === 'inline' && kit.displayModes.includes('fullscreen') && stages.length > 1;
-          if (compact)
-            return fill(
-              document.getElementById('app'),
-              el('h1', { text: trip.trip && trip.trip.name ? trip.trip.name : t.title }),
-              trip.start ? el('p', { class: 'summary', text: t.trip(long(trip.start), long(trip.end), Number(trip.nights), stages.length) }) : null,
-              complete ? null : el('p', { class: 'notice warn', role: 'status', text: t.incomplete }),
-              trip.now ? nowCard(trip.now) : null,
-              nowButton,
-              calendar,
-              el('p', { class: 'all' }, el('button', { type: 'button', 'data-all': '', onclick: () => kit.fullscreen('fullscreen'), text: t.all(stages.length) })),
-              toolbar(),
-            );
-          fill(
-            document.getElementById('app'),
-            el('h1', { text: trip.trip && trip.trip.name ? trip.trip.name : t.title }),
-            trip.start ? el('p', { class: 'summary', text: t.trip(long(trip.start), long(trip.end), Number(trip.nights), stages.length) }) : null,
-            trip.cheapest ? el('p', { class: 'total', text: t.cheapest(money(Number(trip.cheapest.total), trip.cheapest.currency)) }) : null,
-            complete ? null : el('p', { class: 'notice warn', role: 'status', text: t.incomplete }),
-            // What to do now (ADR 188): the trip's « now » as a card when plan_trip answers one, then the question asked in the
-            // conversation with the trip's context — during the trip, the day's stage and programme; before it, what is left to prepare.
-            // The day is the server's (the answer's `today`), never the device's.
-            trip.now ? nowCard(trip.now) : null,
-            nowButton,
-            calendar,
-            agenda,
-            journeySection,
-            stages.map(section),
-            elsewhere.length ? el('section', { class: 'leg' }, el('h2', { text: t.otherVisits }), visitList(elsewhere)) : null,
-            // A trip planned and not kept yet: keeping it is asked in the conversation, where the person agrees (ADR 179).
-            trip.keep && !trip.trip
-              ? el(
-                  'p',
-                  { class: 'keep' },
-                  el('button', { type: 'button', onclick: async () => status((await message(t.keepAsk)) ? t.asked : t.notAsked), text: t.keep }),
-                  el('span', { class: 'muted', text: t.keepNote }),
-                )
-              : null,
-            toolbar(),
-          );
-          readAgenda();
-          if (refreshed) status(t.refreshed);
-        }
-
-        akosteView({
-          appName: 'akoste-trip',
-          tool: 'plan_trip',
-          texts: TEXTS,
-          argsOf: (_answer, input) => ({ ...input }),
-          isAnswer: answer => answer && Array.isArray(answer.stages),
-          render,
+        if (p2.context = P2, p2.props = x2, p2.__P = n2, p2.__e = false, A2 = l$1.__r, H2 = 0, M) p2.state = p2.__s, p2.__d = false, A2 && A2(u2), s2 = p2.render(p2.props, p2.state, p2.context), w$1.push.apply(p2.__h, p2._sb), p2._sb = [];
+        else do {
+          p2.__d = false, A2 && A2(u2), s2 = p2.render(p2.props, p2.state, p2.context), p2.state = p2.__s;
+        } while (p2.__d && ++H2 < 25);
+        p2.state = p2.__s, null != p2.getChildContext && (i2 = m$1(m$1({}, i2), p2.getChildContext())), M && !v2 && null != p2.getSnapshotBeforeUpdate && (_2 = p2.getSnapshotBeforeUpdate(y2, d2)), T2 = null != s2 && s2.type === S && null == s2.key ? E(s2.props.children) : s2, f2 = L(n2, g(T2) ? T2 : [T2], u2, t2, i2, r2, o2, e2, f2, c2, a2), p2.base = u2.__e, u2.__u &= -161, p2.__h.length && e2.push(p2), k2 && (p2.__E = p2.__ = null);
+      } catch (n3) {
+        if (e2.length = h2, u2.__v = null, c2 || null != o2) {
+          if (n3.then) {
+            for (u2.__u |= c2 ? 160 : 128; f2 && 8 == f2.nodeType && f2.nextSibling; ) f2 = f2.nextSibling;
+            null != o2 && (o2[o2.indexOf(f2)] = null), u2.__e = f2;
+          } else if (null != o2) for (j2 = o2.length; j2--; ) b(o2[j2]);
+        } else u2.__e = t2.__e;
+        null == u2.__k && (u2.__k = t2.__k || []), n3.then || B$1(u2), l$1.__e(n3, u2, t2);
+      }
+    } else null == o2 && u2.__v == t2.__v ? (u2.__k = t2.__k, u2.__e = t2.__e) : f2 = u2.__e = G(t2.__e, u2, t2, i2, r2, o2, e2, c2, a2);
+    return (s2 = l$1.diffed) && s2(u2), 128 & u2.__u ? void 0 : f2;
+  }
+  function B$1(n2) {
+    n2 && (n2.__c && (n2.__c.__e = true), n2.__k && n2.__k.some(B$1));
+  }
+  function D$1(n2, u2, t2) {
+    for (var i2 = 0; i2 < t2.length; i2++) J(t2[i2], t2[++i2], t2[++i2]);
+    l$1.__c && l$1.__c(u2, n2), n2.some(function(u3) {
+      try {
+        n2 = u3.__h, u3.__h = [], n2.some(function(n3) {
+          n3.call(u3);
         });
-      })();
-    </script>
+      } catch (n3) {
+        l$1.__e(n3, u3.__v);
+      }
+    });
+  }
+  function E(n2) {
+    return "object" != typeof n2 || null == n2 || n2.__b > 0 ? n2 : g(n2) ? n2.map(E) : void 0 !== n2.constructor ? null : m$1({}, n2);
+  }
+  function G(u2, t2, i2, r2, o2, e2, f2, c2, a2) {
+    var s2, h2, p2, v2, y2, w2, _2, m2 = i2.props || d$1, k2 = t2.props, x2 = t2.type;
+    if ("svg" == x2 ? o2 = "http://www.w3.org/2000/svg" : "math" == x2 ? o2 = "http://www.w3.org/1998/Math/MathML" : o2 || (o2 = "http://www.w3.org/1999/xhtml"), null != e2) {
+      for (s2 = 0; s2 < e2.length; s2++) if ((y2 = e2[s2]) && "setAttribute" in y2 == !!x2 && (x2 ? y2.localName == x2 : 3 == y2.nodeType)) {
+        u2 = y2, e2[s2] = null;
+        break;
+      }
+    }
+    if (null == u2) {
+      if (null == x2) return document.createTextNode(k2);
+      u2 = document.createElementNS(o2, x2, k2.is && k2), c2 && (l$1.__m && l$1.__m(t2, e2), c2 = false), e2 = null;
+    }
+    if (null == x2) m2 === k2 || c2 && u2.data == k2 || (u2.data = k2);
+    else {
+      if (e2 = "textarea" == x2 && null != k2.defaultValue ? null : e2 && n.call(u2.childNodes), !c2 && null != e2) for (m2 = {}, s2 = 0; s2 < u2.attributes.length; s2++) m2[(y2 = u2.attributes[s2]).name] = y2.value;
+      for (s2 in m2) y2 = m2[s2], "dangerouslySetInnerHTML" == s2 ? p2 = y2 : "children" == s2 || s2 in k2 || "value" == s2 && "defaultValue" in k2 || "checked" == s2 && "defaultChecked" in k2 || N(u2, s2, null, y2, o2);
+      for (s2 in k2) y2 = k2[s2], "children" == s2 ? v2 = y2 : "dangerouslySetInnerHTML" == s2 ? h2 = y2 : "value" == s2 ? w2 = y2 : "checked" == s2 ? _2 = y2 : c2 && "function" != typeof y2 || m2[s2] === y2 || N(u2, s2, y2, m2[s2], o2);
+      if (h2) c2 || p2 && (h2.__html == p2.__html || h2.__html == u2.textContent) || (u2.textContent = h2.__html), t2.__k = [];
+      else if (p2 && (u2.textContent = ""), L("template" == t2.type ? u2.content : u2, g(v2) ? v2 : [v2], t2, i2, r2, "foreignObject" == x2 ? "http://www.w3.org/1999/xhtml" : o2, e2, f2, e2 ? e2[0] : i2.__k && $(i2, 0), c2, a2), null != e2) for (s2 = e2.length; s2--; ) b(e2[s2]);
+      c2 && "textarea" != x2 || (s2 = "value", "progress" == x2 && null == w2 ? u2.removeAttribute("value") : null != w2 && (w2 !== u2[s2] || "progress" == x2 && !w2 || "option" == x2 && w2 != m2[s2]) && N(u2, s2, w2, m2[s2], o2), s2 = "checked", null != _2 && _2 != u2[s2] && N(u2, s2, _2, m2[s2], o2));
+    }
+    return u2;
+  }
+  function J(n2, u2, t2) {
+    try {
+      if ("function" == typeof n2) {
+        var i2 = "function" == typeof n2.__u;
+        i2 && n2.__u(), i2 && null == u2 || (n2.__u = n2(u2));
+      } else n2.current = u2;
+    } catch (n3) {
+      l$1.__e(n3, t2);
+    }
+  }
+  function K(n2, u2, t2) {
+    var i2, r2;
+    if (l$1.unmount && l$1.unmount(n2), (i2 = n2.ref) && (i2.current && i2.current != n2.__e || J(i2, null, u2)), null != (i2 = n2.__c)) {
+      if (i2.componentWillUnmount) try {
+        i2.componentWillUnmount();
+      } catch (n3) {
+        l$1.__e(n3, u2);
+      }
+      i2.base = i2.__P = i2.__n = null;
+    }
+    if (i2 = n2.__k) for (r2 = 0; r2 < i2.length; r2++) i2[r2] && K(i2[r2], u2, t2 || "function" != typeof n2.type);
+    t2 || b(n2.__e), n2.__c = n2.__ = n2.__e = void 0;
+  }
+  function Q(n2, l2, u2) {
+    return this.constructor(n2, u2);
+  }
+  function R(u2, t2, i2) {
+    var r2, o2, e2, f2;
+    t2 == document && (t2 = document.documentElement), l$1.__ && l$1.__(u2, t2), o2 = (r2 = false) ? null : t2.__k, e2 = [], f2 = [], q(t2, u2 = t2.__k = k$1(S, null, [u2]), o2 || d$1, d$1, t2.namespaceURI, o2 ? null : t2.firstChild ? n.call(t2.childNodes) : null, e2, o2 ? o2.__e : t2.firstChild, r2, f2), D$1(e2, u2, f2), u2.props.children = null;
+  }
+  function X(n2) {
+    function l2(n3) {
+      var u2, t2;
+      return this.getChildContext || (u2 = /* @__PURE__ */ new Set(), (t2 = {})[l2.__c] = this, this.getChildContext = function() {
+        return t2;
+      }, this.componentWillUnmount = function() {
+        u2 = null;
+      }, this.shouldComponentUpdate = function(n4) {
+        this.props.value != n4.value && u2.forEach(function(n5) {
+          n5.__e = true, A$1(n5);
+        });
+      }, this.sub = function(n4) {
+        u2.add(n4);
+        var l3 = n4.componentWillUnmount;
+        n4.componentWillUnmount = function() {
+          u2 && u2.delete(n4), l3 && l3.call(n4);
+        };
+      }), n3.children;
+    }
+    return l2.__c = "__cC" + y$1++, l2.__ = n2, l2.Provider = l2.__l = (l2.Consumer = function(n3, l3) {
+      return n3.children(l3);
+    }).contextType = l2, l2;
+  }
+  n = w$1.slice, l$1 = { __e: function(n2, l2, u2, t2) {
+    for (var i2, r2, o2; l2 = l2.__; ) if ((i2 = l2.__c) && !i2.__) try {
+      if ((r2 = i2.constructor) && null != r2.getDerivedStateFromError && (i2.setState(r2.getDerivedStateFromError(n2)), o2 = i2.__d), null != i2.componentDidCatch && (i2.componentDidCatch(n2, t2 || {}), o2 = i2.__d), o2) return i2.__E = i2;
+    } catch (l3) {
+      n2 = l3;
+    }
+    throw n2;
+  } }, u$2 = 0, C$1.prototype.setState = function(n2, l2) {
+    var u2;
+    u2 = null != this.__s && this.__s != this.state ? this.__s : this.__s = m$1({}, this.state), "function" == typeof n2 && (n2 = n2(m$1({}, u2), this.props)), n2 && m$1(u2, n2), null != n2 && this.__v && (l2 && this._sb.push(l2), A$1(this));
+  }, C$1.prototype.forceUpdate = function(n2) {
+    this.__v && (this.__e = true, n2 && this.__h.push(n2), A$1(this));
+  }, C$1.prototype.render = S, i$1 = [], o$1 = "function" == typeof Promise ? Promise.prototype.then.bind(Promise.resolve()) : setTimeout, e$1 = function(n2, l2) {
+    return n2.__v.__b - l2.__v.__b;
+  }, H.__r = 0, f$2 = Math.random().toString(8), c$1 = "__d" + f$2, a$1 = "__a" + f$2, s$1 = /(PointerCapture)$|Capture$/i, h$1 = 0, p$1 = V(false), v$1 = V(true), y$1 = 0;
+  var f$1 = 0;
+  function u$1(e2, t2, n2, o2, i2, u2) {
+    t2 || (t2 = {});
+    var a2, c2, p2 = t2;
+    if ("ref" in p2) for (c2 in p2 = {}, t2) "ref" == c2 ? a2 = t2[c2] : p2[c2] = t2[c2];
+    var l2 = { type: e2, props: p2, key: n2, ref: a2, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: void 0, __v: --f$1, __i: -1, __u: 0, __source: i2, __self: u2 };
+    if ("function" == typeof e2 && (a2 = e2.defaultProps)) for (c2 in a2) void 0 === p2[c2] && (p2[c2] = a2[c2]);
+    return l$1.vnode && l$1.vnode(l2), l2;
+  }
+  var t, r, u, i, o = 0, f = [], c = l$1, e = c.__b, a = c.__r, v = c.diffed, l = c.__c, m = c.unmount, p = c.__;
+  function s(n2, t2) {
+    c.__h && c.__h(r, n2, o || t2), o = 0;
+    var u2 = r.__H || (r.__H = { __: [], __h: [] });
+    return n2 >= u2.__.length && u2.__.push({}), u2.__[n2];
+  }
+  function d(n2) {
+    return o = 1, y(D, n2);
+  }
+  function y(n2, u2, i2) {
+    var o2 = s(t++, 2);
+    if (o2.t = n2, !o2.__c && (o2.__ = [D(void 0, u2), function(n3) {
+      var t2 = o2.__N ? o2.__N[0] : o2.__[0], r2 = o2.t(t2, n3);
+      t2 !== r2 && (o2.__N = [r2, o2.__[1]], o2.__c.setState({}));
+    }], o2.__c = r, !r.__f)) {
+      var f2 = function(n3, t2, r2) {
+        if (!o2.__c.__H) return true;
+        var u3 = false, i3 = o2.__c.props !== n3;
+        if (o2.__c.__H.__.some(function(n4) {
+          if (n4.__N) {
+            u3 = true;
+            var t3 = n4.__[0];
+            n4.__ = n4.__N, n4.__N = void 0, t3 !== n4.__[0] && (i3 = true);
+          }
+        }), c2) {
+          var f3 = c2.call(this, n3, t2, r2);
+          return u3 ? f3 || i3 : f3;
+        }
+        return !u3 || i3;
+      };
+      r.__f = true;
+      var c2 = r.shouldComponentUpdate, e2 = r.componentWillUpdate;
+      r.componentWillUpdate = function(n3, t2, r2) {
+        if (this.__e) {
+          var u3 = c2;
+          c2 = void 0, f2(n3, t2, r2), c2 = u3;
+        }
+        e2 && e2.call(this, n3, t2, r2);
+      }, r.shouldComponentUpdate = f2;
+    }
+    return o2.__N || o2.__;
+  }
+  function h(n2, u2) {
+    var i2 = s(t++, 3);
+    !c.__s && C(i2.__H, u2) && (i2.__ = n2, i2.u = u2, r.__H.__h.push(i2));
+  }
+  function A(n2) {
+    return o = 5, T(function() {
+      return { current: n2 };
+    }, []);
+  }
+  function T(n2, r2) {
+    var u2 = s(t++, 7);
+    return C(u2.__H, r2) && (u2.__ = n2(), u2.__H = r2, u2.__h = n2), u2.__;
+  }
+  function x(n2) {
+    var u2 = r.context[n2.__c], i2 = s(t++, 9);
+    return i2.c = n2, u2 ? (null == i2.__ && (i2.__ = true, u2.sub(r)), u2.props.value) : n2.__;
+  }
+  function j() {
+    for (var n2; n2 = f.shift(); ) {
+      var t2 = n2.__H;
+      if (n2.__P && t2) try {
+        t2.__h.some(z), t2.__h.some(B), t2.__h = [];
+      } catch (r2) {
+        t2.__h = [], c.__e(r2, n2.__v);
+      }
+    }
+  }
+  c.__b = function(n2) {
+    r = null, e && e(n2);
+  }, c.__ = function(n2, t2) {
+    n2 && t2.__k && t2.__k.__m && (n2.__m = t2.__k.__m), p && p(n2, t2);
+  }, c.__r = function(n2) {
+    a && a(n2), t = 0;
+    var i2 = (r = n2.__c).__H;
+    i2 && (u === r ? (i2.__h = [], r.__h = [], i2.__.some(function(n3) {
+      n3.__N && (n3.__ = n3.__N), n3.u = n3.__N = void 0;
+    })) : (i2.__h.some(z), i2.__h.some(B), i2.__h = [], t = 0)), u = r;
+  }, c.diffed = function(n2) {
+    v && v(n2);
+    var t2 = n2.__c;
+    t2 && t2.__H && (t2.__H.__h.length && (1 !== f.push(t2) && i === c.requestAnimationFrame || ((i = c.requestAnimationFrame) || w)(j)), t2.__H.__.some(function(n3) {
+      n3.u && (n3.__H = n3.u, n3.u = void 0);
+    })), u = r = null;
+  }, c.__c = function(n2, t2) {
+    t2.some(function(n3) {
+      try {
+        n3.__h.some(z), n3.__h = n3.__h.filter(function(n4) {
+          return !n4.__ || B(n4);
+        });
+      } catch (r2) {
+        t2.some(function(n4) {
+          n4.__h && (n4.__h = []);
+        }), t2 = [], c.__e(r2, n3.__v);
+      }
+    }), l && l(n2, t2);
+  }, c.unmount = function(n2) {
+    m && m(n2);
+    var t2, r2 = n2.__c;
+    r2 && r2.__H && (r2.__H.__.some(function(n3) {
+      try {
+        z(n3);
+      } catch (n4) {
+        t2 = n4;
+      }
+    }), r2.__H = void 0, t2 && c.__e(t2, r2.__v));
+  };
+  var k = "function" == typeof requestAnimationFrame;
+  function w(n2) {
+    var t2, r2 = function() {
+      clearTimeout(u2), k && cancelAnimationFrame(t2), setTimeout(n2);
+    }, u2 = setTimeout(r2, 35);
+    k && (t2 = requestAnimationFrame(r2));
+  }
+  function z(n2) {
+    var t2 = r, u2 = n2.__c;
+    "function" == typeof u2 && (n2.__c = void 0, u2()), r = t2;
+  }
+  function B(n2) {
+    var t2 = r;
+    n2.__c = n2.__(), r = t2;
+  }
+  function C(n2, t2) {
+    return !n2 || n2.length !== t2.length || t2.some(function(t3, r2) {
+      return t3 !== n2[r2];
+    });
+  }
+  function D(n2, t2) {
+    return "function" == typeof t2 ? t2(n2) : t2;
+  }
+  const addDays = (iso, n2) => {
+    const d2 = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
+    d2.setUTCDate(d2.getUTCDate() + n2);
+    return d2.toISOString().slice(0, 10);
+  };
+  const httpLink = (url) => /^https?:\/\//i.test(String(url || "")) ? String(url) : null;
+  const KINDS = ["meal", "walk", "culture", "nature", "activity", "shopping", "transport", "other"];
+  const STAGE_COLOURS = 8;
+  const colourOf = (index) => `s${index % STAGE_COLOURS}`;
+  const nextDay = (day) => addDays(day, 1);
+  const asDate = (day) => /* @__PURE__ */ new Date(`${day}T00:00:00Z`);
+  const shortDay = (day, locale) => asDate(day).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const SKY_ICONS = {
+    sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+    partly: "M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.6a4 4 0 0 0-6.8-4.1M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z",
+    cloud: "M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z",
+    fog: "M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 17H7M17 21H9",
+    rain: "M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 14v6M8 14v6M12 16v6",
+    snow: "M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01",
+    storm: "M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.2M13 11l-4 6h6l-4 6",
+    sunrise: "M12 2v8M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0",
+    sunset: "M12 10V2M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M16 6l-4 4-4-4M16 18a4 4 0 0 0-8 0"
+  };
+  const SKY_OF = {
+    clear: "sun",
+    partlyCloudy: "partly",
+    cloudy: "cloud",
+    fog: "fog",
+    drizzle: "rain",
+    rain: "rain",
+    freezingRain: "rain",
+    showers: "rain",
+    snow: "snow",
+    snowShowers: "snow",
+    thunderstorm: "storm"
+  };
+  const skyPath = (name) => SKY_ICONS[name ?? ""] || SKY_ICONS.cloud;
+  const ROUTE_ICON = "M3 11 22 2l-9 19-2-8-8-2Z";
+  function TripNights({
+    stages,
+    weekdays,
+    label,
+    long,
+    visitsOn
+  }) {
+    const nights = [];
+    stages.forEach((stage, index) => {
+      for (let day = stage.checkIn; day < stage.checkOut; day = nextDay(day))
+        nights.push({ day, index, label: stage.label });
+    });
+    const offset = nights.length ? (asDate(nights[0].day).getUTCDay() + 6) % 7 : 0;
+    return /* @__PURE__ */ u$1("div", { class: "calendar", role: "group", "aria-label": label, children: [
+      weekdays.map((name) => /* @__PURE__ */ u$1("div", { class: "weekday", children: name })),
+      Array.from({ length: offset }, () => /* @__PURE__ */ u$1("div", {})),
+      nights.map((night) => {
+        const visits = visitsOn(night.day);
+        return /* @__PURE__ */ u$1("div", { class: `night ${colourOf(night.index)}`, title: `${long(night.day)} · ${night.label}`, children: [
+          String(asDate(night.day).getUTCDate()),
+          /* @__PURE__ */ u$1("small", { children: night.label }),
+          visits ? /* @__PURE__ */ u$1("small", { children: visits }) : null
+        ] });
+      })
+    ] });
+  }
+  function IconSvg({ path }) {
+    return /* @__PURE__ */ u$1("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ u$1("path", { d: path }) });
+  }
+  const KIND_ICONS = {
+    meal: "M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12",
+    walk: "M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4",
+    culture: "M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z",
+    nature: "m8 3 4 8 5-5 5 15H2L8 3Z",
+    activity: "M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2",
+    shopping: "M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0",
+    transport: "M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2",
+    other: "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"
+  };
+  const isKind = (kind) => KINDS.includes(kind);
+  const kindOf = (visit) => isKind(visit.kind) ? visit.kind : "other";
+  function TripAgendaBeside({ trip, host }) {
+    const { t: t2 } = host;
+    const [others, setOthers] = d(null);
+    const tripId = trip.trip && trip.trip.id;
+    h(() => {
+      setOthers(null);
+      if (!trip.start || !trip.end) return;
+      let current = true;
+      void host.call("get_my_calendar", { from: trip.start, to: trip.end }).then((read) => {
+        if (!current || !read || !Array.isArray(read.items)) return;
+        setOthers(read.items.filter((item) => item.origin !== "stage" && item.tripId !== tripId));
+      });
+      return () => {
+        current = false;
+      };
+    }, [trip]);
+    const attach = async (item) => {
+      const outcome = await host.command("attach_calendar_entry_to_trip", { entryId: item.id, tripId });
+      if (outcome.refusal) return host.status(t2.agendaRefused(outcome.refusal.error));
+      setOthers((list) => list ? list.filter((each) => each !== item) : list);
+      host.status(t2.agendaAttached(item.title));
+    };
+    return /* @__PURE__ */ u$1("section", { class: "agenda", "data-agenda": "", hidden: others === null, children: others ? /* @__PURE__ */ u$1(S, { children: [
+      /* @__PURE__ */ u$1("h2", { children: t2.agenda }),
+      /* @__PURE__ */ u$1("p", { class: "muted", children: t2.agendaNote }),
+      others.length ? /* @__PURE__ */ u$1("ul", { class: "visits", children: others.map((item) => {
+        const kind = kindOf(item);
+        return /* @__PURE__ */ u$1("li", { "data-entry": item.id, class: `k-${kind}`, children: [
+          /* @__PURE__ */ u$1("span", { class: "visit-open", children: [
+            /* @__PURE__ */ u$1("span", { class: "kind", role: "img", "aria-label": t2.kinds[kind], children: /* @__PURE__ */ u$1(IconSvg, { path: KIND_ICONS[kind] }) }),
+            /* @__PURE__ */ u$1("span", { class: "when", children: [
+              /* @__PURE__ */ u$1("b", { children: item.time || t2.allDay }),
+              /* @__PURE__ */ u$1("small", { children: host.long(item.day) })
+            ] }),
+            /* @__PURE__ */ u$1("span", { class: "what", children: [
+              /* @__PURE__ */ u$1("span", { class: "title", children: item.title }),
+              item.tripName ? /* @__PURE__ */ u$1("span", { class: "place", children: t2.agendaOtherTrip(item.tripName) }) : null,
+              item.overlaps && item.overlaps.length ? /* @__PURE__ */ u$1("span", { class: "resa needed", children: t2.agendaOverlap }) : null
+            ] })
+          ] }),
+          item.origin === "entry" && tripId ? /* @__PURE__ */ u$1("button", { type: "button", class: "route", "data-attach": item.id, onClick: () => void attach(item), children: t2.agendaAttach }) : null
+        ] }, item.id);
+      }) }) : /* @__PURE__ */ u$1("p", { class: "muted", children: t2.agendaEmpty })
+    ] }) : null });
+  }
+  const MAP_W = 640;
+  const MAP_H = 300;
+  const TILE = 256;
+  const project = (lat, lng, zoom) => {
+    const scale = TILE * 2 ** zoom;
+    const sin = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180);
+    return { x: (lng + 180) / 360 * scale, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale };
+  };
+  const pc = (value, whole) => `${(value / whole * 100).toFixed(3)}%`;
+  function Tile({ src, left, top }) {
+    const [failed, setFailed] = d(false);
+    if (failed) return null;
+    return /* @__PURE__ */ u$1(
+      "img",
+      {
+        src,
+        alt: "",
+        loading: "lazy",
+        class: "tile",
+        draggable: false,
+        onError: () => setFailed(true),
+        style: { left: pc(left, MAP_W), top: pc(top, MAP_H), width: pc(TILE, MAP_W), height: pc(TILE, MAP_H) }
+      }
+    );
+  }
+  function TileMap({ points, tiles, label }) {
+    const fits = (zoom2) => {
+      const placed2 = points.map((point) => project(point.lat, point.lng, zoom2));
+      const xs2 = placed2.map((point) => point.x);
+      const ys2 = placed2.map((point) => point.y);
+      return Math.max(...xs2) - Math.min(...xs2) <= MAP_W - 80 && Math.max(...ys2) - Math.min(...ys2) <= MAP_H - 70;
+    };
+    let zoom = 17;
+    while (zoom > 2 && !fits(zoom)) zoom -= 1;
+    const placed = points.map((point) => ({ ...point, ...project(point.lat, point.lng, zoom) }));
+    const xs = placed.map((point) => point.x);
+    const ys = placed.map((point) => point.y);
+    const left = (Math.min(...xs) + Math.max(...xs)) / 2 - MAP_W / 2;
+    const top = (Math.min(...ys) + Math.max(...ys)) / 2 - MAP_H / 2;
+    const count = 2 ** zoom;
+    const images = [];
+    for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + MAP_H) / TILE); ty++) {
+      if (ty < 0 || ty >= count) continue;
+      for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + MAP_W) / TILE); tx++) {
+        const src = tiles.url.replace("{z}", String(zoom)).replace("{x}", String((tx % count + count) % count)).replace("{y}", String(ty));
+        images.push({ src, left: tx * TILE - left, top: ty * TILE - top });
+      }
+    }
+    const stages = placed.filter((point) => point.kind === "stage");
+    const order = [stages[0], ...placed.filter((point) => point.kind !== "stage"), stages[stages.length - 1]].filter(
+      Boolean
+    );
+    return /* @__PURE__ */ u$1("div", { class: "day-map", role: "img", "aria-label": label, children: [
+      images.map((image) => /* @__PURE__ */ u$1(Tile, { ...image }, image.src)),
+      /* @__PURE__ */ u$1("svg", { viewBox: `0 0 ${MAP_W} ${MAP_H}`, preserveAspectRatio: "none", "aria-hidden": "true", class: "path", children: order.length > 1 ? /* @__PURE__ */ u$1(
+        "polyline",
+        {
+          points: order.map((point) => `${(point.x - left).toFixed(1)},${(point.y - top).toFixed(1)}`).join(" ")
+        }
+      ) : null }),
+      placed.map((point) => /* @__PURE__ */ u$1(
+        "span",
+        {
+          class: point.kind === "stage" ? "pin stage" : point.kind === "leg" ? `pin stop s${(Number(point.n) - 1) % STAGE_COLOURS}` : `pin k-${kindOf(point)}`,
+          "aria-hidden": "true",
+          style: { left: pc(point.x - left, MAP_W), top: pc(point.y - top, MAP_H) },
+          children: point.kind === "stage" ? "⌂" : String(point.n)
+        }
+      )),
+      /* @__PURE__ */ u$1("small", { class: "credit", children: tiles.attribution })
+    ] });
+  }
+  function Cover({ option, host }) {
+    const { t: t2 } = host;
+    const photo = Array.isArray(option.photos) ? option.photos[0] : null;
+    const [failed, setFailed] = d(null);
+    if (!photo)
+      return /* @__PURE__ */ u$1("div", { class: "missing", role: "img", "aria-label": t2.noCover, children: t2.noCover });
+    if (failed === photo.url)
+      return /* @__PURE__ */ u$1("div", { class: "missing", role: "img", "aria-label": t2.photoMissing, children: t2.photoMissing });
+    return /* @__PURE__ */ u$1(
+      "img",
+      {
+        src: photo.url,
+        alt: `${t2.coverOf} – ${option.title}`,
+        loading: "lazy",
+        referrerpolicy: "no-referrer",
+        onError: () => setFailed(photo.url)
+      }
+    );
+  }
+  function TripOptionCard({
+    option,
+    host,
+    onQuote
+  }) {
+    const { t: t2 } = host;
+    return /* @__PURE__ */ u$1("article", { class: "option", "data-listing": option.id, children: [
+      /* @__PURE__ */ u$1(Cover, { option, host }),
+      /* @__PURE__ */ u$1("div", { class: "body", children: [
+        /* @__PURE__ */ u$1("span", { class: "title", children: option.title }),
+        /* @__PURE__ */ u$1("span", { class: "muted", children: [
+          option.city,
+          option.rating && option.rating.count ? `★ ${host.score(option.rating.overall)} (${option.rating.count})` : t2.noRating
+        ].filter(Boolean).join(" · ") }),
+        /* @__PURE__ */ u$1("span", { class: "total", children: host.money(Number(option.total), option.currency) }),
+        /* @__PURE__ */ u$1("button", { type: "button", onClick: onQuote, children: t2.quote })
+      ] })
+    ] });
+  }
+  function TripVisitCard({ visit, host }) {
+    const { t: t2 } = host;
+    const kind = kindOf(visit);
+    const where = visit.place && visit.place.name || visit.title;
+    return /* @__PURE__ */ u$1("li", { "data-visit": visit.id, "data-kind": kind, class: `k-${kind}`, children: [
+      /* @__PURE__ */ u$1(
+        "button",
+        {
+          type: "button",
+          class: "visit-open",
+          title: t2.visitMore(visit.title),
+          onClick: () => void host.ask(t2.visitAsk(visit.title, visit.place && visit.place.name, host.long(visit.day), visit.time)),
+          children: [
+            /* @__PURE__ */ u$1("span", { class: "kind", role: "img", "aria-label": t2.kinds[kind], children: /* @__PURE__ */ u$1(IconSvg, { path: KIND_ICONS[kind] }) }),
+            /* @__PURE__ */ u$1("span", { class: "when", children: [
+              /* @__PURE__ */ u$1("b", { children: visit.time || t2.allDay }),
+              visit.duration ? /* @__PURE__ */ u$1("small", { children: t2.minutes(Number(visit.duration)) }) : null,
+              /* @__PURE__ */ u$1("span", { class: "kind-name", "aria-hidden": "true", children: t2.kinds[kind] })
+            ] }),
+            /* @__PURE__ */ u$1("span", { class: "what", children: [
+              /* @__PURE__ */ u$1("span", { class: "title", children: visit.title }),
+              visit.place && visit.place.name ? /* @__PURE__ */ u$1("span", { class: "place", children: visit.place.name }) : null,
+              visit.note ? /* @__PURE__ */ u$1("span", { class: "note", children: visit.note }) : null,
+              visit.reservation === "needed" ? /* @__PURE__ */ u$1("span", { class: "resa needed", "data-resa": "needed", children: t2.resaNeeded }) : visit.reservation === "booked" ? /* @__PURE__ */ u$1("span", { class: "resa", "data-resa": "booked", children: t2.resaBooked(visit.reservationRef) }) : null
+            ] }),
+            /* @__PURE__ */ u$1("span", { class: "more", "aria-hidden": "true", children: "›" })
+          ]
+        }
+      ),
+      typeof visit.route === "string" ? /* @__PURE__ */ u$1(
+        "button",
+        {
+          type: "button",
+          class: "route",
+          "data-route": visit.id,
+          title: t2.routeTo(where),
+          "aria-label": t2.routeTo(where),
+          onClick: () => void host.open(visit.route),
+          children: [
+            /* @__PURE__ */ u$1(IconSvg, { path: ROUTE_ICON }),
+            /* @__PURE__ */ u$1("span", { "aria-hidden": "true", children: t2.route })
+          ]
+        }
+      ) : null
+    ] });
+  }
+  function TripVisitDays({
+    visits,
+    days,
+    tiles,
+    host
+  }) {
+    const { t: t2 } = host;
+    return /* @__PURE__ */ u$1(S, { children: [...new Set(visits.map((visit) => visit.day))].map((day) => {
+      const found = days.find((each) => each && each.day === day);
+      const points = (found && Array.isArray(found.points) ? found.points : []).filter(
+        (point) => point && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+      );
+      return /* @__PURE__ */ u$1("div", { class: "visit-day", children: [
+        /* @__PURE__ */ u$1("h4", { children: host.long(day) }),
+        found && tiles && points.length ? /* @__PURE__ */ u$1(
+          TileMap,
+          {
+            points,
+            tiles,
+            label: t2.dayMap(points.map((point) => point.n ? `${point.n}. ${point.label}` : point.label))
+          }
+        ) : null,
+        found && typeof found.route === "string" ? /* @__PURE__ */ u$1("p", { class: "day-route", children: /* @__PURE__ */ u$1("button", { type: "button", "data-day-route": day, onClick: () => void host.open(found.route), children: t2.dayRoute }) }) : null,
+        /* @__PURE__ */ u$1("ul", { class: "visits", children: visits.filter((visit) => visit.day === day).map((visit) => /* @__PURE__ */ u$1(TripVisitCard, { visit, host }, visit.id)) })
+      ] }, day);
+    }) });
+  }
+  const elsewhereOf = (stage) => stage.bookedElsewhere && typeof stage.bookedElsewhere === "object" ? stage.bookedElsewhere : null;
+  const isBooked = (stage) => Boolean(stage.booking && !stage.booking.cancelled || elsewhereOf(stage));
+  const within = (stage) => (visit) => visit.day >= stage.checkIn && visit.day < stage.checkOut;
+  function TripLeg({
+    stage,
+    index,
+    stages,
+    visits,
+    days,
+    tiles,
+    host
+  }) {
+    const { t: t2, long } = host;
+    const elsewhere = elsewhereOf(stage);
+    const mine = visits.filter(within(stage));
+    const more = elsewhere ? [elsewhere.address, elsewhere.reference].filter(Boolean) : [];
+    return /* @__PURE__ */ u$1("section", { class: "leg", "data-stage": String(index), children: [
+      /* @__PURE__ */ u$1("h2", { children: [
+        /* @__PURE__ */ u$1("span", { class: `dot ${colourOf(index)}`, "aria-hidden": "true" }),
+        /* @__PURE__ */ u$1("span", { children: t2.stage(index + 1, stage.label) })
+      ] }),
+      /* @__PURE__ */ u$1("p", { class: "muted", children: t2.dates(long(stage.checkIn), long(stage.checkOut), Number(stage.nights)) }),
+      /* @__PURE__ */ u$1("p", { class: "stage-more", children: [
+        /* @__PURE__ */ u$1(
+          "button",
+          {
+            type: "button",
+            "data-stage-more": String(index),
+            onClick: () => void host.ask(
+              t2.stageAsk(
+                index + 1,
+                stage.label,
+                long(stage.checkIn),
+                long(stage.checkOut),
+                index > 0 ? stages[index - 1].label : null,
+                mine.map((visit) => visit.title)
+              )
+            ),
+            children: t2.stageMore
+          }
+        ),
+        typeof stage.route === "string" ? /* @__PURE__ */ u$1(
+          "button",
+          {
+            type: "button",
+            class: "route-stage",
+            "data-stage-route": String(index),
+            onClick: () => void host.open(stage.route),
+            children: index > 0 && /[?&]origin=/.test(stage.route) ? t2.routeFrom(stages[index - 1].label) : t2.route
+          }
+        ) : null
+      ] }),
+      stage.widenedToKm ? /* @__PURE__ */ u$1("p", { class: "notice", children: t2.widenedKm(stage.widenedToKm) }) : stage.widenedTo ? /* @__PURE__ */ u$1("p", { class: "notice", children: t2.widenedArea }) : null,
+      stage.booking && stage.booking.cancelled ? /* @__PURE__ */ u$1("p", { class: "notice warn", children: t2.bookingCancelled }) : null,
+      elsewhere ? /* @__PURE__ */ u$1("p", { class: "booked", "data-elsewhere": "", children: [
+        t2.bookedElsewhere(elsewhere.name),
+        more.length ? /* @__PURE__ */ u$1("small", { children: more.join(" · ") }) : null
+      ] }) : isBooked(stage) ? /* @__PURE__ */ u$1("p", { class: "booked", children: t2.booked(stage.booking.listingTitle) }) : Array.isArray(stage.options) && stage.options.length ? /* @__PURE__ */ u$1("div", { class: "options", children: stage.options.map((option) => /* @__PURE__ */ u$1(
+        TripOptionCard,
+        {
+          option,
+          host,
+          onQuote: () => void host.ask(t2.ask(option.title, long(stage.checkIn), long(stage.checkOut)), {
+            listingId: option.id,
+            checkIn: stage.checkIn,
+            checkOut: stage.checkOut
+          })
+        },
+        option.id
+      )) }) : /* @__PURE__ */ u$1("p", { class: "notice warn", children: t2.none }),
+      mine.length ? /* @__PURE__ */ u$1("h3", { children: t2.visits }) : null,
+      mine.length ? /* @__PURE__ */ u$1(TripVisitDays, { visits: mine, days, tiles, host }) : null
+    ] });
+  }
+  function TripJourney({ trip, tiles, host }) {
+    const { t: t2 } = host;
+    const journey = trip.journey && typeof trip.journey === "object" ? trip.journey : null;
+    const legs = journey && Array.isArray(journey.points) ? journey.points.filter((point) => point && Number.isFinite(point.lat) && Number.isFinite(point.lng)) : [];
+    if (!journey || !(typeof journey.route === "string" || legs.length > 1)) return null;
+    return /* @__PURE__ */ u$1("section", { class: "journey", "data-journey": "", children: [
+      /* @__PURE__ */ u$1("h2", { children: t2.journey }),
+      tiles && legs.length > 1 ? /* @__PURE__ */ u$1(TileMap, { points: legs, tiles, label: t2.journeyMap(legs.map((point) => `${point.n}. ${point.label}`)) }) : null,
+      typeof journey.route === "string" ? /* @__PURE__ */ u$1(
+        "button",
+        {
+          type: "button",
+          class: "journey-route",
+          "data-journey-route": "",
+          onClick: () => void host.open(journey.route),
+          children: [
+            /* @__PURE__ */ u$1(IconSvg, { path: ROUTE_ICON }),
+            t2.journeyRoute(trip.stages.length)
+          ]
+        }
+      ) : null
+    ] });
+  }
+  const threads = /* @__PURE__ */ new Map();
+  const reads = /* @__PURE__ */ new Set();
+  const clockOf = (host, today) => (instant, timeZone) => {
+    const at = new Date(instant);
+    if (Number.isNaN(at.getTime())) return null;
+    const day = at.toLocaleDateString("en-CA", { timeZone });
+    const time = at.toLocaleTimeString(host.t.locale, { hour: "2-digit", minute: "2-digit", timeZone });
+    return day === today ? time : `${host.long(day)} ${time}`;
+  };
+  function Item({
+    text,
+    action,
+    children,
+    ...attrs
+  }) {
+    return /* @__PURE__ */ u$1("li", { ...attrs, children: [
+      /* @__PURE__ */ u$1("span", { children: text }),
+      action ? /* @__PURE__ */ u$1("button", { type: "button", onClick: action.run, children: action.label }) : null,
+      children
+    ] });
+  }
+  function UnreadItem({
+    conversation,
+    host,
+    reading,
+    clock,
+    zone
+  }) {
+    const { t: t2 } = host;
+    const id = conversation.conversationId;
+    const title = conversation.listingTitle || "";
+    const [found, setFound] = d(() => threads.get(id) ?? null);
+    const thread = A(null);
+    const focusing = A(false);
+    const kept = reading.includes(id);
+    h(() => {
+      if (found || !kept || reads.has(id)) return;
+      reads.add(id);
+      void host.call("get_conversation", { conversationId: id }).then((answer) => {
+        reads.delete(id);
+        if (!answer) return;
+        threads.set(id, answer);
+        setFound(answer);
+      });
+    }, [id, kept]);
+    h(() => {
+      if (!found || !focusing.current) return;
+      focusing.current = false;
+      thread.current?.querySelector("button")?.focus({ preventScroll: true });
+    }, [found]);
+    const all = found && Array.isArray(found.messages) ? found.messages : [];
+    const last = all.slice(-5);
+    return /* @__PURE__ */ u$1("li", { "data-unread": id, children: [
+      /* @__PURE__ */ u$1("span", { children: t2.unread(Number(conversation.unread), title) }),
+      /* @__PURE__ */ u$1(
+        "button",
+        {
+          type: "button",
+          "data-read": id,
+          onClick: async () => {
+            const answer = await host.call("get_conversation", { conversationId: id });
+            if (!answer) return host.ask(t2.readAsk(title), { conversationId: id });
+            threads.set(id, answer);
+            host.remember({ reading: [...threads.keys()] });
+            focusing.current = true;
+            setFound(answer);
+          },
+          children: t2.read
+        }
+      ),
+      /* @__PURE__ */ u$1("div", { class: "thread", "data-thread": id, ref: thread, children: found ? /* @__PURE__ */ u$1(S, { children: [
+        last.length ? /* @__PURE__ */ u$1("ol", { class: "messages", children: last.map((each) => /* @__PURE__ */ u$1("li", { class: each.senderId === found.hostId ? "from-host" : "from-me", children: [
+          /* @__PURE__ */ u$1("b", { children: `${each.senderId === found.hostId ? t2.host : t2.you} · ${clock(each.sentAt, zone) || ""}` }),
+          /* @__PURE__ */ u$1("p", { children: String(each.text || "") })
+        ] })) }) : /* @__PURE__ */ u$1("p", { class: "muted", children: t2.noMessages }),
+        /* @__PURE__ */ u$1("p", { class: "actions", children: [
+          /* @__PURE__ */ u$1(
+            "button",
+            {
+              type: "button",
+              "data-reply": id,
+              onClick: () => void host.ask(t2.replyAsk(title), { conversationId: id }),
+              children: t2.reply
+            }
+          ),
+          /* @__PURE__ */ u$1(
+            "button",
+            {
+              type: "button",
+              "data-hide": id,
+              onClick: () => {
+                threads.delete(id);
+                host.remember({ reading: [...threads.keys()] });
+                setFound(null);
+              },
+              children: t2.hide
+            }
+          )
+        ] })
+      ] }) : null })
+    ] });
+  }
+  function Lodging({
+    stay,
+    title,
+    host,
+    clock,
+    zone
+  }) {
+    const { t: t2 } = host;
+    if (!stay) return null;
+    const arrives = stay.arrivesAt ? clock(stay.arrivesAt, stay.timeZone || zone) : null;
+    return /* @__PURE__ */ u$1("section", { class: "lodging", "data-stay": stay.bookingId, children: [
+      /* @__PURE__ */ u$1("h3", { children: title }),
+      /* @__PURE__ */ u$1("p", { children: [
+        /* @__PURE__ */ u$1("b", { children: stay.listingTitle || "" }),
+        arrives && stay.arrivingToday !== false ? /* @__PURE__ */ u$1("span", { class: "muted", children: ` · ${t2.arrivesFrom(arrives)}` }) : null
+      ] }),
+      stay.instructions ? /* @__PURE__ */ u$1("details", { "data-keep": `instructions-${stay.bookingId}`, children: [
+        /* @__PURE__ */ u$1("summary", { children: t2.instructions }),
+        /* @__PURE__ */ u$1("p", { children: stay.instructions })
+      ] }) : null,
+      stay.localTips ? /* @__PURE__ */ u$1("details", { "data-tips": "", "data-keep": `tips-${stay.bookingId}`, children: [
+        /* @__PURE__ */ u$1("summary", { children: t2.tips }),
+        /* @__PURE__ */ u$1("p", { children: stay.localTips })
+      ] }) : null,
+      stay.confirmable ? /* @__PURE__ */ u$1("p", { class: "actions", children: /* @__PURE__ */ u$1(
+        "button",
+        {
+          type: "button",
+          "data-confirm": stay.bookingId,
+          onClick: () => void host.ask(t2.confirmAsk(stay.listingTitle || ""), { bookingId: stay.bookingId }),
+          children: t2.confirm
+        }
+      ) }) : null
+    ] });
+  }
+  function TripNowCard({ now, host }) {
+    const { t: t2 } = host;
+    const zone = now.timeZone || "UTC";
+    const clock = clockOf(host, now.today);
+    const reading = Array.isArray(host.state.reading) ? host.state.reading : [];
+    const weather = now.weather && Array.isArray(now.weather.days) ? now.weather : null;
+    const day = weather ? weather.days.find((each) => each.day === now.today) || weather.days[0] : null;
+    const hours = weather && Array.isArray(weather.hours) ? weather.hours.slice(0, 8) : [];
+    const current = hours[0];
+    const sky = day ? /* @__PURE__ */ u$1("div", { class: "sky", "data-weather": "", children: [
+      /* @__PURE__ */ u$1("span", { class: "temp", children: [
+        /* @__PURE__ */ u$1(IconSvg, { path: skyPath(SKY_OF[(current || day).sky]) }),
+        `${Math.round(current ? current.temperatureC : day.maxC)} °C`
+      ] }),
+      /* @__PURE__ */ u$1("span", { children: t2.skies[(current || day).sky] || "" }),
+      /* @__PURE__ */ u$1("span", { class: "muted", children: t2.range(Math.round(day.minC), Math.round(day.maxC)) }),
+      day.sunrise ? /* @__PURE__ */ u$1("span", { class: "muted", title: t2.sunrise, "data-sunrise": "", children: [
+        /* @__PURE__ */ u$1(IconSvg, { path: skyPath("sunrise") }),
+        day.sunrise
+      ] }) : null,
+      day.sunset ? /* @__PURE__ */ u$1("span", { class: "muted", title: t2.sunset, "data-sunset": "", children: [
+        /* @__PURE__ */ u$1(IconSvg, { path: skyPath("sunset") }),
+        day.sunset
+      ] }) : null
+    ] }) : /* @__PURE__ */ u$1("p", { class: "muted", children: t2.weatherMissing });
+    const strip = hours.length ? /* @__PURE__ */ u$1("ul", { class: "hours", "aria-label": weather.place ? t2.weatherAt(weather.place) : t2.nowTitle, children: hours.map((hour) => /* @__PURE__ */ u$1("li", { title: t2.skies[hour.sky] || "", children: [
+      /* @__PURE__ */ u$1("span", { class: "muted", children: String(hour.time).slice(11, 16) }),
+      /* @__PURE__ */ u$1(IconSvg, { path: skyPath(SKY_OF[hour.sky]) }),
+      /* @__PURE__ */ u$1("b", { children: `${Math.round(hour.temperatureC)}°` }),
+      typeof hour.rainChance === "number" && hour.rainChance >= 30 ? /* @__PURE__ */ u$1("span", { class: "rain", children: `${hour.rainChance} %` }) : null
+    ] })) }) : null;
+    const payments = Array.isArray(now.payments) ? now.payments : [];
+    const messages = Array.isArray(now.messages) ? now.messages : [];
+    const problems = Array.isArray(now.problems) ? now.problems : [];
+    const settle = [
+      ...payments.map((payment) => /* @__PURE__ */ u$1(
+        Item,
+        {
+          text: t2.payDue(
+            payment.listingTitle || "",
+            host.money(Number(payment.amount), payment.currency),
+            payment.dueBy ? clock(payment.dueBy, zone) : null
+          ),
+          action: {
+            label: t2.pay,
+            run: () => void host.ask(t2.payAsk(payment.listingTitle || ""), { bookingId: payment.bookingId })
+          },
+          "data-pay": payment.bookingId
+        },
+        `pay-${payment.bookingId}`
+      )),
+      ...messages.map((conversation) => /* @__PURE__ */ u$1(
+        UnreadItem,
+        {
+          conversation,
+          host,
+          reading,
+          clock,
+          zone
+        },
+        `unread-${conversation.conversationId}`
+      )),
+      ...problems.map(
+        (problem, i2) => problem.kind === "visitToBook" ? /* @__PURE__ */ u$1(
+          Item,
+          {
+            text: t2.toBook(problem.title || "", problem.time),
+            action: { label: t2.book, run: () => void host.ask(t2.bookAsk(problem.title || "", host.long(problem.day))) },
+            "data-problem": problem.kind
+          },
+          `problem-${i2}`
+        ) : t2.problem[problem.kind] ? /* @__PURE__ */ u$1(
+          Item,
+          {
+            text: t2.problem[problem.kind](host.long(problem.day), problem.place || ""),
+            "data-problem": problem.kind
+          },
+          `problem-${i2}`
+        ) : null
+      )
+    ].filter(Boolean);
+    const today = (Array.isArray(now.visits) ? now.visits : []).filter((visit) => visit && visit.title);
+    return /* @__PURE__ */ u$1("section", { class: "now-card", "data-now-card": "", "aria-label": t2.nowTitle, children: [
+      /* @__PURE__ */ u$1("h2", { children: [
+        t2.nowTitle,
+        /* @__PURE__ */ u$1("small", { children: t2.nowAt(host.long(now.today), now.localTime) }),
+        host.displayModes.includes("pip") && host.displayMode !== "pip" ? /* @__PURE__ */ u$1("button", { type: "button", class: "pip", "data-pip": "", onClick: () => void host.fullscreen("pip"), children: t2.pip }) : null
+      ] }),
+      sky,
+      strip,
+      settle.length ? /* @__PURE__ */ u$1("section", { class: "todo", "data-settle": "", children: [
+        /* @__PURE__ */ u$1("h3", { children: t2.toSettle }),
+        /* @__PURE__ */ u$1("ul", { class: "items", children: settle })
+      ] }) : null,
+      now.departure ? /* @__PURE__ */ u$1("section", { class: "lodging", "data-departure": now.departure.bookingId, children: [
+        /* @__PURE__ */ u$1("h3", { children: t2.leavingTitle }),
+        /* @__PURE__ */ u$1("p", { children: t2.leaving(now.departure.listingTitle || "", now.departure.leaveBefore) })
+      ] }) : null,
+      /* @__PURE__ */ u$1(
+        Lodging,
+        {
+          stay: now.stay,
+          title: t2.tonight,
+          host,
+          clock,
+          zone
+        },
+        `tonight-${now.stay?.bookingId}`
+      ),
+      /* @__PURE__ */ u$1(
+        Lodging,
+        {
+          stay: now.nextStay,
+          title: t2.tomorrow,
+          host,
+          clock,
+          zone
+        },
+        `tomorrow-${now.nextStay?.bookingId}`
+      ),
+      /* @__PURE__ */ u$1("section", { class: "program", children: [
+        /* @__PURE__ */ u$1("h3", { children: t2.program }),
+        today.some((visit) => !visit.past) ? /* @__PURE__ */ u$1("ul", { class: "items", children: today.map((visit) => {
+          const where = visit.place && visit.place.name || visit.title;
+          return /* @__PURE__ */ u$1("li", { class: visit.past ? "past" : "", "data-now-visit": visit.id, children: [
+            /* @__PURE__ */ u$1("span", { children: [
+              /* @__PURE__ */ u$1("b", { children: visit.time || t2.allDay }),
+              ` ${visit.title}`
+            ] }),
+            !visit.past && typeof visit.route === "string" ? /* @__PURE__ */ u$1(
+              "button",
+              {
+                type: "button",
+                class: "route-link",
+                title: t2.routeTo(where),
+                "aria-label": t2.routeTo(where),
+                onClick: () => void host.open(visit.route),
+                children: /* @__PURE__ */ u$1(IconSvg, { path: ROUTE_ICON })
+              }
+            ) : null
+          ] });
+        }) }) : /* @__PURE__ */ u$1("p", { class: "muted", children: t2.nothingLeft }),
+        /* @__PURE__ */ u$1("p", { class: "actions", children: [
+          typeof now.dayRoute === "string" ? /* @__PURE__ */ u$1("button", { type: "button", "data-now-route": "", onClick: () => void host.open(now.dayRoute), children: t2.dayRound }) : null,
+          now.nextStage && typeof now.nextStage.route === "string" && (now.departure || now.nextStage.checkIn === nextDay(now.today)) ? /* @__PURE__ */ u$1("button", { type: "button", onClick: () => void host.open(now.nextStage.route), children: t2.toNext(now.nextStage.place.name) }) : null
+        ] })
+      ] })
+    ] });
+  }
+  function money(minor, currency = "EUR", locale = "fr") {
+    try {
+      const format = new Intl.NumberFormat(locale, { style: "currency", currency });
+      return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+    } catch {
+      return `${minor} ${currency}`;
+    }
+  }
+  const score = (value, locale = "fr") => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+  function bytes(size, locale = "fr") {
+    const units = locale.startsWith("en") ? ["B", "KB", "MB"] : ["o", "Ko", "Mo"];
+    let value = size;
+    let unit = 0;
+    while (value >= 1e3 && unit < units.length - 1) {
+      value /= 1e3;
+      unit++;
+    }
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit ? 1 : 0 }).format(value)} ${units[unit]}`;
+  }
+  const KitContext = X(null);
+  function useKit() {
+    const kit = x(KitContext);
+    if (!kit) throw new Error("useKit: outside a view");
+    return kit;
+  }
+  l$1.requestAnimationFrame = (callback) => queueMicrotask(callback);
+  function akosteView({
+    appName,
+    tool,
+    texts,
+    argsOf,
+    View,
+    Loading,
+    isAnswer = (answer) => answer && typeof answer.id === "string"
+  }) {
+    const PROTOCOL_VERSION = "2026-01-26";
+    const root = document.documentElement;
+    const app = document.getElementById("app");
+    let locale = navigator.language || "fr";
+    let t2 = texts[locale.startsWith("en") ? "en" : "fr"];
+    let data = null;
+    let toolInput = {};
+    let inputKnown = false;
+    let displayModes = [];
+    let displayMode = "inline";
+    let hostCapabilities = {};
+    let viewState = {};
+    let stateKnown = false;
+    let about = null;
+    let pendingFocus = null;
+    let reading = false;
+    let notice = null;
+    let nextId = 1;
+    const pending = /* @__PURE__ */ new Map();
+    const send = (message2) => window.parent.postMessage({ jsonrpc: "2.0", ...message2 }, "*");
+    const request = (method, params, timeout) => new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      send({ id, method, params });
+      if (timeout)
+        setTimeout(() => {
+          if (!pending.delete(id)) return;
+          reject(new Error(`${method}: no answer`));
+        }, timeout);
+    });
+    const READ_TIMEOUT = 3e4;
+    const notify = (method, params = {}) => send({ method, params });
+    window.addEventListener("message", (event) => {
+      if (event.source !== window.parent) return;
+      const message2 = event.data;
+      if (!message2 || message2.jsonrpc !== "2.0") return;
+      if (message2.id !== void 0 && !message2.method) {
+        const waiting = pending.get(message2.id);
+        if (!waiting) return;
+        pending.delete(message2.id);
+        if (message2.error) waiting.reject(message2.error);
+        else waiting.resolve(message2.result);
+        return;
+      }
+      switch (message2.method) {
+        case "ui/notifications/tool-input":
+          given(message2.params && message2.params.arguments || {});
+          break;
+        case "ui/notifications/tool-result":
+          receive(message2.params);
+          break;
+        case "ui/notifications/tool-cancelled":
+          renderNotice("warn", t2.cancelled);
+          break;
+        case "ui/notifications/host-context-changed":
+          applyContext(message2.params || {});
+          break;
+        case "ui/resource-teardown":
+          send({ id: message2.id, result: {} });
+          break;
+        default:
+          if (message2.id !== void 0) send({ id: message2.id, error: { code: -32601, message: "Method not found" } });
+      }
+    });
+    function inset(insets) {
+      if (!insets || typeof insets !== "object") return;
+      for (const side of ["top", "right", "bottom", "left"])
+        if (Number.isFinite(insets[side])) root.style.setProperty(`--os-inset-${side}`, `${Math.max(0, insets[side])}px`);
+    }
+    function displayed(mode) {
+      const back = displayMode === "fullscreen" && mode !== "fullscreen";
+      displayMode = mode;
+      root.dataset.display = mode;
+      if (back) {
+        lastHeight = 0;
+        requestAnimationFrame(() => resized());
+      }
+    }
+    function applyContext(context) {
+      inset(context.safeAreaInsets);
+      if (context.theme === "light" || context.theme === "dark") root.dataset.theme = context.theme;
+      const variables = context.styles && context.styles.variables;
+      if (variables) {
+        for (const [name, value] of Object.entries(variables))
+          if (name.startsWith("--") && typeof value === "string") root.style.setProperty(name, value);
+      }
+      if (Array.isArray(context.availableDisplayModes)) displayModes = context.availableDisplayModes;
+      if (typeof context.displayMode === "string") displayed(context.displayMode);
+      if (!stateKnown && context.viewState && typeof context.viewState === "object") restore(context.viewState);
+      if (typeof context.locale === "string") {
+        locale = context.locale;
+        root.lang = locale.slice(0, 2);
+        t2 = texts[locale.startsWith("en") ? "en" : "fr"];
+      }
+      if (data) draw();
+    }
+    function given(args) {
+      const changed = JSON.stringify(args) !== JSON.stringify(toolInput);
+      toolInput = args;
+      inputKnown = true;
+      if (!data) renderLoading();
+      else if (changed) draw();
+    }
+    function fromOpenAi() {
+      const openai = window.openai;
+      if (!openai) return;
+      inset(openai.safeArea && openai.safeArea.insets);
+      if (typeof openai.displayMode === "string") displayed(openai.displayMode);
+      if (!inputKnown && openai.toolInput && typeof openai.toolInput === "object") given(openai.toolInput);
+      if (!stateKnown && openai.widgetState && typeof openai.widgetState === "object") {
+        const kept2 = openai.widgetState.privateContent;
+        restore(kept2 && typeof kept2 === "object" ? kept2 : openai.widgetState);
+      }
+      if (!data && openai.toolOutput && typeof openai.toolOutput === "object")
+        receive({ structuredContent: openai.toolOutput });
+    }
+    function restore(state) {
+      stateKnown = true;
+      viewState = { ...state };
+      if (data) draw();
+    }
+    function remember(patch) {
+      viewState = { ...viewState, ...patch };
+      stateKnown = true;
+      keep();
+    }
+    function keep() {
+      const openai = window.openai;
+      if (openai && typeof openai.setWidgetState === "function") {
+        try {
+          openai.setWidgetState(
+            about ? { modelContent: about, privateContent: viewState } : { privateContent: viewState }
+          );
+        } catch {
+        }
+        return;
+      }
+      if (hostCapabilities.viewState) request("ui/set-view-state", { state: viewState }, READ_TIMEOUT).catch(() => {
+      });
+    }
+    async function tell(context) {
+      about = { view: appName, ...context };
+      const openai = window.openai;
+      if (openai && typeof openai.setWidgetState === "function") return keep();
+      try {
+        await request(
+          "ui/update-model-context",
+          { content: [{ type: "text", text: JSON.stringify(about) }], structuredContent: about },
+          // A host that does not know the request answers at once that it does not; one that never answers holds the message a moment only.
+          1e3
+        );
+      } catch {
+      }
+    }
+    window.addEventListener("openai:set_globals", fromOpenAi, { passive: true });
+    const textOf = (result) => result && result.content && result.content[0] && result.content[0].text;
+    function parsed(text) {
+      try {
+        return JSON.parse(text);
+      } catch {
+        return void 0;
+      }
+    }
+    function receive(result, { refreshed = false } = {}) {
+      if (result && result.isError) {
+        const refusal = parsed(textOf(result)) || { error: "Failed", message: t2.failed };
+        return renderNotice("error", `${t2.refused}${t2.colon}${refusal.error}. ${refusal.message || ""}`);
+      }
+      const answer = result && (result.structuredContent || parsed(textOf(result)));
+      if (!isAnswer(answer)) return renderNotice("error", t2.failed);
+      const before = data;
+      data = answer;
+      draw({ before, refreshed });
+    }
+    async function refresh() {
+      return read(argsOf(data, toolInput));
+    }
+    async function read(args) {
+      if (!args) return;
+      pendingFocus = focused();
+      reading = true;
+      app.setAttribute("aria-busy", "true");
+      if (data) paint();
+      try {
+        const name = typeof tool === "function" ? tool(data, toolInput) : tool;
+        const answer = await request("tools/call", { name, arguments: args }, READ_TIMEOUT);
+        if (!(answer && answer.isError)) {
+          toolInput = args;
+          inputKnown = true;
+        }
+        reading = false;
+        receive(answer, { refreshed: true });
+      } catch (error) {
+        reading = false;
+        renderNotice("error", `${t2.failed} ${error && error.message || ""}`);
+      }
+    }
+    async function call(name, args = {}) {
+      try {
+        const answer = await request("tools/call", { name, arguments: args }, READ_TIMEOUT);
+        if (!answer || answer.isError) return null;
+        return answer.structuredContent || parsed(textOf(answer)) || null;
+      } catch {
+        return null;
+      }
+    }
+    async function command(name, args) {
+      try {
+        const answer = await request("tools/call", { name, arguments: args });
+        if (answer && answer.isError)
+          return { refusal: parsed(textOf(answer)) || { error: "Failed", message: t2.failed } };
+        return { data: answer && (answer.structuredContent || parsed(textOf(answer))) || {} };
+      } catch (error) {
+        return { refusal: { error: "Failed", message: error && error.message || t2.failed } };
+      }
+    }
+    async function fullscreen(mode) {
+      try {
+        const answer = await request("ui/request-display-mode", {
+          mode: typeof mode === "string" ? mode : displayMode === "fullscreen" ? "inline" : "fullscreen"
+        });
+        if (answer && typeof answer.mode === "string") displayed(answer.mode);
+        if (data) draw();
+      } catch {
+      }
+    }
+    async function inline() {
+      try {
+        const answer = await request("ui/request-display-mode", { mode: "inline" });
+        if (answer && typeof answer.mode === "string") displayed(answer.mode);
+        if (data) draw();
+      } catch {
+      }
+    }
+    let lastHeight = 0;
+    function resized() {
+      if (displayMode === "fullscreen") return;
+      const height = Math.ceil(document.body.getBoundingClientRect().height);
+      if (height === lastHeight) return;
+      lastHeight = height;
+      notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height });
+      const openai = window.openai;
+      if (openai && typeof openai.notifyIntrinsicHeight === "function")
+        try {
+          openai.notifyIntrinsicHeight(height);
+        } catch {
+        }
+    }
+    if ("ResizeObserver" in window) new ResizeObserver(resized).observe(document.body);
+    async function message(text, context) {
+      const button = pressed();
+      if (button) button.disabled = true;
+      if (displayMode === "fullscreen") await inline();
+      if (context && typeof context === "object") await tell(context);
+      const sent = await post(text);
+      if (button) settle(button, sent);
+      return sent;
+    }
+    async function post(text) {
+      const openai = window.openai;
+      if (openai && typeof openai.sendFollowUpMessage === "function") {
+        try {
+          await openai.sendFollowUpMessage({ prompt: text, scrollToBottom: true });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      try {
+        const result = await request("ui/message", { role: "user", content: [{ type: "text", text }] });
+        return !(result && result.isError);
+      } catch {
+        return false;
+      }
+    }
+    let lastPress = null;
+    document.addEventListener(
+      "click",
+      (event) => {
+        const button = event.target instanceof Element ? event.target.closest("button") : null;
+        lastPress = button ? { button, at: Date.now() } : null;
+      },
+      true
+    );
+    function pressed() {
+      const press = lastPress;
+      lastPress = null;
+      return press && Date.now() - press.at < 1500 && press.button.isConnected ? press.button : null;
+    }
+    const RESTING = 4e3;
+    function say(button, words) {
+      const only = button.childNodes.length === 1 && button.firstChild instanceof Text ? button.firstChild : null;
+      if (only) only.data = words;
+      else button.textContent = words;
+    }
+    function settle(button, sent) {
+      if (!sent || !button.isConnected) {
+        button.disabled = false;
+        return;
+      }
+      const label = button.textContent ?? "";
+      say(button, t2.sent || (locale.startsWith("en") ? "Sent ↓" : "Envoyé ↓"));
+      button.dataset.sent = "";
+      setTimeout(() => {
+        if (!button.isConnected) return;
+        say(button, label);
+        button.disabled = false;
+        delete button.dataset.sent;
+        if (document.activeElement === document.body) button.focus({ preventScroll: true });
+      }, RESTING);
+    }
+    async function openLink(url) {
+      const openai = window.openai;
+      if (openai && typeof openai.openExternal === "function") {
+        try {
+          await openai.openExternal({ href: url });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      try {
+        const result = await request("ui/open-link", { url }, READ_TIMEOUT);
+        return !(result && result.isError);
+      } catch {
+        return false;
+      }
+    }
+    function status(text) {
+      const live = document.getElementById("status");
+      if (live) live.textContent = text;
+    }
+    const kit = () => ({
+      t: t2,
+      locale,
+      input: toolInput,
+      state: viewState,
+      displayMode,
+      displayModes,
+      reading,
+      data,
+      money: (minor, currency = "EUR") => money(minor, currency, locale),
+      score: (value) => score(value, locale),
+      bytes: (size) => bytes(size, locale),
+      message,
+      openLink,
+      refresh,
+      read,
+      call,
+      command,
+      status,
+      remember,
+      fullscreen,
+      resized
+    });
+    let drawn = false;
+    function show(children, current) {
+      if (!drawn) {
+        app.replaceChildren();
+        drawn = true;
+      }
+      R(/* @__PURE__ */ u$1(KitContext.Provider, { value: current, children }), app);
+    }
+    function Skeleton({ t: words }) {
+      return /* @__PURE__ */ u$1(S, { children: [
+        /* @__PURE__ */ u$1("div", { class: "skeleton", style: "aspect-ratio: 3 / 2" }),
+        /* @__PURE__ */ u$1("p", { class: "muted", children: words.loading })
+      ] });
+    }
+    function renderLoading() {
+      app.setAttribute("aria-busy", "true");
+      notice = null;
+      const Shown = Loading ?? Skeleton;
+      show(/* @__PURE__ */ u$1(Shown, { t: t2 }), kit());
+    }
+    function Notice({ kind, text }) {
+      return /* @__PURE__ */ u$1("p", { class: `notice ${kind}`, role: kind === "error" ? "alert" : "status", children: text });
+    }
+    let last = { before: null, refreshed: false };
+    function paint() {
+      const current = kit();
+      show(
+        /* @__PURE__ */ u$1(S, { children: [
+          notice ? /* @__PURE__ */ u$1(Notice, { ...notice }) : null,
+          /* @__PURE__ */ u$1(View, { data, kit: current, before: last.before, refreshed: last.refreshed })
+        ] }),
+        current
+      );
+    }
+    function renderNotice(kind, text) {
+      app.setAttribute("aria-busy", "false");
+      notice = { kind, text };
+      if (data) paint();
+      else {
+        const current = kit();
+        show(
+          /* @__PURE__ */ u$1(S, { children: [
+            /* @__PURE__ */ u$1(Notice, { kind, text }),
+            argsOf(null, toolInput) ? /* @__PURE__ */ u$1("button", { type: "button", onClick: () => void refresh(), children: t2.refresh }) : null
+          ] }),
+          current
+        );
+      }
+      resized();
+    }
+    function draw({ before = data, refreshed = false } = {}) {
+      app.setAttribute("aria-busy", "false");
+      const focus = pendingFocus || focused();
+      pendingFocus = null;
+      notice = null;
+      last = { before, refreshed };
+      paint();
+      kept();
+      if (focus) {
+        const again = app.querySelector(focus);
+        if (again && again !== document.activeElement) again.focus({ preventScroll: true });
+      }
+      resized();
+    }
+    const watched = /* @__PURE__ */ new WeakSet();
+    function kept() {
+      const open = new Set(Array.isArray(viewState.open) ? viewState.open : []);
+      for (const details of app.querySelectorAll("details[data-keep]")) {
+        const key = details.dataset.keep;
+        if (open.has(key)) details.open = true;
+        if (watched.has(details)) continue;
+        watched.add(details);
+        details.addEventListener("toggle", () => {
+          const now = new Set(Array.isArray(viewState.open) ? viewState.open : []);
+          if (details.open) now.add(key);
+          else now.delete(key);
+          remember({ open: [...now] });
+        });
+      }
+    }
+    function focused() {
+      const active = document.activeElement;
+      if (!active || active === document.body || !app.contains(active)) return null;
+      const tag = active.tagName.toLowerCase();
+      if (active.id) return `#${CSS.escape(active.id)}`;
+      const named = [...active.attributes].find((attribute) => attribute.name.startsWith("data-"));
+      return named ? `${tag}[${named.name}="${CSS.escape(named.value)}"]` : null;
+    }
+    request("ui/initialize", {
+      protocolVersion: PROTOCOL_VERSION,
+      appInfo: { name: appName, version: "1.0.0" },
+      appCapabilities: { availableDisplayModes: ["inline", "fullscreen", "pip"] }
+    }).then((result) => {
+      if (result && result.hostCapabilities && typeof result.hostCapabilities === "object")
+        hostCapabilities = result.hostCapabilities;
+      if (result && result.hostContext) applyContext(result.hostContext);
+      notify("ui/notifications/initialized");
+      fromOpenAi();
+    }).catch(() => {
+      notify("ui/notifications/initialized");
+      fromOpenAi();
+    });
+    renderLoading();
+    fromOpenAi();
+  }
+  function Toolbar({ children }) {
+    const kit = useKit();
+    const { t: t2 } = kit;
+    return /* @__PURE__ */ u$1("footer", { class: "toolbar", children: [
+      /* @__PURE__ */ u$1("button", { type: "button", id: "refresh", disabled: kit.reading, onClick: () => void kit.refresh(), children: kit.reading ? t2.refreshing : t2.refresh }),
+      kit.displayModes.includes("fullscreen") ? /* @__PURE__ */ u$1("button", { type: "button", id: "fullscreen", onClick: () => void kit.fullscreen(), children: kit.displayMode === "fullscreen" ? t2.exitFullscreen : t2.fullscreen }) : null,
+      children,
+      /* @__PURE__ */ u$1("span", { id: "status", class: "sr-only", role: "status" })
+    ] });
+  }
+  const TEXTS = {
+    fr: {
+      locale: "fr-FR",
+      loading: "Préparation du voyage…",
+      refreshing: "Actualisation…",
+      refresh: "Actualiser",
+      refreshed: "Voyage actualisé.",
+      fullscreen: "Plein écran",
+      exitFullscreen: "Quitter le plein écran",
+      refused: "Akoste a refusé ce voyage",
+      failed: "Le voyage n’a pas abouti.",
+      cancelled: "Le voyage a été annulé.",
+      colon: " : ",
+      photoMissing: "Photo indisponible",
+      noCover: "Pas encore de photo",
+      coverOf: "Photo de couverture",
+      title: "Votre voyage",
+      calendar: "Les nuits du voyage",
+      agenda: "Mon calendrier sur ces dates",
+      agendaNote: "Ce que vous avez gardé pour vous, hors de ce voyage : associez-le pour le partager avec le groupe.",
+      agendaEmpty: "Rien d’autre dans votre calendrier sur ces dates.",
+      agendaAttach: "Associer au voyage",
+      agendaAttached: (title) => `Associé au voyage : ${title}. Actualisez pour le voir dans son étape.`,
+      agendaRefused: (error) => `Akoste a refusé : ${error}`,
+      agendaOtherTrip: (name) => `Voyage : ${name}`,
+      agendaOverlap: "Chevauche",
+      journey: "L’itinéraire du voyage",
+      journeyRoute: (n2) => `Itinéraire complet · ${n2} étapes`,
+      journeyMap: (names) => `Carte du voyage : ${names.join(", ")}`,
+      trip: (from, to, nights, stages) => `Du ${from} au ${to} · ${nights} nuit${nights > 1 ? "s" : ""} · ${stages} étape${stages > 1 ? "s" : ""}`,
+      cheapest: (total) => `À partir de ${total} pour tout le séjour`,
+      incomplete: "Une étape n’a pas encore d’hébergement libre : changez ses dates, son lieu ou élargissez la recherche.",
+      weekdays: ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"],
+      stage: (n2, label) => `Étape ${n2} · ${label}`,
+      dates: (from, to, nights) => `Du ${from} au ${to} (${nights} nuit${nights > 1 ? "s" : ""})`,
+      none: "Aucun hébergement libre à ces dates.",
+      widenedKm: (km) => `Rien à proximité : recherche élargie à ${km} km.`,
+      widenedArea: "Rien dans la zone : zone élargie.",
+      noRating: "Pas encore d’avis",
+      quote: "Demander un devis",
+      ask: (title, from, to) => `Fais-moi un devis pour « ${title} » du ${from} au ${to}`,
+      asked: "Demande envoyée.",
+      notAsked: "La demande n’a pas pu être envoyée dans la conversation.",
+      booked: (title) => `Réservé${title ? ` : ${title}` : ""}`,
+      bookedElsewhere: (name) => `Réservé ailleurs${name ? ` : ${name}` : ""}`,
+      resaNeeded: "À réserver",
+      resaBooked: (ref) => `Réservé${ref ? ` · ${ref}` : ""}`,
+      bookingCancelled: "La réservation de cette étape a été annulée : choisissez un autre hébergement.",
+      visits: "À visiter",
+      otherVisits: "Autres visites du voyage",
+      keep: "Garder ce voyage",
+      keepAsk: "Garde ce voyage dans mes voyages, pour le partager avec mon groupe.",
+      nowTitle: "Maintenant",
+      nowAt: (day, time) => time ? `${day} · ${time}` : day,
+      skies: {
+        clear: "Ciel dégagé",
+        partlyCloudy: "Partiellement nuageux",
+        cloudy: "Nuageux",
+        fog: "Brouillard",
+        drizzle: "Bruine",
+        rain: "Pluie",
+        freezingRain: "Pluie verglaçante",
+        snow: "Neige",
+        showers: "Averses",
+        snowShowers: "Averses de neige",
+        thunderstorm: "Orage"
+      },
+      range: (min, max) => `${min}–${max} °C`,
+      sunrise: "Lever du soleil",
+      sunset: "Coucher du soleil",
+      rainChance: (p2) => `pluie ${p2} %`,
+      weatherAt: (place) => `Météo à ${place}`,
+      weatherMissing: "Météo indisponible pour le moment.",
+      toSettle: "À régler",
+      payDue: (title, amount, by) => `Payer « ${title} » : ${amount}${by ? `, avant ${by}` : ""}`,
+      pay: "Payer",
+      payAsk: (title) => `Je veux payer la réservation de « ${title} ».`,
+      unread: (n2, title) => `${n2} message${n2 > 1 ? "s" : ""} non lu${n2 > 1 ? "s" : ""} de l’hôte de « ${title} »`,
+      read: "Lire",
+      readAsk: (title) => `Montre-moi les messages de l’hôte de « ${title} ».`,
+      replyAsk: (title) => `Aide-moi à répondre à l’hôte de « ${title} ».`,
+      reply: "Répondre",
+      hide: "Masquer",
+      host: "L’hôte",
+      you: "Vous",
+      noMessages: "Aucun message.",
+      all: (n2) => `Voir tout le voyage (${n2} étape${n2 > 1 ? "s" : ""})`,
+      pip: "Garder à l’écran",
+      toBook: (title, time) => `Réserver « ${title} »${time ? ` (${time})` : ""}`,
+      book: "Réserver",
+      bookAsk: (title, day) => `La visite « ${title} » du ${day} est à réserver : aide-moi à la réserver, puis note-la comme réservée.`,
+      problem: {
+        nightsWithoutStage: (day) => `Pas d’hébergement à partir du ${day}`,
+        stageNotBooked: (day, place) => `Hébergement à réserver à ${place} (${day})`,
+        bookingCancelled: (day, place) => `Réservation annulée à ${place} (${day})`,
+        bookingAwaitingHost: (day, place) => `Réservation à ${place} en attente de l’hôte (${day})`
+      },
+      tonight: "Ce soir",
+      tomorrow: "Demain",
+      arrivesFrom: (time) => `Arrivée à partir de ${time}`,
+      instructions: "Instructions d’arrivée",
+      tips: "Les bons plans de l’hôte",
+      confirm: "Confirmer mon arrivée",
+      confirmAsk: (title) => `Je suis arrivé : confirme mon arrivée pour la réservation de « ${title} ».`,
+      leaving: (title, time) => `Départ de « ${title} »${time ? ` avant ${time}` : " aujourd’hui"}`,
+      leavingTitle: "Départ",
+      program: "Programme du jour",
+      nothingLeft: "Plus rien de prévu aujourd’hui.",
+      dayRound: "Itinéraire de la journée",
+      toNext: (place) => `Route vers ${place}`,
+      now: "Que faire maintenant ?",
+      nowAsk: (name, today, where, titles) => `Que faire maintenant ? Nous sommes le ${today}, ${where ? `à l’étape ${where.n} de mon voyage « ${name} » (${where.label})` : `pendant mon voyage « ${name} »`}. ${titles.length ? `Au programme aujourd’hui : ${titles.join(", ")}.` : "Rien n’est prévu aujourd’hui."} Propose-moi quoi faire à partir de maintenant, selon l’heure et le temps qu’il fait, avec l’itinéraire pour y aller.`,
+      prepareAsk: (name, from, to) => `Que faire maintenant pour préparer mon voyage « ${name} », du ${from} au ${to} ? Dis-moi ce qu’il reste à réserver ou à prévoir, étape par étape.`,
+      keepNote: "Vous le retrouverez dans vos voyages sur Akoste, à partager avec votre groupe.",
+      visitsOn: (n2) => `${n2} visite${n2 > 1 ? "s" : ""}`,
+      allDay: "Journée",
+      route: "Itinéraire",
+      routeFrom: (place) => `Itinéraire depuis ${place}`,
+      routeTo: (place) => `Itinéraire jusqu’à ${place}`,
+      notOpened: "Le lien ne s’est pas ouvert : réessayez.",
+      dayRoute: "Itinéraire du jour",
+      dayMap: (names) => `Carte du jour : ${names.join(", ")}`,
+      stageMore: "Détails de l’étape et itinéraire",
+      stageAsk: (n2, label, from, to, previous, titles) => `Détaille l’étape ${n2} de mon voyage, ${label}, du ${from} au ${to} : l’itinéraire ${previous ? `depuis ${previous}` : "pour y arriver"} (le trajet, sa durée, ce qu’il y a à voir en chemin), puis ${titles.length ? `chaque visite prévue en détail (${titles.join(", ")})` : "ce qu’il y a à voir et à faire sur place"}, avec des conseils pratiques.`,
+      visitMore: (title) => `Détails de « ${title} »`,
+      visitAsk: (title, place, day, time) => `Parle-moi en détail de « ${title} »${place ? ` (${place})` : ""}, prévu le ${day}${time ? ` à ${time}` : ""} : ce qu’on y fait, combien de temps prévoir, comment y aller depuis l’hébergement de l’étape, et des conseils pratiques.`,
+      kinds: {
+        meal: "Repas",
+        walk: "Balade",
+        culture: "Culture",
+        nature: "Nature",
+        activity: "Activité",
+        shopping: "Marché et boutiques",
+        transport: "Trajet",
+        other: "Autre"
+      },
+      minutes: (m2) => m2 >= 60 ? `${Math.floor(m2 / 60)} h${m2 % 60 ? ` ${m2 % 60}` : ""}` : `${m2} min`
+    },
+    en: {
+      locale: "en-GB",
+      loading: "Planning the trip…",
+      refreshing: "Refreshing…",
+      refresh: "Refresh",
+      refreshed: "Trip refreshed.",
+      fullscreen: "Full screen",
+      exitFullscreen: "Exit full screen",
+      refused: "Akoste refused this trip",
+      failed: "The trip did not complete.",
+      cancelled: "The trip was cancelled.",
+      colon: ": ",
+      photoMissing: "Photo unavailable",
+      noCover: "No photo yet",
+      coverOf: "Cover photo",
+      title: "Your trip",
+      calendar: "The trip’s nights",
+      agenda: "My calendar on these dates",
+      agendaNote: "What you kept for yourself, outside this trip: add it to share it with the group.",
+      agendaEmpty: "Nothing else in your calendar on these dates.",
+      agendaAttach: "Add to the trip",
+      agendaAttached: (title) => `Added to the trip: ${title}. Refresh to see it in its stage.`,
+      agendaRefused: (error) => `Akoste refused: ${error}`,
+      agendaOtherTrip: (name) => `Trip: ${name}`,
+      agendaOverlap: "Overlaps",
+      journey: "The trip’s route",
+      journeyRoute: (n2) => `Whole route · ${n2} stages`,
+      journeyMap: (names) => `The trip’s map: ${names.join(", ")}`,
+      trip: (from, to, nights, stages) => `${from} to ${to} · ${nights} night${nights > 1 ? "s" : ""} · ${stages} stage${stages > 1 ? "s" : ""}`,
+      cheapest: (total) => `From ${total} for the whole trip`,
+      incomplete: "A stage has no free accommodation yet: change its dates or its place, or widen the search.",
+      weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      stage: (n2, label) => `Stage ${n2} · ${label}`,
+      dates: (from, to, nights) => `${from} to ${to} (${nights} night${nights > 1 ? "s" : ""})`,
+      none: "No accommodation free on these dates.",
+      widenedKm: (km) => `Nothing nearby: search widened to ${km} km.`,
+      widenedArea: "Nothing in the area: area widened.",
+      noRating: "No reviews yet",
+      quote: "Ask for a quote",
+      ask: (title, from, to) => `Quote “${title}” from ${from} to ${to}`,
+      asked: "Request sent.",
+      notAsked: "The request could not be sent in the conversation.",
+      booked: (title) => `Booked${title ? `: ${title}` : ""}`,
+      bookedElsewhere: (name) => `Booked elsewhere${name ? `: ${name}` : ""}`,
+      resaNeeded: "To book",
+      resaBooked: (ref) => `Booked${ref ? ` · ${ref}` : ""}`,
+      bookingCancelled: "This stage’s booking was cancelled: choose another place to stay.",
+      visits: "To visit",
+      otherVisits: "The trip’s other visits",
+      keep: "Keep this trip",
+      keepAsk: "Keep this trip in my trips, to share it with my group.",
+      nowTitle: "Now",
+      nowAt: (day, time) => time ? `${day} · ${time}` : day,
+      skies: {
+        clear: "Clear sky",
+        partlyCloudy: "Partly cloudy",
+        cloudy: "Cloudy",
+        fog: "Fog",
+        drizzle: "Drizzle",
+        rain: "Rain",
+        freezingRain: "Freezing rain",
+        snow: "Snow",
+        showers: "Showers",
+        snowShowers: "Snow showers",
+        thunderstorm: "Thunderstorm"
+      },
+      range: (min, max) => `${min}–${max} °C`,
+      sunrise: "Sunrise",
+      sunset: "Sunset",
+      rainChance: (p2) => `rain ${p2}%`,
+      weatherAt: (place) => `Weather in ${place}`,
+      weatherMissing: "No weather for now.",
+      toSettle: "To settle",
+      payDue: (title, amount, by) => `Pay “${title}”: ${amount}${by ? `, by ${by}` : ""}`,
+      pay: "Pay",
+      payAsk: (title) => `I want to pay the booking of “${title}”.`,
+      unread: (n2, title) => `${n2} unread message${n2 > 1 ? "s" : ""} from the host of “${title}”`,
+      read: "Read",
+      readAsk: (title) => `Show me the messages from the host of “${title}”.`,
+      replyAsk: (title) => `Help me answer the host of “${title}”.`,
+      reply: "Reply",
+      hide: "Hide",
+      host: "The host",
+      you: "You",
+      noMessages: "No messages.",
+      all: (n2) => `See the whole trip (${n2} stage${n2 > 1 ? "s" : ""})`,
+      pip: "Keep on screen",
+      toBook: (title, time) => `Book “${title}”${time ? ` (${time})` : ""}`,
+      book: "Book",
+      bookAsk: (title, day) => `The visit “${title}” on ${day} is still to book: help me book it, then mark it as booked.`,
+      problem: {
+        nightsWithoutStage: (day) => `Nowhere to sleep from ${day}`,
+        stageNotBooked: (day, place) => `A place to stay to book in ${place} (${day})`,
+        bookingCancelled: (day, place) => `Booking cancelled in ${place} (${day})`,
+        bookingAwaitingHost: (day, place) => `Booking in ${place} awaiting the host (${day})`
+      },
+      tonight: "Tonight",
+      tomorrow: "Tomorrow",
+      arrivesFrom: (time) => `Arrival from ${time}`,
+      instructions: "Arrival instructions",
+      tips: "The host’s local tips",
+      confirm: "Confirm my arrival",
+      confirmAsk: (title) => `I have arrived: confirm my arrival for the booking of “${title}”.`,
+      leaving: (title, time) => `Leave “${title}”${time ? ` by ${time}` : " today"}`,
+      leavingTitle: "Departure",
+      program: "Today’s plan",
+      nothingLeft: "Nothing else planned today.",
+      dayRound: "The day’s route",
+      toNext: (place) => `Route to ${place}`,
+      now: "What to do now?",
+      nowAsk: (name, today, where, titles) => `What should I do now? Today is ${today}, ${where ? `at stage ${where.n} of my trip “${name}” (${where.label})` : `during my trip “${name}”`}. ${titles.length ? `Planned today: ${titles.join(", ")}.` : "Nothing is planned today."} Suggest what to do from now on, given the time and the weather, with the route to get there.`,
+      prepareAsk: (name, from, to) => `What should I do now to prepare my trip “${name}”, from ${from} to ${to}? Tell me what is left to book or plan, stage by stage.`,
+      keepNote: "You will find it in your trips on Akoste, to share with your group.",
+      visitsOn: (n2) => `${n2} visit${n2 > 1 ? "s" : ""}`,
+      allDay: "Any time",
+      route: "Route",
+      routeFrom: (place) => `Route from ${place}`,
+      routeTo: (place) => `Route to ${place}`,
+      notOpened: "The link did not open: try again.",
+      dayRoute: "The day’s route",
+      dayMap: (names) => `The day’s map: ${names.join(", ")}`,
+      stageMore: "Stage details and route",
+      stageAsk: (n2, label, from, to, previous, titles) => `Tell me about stage ${n2} of my trip, ${label}, from ${from} to ${to}: the route ${previous ? `from ${previous}` : "to get there"} (the journey, how long it takes, what to see on the way), then ${titles.length ? `each planned visit in detail (${titles.join(", ")})` : "what to see and do there"}, with practical tips.`,
+      visitMore: (title) => `Details of “${title}”`,
+      visitAsk: (title, place, day, time) => `Tell me about “${title}”${place ? ` (${place})` : ""} in detail, planned on ${day}${time ? ` at ${time}` : ""}: what to do there, how long to allow, how to get there from the stage’s accommodation, and practical tips.`,
+      kinds: {
+        meal: "Meal",
+        walk: "Walk",
+        culture: "Culture",
+        nature: "Nature",
+        activity: "Activity",
+        shopping: "Market and shops",
+        transport: "Journey",
+        other: "Other"
+      },
+      minutes: (m2) => m2 >= 60 ? `${Math.floor(m2 / 60)} h${m2 % 60 ? ` ${m2 % 60}` : ""}` : `${m2} min`
+    }
+  };
+  function Trip({ data: trip, kit, refreshed }) {
+    const { t: t2 } = kit;
+    const long = (day) => shortDay(day, t2.locale);
+    const host = {
+      t: t2,
+      long,
+      money: kit.money,
+      score: kit.score,
+      ask: async (text, context) => kit.status(await kit.message(text, context) ? t2.asked : t2.notAsked),
+      // A route the answer gives, opened by the host; an address that is not the web's is not one.
+      open: async (url) => {
+        if (!httpLink(url) || !await kit.openLink(url)) kit.status(t2.notOpened);
+      },
+      call: kit.call,
+      command: kit.command,
+      status: kit.status,
+      remember: kit.remember,
+      state: kit.state,
+      displayMode: kit.displayMode,
+      displayModes: kit.displayModes,
+      fullscreen: kit.fullscreen
+    };
+    const stages = Array.isArray(trip.stages) ? trip.stages : [];
+    const visits = (Array.isArray(trip.visits) ? trip.visits : []).filter((visit) => visit && typeof visit.day === "string").sort((a2, b2) => (a2.day + (a2.time || "")).localeCompare(b2.day + (b2.time || "")));
+    const onDay = (day) => visits.filter((visit) => visit.day === day).length;
+    const tiles = trip.map && typeof trip.map.url === "string" && trip.map.url.includes("{z}") ? trip.map : null;
+    const days = Array.isArray(trip.days) ? trip.days : [];
+    const pip = kit.displayMode === "pip" && !!trip.now;
+    const compact = !pip && kit.displayMode === "inline" && kit.displayModes.includes("fullscreen") && stages.length > 1;
+    const whole = !pip && !compact;
+    h(() => {
+      if (refreshed && whole) kit.status(t2.refreshed);
+    }, [trip]);
+    if (pip)
+      return /* @__PURE__ */ u$1(S, { children: [
+        /* @__PURE__ */ u$1(TripNowCard, { now: trip.now, host }),
+        /* @__PURE__ */ u$1(Toolbar, {})
+      ] });
+    const title = /* @__PURE__ */ u$1("h1", { children: trip.trip && trip.trip.name ? trip.trip.name : t2.title });
+    const summary = trip.start ? /* @__PURE__ */ u$1("p", { class: "summary", children: t2.trip(long(trip.start), long(trip.end), Number(trip.nights), stages.length) }) : null;
+    const complete = stages.every((stage) => isBooked(stage) || Array.isArray(stage.options) && stage.options.length);
+    const incomplete = complete ? null : /* @__PURE__ */ u$1("p", { class: "notice warn", role: "status", children: t2.incomplete });
+    const now = trip.now ? /* @__PURE__ */ u$1(TripNowCard, { now: trip.now, host }) : null;
+    const nowButton = trip.trip && typeof trip.today === "string" && trip.end && trip.today <= trip.end ? /* @__PURE__ */ u$1("p", { class: "now", children: /* @__PURE__ */ u$1(
+      "button",
+      {
+        type: "button",
+        "data-now": "",
+        onClick: () => {
+          const today = trip.today;
+          const index = stages.findIndex((stage) => stage.checkIn <= today && today < stage.checkOut);
+          void host.ask(
+            today < trip.start ? t2.prepareAsk(trip.trip.name, long(trip.start), long(trip.end)) : t2.nowAsk(
+              trip.trip.name,
+              long(today),
+              index >= 0 ? { n: index + 1, label: stages[index].label } : null,
+              visits.filter((visit) => visit.day === today).map((visit) => visit.time ? `${visit.time} ${visit.title}` : visit.title)
+            )
+          );
+        },
+        children: t2.now
+      }
+    ) }) : null;
+    const calendar = /* @__PURE__ */ u$1(
+      TripNights,
+      {
+        stages,
+        weekdays: t2.weekdays,
+        label: t2.calendar,
+        long,
+        visitsOn: (day) => onDay(day) ? t2.visitsOn(onDay(day)) : null
+      }
+    );
+    if (compact)
+      return /* @__PURE__ */ u$1(S, { children: [
+        title,
+        summary,
+        incomplete,
+        now,
+        nowButton,
+        calendar,
+        /* @__PURE__ */ u$1("p", { class: "all", children: /* @__PURE__ */ u$1("button", { type: "button", "data-all": "", onClick: () => void kit.fullscreen("fullscreen"), children: t2.all(stages.length) }) }),
+        /* @__PURE__ */ u$1(Toolbar, {})
+      ] });
+    const elsewhere = visits.filter((visit) => !stages.some((stage) => within(stage)(visit)));
+    return /* @__PURE__ */ u$1(S, { children: [
+      title,
+      summary,
+      trip.cheapest ? /* @__PURE__ */ u$1("p", { class: "total", children: t2.cheapest(kit.money(Number(trip.cheapest.total), trip.cheapest.currency)) }) : null,
+      incomplete,
+      now,
+      nowButton,
+      calendar,
+      /* @__PURE__ */ u$1(TripAgendaBeside, { trip, host }),
+      /* @__PURE__ */ u$1(TripJourney, { trip, tiles, host }),
+      stages.map((stage, index) => /* @__PURE__ */ u$1(TripLeg, { stage, index, stages, visits, days, tiles, host })),
+      elsewhere.length ? /* @__PURE__ */ u$1("section", { class: "leg", children: [
+        /* @__PURE__ */ u$1("h2", { children: t2.otherVisits }),
+        /* @__PURE__ */ u$1(TripVisitDays, { visits: elsewhere, days, tiles, host })
+      ] }) : null,
+      trip.keep && !trip.trip ? /* @__PURE__ */ u$1("p", { class: "keep", children: [
+        /* @__PURE__ */ u$1("button", { type: "button", onClick: () => void host.ask(t2.keepAsk), children: t2.keep }),
+        /* @__PURE__ */ u$1("span", { class: "muted", children: t2.keepNote })
+      ] }) : null,
+      /* @__PURE__ */ u$1(Toolbar, {})
+    ] });
+  }
+  akosteView({
+    appName: "akoste-trip",
+    tool: "plan_trip",
+    texts: TEXTS,
+    argsOf: (_answer, input) => ({ ...input }),
+    isAnswer: (answer) => answer && Array.isArray(answer.stages),
+    View: Trip
+  });
+})();
+</script>
   </body>
 </html>
