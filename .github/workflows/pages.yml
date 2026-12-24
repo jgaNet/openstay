@@ -49,16 +49,15 @@ jobs:
       - run: yarn site:pages site
         env:
           AKOSTE_API: https://api.akoste.exostic.com/v1
-      # The React client and the site, both published (ADR 231). The repository variable WEB_CLIENT says which is at the root:
-      # unset (or v2), the site at / and the client at /v2/, unindexed; root, the client at /, indexed, and the site at /v1/,
-      # unindexed, for as long as it is kept, and the addresses of /v2/ sent to the root: going back is setting the variable back and running this workflow again. The
-      # client goes to the root only once it has taken over every page (yarn web:status --complete).
+      # The React client at the root, indexed, since it took over every page (ADR 231): the site kept at /v1/, unindexed, for
+      # comparison and for going back, and the addresses of /v2/, where the client was tried first, sent to the same page at /.
+      # Going back is the repository variable WEB_CLIENT=site, then this workflow again: the site at /, the client at /v2/.
       - name: Site and client
         env:
           WEB_CLIENT: ${{ vars.WEB_CLIENT }}
         run: |
           out="$RUNNER_TEMP/pages"
-          if [ "$WEB_CLIENT" = "root" ]; then
+          if [ "$WEB_CLIENT" != "site" ]; then
             node web/status.mjs --complete
             WEB_INDEXED=1 WEB_DIST="$out" yarn web:build
             mkdir -p "$out/v1" && cp -R site/. "$out/v1/" && node web/build.mjs --unindex "$out/v1"
