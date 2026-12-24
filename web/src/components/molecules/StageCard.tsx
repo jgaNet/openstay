@@ -1,4 +1,4 @@
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { useSwipe } from '@web/hooks/useSwipe';
@@ -83,14 +83,24 @@ export function StageCard({
   const element = useRef<HTMLElement>(null);
   useSwipe(element, onDecide);
   const kind = isKind(item.kind) ? item.kind : 'activity';
-  const image = httpLink(item.imageUrl);
+  // A picture the frame may not load gives way to the kind's art, never to a broken image.
+  const [failed, setFailed] = useState<string | null>(null);
+  const link = httpLink(item.imageUrl);
+  const image = link && link !== failed ? link : null;
   const url = httpLink(item.url);
   const credit = item.imageCredit && httpLink(item.imageCredit.page) ? item.imageCredit : null;
   return (
     <article ref={element} class={`card k-${kind}`} data-card={item.id} aria-labelledby="card-title">
       <div class="hero">
         {image ? (
-          <img src={image} alt="" loading="eager" referrerpolicy="no-referrer" draggable={false} />
+          <img
+            src={image}
+            alt=""
+            loading="eager"
+            referrerpolicy="no-referrer"
+            draggable={false}
+            onError={() => setFailed(image)}
+          />
         ) : (
           <div class="art" aria-hidden="true">
             <IconSvg path={KIND_ICONS[kind]} />

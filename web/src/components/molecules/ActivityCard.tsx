@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { httpLink } from '@web/lib/agenda';
@@ -54,14 +55,18 @@ export function ActivityCard({
   done: string | null;
   children: ComponentChildren;
 }) {
-  const image = httpLink(item.imageUrl);
+  // A picture the frame may not load (its host outside the view's policy, a dead address) gives way to the kind's icon, never to a
+  // broken image.
+  const [failed, setFailed] = useState<string | null>(null);
+  const link = httpLink(item.imageUrl);
+  const image = link && link !== failed ? link : null;
   const url = httpLink(item.url);
   const credit = item.imageCredit && httpLink(item.imageCredit.page) ? item.imageCredit : null;
   return (
     <li class={`act k-${kind}${done ? ' added' : ''}`} data-activity={item.id}>
-      <div class="thumb" aria-hidden="true">
+      <div class="pic" aria-hidden="true">
         {image ? (
-          <img src={image} alt="" loading="lazy" referrerpolicy="no-referrer" />
+          <img src={image} alt="" loading="lazy" referrerpolicy="no-referrer" onError={() => setFailed(image)} />
         ) : (
           <IconSvg path={KIND_ICONS[kind]} />
         )}

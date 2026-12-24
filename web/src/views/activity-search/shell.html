@@ -27,9 +27,9 @@
       .list { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
       .act { display: grid; grid-template-columns: 96px 1fr; gap: 0; border-radius: 18px; overflow: hidden; background: var(--os-bg); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--os-border); }
       .act.added { box-shadow: 0 0 0 2px var(--ok); }
-      .thumb { position: relative; background: linear-gradient(135deg, color-mix(in srgb, var(--kind) 70%, #fff), var(--kind) 50%, color-mix(in srgb, var(--kind) 55%, #000)); min-height: 120px; }
-      .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-      .thumb svg { position: absolute; left: 50%; top: 50%; width: 44%; transform: translate(-50%, -50%); fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .pic { position: relative; background: linear-gradient(135deg, color-mix(in srgb, var(--kind) 70%, #fff), var(--kind) 50%, color-mix(in srgb, var(--kind) 55%, #000)); min-height: 120px; }
+      .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .pic svg { position: absolute; left: 50%; top: 50%; width: 44%; transform: translate(-50%, -50%); fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
       .info { padding: 10px 12px 12px; display: grid; gap: 6px; min-width: 0; }
       .info h2 { margin: 0; font-size: 1.05rem; line-height: 1.25; }
       .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.85rem; color: var(--os-muted); }
@@ -44,7 +44,7 @@
       main > .row { margin-top: 14px; }
       .foot a { color: inherit; }
       .foot a, .details a { display: inline-block; min-height: 24px; line-height: 24px; }
-      @media (max-width: 420px) { .act { grid-template-columns: 1fr; } .thumb { min-height: 110px; } }
+      @media (max-width: 420px) { .act { grid-template-columns: 1fr; } .pic { min-height: 110px; } }
     </style>
   </head>
   <body>
