@@ -3548,6 +3548,32 @@ test('activities without a trip: passed, added to the calendar, attached to a tr
   await twice.context.close();
 });
 
+test('a thing to do whose picture does not load shows its kind, never a broken image, and its picture as wide as its column', async () => {
+  const answer = {
+    ...activityAnswer,
+    events: [{ ...activityAnswer.events[0], imageUrl: `${photoOrigin}/gone.png` }],
+  };
+  const { frame, context } = await open({
+    view: 'activity-search',
+    context: { theme: 'dark', locale: 'fr-FR' },
+    result: answered(answer),
+    input: {},
+    tools: { get_my_calendar: answered({ ...agendaAnswer, items: [], trips: [] }) },
+  });
+  const picture = frame.locator('[data-activity="EV1"] .pic');
+  await picture.locator('svg').waitFor();
+  assert.equal(await picture.locator('img').count(), 0);
+  // The shared stylesheet's gallery thumbnails (.thumb) leave it alone: it fills its column.
+  const [column, width] = await frame
+    .locator('[data-activity="EV1"]')
+    .evaluate(act => [
+      getComputedStyle(act).gridTemplateColumns.split(' ')[0],
+      act.querySelector('.pic').getBoundingClientRect().width,
+    ]);
+  assert.equal(`${width}px`, column);
+  await context.close();
+});
+
 test('my calendar: a list by day, booked apart from planned, overlaps flagged; removed, attached and detached through the host', async () => {
   const { page, frame, view, context } = await open({
     view: 'my-calendar',
