@@ -11,7 +11,8 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-const SITE = join(process.cwd(), 'site');
+// SITE_ROOT=web/dist holds the React client to the same tests (ADR 226); the site otherwise.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
 const API = 'https://api.akoste.exostic.com/v1';

@@ -189,7 +189,7 @@ const ONE_CLOCK_EXCEPT = [
 ];
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', '**/*.d.ts', '**/*.min.js'] },
+  { ignores: ['dist/', 'web/dist/', 'coverage/', '**/*.d.ts', '**/*.min.js'] },
   ...tseslint.configs.recommended,
   {
     rules: {
@@ -240,4 +240,6 @@ export default tseslint.config(
       },
     ),
   ),
+  // The web client (web/, ADR 226): the words of a page are the dictionary its document carries, read as it is.
+  { files: ['web/**/*.{ts,tsx}'], rules: { '@typescript-eslint/no-explicit-any': 'off' } },
 );

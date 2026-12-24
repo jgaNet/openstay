@@ -1,0 +1,50 @@
+# web/ — the site's client in React (ADR 226)
+
+The site (`site/`) is being rewritten in React, page by page, **beside** the one it replaces: both are built and served while the
+migration runs (`/` the site, `/v2/` this client). Nothing in `site/` changes for it.
+
+- **Preact** with its React API (`preact/compat`, `react` and `react-dom` are aliased to it): 4 kB, so that the same components can
+  later draw the assistant's views (`mcp-apps/`), which are one HTML file each.
+- **Zustand** for what several components share (`src/stores/`): who is signed in, the page's alert box, and a page's own store when
+  its parts share state. A component's own state stays in `useState`.
+- **Atomic design** (`src/components/`): `atoms` (a button, a pill, a wheel), `molecules` (an alert box, one notification),
+  `organisms` (a list that reads the API, a form that sends a command), `templates` (the column of an account page), and
+  `src/pages/<name>/` (one page, its words, its route).
+
+## How a page is taken over
+
+`node web/build.mjs` (`yarn web:build`) copies the site into `web/dist`, builds `src/main.tsx` into `web/dist/app/`, and for every
+`src/pages/<name>/page.json` writes the page's two documents (`<route>/` and `en/<route>/`) again from the site's own:
+
+- the same head, header, footer, `window.AKOSTE_UI` (the page's words, in its language) and `api.js`;
+- its `<main>` emptied and named `data-app="<name>"`, where `main.tsx` draws `src/pages/<name>/index.tsx`;
+- the scripts `page.json` lists in `replaces` removed, `app/main.js` loaded instead; every document says `noindex`.
+
+```json
+{ "route": "notifications", "replaces": ["notifications.js"] }
+```
+
+A helper the site loads and the page still uses (`map.js` → `window.AkosteMap`, `lightbox.js`, `examples.js`, `ink-stamp.js`,
+`places.js`, `terms-text.js` → `window.renderTerms`) stays loaded: leave it out of `replaces`, and use it from an effect on a
+`ref`. What is the page's own logic is ported.
+
+## Rules
+
+- **The same markup.** A page renders what the site's page rendered: the same ids, classes, roles, `aria-*` and `data-*`, the
+  same texts, in the same order, so that the site's browser tests hold both (`SITE_ROOT=web/dist node --test
+tests/site/<page>.browser.mjs`). A test is never changed to make the React page pass; a difference is closed in the page.
+- **The API through api.js** (`src/lib/akoste.ts`: `S()`), commands through `useCommand()`, a signed-in page begins with
+  `useSignedIn()`. The words come from `words()` (the document's dictionary); what the site wrote in its HTML (a title, a lede, a
+  label) is the page's `COPY`, in French and in English, word for word from `site/<route>/index.html` and `site/en/<route>/index.html`.
+- **Text, never markup.** The DOM is built from text: no `dangerouslySetInnerHTML`, no `innerHTML`. A word of the dictionary that
+  carries markup is drawn as elements.
+- **No link from data** but `http(s)` (`S().followable`); no `new Date()` for a time the API decides.
+
+## Checks
+
+```bash
+yarn web:typecheck                               # the client's types (web/tsconfig.json)
+yarn web:build                                   # web/dist; WEB_DIST=<dir> builds elsewhere
+SITE_ROOT=web/dist node --test tests/site/notifications.browser.mjs   # a page's tests against the React client
+yarn test:web                                    # every browser test against the React client
+```
