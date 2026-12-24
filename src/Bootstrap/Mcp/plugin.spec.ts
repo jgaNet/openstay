@@ -192,6 +192,7 @@ describe('the plugin package', () => {
       'get_pricing_advice',
       'plan_trip',
       'what_to_do_now',
+      'show_things_to_do_today',
       'get_assistant_journal',
     ]);
     expect(contract.instructions.length).toBeGreaterThan(0);

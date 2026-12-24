@@ -166,6 +166,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
         'get_pricing_advice',
         'plan_trip',
         'what_to_do_now',
+        'show_things_to_do_today',
         'get_assistant_journal',
       ].sort(),
     );

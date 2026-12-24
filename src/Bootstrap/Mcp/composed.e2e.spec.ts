@@ -152,6 +152,27 @@ describe('the assistant’s composed tools (ADR 171)', () => {
     await close();
   });
 
+  it('things to do today: refused by name when nowhere is known, then looked for around the place the client passes (ADR 233)', async () => {
+    const { client, close } = await mcp({ auth: { subjectId: traveller.id, role: 'USER' } });
+    const nowhere = await client.callTool({ name: 'show_things_to_do_today', arguments: {} });
+    expect(refusal(nowhere)).toMatchObject({ error: 'PlaceUnknown', status: 422 });
+    const located = await client.callTool({
+      name: 'show_things_to_do_today',
+      arguments: {},
+      _meta: { 'openai/userLocation': { city: 'Mende', country: 'FR', latitude: 44.52, longitude: 3.5 } },
+    });
+    // Whatever the outings' source answers here, it was asked around the client's place: never PlaceUnknown.
+    expect(refusal(located)?.error).not.toBe('PlaceUnknown');
+    if (!refusal(located))
+      expect(structured(located)).toMatchObject({
+        around: { source: 'client', name: 'Mende' },
+        place: { lat: 44.52, lng: 3.5 },
+        from: TODAY,
+        to: TODAY,
+      });
+    await close();
+  });
+
   it('says what is due for a traveller: a booking confirmed and not paid, to pay before it lapses', async () => {
     const { client, close } = await mcp({ auth: { subjectId: traveller.id, role: 'USER' } });
     const due = structured(await client.callTool({ name: 'show_my_todo', arguments: {} }));

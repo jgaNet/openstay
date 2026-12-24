@@ -19,13 +19,39 @@ export type Answer = { data: Row } | { refusal: ToolRefusal };
 /** A tool of the server, asked as the caller. */
 export type Ask = (tool: string, args: Record<string, unknown>) => Promise<Answer>;
 
+/**
+ * What the client said beside the call, in its `_meta`, that a composed tool may read: where the person roughly is, when the client
+ * passes it (ChatGPT's `openai/userLocation`: a city's point, never a precise one). A hint, never a proof: a place the person names
+ * comes first.
+ */
+export interface CallHints {
+  location?: { name: string | null; lat: number; lng: number };
+}
+
 export interface ComposedTool {
   tool: Tool;
   /** The view that renders the answer, when one does. */
   view?: View;
   /** Every tool it may ask: each is a tool the server serves, held by a test. */
   asks: string[];
-  compose(args: Record<string, unknown>, ask: Ask, today: string): Promise<Answer>;
+  compose(args: Record<string, unknown>, ask: Ask, today: string, hints?: CallHints): Promise<Answer>;
+}
+
+const coordinate = (value: unknown): number | undefined => {
+  const number = typeof value === 'string' && value.trim() ? Number(value) : value;
+  return typeof number === 'number' && Number.isFinite(number) ? number : undefined;
+};
+
+/** The hints a call's `_meta` carries (ADR 233): ChatGPT's `openai/userLocation`, kept only when it gives a point on Earth. */
+export function hintsOf(meta: unknown): CallHints {
+  const location = (meta as Record<string, unknown> | null | undefined)?.['openai/userLocation'] as
+    Record<string, unknown> | undefined;
+  if (!location || typeof location !== 'object') return {};
+  const lat = coordinate(location.latitude);
+  const lng = coordinate(location.longitude);
+  if (lat === undefined || lng === undefined || Math.abs(lat) > 90 || Math.abs(lng) > 180) return {};
+  const name = text(location.city) ?? text(location.region) ?? null;
+  return { location: { name: name ? name.slice(0, 120) : null, lat, lng } };
 }
 
 const rowsOf = (answer: Answer): Row[] => {
@@ -1805,7 +1831,118 @@ export function tripNow(trips: Row[], today: string): string | undefined {
   return (under ?? next)?.id as string | undefined;
 }
 
-export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, TRIP, NOW];
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Things to do today, where the person is (show_things_to_do_today)
+
+/** Where today's things to do are looked for, and how that place was known (ADR 233). */
+export type Around =
+  | { source: 'given'; name: string | null }
+  | { source: 'stage'; name: string | null; tripId: string; tripName: string | null }
+  | { source: 'client'; name: string | null };
+
+/**
+ * Things to do today where the person is (ADR 233): « Que faire aujourd'hui ? ». The place is the one the person gave (lat, lng);
+ * else tonight's stage of the trip under way (get_my_trips, get_trip_now); else the point the client passed beside the call (a city's,
+ * ChatGPT's `openai/userLocation`); else it is refused by name, for the assistant to ask where. Then the outings and the places to visit
+ * around it today, as search_activities answers them, shown by the activity search's view with `around` saying where and how it was
+ * known. It writes nothing: what the person keeps is kept, on their gesture, by the tools the view asks.
+ */
+const TODAY: ComposedTool = {
+  view: viewOf('activity-search'),
+  asks: ['get_my_trips', 'get_trip_now', 'search_activities'],
+  tool: {
+    name: 'show_things_to_do_today',
+    title: 'things to do today',
+    description:
+      'Things to do today where the person is (« Que faire aujourd’hui ? »), as cards to swipe: the place given (lat, lng, place), else tonight’s stage of their trip under way, else the rough place their client passed. `around` says which: say it. PlaceUnknown: ask where they are, find its point with search_places, call again. Keep what they choose with add_calendar_entry.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lat: { type: 'number', description: 'Where the person said they are: its latitude' },
+        lng: { type: 'number', description: 'Its longitude' },
+        place: { type: 'string', description: 'Its name, as the person said it' },
+        lang: { type: 'string', enum: ['fr', 'en'], description: 'The language of the answers: fr (default) or en' },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: 'object',
+      required: ['around', 'place', 'from', 'to', 'events', 'sights'],
+      properties: {
+        around: { type: 'object' },
+        place: { type: 'object' },
+        from: { type: 'string' },
+        to: { type: 'string' },
+        days: { type: 'array', items: { type: 'string' } },
+        events: { type: 'array', items: { type: 'object' } },
+        sights: { type: 'array', items: { type: 'object' } },
+        source: { type: ['object', 'null'] },
+      },
+    },
+    annotations: READ_ONLY,
+    _meta: meta('Looking around you…', 'Things to do today: ready', ['booking:read'], 'L1', viewOf('activity-search')),
+  },
+  async compose(args, ask, today, hints) {
+    const lang = text(args.lang);
+    const given = coordinate(args.lat) !== undefined && coordinate(args.lng) !== undefined;
+    let point: { name: string | null; lat: number; lng: number } | null = given
+      ? { name: text(args.place)?.slice(0, 120) ?? null, lat: args.lat as number, lng: args.lng as number }
+      : null;
+    let around: Around | null = point ? { source: 'given', name: point.name } : null;
+    if (!point) {
+      // Tonight's stage of the trip under way: only a trip whose days hold today, never the next one.
+      const mine = await ask('get_my_trips', {});
+      if ('refusal' in mine) return mine;
+      const under = rowsOf(mine).find(
+        trip =>
+          typeof trip.id === 'string' &&
+          typeof trip.from === 'string' &&
+          typeof trip.to === 'string' &&
+          trip.from <= today &&
+          today <= trip.to,
+      );
+      if (under) {
+        const now = await ask('get_trip_now', { tripId: under.id as string });
+        const stage = 'data' in now ? (now.data.stage as Row | null) : null;
+        const where = (stage?.place ?? null) as Where;
+        if (where && typeof where.lat === 'number' && typeof where.lng === 'number') {
+          point = { name: where.name ?? null, lat: where.lat, lng: where.lng };
+          around = {
+            source: 'stage',
+            name: point.name,
+            tripId: under.id as string,
+            tripName: text(under.name) ?? null,
+          };
+        }
+      }
+    }
+    if (!point && hints?.location) {
+      point = hints.location;
+      around = { source: 'client', name: point.name };
+    }
+    if (!point || !around)
+      return {
+        refusal: {
+          error: 'PlaceUnknown',
+          message:
+            'Where the person is today is not known: ask them, find its point with search_places, and call again with lat, lng and place',
+          status: 422,
+        },
+      };
+    const found = await ask('search_activities', {
+      lat: point.lat,
+      lng: point.lng,
+      ...(point.name ? { place: point.name } : {}),
+      from: today,
+      to: today,
+      ...(lang ? { lang } : {}),
+    });
+    if ('refusal' in found) return found;
+    return { data: { around, ...found.data } };
+  },
+};
+
+export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING, TRIP, NOW, TODAY];
 
 export const COMPOSED_BY_NAME: ReadonlyMap<string, ComposedTool> = new Map(
   COMPOSED_TOOLS.map(composed => [composed.tool.name, composed]),

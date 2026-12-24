@@ -17,6 +17,9 @@ import { Toolbar } from '@web/view/Toolbar';
  */
 interface Words extends ViewTexts, StageCardWords {
   title: (place?: string | null) => string;
+  today: (place?: string | null) => string;
+  fromStage: (trip: string | null) => string;
+  fromClient: string;
   days: (a: string, b: string) => string;
   all: string;
   events: string;
@@ -47,8 +50,15 @@ interface Words extends ViewTexts, StageCardWords {
 /** A thing to do found around a place (GET /activities): an outing, or a place to visit with the days it is open. */
 type Found = DeckCardData & { day: string; openDays?: { day: string; opens: string | null; closes: string | null }[] };
 
+/** Where « Que faire aujourd'hui ? » looked, and how it knew (show_things_to_do_today, ADR 233). */
+type Around =
+  | { source: 'given'; name: string | null }
+  | { source: 'stage'; name: string | null; tripId: string; tripName: string | null }
+  | { source: 'client'; name: string | null };
+
 interface Answer {
-  place: { name?: string | null };
+  around?: Around;
+  place: { name?: string | null; lat?: number; lng?: number };
   from: string;
   to: string;
   events: Found[];
@@ -69,6 +79,10 @@ const TEXTS: { fr: Words; en: Words } = {
     cancelled: 'La lecture a été annulée.',
     colon: ' : ',
     title: place => (place ? `À faire autour de ${place}` : 'À faire autour de vous'),
+    today: place => (place ? `Que faire aujourd’hui autour de ${place} ?` : 'Que faire aujourd’hui autour de vous ?'),
+    fromStage: trip => (trip ? `D’après votre étape du voyage ${trip}.` : 'D’après votre étape de ce soir.'),
+    fromClient:
+      'D’après la position approximative transmise par l’assistant : dites-lui où vous êtes si ce n’est pas là.',
     days: (a, b) => (a === b ? `Le ${a}` : `Du ${a} au ${b}`),
     all: 'Tout',
     events: 'Sorties',
@@ -127,6 +141,9 @@ const TEXTS: { fr: Words; en: Words } = {
     cancelled: 'The read was cancelled.',
     colon: ': ',
     title: place => (place ? `Things to do around ${place}` : 'Things to do around you'),
+    today: place => (place ? `What to do today around ${place}?` : 'What to do today around you?'),
+    fromStage: trip => (trip ? `From your stage of the trip ${trip}.` : 'From tonight’s stage.'),
+    fromClient: 'From the rough position the assistant passed on: tell it where you are if that is not it.',
     days: (a, b) => (a === b ? `On ${a}` : `From ${a} to ${b}`),
     all: 'All',
     events: 'Outings',
@@ -336,8 +353,13 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
   const trips = item ? state.trips.filter(trip => trip.from <= item.day && item.day <= trip.to) : [];
   return (
     <>
-      <h1>{t.title(answer.place && answer.place.name)}</h1>
+      <h1>{(answer.around ? t.today : t.title)(answer.place && answer.place.name)}</h1>
       <p class="muted lead">{t.days(long(answer.from), long(answer.to))}</p>
+      {answer.around && answer.around.source !== 'given' ? (
+        <p class="muted around" data-around={answer.around.source}>
+          {answer.around.source === 'stage' ? t.fromStage(answer.around.tripName) : t.fromClient}
+        </p>
+      ) : null}
       {cards.length ? (
         <div class="tabs" role="group">
           {tab('all', t.all, cards.length)}
@@ -456,19 +478,29 @@ const finite = (value: unknown): value is number => Number.isFinite(value);
 
 akosteView<Answer, Words>({
   appName: 'akoste-activity-search',
-  tool: () => 'show_activity_search',
+  tool: answer => (answer && answer.around ? 'show_things_to_do_today' : 'show_activity_search'),
   texts: TEXTS,
-  argsOf: (_answer, input) =>
-    finite(input.lat) && finite(input.lng)
-      ? {
-          lat: input.lat,
-          lng: input.lng,
-          ...(input.place ? { place: input.place } : {}),
-          ...(input.from ? { from: input.from } : {}),
-          ...(input.to ? { to: input.to } : {}),
-          ...(input.lang ? { lang: input.lang } : {}),
-        }
-      : null,
+  // Refreshed with what was asked; « Que faire aujourd'hui ? » with the place it found, so a refresh looks at the same place.
+  argsOf: (answer, input) =>
+    answer && answer.around
+      ? finite(answer.place.lat) && finite(answer.place.lng)
+        ? {
+            lat: answer.place.lat,
+            lng: answer.place.lng,
+            ...(answer.place.name ? { place: answer.place.name } : {}),
+            ...(input.lang ? { lang: input.lang } : {}),
+          }
+        : null
+      : finite(input.lat) && finite(input.lng)
+        ? {
+            lat: input.lat,
+            lng: input.lng,
+            ...(input.place ? { place: input.place } : {}),
+            ...(input.from ? { from: input.from } : {}),
+            ...(input.to ? { to: input.to } : {}),
+            ...(input.lang ? { lang: input.lang } : {}),
+          }
+        : null,
   isAnswer: data => data && data.place && Array.isArray(data.events) && Array.isArray(data.sights),
   View: ActivitySearch,
 });

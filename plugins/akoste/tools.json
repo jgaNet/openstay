@@ -65440,6 +65440,116 @@
       }
     },
     {
+      "name": "show_things_to_do_today",
+      "title": "things to do today",
+      "description": "Things to do today where the person is (« Que faire aujourd’hui ? »), as cards to swipe: the place given (lat, lng, place), else tonight’s stage of their trip under way, else the rough place their client passed. `around` says which: say it. PlaceUnknown: ask where they are, find its point with search_places, call again. Keep what they choose with add_calendar_entry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "description": "Where the person said they are: its latitude"
+          },
+          "lng": {
+            "type": "number",
+            "description": "Its longitude"
+          },
+          "place": {
+            "type": "string",
+            "description": "Its name, as the person said it"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "description": "The language of the answers: fr (default) or en"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "around",
+          "place",
+          "from",
+          "to",
+          "events",
+          "sights"
+        ],
+        "properties": {
+          "around": {
+            "type": "object"
+          },
+          "place": {
+            "type": "object"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "sights": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Looking around you…",
+        "openai/toolInvocation/invoked": "Things to do today: ready",
+        "akoste/composed": true,
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
+        "ui": {
+          "resourceUri": "ui://akoste/activity-search-v1.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://akoste/activity-search-v1.html",
+        "openai/widgetAccessible": true
+      }
+    },
+    {
       "name": "get_assistant_journal",
       "title": "get assistant journal",
       "description": "For an administrator: how assistants used Akoste’s tools over the last `days` days (1 to 90, 30 by default), counted anonymously per tool, outcome and refusal — the calls of each tool, the refusals by the rule that refused, the calls an assistant got wrong (an input of the wrong shape, an operation tried without its approval, a tool that does not exist, a scope missing), each widget beside its data twin, and the calls by client. Anyone else is refused NotAllowed.",

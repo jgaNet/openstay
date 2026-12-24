@@ -240,7 +240,7 @@ export const VIEWS: View[] = [
     uri: 'ui://akoste/activity-search-v1.html',
     title: 'Activity search',
     description:
-      'Things to do around a place on the days asked, without a trip: each passed, added to the personal calendar, detailed, or attached to a trip covering its day',
+      'Things to do around a place on the days asked, without a trip: one card at a time to swipe: added to the personal calendar, attached to a trip covering its day, or passed; also what to do today where the person is',
     file: join('mcp-apps', 'activity-search.html'),
     omit: [],
     calls: ['add_calendar_entry', 'attach_calendar_entry_to_trip', 'get_my_calendar'],

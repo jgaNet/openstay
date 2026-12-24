@@ -3562,6 +3562,33 @@ test('activities without a trip, one card at a time: added to the calendar, atta
   await twice.context.close();
 });
 
+test('what to do today: says where it looked and how it knew, and refreshes around that same place (ADR 233)', async () => {
+  const { page, frame, context } = await open({
+    view: 'activity-search',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({
+      ...activityAnswer,
+      around: { source: 'stage', name: 'La Rochelle', tripId: 'T1', tripName: 'Atlantique' },
+    }),
+    input: {},
+    tools: {
+      get_my_calendar: answered({ ...agendaAnswer, items: [] }),
+      show_things_to_do_today: answered({ ...activityAnswer, around: { source: 'client', name: 'La Rochelle' } }),
+    },
+  });
+  await frame.locator('[data-card="EV1"]').waitFor();
+  assert.equal(await frame.locator('h1').textContent(), 'Que faire aujourd’hui autour de La Rochelle ?');
+  assert.match(await frame.locator('[data-around="stage"]').textContent(), /voyage Atlantique/);
+  await frame.locator('#refresh').click();
+  await frame.locator('[data-around="client"]').waitFor();
+  assert.match(await frame.locator('[data-around]').textContent(), /approximative/);
+  const refresh = await page.evaluate(() =>
+    window.__log.filter(m => m.params?.name === 'show_things_to_do_today').map(m => m.params.arguments),
+  );
+  assert.deepEqual(refresh, [{ lat: 46.16, lng: -1.15, place: 'La Rochelle' }]);
+  await context.close();
+});
+
 test('a thing to do whose picture does not load shows its kind, never a broken image', async () => {
   const answer = {
     ...activityAnswer,

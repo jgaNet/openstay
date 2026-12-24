@@ -54,7 +54,7 @@ import { Operation, PendingOperation } from './operations';
 import { answerOfExecuted } from './approvalOperations';
 import { nextStepsOf, nextStepsText } from './nextSteps';
 import { GUIDE_RESOURCE_URI, GUIDE_TOOL, GUIDE_TOOL_NAME, guide, guideAnswer } from './guide';
-import { type Answer, COMPOSED_BY_NAME, COMPOSED_TOOLS } from './composed';
+import { type Answer, type CallHints, COMPOSED_BY_NAME, COMPOSED_TOOLS, hintsOf } from './composed';
 import { type AssistantJournal, JOURNAL_TOOL, JOURNAL_TOOL_NAME } from './AssistantJournal';
 
 /**
@@ -390,7 +390,7 @@ export class AkosteMcpServer {
     };
     this.server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: this.tools() }));
     this.server.setRequestHandler(CallToolRequestSchema, async request =>
-      this.call(request.params.name, request.params.arguments ?? {}),
+      this.call(request.params.name, request.params.arguments ?? {}, hintsOf(request.params._meta)),
     );
     this.server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: this.resources() }));
     this.server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
@@ -482,12 +482,12 @@ export class AkosteMcpServer {
   }
 
   /** One call: the shape checked, the caller checked, the operation run in a context of its own, the outcome logged. */
-  async call(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  async call(name: string, args: Record<string, unknown>, hints: CallHints = {}): Promise<CallToolResult> {
     const started = Math.round(performance.now());
     const traceId = this.#session.traceId ?? randomUUID();
     if (name === GUIDE_TOOL_NAME) return this.noted(name, this.guide(args));
     if (name === JOURNAL_TOOL_NAME) return this.noted(name, await this.journalAnswer(args));
-    if (COMPOSED_BY_NAME.has(name)) return this.composed(name, args, traceId, started);
+    if (COMPOSED_BY_NAME.has(name)) return this.composed(name, args, traceId, started, hints);
     const tool = this.#tools.get(name);
     let audit = (outcome: string, meta: Record<string, unknown> = {}) => {
       this.note(name, outcome, meta.error);
@@ -637,6 +637,7 @@ export class AkosteMcpServer {
     args: Record<string, unknown>,
     traceId: string,
     started: number,
+    hints: CallHints,
   ): Promise<CallToolResult> {
     const composed = COMPOSED_BY_NAME.get(name)!;
     const audit = (outcome: string, meta: Record<string, unknown> = {}) => {
@@ -681,7 +682,7 @@ export class AkosteMcpServer {
     };
     try {
       const today = this.#clock().toISOString().slice(0, 10);
-      const answer = await composed.compose(args, ask, today);
+      const answer = await composed.compose(args, ask, today, hints);
       if ('refusal' in answer) {
         audit('refused', { error: answer.refusal.error });
         return refused(answer.refusal);
