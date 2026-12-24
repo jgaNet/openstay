@@ -2,10 +2,10 @@
 <!-- Built by `yarn views:build` from web/src/views/activity-search/ (ADR 232): edit the view there, never here. -->
 <!--
   Akoste's things to do around a place, an MCP Apps view (ADR 135, ADR 193): what show_activity_search answers, with no trip needed.
-  Each card says what it is, when, where and how far, and offers « Passer » (hidden from the list, nothing kept), « Ajouter au
-  calendrier » (add_calendar_entry, in the person's own calendar), « Voir les détails » and, when the person has a trip on that day
-  (read with get_my_calendar), « Associer au voyage » (kept, then attached with attach_calendar_entry_to_trip). A card says it is added
-  only once Akoste answered. Each action is a tool of the server run through the host on the person's gesture: the same caller,
+  One card at a time, as the cards of a stage: swiped right (or « Ajouter ») it is added to the person's own calendar
+  (add_calendar_entry), left (or « Passer ») it is skipped; when the person has a trip on its day (read with get_my_calendar),
+  « Associer au voyage » adds it and attaches it to that trip (attach_calendar_entry_to_trip). The deck moves on only once Akoste
+  answered. Each action is a tool of the server run through the host on the person's gesture: the same caller,
   scopes and rules as the model's call. The view builds its elements from text only, never sees a token and fetches nothing itself.
 -->
 <html lang="fr">
@@ -16,41 +16,89 @@
     <title>Akoste</title>
     <style data-include="shared/view.css"></style>
     <style>
-      :root { --kind: #3d5562; --ok: light-dark(#16703a, #7fd39a); }
-      main { max-width: 620px; }
+      :root {
+        --keep: light-dark(#16703a, #7fd39a);
+        --pass: light-dark(#b0332a, #f3a1a6);
+        --kind: #3d5562;
+      }
+      main { max-width: 480px; }
       h1 { font-size: 1.25rem; margin: 0 0 4px; }
       .lead { margin: 0 0 12px; }
+      .progress { height: 4px; border-radius: 999px; background: var(--os-bg-2); overflow: hidden; margin: 0 0 14px; }
+      .progress span { display: block; height: 100%; background: var(--os-accent); border-radius: inherit; transition: width 0.3s ease; }
+      .deck { position: relative; outline: none; touch-action: pan-y; padding-bottom: 10px; }
+      .deck:focus-visible { outline: 2px solid var(--os-accent); outline-offset: 4px; border-radius: 22px; }
+      .under { position: absolute; inset: 14px 14px 0; border-radius: 22px; background: var(--os-bg-2); border: 1px solid var(--os-border); transform: rotate(-2deg); }
+      .card { position: relative; border-radius: 22px; background: var(--os-bg); overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--os-border); transition: transform 0.22s ease, opacity 0.22s ease; user-select: none; }
+      .card.dragging { transition: none; cursor: grabbing; }
+      .card.gone-keep { transform: translateX(130%) rotate(14deg); opacity: 0; }
+      .card.gone-pass { transform: translateX(-130%) rotate(-14deg); opacity: 0; }
       .k-meal { --kind: #e07a3f; } .k-walk { --kind: #3f9e5a; } .k-culture { --kind: #9466d6; } .k-nature { --kind: #2a9db5; }
-      .k-activity { --kind: #d94f70; } .k-shopping { --kind: #c99a1e; } .k-transport { --kind: #5b7bd5; } .k-other { --kind: #607d8b; }
+      .k-activity { --kind: #d94f70; } .k-shopping { --kind: #c99a1e; } .k-transport { --kind: #5b7bd5; }
+      .hero { position: relative; aspect-ratio: 16 / 11; color: #fff; background: var(--kind); overflow: hidden; }
+      .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .art { position: absolute; inset: 0; background:
+          radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.28) 0 18%, transparent 19%),
+          radial-gradient(circle at 10% 90%, rgba(255, 255, 255, 0.16) 0 24%, transparent 25%),
+          linear-gradient(135deg, color-mix(in srgb, var(--kind) 70%, #fff) 0%, var(--kind) 45%, color-mix(in srgb, var(--kind) 55%, #000) 100%); }
+      .art svg { position: absolute; left: 50%; top: 40%; width: 34%; height: auto; transform: translate(-50%, -50%) rotate(-8deg); fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.2)); }
+      .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 28%, transparent 45%, rgba(0, 0, 0, 0.78) 100%); }
+      .top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; }
+      .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: rgba(0, 0, 0, 0.62); color: #fff; backdrop-filter: blur(6px); }
+      .chip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .chip.kind { background: color-mix(in srgb, var(--kind) 55%, #000); }
+      .bottom { position: absolute; left: 16px; right: 16px; bottom: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+      .bottom h2 { margin: 0; font-size: 1.5rem; line-height: 1.15; }
+      .bottom p { margin: 4px 0 0; opacity: 0.92; }
+      .by { display: inline-block; margin-bottom: 6px !important; padding: 3px 10px; border-radius: 999px; background: #16703a; color: #fff; font-size: 0.78rem; font-weight: 700; text-shadow: none; opacity: 1 !important; }
+      .stamp { position: absolute; top: 56px; padding: 2px 12px; border: 4px solid currentColor; border-radius: 12px; background: rgba(255, 255, 255, 0.9); font-size: 1.3rem; font-weight: 900; text-transform: uppercase; opacity: 0; pointer-events: none; z-index: 2; }
+      .stamp.keep { left: 18px; color: var(--keep); transform: rotate(-14deg); }
+      .stamp.pass { right: 18px; color: var(--pass); transform: rotate(14deg); }
+      .card[data-lean='keep'] .stamp.keep, .card[data-lean='pass'] .stamp.pass { opacity: 1; }
+      .body { padding: 14px 16px 16px; display: grid; gap: 10px; }
+      .body p { margin: 0; }
+      .reason { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--keep) 12%, var(--os-bg)); font-style: italic; }
+      .summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .when { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+      .when svg { width: 18px; height: 18px; fill: none; stroke: var(--kind); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      fieldset.days { border: 0; margin: 0; padding: 0; min-width: 0; }
+      fieldset.days legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
+      .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+      .chips label { position: relative; flex: none; display: grid; gap: 1px; min-width: 64px; padding: 6px 10px; border-radius: 14px; border: 1.5px solid var(--os-border); text-align: center; cursor: pointer; line-height: 1.2; }
+      .chips label strong { font-size: 1.05rem; }
+      .chips label small { color: var(--os-muted); font-size: 0.72rem; }
+      .chips input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+      .chips label:has(input:checked) { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 16%, var(--os-bg)); }
+      .chips label:has(input:focus-visible) { outline: 2px solid var(--os-accent); outline-offset: 2px; }
+      .note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--os-warn-bg); color: var(--os-warn-text); justify-self: start; }
+      .foot { font-size: 0.78rem; color: var(--os-muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+      .foot a { color: inherit; }
+      .open { font-weight: 700; color: var(--os-accent); }
+      .actions { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 14px 0 6px; }
+      .round { display: grid; justify-items: center; gap: 4px; background: none; border: 0; padding: 0; font-weight: 700; font-size: 0.85rem; cursor: pointer; color: var(--os-text); }
+      .round .disc { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--os-bg); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), 0 0 0 2px currentColor inset; transition: transform 0.15s ease; }
+      .round:hover .disc, .round:focus-visible .disc { transform: scale(1.08); }
+      .round.pass { color: var(--pass); } .round.keep { color: var(--keep); }
+      .round svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+      .round.keep svg { fill: currentColor; stroke-width: 0; }
+      .count { min-width: 56px; text-align: center; color: var(--os-muted); font-weight: 700; }
+      .hint { text-align: center; font-size: 0.8rem; }
+      @media (prefers-reduced-motion: reduce) { .card, .progress span, .round .disc { transition: none; } }
+      .k-other { --kind: #607d8b; }
       .tabs { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
       .tabs button { border-radius: 999px; padding: 6px 14px; border: 1.5px solid var(--os-border); background: var(--os-bg); color: var(--os-text); font-weight: 700; cursor: pointer; }
       .tabs button[aria-pressed='true'] { border-color: var(--os-accent); background: color-mix(in srgb, var(--os-accent) 14%, var(--os-bg)); }
-      .list { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
-      .act { display: grid; grid-template-columns: 96px 1fr; gap: 0; border-radius: 18px; overflow: hidden; background: var(--os-bg); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--os-border); }
-      .act.added { box-shadow: 0 0 0 2px var(--ok); }
-      .pic { position: relative; background: linear-gradient(135deg, color-mix(in srgb, var(--kind) 70%, #fff), var(--kind) 50%, color-mix(in srgb, var(--kind) 55%, #000)); min-height: 120px; }
-      .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-      .pic svg { position: absolute; left: 50%; top: 50%; width: 44%; transform: translate(-50%, -50%); fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-      .info { padding: 10px 12px 12px; display: grid; gap: 6px; min-width: 0; }
-      .info h2 { margin: 0; font-size: 1.05rem; line-height: 1.25; }
-      .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.85rem; color: var(--os-muted); }
-      .meta .kind { color: color-mix(in srgb, var(--kind) 75%, var(--os-text)); font-weight: 700; }
-      .details { font-size: 0.9rem; display: grid; gap: 4px; }
-      .details p { margin: 0; }
-      .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-      .buttons button { font-size: 0.85rem; padding: 6px 10px; }
-      .buttons .primary { background: var(--os-accent); color: light-dark(#fff, #10232c); border-color: transparent; font-weight: 700; }
-      .done { color: var(--ok); font-weight: 700; font-size: 0.9rem; margin: 0; }
-      .foot { font-size: 0.78rem; color: var(--os-muted); }
+      .round.keep svg { fill: none; stroke-width: 2.8; }
+      .trips { justify-content: center; margin: 4px 0 8px; }
+      .added { margin: 12px 0 0; padding-left: 1.2em; color: var(--keep); font-weight: 700; font-size: 0.9rem; display: grid; gap: 4px; }
       main > .row { margin-top: 14px; }
-      .foot a { color: inherit; }
-      .foot a, .details a { display: inline-block; min-height: 24px; line-height: 24px; }
-      @media (max-width: 420px) { .act { grid-template-columns: 1fr; } .pic { min-height: 110px; } }
+      p.foot { font-size: 0.78rem; color: var(--os-muted); }
+      .foot a, .body a { display: inline-block; min-height: 24px; line-height: 24px; }
     </style>
   </head>
   <body>
     <main id="app" aria-live="polite" aria-busy="true">
-      <div class="skeleton" style="height: 240px"></div>
+      <div class="skeleton" style="height: 320px"></div>
       <p class="muted">Recherche des activités…</p>
     </main>
     <script>
@@ -456,6 +504,55 @@
   function IconSvg({ path }) {
     return /* @__PURE__ */ u$1("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ u$1("path", { d: path }) });
   }
+  function useSwipe(element, onDecide) {
+    const decide = A(onDecide);
+    decide.current = onDecide;
+    h(() => {
+      const el = element.current;
+      if (!el) return;
+      let start = null;
+      const lean = (dx) => {
+        el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+        el.dataset.lean = dx > 40 ? "keep" : dx < -40 ? "pass" : "";
+      };
+      const down = (e2) => {
+        if (e2.target.closest("a, input, label") || e2.pointerType === "mouse" && e2.button !== 0) return;
+        start = { x: e2.clientX, id: e2.pointerId };
+        el.setPointerCapture(e2.pointerId);
+        el.classList.add("dragging");
+      };
+      const move = (e2) => {
+        if (start && e2.pointerId === start.id) lean(e2.clientX - start.x);
+      };
+      const release = (e2) => {
+        if (!start || e2.pointerId !== start.id) return;
+        const dx = e2.clientX - start.x;
+        start = null;
+        el.classList.remove("dragging");
+        if (Math.abs(dx) > Math.min(110, el.offsetWidth / 3)) return void decide.current(dx > 0);
+        el.style.transform = "";
+        el.dataset.lean = "";
+      };
+      const cancel = (e2) => {
+        if (start && e2.pointerId === start.id) {
+          start = null;
+          el.classList.remove("dragging");
+          el.style.transform = "";
+          el.dataset.lean = "";
+        }
+      };
+      el.addEventListener("pointerdown", down);
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", cancel);
+      return () => {
+        el.removeEventListener("pointerdown", down);
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", release);
+        el.removeEventListener("pointercancel", cancel);
+      };
+    }, []);
+  }
   const formatDay = (iso, locale, options) => (/* @__PURE__ */ new Date(iso + "T00:00:00")).toLocaleDateString(locale, options);
   const longDay = (iso, locale) => formatDay(iso, locale, { weekday: "long", day: "numeric", month: "long" });
   const httpLink = (url) => /^https?:\/\//i.test(String(url || "")) ? String(url) : null;
@@ -471,42 +568,96 @@
     transport: "M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2",
     other: "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"
   };
-  function ActivityCard({
+  const PIN_ICON = "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z";
+  const isKind = (kind) => KINDS.includes(kind);
+  const CALENDAR_ICON = "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z";
+  function When({ item, locale, t: t2 }) {
+    const long = (iso) => longDay(iso, locale);
+    if (item.days && item.days.length)
+      return /* @__PURE__ */ u$1("fieldset", { class: "days", children: [
+        /* @__PURE__ */ u$1("legend", { children: t2.day }),
+        /* @__PURE__ */ u$1("div", { class: "chips", children: item.days.map((d2) => /* @__PURE__ */ u$1("label", { title: long(d2.day), children: [
+          /* @__PURE__ */ u$1(
+            "input",
+            {
+              type: "radio",
+              name: "day",
+              value: d2.day,
+              defaultChecked: d2.day === item.day,
+              "aria-label": `${long(d2.day)}${d2.opens ? `, ${d2.opens}–${d2.closes || ""}` : ""}`
+            }
+          ),
+          /* @__PURE__ */ u$1("small", { children: formatDay(d2.day, locale, { weekday: "short" }) }),
+          /* @__PURE__ */ u$1("strong", { children: formatDay(d2.day, locale, { day: "numeric", month: "short" }) }),
+          d2.opens ? /* @__PURE__ */ u$1("small", { children: `${d2.opens}–${d2.closes || ""}` }) : null
+        ] })) })
+      ] });
+    if (item.day) {
+      const hours = [item.time, item.endTime].filter(Boolean).join(" – ");
+      const dates = item.firstDay && item.lastDay && item.firstDay !== item.lastDay ? t2.between(long(item.firstDay), long(item.lastDay)) : long(item.day);
+      return /* @__PURE__ */ u$1("p", { class: "when", children: [
+        /* @__PURE__ */ u$1(IconSvg, { path: CALENDAR_ICON }),
+        `${dates}${hours ? ` · ${hours}` : ""}`
+      ] });
+    }
+    return null;
+  }
+  function StageCard({
     item,
-    kind,
-    kindLabel,
-    when,
-    away,
-    details,
-    done,
-    children
+    locale,
+    t: t2,
+    onDecide
   }) {
+    const element = A(null);
+    useSwipe(element, onDecide);
+    const kind = isKind(item.kind) ? item.kind : "activity";
     const [failed, setFailed] = d(null);
     const link = httpLink(item.imageUrl);
     const image = link && link !== failed ? link : null;
     const url = httpLink(item.url);
     const credit = item.imageCredit && httpLink(item.imageCredit.page) ? item.imageCredit : null;
-    return /* @__PURE__ */ u$1("li", { class: `act k-${kind}${done ? " added" : ""}`, "data-activity": item.id, children: [
-      /* @__PURE__ */ u$1("div", { class: "pic", "aria-hidden": "true", children: image ? /* @__PURE__ */ u$1("img", { src: image, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onError: () => setFailed(image) }) : /* @__PURE__ */ u$1(IconSvg, { path: KIND_ICONS[kind] }) }),
-      /* @__PURE__ */ u$1("div", { class: "info", children: [
-        /* @__PURE__ */ u$1("h2", { children: item.title }),
-        /* @__PURE__ */ u$1("p", { class: "meta", children: [
-          /* @__PURE__ */ u$1("span", { class: "kind", children: kindLabel }),
-          /* @__PURE__ */ u$1("span", { children: when }),
-          away ? /* @__PURE__ */ u$1("span", { children: away }) : null
-        ] }),
-        details ? /* @__PURE__ */ u$1("div", { class: "details", "data-details": "", children: [
-          item.place && item.place.name ? /* @__PURE__ */ u$1("p", { children: item.place.name }) : null,
-          item.summary ? /* @__PURE__ */ u$1("p", { children: item.summary }) : null,
-          item.hoursKnown === false ? /* @__PURE__ */ u$1("p", { class: "muted", children: details.hoursUnknown }) : null,
-          url ? /* @__PURE__ */ u$1("p", { children: /* @__PURE__ */ u$1("a", { href: url, target: "_blank", rel: "noopener noreferrer", children: details.openLink }) }) : null,
-          item.publisher || credit ? /* @__PURE__ */ u$1("p", { class: "foot", children: [
-            item.publisher ? /* @__PURE__ */ u$1("span", { children: details.publisher(item.publisher) }) : null,
-            credit ? /* @__PURE__ */ u$1("a", { href: httpLink(credit.page), target: "_blank", rel: "noopener noreferrer", children: ` ${details.photo([credit.author, credit.licence].filter(Boolean).join(", "))}` }) : null
+    return /* @__PURE__ */ u$1("article", { ref: element, class: `card k-${kind}`, "data-card": item.id, "aria-labelledby": "card-title", children: [
+      /* @__PURE__ */ u$1("div", { class: "hero", children: [
+        image ? /* @__PURE__ */ u$1(
+          "img",
+          {
+            src: image,
+            alt: "",
+            loading: "eager",
+            referrerpolicy: "no-referrer",
+            draggable: false,
+            onError: () => setFailed(image)
+          }
+        ) : /* @__PURE__ */ u$1("div", { class: "art", "aria-hidden": "true", children: /* @__PURE__ */ u$1(IconSvg, { path: KIND_ICONS[kind] }) }),
+        /* @__PURE__ */ u$1("div", { class: "shade", "aria-hidden": "true" }),
+        /* @__PURE__ */ u$1("div", { class: "top", children: [
+          /* @__PURE__ */ u$1("span", { class: "chip kind", children: [
+            /* @__PURE__ */ u$1(IconSvg, { path: KIND_ICONS[kind] }),
+            t2.kinds[kind]
+          ] }),
+          typeof item.distanceKm === "number" ? /* @__PURE__ */ u$1("span", { class: "chip", children: [
+            /* @__PURE__ */ u$1(IconSvg, { path: PIN_ICON }),
+            t2.away(item.distanceKm)
           ] }) : null
-        ] }) : null,
-        done ? /* @__PURE__ */ u$1("p", { class: "done", "data-added": "", children: done }) : null,
-        /* @__PURE__ */ u$1("div", { class: "buttons", children })
+        ] }),
+        /* @__PURE__ */ u$1("div", { class: "bottom", children: [
+          item.proposedBy ? /* @__PURE__ */ u$1("p", { class: "by", children: item.proposedBy }) : null,
+          /* @__PURE__ */ u$1("h2", { id: "card-title", children: item.title }),
+          item.place && item.place.name ? /* @__PURE__ */ u$1("p", { children: item.place.name }) : null
+        ] }),
+        /* @__PURE__ */ u$1("span", { class: "stamp keep", "aria-hidden": "true", children: t2.keep }),
+        /* @__PURE__ */ u$1("span", { class: "stamp pass", "aria-hidden": "true", children: t2.pass })
+      ] }),
+      /* @__PURE__ */ u$1("div", { class: "body", children: [
+        item.reason ? /* @__PURE__ */ u$1("p", { class: "reason", children: item.reason }) : null,
+        /* @__PURE__ */ u$1(When, { item, locale, t: t2 }),
+        item.hoursKnown === false ? /* @__PURE__ */ u$1("p", { class: "note", children: t2.hoursUnknown }) : null,
+        item.summary ? /* @__PURE__ */ u$1("p", { class: "summary", children: item.summary }) : null,
+        url ? /* @__PURE__ */ u$1("p", { children: /* @__PURE__ */ u$1("a", { class: "open", href: url, target: "_blank", rel: "noopener noreferrer", children: t2.openLink }) }) : null,
+        item.publisher || credit ? /* @__PURE__ */ u$1("p", { class: "foot", children: [
+          item.publisher ? /* @__PURE__ */ u$1("span", { children: t2.publisher(item.publisher) }) : null,
+          credit ? /* @__PURE__ */ u$1("a", { href: httpLink(credit.page), target: "_blank", rel: "noopener noreferrer", children: t2.photo([credit.author, credit.licence].filter(Boolean).join(", ")) }) : null
+        ] }) : null
       ] })
     ] });
   }
@@ -1032,12 +1183,16 @@
       all: "Tout",
       events: "Sorties",
       sights: "À visiter",
+      keep: "Ajouter",
       pass: "Passer",
       passOf: (title) => `Passer « ${title} »`,
-      add: "Ajouter au calendrier",
+      add: "Ajouter",
       addOf: (title) => `Ajouter « ${title} » à mon calendrier`,
-      details: "Voir les détails",
-      hide: "Masquer les détails",
+      count: (n2, total) => `${n2} sur ${total}`,
+      hint: "Glissez la carte à droite pour l’ajouter à votre calendrier, à gauche pour la passer (ou les flèches ← →).",
+      addedCount: (n2) => n2 > 1 ? `${n2} ajoutées à votre calendrier.` : n2 === 1 ? "1 ajoutée à votre calendrier." : "Rien d’ajouté.",
+      day: "Quel jour ?",
+      between: (a2, b2) => `Du ${a2} au ${b2}`,
       attach: (name) => `Associer au voyage ${name}`,
       working: "Enregistrement…",
       added: (title, day) => `Ajouté à votre calendrier : ${title}, le ${day}.`,
@@ -1047,11 +1202,11 @@
       away: (km) => `à ${String(km).replace(".", ",")} km`,
       open: (opens, closes) => `ouvert ${opens}–${closes || ""}`,
       hoursUnknown: "Horaires inconnus : vérifiez avant d’y aller.",
-      openLink: "Ouvrir la page",
-      publisher: (name) => `Publié par ${name}`,
+      openLink: "Ouvrir le lien",
+      publisher: (name) => `Proposé par ${name}`,
       photo: (credit) => `Photo : ${credit || "Wikimedia Commons"}`,
       empty: "Rien à proposer ces jours-là autour de ce lieu.",
-      allPassed: "Vous avez tout passé.",
+      allPassed: "C’est tout pour ces jours-là.",
       credit: (name, licence) => `Source : ${name}, ${licence}`,
       tell: "Le dire dans la conversation",
       told: (titles) => `J’ai ajouté à mon calendrier : ${titles.join(", ")}.`,
@@ -1085,12 +1240,16 @@
       all: "All",
       events: "Outings",
       sights: "To visit",
+      keep: "Add",
       pass: "Pass",
       passOf: (title) => `Pass “${title}”`,
-      add: "Add to my calendar",
+      add: "Add",
       addOf: (title) => `Add “${title}” to my calendar`,
-      details: "See the details",
-      hide: "Hide the details",
+      count: (n2, total) => `${n2} of ${total}`,
+      hint: "Swipe the card right to add it to your calendar, left to pass it (or the ← → keys).",
+      addedCount: (n2) => n2 > 1 ? `${n2} added to your calendar.` : n2 === 1 ? "1 added to your calendar." : "Nothing added.",
+      day: "Which day?",
+      between: (a2, b2) => `From ${a2} to ${b2}`,
       attach: (name) => `Add to the trip ${name}`,
       working: "Saving…",
       added: (title, day) => `Added to your calendar: ${title}, on ${day}.`,
@@ -1100,11 +1259,11 @@
       away: (km) => `${km} km away`,
       open: (opens, closes) => `open ${opens}–${closes || ""}`,
       hoursUnknown: "Opening hours unknown: check before you go.",
-      openLink: "Open the page",
-      publisher: (name) => `Published by ${name}`,
+      openLink: "Open the link",
+      publisher: (name) => `Proposed by ${name}`,
       photo: (credit) => `Photo: ${credit || "Wikimedia Commons"}`,
       empty: "Nothing to propose around this place on those days.",
-      allPassed: "You passed everything.",
+      allPassed: "That’s all for those days.",
       credit: (name, licence) => `Source: ${name}, ${licence}`,
       tell: "Say it in the conversation",
       told: (titles) => `I added to my calendar: ${titles.join(", ")}.`,
@@ -1123,26 +1282,38 @@
       }
     }
   };
-  const fresh = () => ({
+  const PASS_ICON = "M6 6l12 12M18 6 6 18";
+  const ADD_ICON = "M12 5v14M5 12h14";
+  const fresh = (serial) => ({
     filter: "all",
-    passed: /* @__PURE__ */ new Set(),
-    added: /* @__PURE__ */ new Map(),
-    open: /* @__PURE__ */ new Set(),
+    decided: /* @__PURE__ */ new Set(),
+    added: [],
     busy: false,
-    trips: []
+    trips: [],
+    serial
   });
   const kindOf = (item) => isAgendaKind(item.kind) ? item.kind : "activity";
   function ActivitySearch({ data: answer, kit, refreshed }) {
     const { t: t2, status } = kit;
     const [, redraw] = y((n2) => n2 + 1, 0);
-    const gestures = A({ answer: null, state: fresh() });
-    if (gestures.current.answer !== answer) gestures.current = { answer, state: fresh() };
+    const gestures = A({ answer: null, state: fresh(0) });
+    if (gestures.current.answer !== answer)
+      gestures.current = { answer, state: fresh(gestures.current.state.serial + 1) };
     const state = gestures.current.state;
+    const deckRef = A(null);
     const locale = document.documentElement.lang === "en" ? "en-GB" : "fr-FR";
     const long = (iso) => longDay(iso, locale);
     const cards = [
       ...answer.events.map((e2) => ({ ...e2, pack: "events" })),
-      ...answer.sights.map((s2) => ({ ...s2, pack: "sights", time: null }))
+      ...answer.sights.map((s2) => {
+        const hours = (s2.openDays || []).find((d2) => d2.day === s2.day);
+        return {
+          ...s2,
+          pack: "sights",
+          time: hours && hours.opens ? hours.opens : null,
+          endTime: hours && hours.opens ? hours.closes : null
+        };
+      })
     ];
     h(() => {
       let current = true;
@@ -1162,121 +1333,70 @@
         current = false;
       };
     }, [answer]);
-    function entryOf(item) {
+    function entryOf(item2) {
       return {
-        title: item.title.slice(0, 120),
-        kind: kindOf(item),
-        day: item.day,
-        time: item.time || null,
-        place: item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng) ? item.place : null,
-        note: item.summary ? item.summary.slice(0, 2e3) : null,
-        url: httpLink(item.url),
+        title: item2.title.slice(0, 120),
+        kind: kindOf(item2),
+        day: item2.day,
+        time: item2.time || null,
+        place: item2.place && Number.isFinite(item2.place.lat) && Number.isFinite(item2.place.lng) ? { name: item2.place.name, lat: item2.place.lat, lng: item2.place.lng } : null,
+        note: item2.summary ? item2.summary.slice(0, 2e3) : null,
+        url: httpLink(item2.url),
         source: {
           provider: answer.source ? answer.source.name : "DATAtourisme",
-          externalId: String(item.id).slice(0, 200)
+          externalId: String(item2.id).slice(0, 200)
         }
       };
     }
-    async function add(item, trip) {
-      if (state.busy) return;
+    async function leave(keep) {
+      const node = document.querySelector(".card");
+      if (node && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        node.style.transform = "";
+        node.classList.add(keep ? "gone-keep" : "gone-pass");
+        await new Promise((resolve) => setTimeout(resolve, 220));
+      }
+    }
+    function back() {
+      const node = document.querySelector(".card");
+      if (node) {
+        node.style.transform = "";
+        node.dataset.lean = "";
+      }
+    }
+    async function decide(item2, keep, trip = null) {
+      if (state.busy || state.decided.has(item2.id)) return;
       state.busy = true;
-      status(t2.working);
-      let id = state.added.get(item.id)?.id;
-      if (!id) {
-        const kept = await kit.command("add_calendar_entry", entryOf(item));
+      if (keep) {
+        status(t2.working);
+        const kept = await kit.command("add_calendar_entry", entryOf(item2));
         if (kept.refusal) {
           state.busy = false;
+          back();
           return void status(
             kept.refusal.error === "DuplicateAgendaEntry" ? t2.already : `${t2.refused}${t2.colon}${kept.refusal.error}`
           );
         }
-        id = kept.data && kept.data.id;
-        state.added.set(item.id, { id, trip: null });
-      }
-      if (trip && id) {
-        const attached = await kit.command("attach_calendar_entry_to_trip", { entryId: id, tripId: trip.id });
-        state.busy = false;
-        if (attached.refusal) {
-          redraw(0);
-          return void status(`${t2.refused}${t2.colon}${attached.refusal.error}`);
+        const id = kept.data && kept.data.id;
+        let attachedTo = null;
+        if (trip && id) {
+          const attached = await kit.command("attach_calendar_entry_to_trip", { entryId: id, tripId: trip.id });
+          if (attached.refusal) status(`${t2.refused}${t2.colon}${attached.refusal.error}`);
+          else attachedTo = trip.name;
         }
-        state.added.set(item.id, { id, trip: trip.name });
-        redraw(0);
-        return void status(t2.attached(item.title, trip.name));
-      }
+        const said = attachedTo ? t2.attached(item2.title, attachedTo) : t2.added(item2.title, long(item2.day));
+        state.added.push({ title: item2.title, said });
+        if (!trip || attachedTo) status(said);
+      } else status(t2.passed);
+      await leave(keep);
+      state.decided.add(item2.id);
       state.busy = false;
       redraw(0);
-      status(t2.added(item.title, long(item.day)));
+      deckRef.current?.focus({ preventScroll: true });
     }
-    function card(item) {
-      const kind = kindOf(item);
-      const added = state.added.get(item.id);
-      const open = state.open.has(item.id);
-      const trips = state.trips.filter((trip) => trip.from <= item.day && item.day <= trip.to);
-      const hours = item.pack === "sights" ? (item.openDays || []).find((d2) => d2.day === item.day) : null;
-      const when = [
-        long(item.day),
-        item.time ? item.time : null,
-        hours && hours.opens ? t2.open(hours.opens, hours.closes) : null
-      ].filter(Boolean).join(" · ");
-      return /* @__PURE__ */ u$1(
-        ActivityCard,
-        {
-          item,
-          kind,
-          kindLabel: t2.kinds[kind],
-          when,
-          away: typeof item.distanceKm === "number" ? t2.away(item.distanceKm) : null,
-          details: open ? t2 : null,
-          done: added ? added.trip ? t2.attached(item.title, added.trip) : t2.added(item.title, long(item.day)) : null,
-          children: [
-            added ? null : /* @__PURE__ */ u$1(
-              "button",
-              {
-                type: "button",
-                "data-action": "pass",
-                "aria-label": t2.passOf(item.title),
-                onClick: () => {
-                  state.passed.add(item.id);
-                  redraw(0);
-                  status(t2.passed);
-                },
-                children: t2.pass
-              }
-            ),
-            added ? null : /* @__PURE__ */ u$1(
-              "button",
-              {
-                type: "button",
-                class: "primary",
-                "data-action": "add",
-                "aria-label": t2.addOf(item.title),
-                onClick: () => void add(item, null),
-                children: t2.add
-              }
-            ),
-            /* @__PURE__ */ u$1(
-              "button",
-              {
-                type: "button",
-                "data-action": "details",
-                "aria-expanded": open ? "true" : "false",
-                onClick: () => {
-                  if (open) state.open.delete(item.id);
-                  else state.open.add(item.id);
-                  redraw(0);
-                },
-                children: open ? t2.hide : t2.details
-              }
-            ),
-            added && added.trip ? null : trips.map((trip) => /* @__PURE__ */ u$1("button", { type: "button", "data-action": "attach", "data-trip": trip.id, onClick: () => void add(item, trip), children: t2.attach(trip.name) }))
-          ]
-        },
-        item.id
-      );
-    }
-    const shown = cards.filter((c2) => !state.passed.has(c2.id) && (state.filter === "all" || c2.pack === state.filter));
-    const titles = cards.filter((c2) => state.added.has(c2.id)).map((c2) => c2.title);
+    const inFilter = cards.filter((c2) => state.filter === "all" || c2.pack === state.filter);
+    const left = inFilter.filter((c2) => !state.decided.has(c2.id));
+    const item = left[0];
+    const at = inFilter.length - left.length;
     const tab = (key, label, n2) => /* @__PURE__ */ u$1(
       "button",
       {
@@ -1290,16 +1410,92 @@
         children: `${label} (${n2})`
       }
     );
+    const titles = state.added.map((a2) => a2.title);
+    const trips = item ? state.trips.filter((trip) => trip.from <= item.day && item.day <= trip.to) : [];
     return /* @__PURE__ */ u$1(S, { children: [
       /* @__PURE__ */ u$1("h1", { children: t2.title(answer.place && answer.place.name) }),
       /* @__PURE__ */ u$1("p", { class: "muted lead", children: t2.days(long(answer.from), long(answer.to)) }),
-      /* @__PURE__ */ u$1("div", { class: "tabs", role: "group", children: [
+      cards.length ? /* @__PURE__ */ u$1("div", { class: "tabs", role: "group", children: [
         tab("all", t2.all, cards.length),
         tab("events", t2.events, answer.events.length),
         tab("sights", t2.sights, answer.sights.length)
-      ] }),
-      shown.length ? /* @__PURE__ */ u$1("ul", { class: "list", children: shown.map(card) }) : /* @__PURE__ */ u$1("p", { "data-empty": "", children: cards.length ? t2.allPassed : t2.empty }),
-      /* @__PURE__ */ u$1("div", { class: "row", children: /* @__PURE__ */ u$1(
+      ] }) : null,
+      item ? /* @__PURE__ */ u$1(S, { children: [
+        /* @__PURE__ */ u$1("div", { class: "progress", "aria-hidden": "true", children: /* @__PURE__ */ u$1("span", { style: `width: ${Math.round((at + 1) / inFilter.length * 100)}%` }) }),
+        /* @__PURE__ */ u$1(
+          "div",
+          {
+            ref: deckRef,
+            class: "deck",
+            tabIndex: 0,
+            role: "group",
+            "aria-label": t2.hint,
+            onKeyDown: (e2) => {
+              if (e2.key === "ArrowRight" || e2.key === "ArrowLeft") {
+                e2.preventDefault();
+                void decide(item, e2.key === "ArrowRight");
+              }
+            },
+            children: [
+              left[1] ? /* @__PURE__ */ u$1("div", { class: "under", "aria-hidden": "true" }) : null,
+              /* @__PURE__ */ u$1(
+                StageCard,
+                {
+                  item,
+                  locale,
+                  t: t2,
+                  onDecide: (keep) => void decide(item, keep)
+                },
+                `${state.serial}-${item.id}`
+              )
+            ]
+          }
+        ),
+        /* @__PURE__ */ u$1("div", { class: "actions", children: [
+          /* @__PURE__ */ u$1(
+            "button",
+            {
+              type: "button",
+              class: "round pass",
+              "data-action": "pass",
+              "aria-label": t2.passOf(item.title),
+              onClick: () => void decide(item, false),
+              children: [
+                /* @__PURE__ */ u$1("span", { class: "disc", children: /* @__PURE__ */ u$1(IconSvg, { path: PASS_ICON }) }),
+                t2.pass
+              ]
+            }
+          ),
+          /* @__PURE__ */ u$1("span", { class: "count", "data-count": "", children: t2.count(at + 1, inFilter.length) }),
+          /* @__PURE__ */ u$1(
+            "button",
+            {
+              type: "button",
+              class: "round keep",
+              "data-action": "add",
+              "aria-label": t2.addOf(item.title),
+              onClick: () => void decide(item, true),
+              children: [
+                /* @__PURE__ */ u$1("span", { class: "disc", children: /* @__PURE__ */ u$1(IconSvg, { path: ADD_ICON }) }),
+                t2.add
+              ]
+            }
+          )
+        ] }),
+        trips.length ? /* @__PURE__ */ u$1("div", { class: "row trips", children: trips.map((trip) => /* @__PURE__ */ u$1(
+          "button",
+          {
+            type: "button",
+            "data-action": "attach",
+            "data-trip": trip.id,
+            onClick: () => void decide(item, true, trip),
+            children: t2.attach(trip.name)
+          }
+        )) }) : null,
+        /* @__PURE__ */ u$1("p", { class: "muted hint", children: t2.hint })
+      ] }) : /* @__PURE__ */ u$1("p", { "data-end": "", children: cards.length ? `${t2.allPassed} ${t2.addedCount(titles.length)}` : t2.empty }),
+      state.added.length ? /* @__PURE__ */ u$1("ul", { class: "added", "data-added": "", children: state.added.map((a2) => /* @__PURE__ */ u$1("li", { children: a2.said })) }) : null,
+      cards.length ? /* @__PURE__ */ u$1("div", { class: "row", children: /* @__PURE__ */ u$1(
         "button",
         {
           type: "button",
@@ -1307,7 +1503,7 @@
           onClick: async () => status(await kit.message(titles.length ? t2.told(titles) : t2.toldNone) ? t2.asked : t2.notAsked),
           children: t2.tell
         }
-      ) }),
+      ) }) : null,
       answer.source ? /* @__PURE__ */ u$1("p", { class: "foot", children: /* @__PURE__ */ u$1("a", { href: httpLink(answer.source.url) || "#", target: "_blank", rel: "noopener noreferrer", children: t2.credit(answer.source.name, answer.source.licence) }) }) : null,
       /* @__PURE__ */ u$1(Toolbar, {})
     ] });
