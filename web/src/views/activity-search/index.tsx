@@ -1,42 +1,39 @@
 import { useEffect, useReducer, useRef } from 'preact/hooks';
 
-import { ActivityCard, type Activity } from '@web/components/molecules/ActivityCard';
+import { IconSvg } from '@web/components/atoms/IconSvg';
+import { StageCard, type StageCardWords } from '@web/components/molecules/StageCard';
 import { httpLink, isAgendaKind, longDay, type AgendaTrip } from '@web/lib/agenda';
+import type { DeckCardData } from '@web/stores/trip';
 import { akosteView, type ViewProps, type ViewTexts } from '@web/view/bridge';
 import { Toolbar } from '@web/view/Toolbar';
 
 /**
  * Akoste's things to do around a place, an MCP Apps view (ADR 135, ADR 193, ADR 232): what show_activity_search answers, with no
- * trip needed. Each card says what it is, when, where and how far, and offers « Passer » (hidden from the list, nothing kept),
- * « Ajouter au calendrier » (add_calendar_entry, in the person's own calendar), « Voir les détails » and, when the person has a
- * trip on that day (read with get_my_calendar), « Associer au voyage » (kept, then attached with attach_calendar_entry_to_trip).
- * A card says it is added only once Akoste answered. Each action is a tool of the server run through the host on the person's
- * gesture: the same caller, scopes and rules as the model's call.
+ * trip needed, one card at a time as the cards of a stage are (StageCard). Swiped right, the → key or « Ajouter », a card is added
+ * to the person's own calendar (add_calendar_entry); left, the ← key or « Passer », it is skipped and nothing is kept. When the
+ * person has a trip on its day (read with get_my_calendar), « Associer au voyage » adds it and attaches it to that trip
+ * (attach_calendar_entry_to_trip). The deck moves on only once Akoste answered. Each action is a tool of the server run through the
+ * host on the person's gesture: the same caller, scopes and rules as the model's call.
  */
-interface Words extends ViewTexts {
+interface Words extends ViewTexts, StageCardWords {
   title: (place?: string | null) => string;
   days: (a: string, b: string) => string;
   all: string;
   events: string;
   sights: string;
-  pass: string;
   passOf: (title: string) => string;
   add: string;
+  count: (n: number, total: number) => string;
+  hint: string;
+  addedCount: (n: number) => string;
+  passed: string;
   addOf: (title: string) => string;
-  details: string;
-  hide: string;
   attach: (name: string) => string;
   working: string;
   added: (title: string, day: string) => string;
   attached: (title: string, name: string) => string;
   already: string;
-  passed: string;
-  away: (km: number) => string;
   open: (opens: string, closes: string | null) => string;
-  hoursUnknown: string;
-  openLink: string;
-  publisher: (name: string) => string;
-  photo: (credit: string) => string;
   empty: string;
   allPassed: string;
   credit: (name: string, licence: string) => string;
@@ -45,10 +42,10 @@ interface Words extends ViewTexts {
   toldNone: string;
   asked: string;
   notAsked: string;
-  kinds: Record<string, string>;
 }
 
-type Found = Omit<Activity, 'pack'>;
+/** A thing to do found around a place (GET /activities): an outing, or a place to visit with the days it is open. */
+type Found = DeckCardData & { day: string; openDays?: { day: string; opens: string | null; closes: string | null }[] };
 
 interface Answer {
   place: { name?: string | null };
@@ -76,12 +73,17 @@ const TEXTS: { fr: Words; en: Words } = {
     all: 'Tout',
     events: 'Sorties',
     sights: 'À visiter',
+    keep: 'Ajouter',
     pass: 'Passer',
     passOf: title => `Passer « ${title} »`,
-    add: 'Ajouter au calendrier',
+    add: 'Ajouter',
     addOf: title => `Ajouter « ${title} » à mon calendrier`,
-    details: 'Voir les détails',
-    hide: 'Masquer les détails',
+    count: (n, total) => `${n} sur ${total}`,
+    hint: 'Glissez la carte à droite pour l’ajouter à votre calendrier, à gauche pour la passer (ou les flèches ← →).',
+    addedCount: n =>
+      n > 1 ? `${n} ajoutées à votre calendrier.` : n === 1 ? '1 ajoutée à votre calendrier.' : 'Rien d’ajouté.',
+    day: 'Quel jour ?',
+    between: (a, b) => `Du ${a} au ${b}`,
     attach: name => `Associer au voyage ${name}`,
     working: 'Enregistrement…',
     added: (title, day) => `Ajouté à votre calendrier : ${title}, le ${day}.`,
@@ -91,13 +93,13 @@ const TEXTS: { fr: Words; en: Words } = {
     away: km => `à ${String(km).replace('.', ',')} km`,
     open: (opens, closes) => `ouvert ${opens}–${closes || ''}`,
     hoursUnknown: 'Horaires inconnus : vérifiez avant d’y aller.',
-    openLink: 'Ouvrir la page',
-    publisher: name => `Publié par ${name}`,
+    openLink: 'Ouvrir le lien',
+    publisher: name => `Proposé par ${name}`,
     photo: credit => `Photo : ${credit || 'Wikimedia Commons'}`,
     empty: 'Rien à proposer ces jours-là autour de ce lieu.',
-    allPassed: 'Vous avez tout passé.',
+    allPassed: 'C’est tout pour ces jours-là.',
     credit: (name, licence) => `Source : ${name}, ${licence}`,
-    tell: 'Le dire dans la conversation',
+    tell: 'Envoyer mes choix à l’assistant',
     told: titles => `J’ai ajouté à mon calendrier : ${titles.join(', ')}.`,
     toldNone: 'Je n’ai rien ajouté à mon calendrier.',
     asked: 'Message envoyé dans la conversation.',
@@ -129,12 +131,17 @@ const TEXTS: { fr: Words; en: Words } = {
     all: 'All',
     events: 'Outings',
     sights: 'To visit',
+    keep: 'Add',
     pass: 'Pass',
     passOf: title => `Pass “${title}”`,
-    add: 'Add to my calendar',
+    add: 'Add',
     addOf: title => `Add “${title}” to my calendar`,
-    details: 'See the details',
-    hide: 'Hide the details',
+    count: (n, total) => `${n} of ${total}`,
+    hint: 'Swipe the card right to add it to your calendar, left to pass it (or the ← → keys).',
+    addedCount: n =>
+      n > 1 ? `${n} added to your calendar.` : n === 1 ? '1 added to your calendar.' : 'Nothing added.',
+    day: 'Which day?',
+    between: (a, b) => `From ${a} to ${b}`,
     attach: name => `Add to the trip ${name}`,
     working: 'Saving…',
     added: (title, day) => `Added to your calendar: ${title}, on ${day}.`,
@@ -144,13 +151,13 @@ const TEXTS: { fr: Words; en: Words } = {
     away: km => `${km} km away`,
     open: (opens, closes) => `open ${opens}–${closes || ''}`,
     hoursUnknown: 'Opening hours unknown: check before you go.',
-    openLink: 'Open the page',
-    publisher: name => `Published by ${name}`,
+    openLink: 'Open the link',
+    publisher: name => `Proposed by ${name}`,
     photo: credit => `Photo: ${credit || 'Wikimedia Commons'}`,
     empty: 'Nothing to propose around this place on those days.',
-    allPassed: 'You passed everything.',
+    allPassed: 'That’s all for those days.',
     credit: (name, licence) => `Source: ${name}, ${licence}`,
-    tell: 'Say it in the conversation',
+    tell: 'Send my choices to the assistant',
     told: titles => `I added to my calendar: ${titles.join(', ')}.`,
     toldNone: 'I added nothing to my calendar.',
     asked: 'Message sent in the conversation.',
@@ -170,38 +177,54 @@ const TEXTS: { fr: Words; en: Words } = {
 
 type Filter = 'all' | 'events' | 'sights';
 
-/** What the person did with this answer's cards: the filter, what was passed, added, unfolded; the trips on its days. */
+const PASS_ICON = 'M6 6l12 12M18 6 6 18';
+const ADD_ICON = 'M12 5v14M5 12h14';
+
+/** What the person did with this answer's cards: the filter, what was decided (added or passed), what was added; the trips. */
 type Gestures = {
   filter: Filter;
-  passed: Set<string>;
-  added: Map<string, { id: string | undefined; trip: string | null }>;
-  open: Set<string>;
+  decided: Set<string>;
+  added: { title: string; said: string }[];
   busy: boolean;
   trips: AgendaTrip[];
+  serial: number;
 };
-const fresh = (): Gestures => ({
+const fresh = (serial: number): Gestures => ({
   filter: 'all',
-  passed: new Set(),
-  added: new Map(),
-  open: new Set(),
+  decided: new Set(),
+  added: [],
   busy: false,
   trips: [],
+  serial,
 });
+
+type Card = Found & { pack: 'events' | 'sights' };
 
 const kindOf = (item: { kind?: string }) => (isAgendaKind(item.kind) ? item.kind : 'activity');
 
 function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) {
   const { t, status } = kit;
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  // Each answer starts afresh: nothing passed, added or unfolded.
-  const gestures = useRef<{ answer: Answer | null; state: Gestures }>({ answer: null, state: fresh() });
-  if (gestures.current.answer !== answer) gestures.current = { answer, state: fresh() };
+  // Each answer deals the deck afresh: nothing added or passed.
+  const gestures = useRef<{ answer: Answer | null; state: Gestures }>({ answer: null, state: fresh(0) });
+  if (gestures.current.answer !== answer)
+    gestures.current = { answer, state: fresh(gestures.current.state.serial + 1) };
   const state = gestures.current.state;
+  const deckRef = useRef<HTMLDivElement>(null);
   const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
   const long = (iso: string) => longDay(iso, locale);
-  const cards: Activity[] = [
+  // A place to visit is shown on the day asked, with its hours that day.
+  const cards: Card[] = [
     ...answer.events.map(e => ({ ...e, pack: 'events' as const })),
-    ...answer.sights.map(s => ({ ...s, pack: 'sights' as const, time: null })),
+    ...answer.sights.map(s => {
+      const hours = (s.openDays || []).find(d => d.day === s.day);
+      return {
+        ...s,
+        pack: 'sights' as const,
+        time: hours && hours.opens ? hours.opens : null,
+        endTime: hours && hours.opens ? hours.closes : null,
+      };
+    }),
   ];
 
   useEffect(() => {
@@ -223,13 +246,16 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
     };
   }, [answer]);
 
-  function entryOf(item: Activity) {
+  function entryOf(item: Card) {
     return {
       title: item.title.slice(0, 120),
       kind: kindOf(item),
       day: item.day,
       time: item.time || null,
-      place: item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng) ? item.place : null,
+      place:
+        item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng)
+          ? { name: item.place.name, lat: item.place.lat, lng: item.place.lng }
+          : null,
       note: item.summary ? item.summary.slice(0, 2000) : null,
       url: httpLink(item.url),
       source: {
@@ -239,112 +265,60 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
     };
   }
 
-  async function add(item: Activity, trip: AgendaTrip | null) {
-    if (state.busy) return;
+  /** The card leaves the deck to one side, then the next one shows. */
+  async function leave(keep: boolean) {
+    const node = document.querySelector<HTMLElement>('.card');
+    if (node && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      node.style.transform = '';
+      node.classList.add(keep ? 'gone-keep' : 'gone-pass');
+      await new Promise(resolve => setTimeout(resolve, 220));
+    }
+  }
+
+  /** Puts the card back where it was, after a refusal. */
+  function back() {
+    const node = document.querySelector<HTMLElement>('.card');
+    if (node) {
+      node.style.transform = '';
+      node.dataset.lean = '';
+    }
+  }
+
+  async function decide(item: Card, keep: boolean, trip: AgendaTrip | null = null) {
+    if (state.busy || state.decided.has(item.id)) return;
     state.busy = true;
-    status(t.working);
-    let id = state.added.get(item.id)?.id;
-    if (!id) {
+    if (keep) {
+      status(t.working);
       const kept = await kit.command<{ id?: string }>('add_calendar_entry', entryOf(item));
       if (kept.refusal) {
         state.busy = false;
+        back();
         return void status(
           kept.refusal.error === 'DuplicateAgendaEntry' ? t.already : `${t.refused}${t.colon}${kept.refusal.error}`,
         );
       }
-      id = kept.data && kept.data.id;
-      state.added.set(item.id, { id, trip: null });
-    }
-    if (trip && id) {
-      const attached = await kit.command('attach_calendar_entry_to_trip', { entryId: id, tripId: trip.id });
-      state.busy = false;
-      if (attached.refusal) {
-        redraw(0);
-        return void status(`${t.refused}${t.colon}${attached.refusal.error}`);
+      const id = kept.data && kept.data.id;
+      let attachedTo: string | null = null;
+      if (trip && id) {
+        const attached = await kit.command('attach_calendar_entry_to_trip', { entryId: id, tripId: trip.id });
+        if (attached.refusal) status(`${t.refused}${t.colon}${attached.refusal.error}`);
+        else attachedTo = trip.name;
       }
-      state.added.set(item.id, { id, trip: trip.name });
-      redraw(0);
-      return void status(t.attached(item.title, trip.name));
-    }
+      const said = attachedTo ? t.attached(item.title, attachedTo) : t.added(item.title, long(item.day));
+      state.added.push({ title: item.title, said });
+      if (!trip || attachedTo) status(said);
+    } else status(t.passed);
+    await leave(keep);
+    state.decided.add(item.id);
     state.busy = false;
     redraw(0);
-    status(t.added(item.title, long(item.day)));
+    deckRef.current?.focus({ preventScroll: true });
   }
 
-  function card(item: Activity) {
-    const kind = kindOf(item);
-    const added = state.added.get(item.id);
-    const open = state.open.has(item.id);
-    const trips = state.trips.filter(trip => trip.from <= item.day && item.day <= trip.to);
-    const hours = item.pack === 'sights' ? (item.openDays || []).find(d => d.day === item.day) : null;
-    const when = [
-      long(item.day),
-      item.time ? item.time : null,
-      hours && hours.opens ? t.open(hours.opens, hours.closes) : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    return (
-      <ActivityCard
-        key={item.id}
-        item={item}
-        kind={kind}
-        kindLabel={t.kinds[kind]}
-        when={when}
-        away={typeof item.distanceKm === 'number' ? t.away(item.distanceKm) : null}
-        details={open ? t : null}
-        done={added ? (added.trip ? t.attached(item.title, added.trip) : t.added(item.title, long(item.day))) : null}
-      >
-        {added ? null : (
-          <button
-            type="button"
-            data-action="pass"
-            aria-label={t.passOf(item.title)}
-            onClick={() => {
-              state.passed.add(item.id);
-              redraw(0);
-              status(t.passed);
-            }}
-          >
-            {t.pass}
-          </button>
-        )}
-        {added ? null : (
-          <button
-            type="button"
-            class="primary"
-            data-action="add"
-            aria-label={t.addOf(item.title)}
-            onClick={() => void add(item, null)}
-          >
-            {t.add}
-          </button>
-        )}
-        <button
-          type="button"
-          data-action="details"
-          aria-expanded={open ? 'true' : 'false'}
-          onClick={() => {
-            if (open) state.open.delete(item.id);
-            else state.open.add(item.id);
-            redraw(0);
-          }}
-        >
-          {open ? t.hide : t.details}
-        </button>
-        {added && added.trip
-          ? null
-          : trips.map(trip => (
-              <button type="button" data-action="attach" data-trip={trip.id} onClick={() => void add(item, trip)}>
-                {t.attach(trip.name)}
-              </button>
-            ))}
-      </ActivityCard>
-    );
-  }
-
-  const shown = cards.filter(c => !state.passed.has(c.id) && (state.filter === 'all' || c.pack === state.filter));
-  const titles = cards.filter(c => state.added.has(c.id)).map(c => c.title);
+  const inFilter = cards.filter(c => state.filter === 'all' || c.pack === state.filter);
+  const left = inFilter.filter(c => !state.decided.has(c.id));
+  const item = left[0];
+  const at = inFilter.length - left.length;
   const tab = (key: Filter, label: string, n: number) => (
     <button
       type="button"
@@ -358,31 +332,114 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
       {`${label} (${n})`}
     </button>
   );
+  const titles = state.added.map(a => a.title);
+  const trips = item ? state.trips.filter(trip => trip.from <= item.day && item.day <= trip.to) : [];
   return (
     <>
       <h1>{t.title(answer.place && answer.place.name)}</h1>
       <p class="muted lead">{t.days(long(answer.from), long(answer.to))}</p>
-      <div class="tabs" role="group">
-        {tab('all', t.all, cards.length)}
-        {tab('events', t.events, answer.events.length)}
-        {tab('sights', t.sights, answer.sights.length)}
-      </div>
-      {shown.length ? (
-        <ul class="list">{shown.map(card)}</ul>
+      {cards.length ? (
+        <div class="tabs" role="group">
+          {tab('all', t.all, cards.length)}
+          {tab('events', t.events, answer.events.length)}
+          {tab('sights', t.sights, answer.sights.length)}
+        </div>
+      ) : null}
+      {item ? (
+        <>
+          <div class="progress" aria-hidden="true">
+            <span style={`width: ${Math.round(((at + 1) / inFilter.length) * 100)}%`} />
+          </div>
+          <div
+            ref={deckRef}
+            class="deck"
+            tabIndex={0}
+            role="group"
+            aria-label={t.hint}
+            onKeyDown={e => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                void decide(item, e.key === 'ArrowRight');
+              }
+            }}
+          >
+            {left[1] ? <div class="under" aria-hidden="true" /> : null}
+            <StageCard
+              key={`${state.serial}-${item.id}`}
+              item={item}
+              locale={locale}
+              t={t}
+              onDecide={keep => void decide(item, keep)}
+            />
+          </div>
+          <div class="actions">
+            <button
+              type="button"
+              class="round pass"
+              data-action="pass"
+              aria-label={t.passOf(item.title)}
+              onClick={() => void decide(item, false)}
+            >
+              <span class="disc">
+                <IconSvg path={PASS_ICON} />
+              </span>
+              {t.pass}
+            </button>
+            <span class="count" data-count="">
+              {t.count(at + 1, inFilter.length)}
+            </span>
+            <button
+              type="button"
+              class="round keep"
+              data-action="add"
+              aria-label={t.addOf(item.title)}
+              onClick={() => void decide(item, true)}
+            >
+              <span class="disc">
+                <IconSvg path={ADD_ICON} />
+              </span>
+              {t.add}
+            </button>
+          </div>
+          {trips.length ? (
+            <div class="row trips">
+              {trips.map(trip => (
+                <button
+                  type="button"
+                  data-action="attach"
+                  data-trip={trip.id}
+                  onClick={() => void decide(item, true, trip)}
+                >
+                  {t.attach(trip.name)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <p class="muted hint">{t.hint}</p>
+        </>
       ) : (
-        <p data-empty="">{cards.length ? t.allPassed : t.empty}</p>
+        <p data-end="">{cards.length ? `${t.allPassed} ${t.addedCount(titles.length)}` : t.empty}</p>
       )}
-      <div class="row">
-        <button
-          type="button"
-          data-action="tell"
-          onClick={async () =>
-            status((await kit.message(titles.length ? t.told(titles) : t.toldNone)) ? t.asked : t.notAsked)
-          }
-        >
-          {t.tell}
-        </button>
-      </div>
+      {state.added.length ? (
+        <ul class="added" data-added="">
+          {state.added.map(a => (
+            <li>{a.said}</li>
+          ))}
+        </ul>
+      ) : null}
+      {cards.length ? (
+        <div class="row">
+          <button
+            type="button"
+            data-action="tell"
+            onClick={async () =>
+              status((await kit.message(titles.length ? t.told(titles) : t.toldNone)) ? t.asked : t.notAsked)
+            }
+          >
+            {t.tell}
+          </button>
+        </div>
+      ) : null}
       {answer.source ? (
         <p class="foot">
           <a href={httpLink(answer.source.url) || '#'} target="_blank" rel="noopener noreferrer">

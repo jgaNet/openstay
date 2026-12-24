@@ -3060,7 +3060,7 @@ test('the places to visit of a stage: the visit proposed first, named for the as
     },
   });
   assert.match(await frame.locator('[data-end]').textContent(), /2\svisites gardées au programme/);
-  await frame.getByRole('button', { name: 'Le dire dans la conversation' }).click();
+  await frame.getByRole('button', { name: 'Envoyer mes choix à l’assistant' }).click();
   await page.waitForFunction(() => window.__log.some(message => message.method === 'ui/message'));
   const said = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
   assert.deepEqual(said.params.content, [
@@ -3462,7 +3462,7 @@ const agendaAnswer = {
   ],
 };
 
-test('activities without a trip: passed, added to the calendar, attached to a trip covering the day, a duplicate said so', async () => {
+test('activities without a trip, one card at a time: added to the calendar, attached to a trip covering the day, passed, a duplicate said so', async () => {
   const { page, frame, view, context } = await open({
     view: 'activity-search',
     context: { theme: 'light', locale: 'fr-FR' },
@@ -3474,26 +3474,23 @@ test('activities without a trip: passed, added to the calendar, attached to a tr
       attach_calendar_entry_to_trip: answered({ id: 'T1' }),
     },
   });
-  await frame.locator('[data-activity="EV1"]').waitFor();
+  await frame.locator('[data-card="EV1"]').waitFor();
   assert.match(await frame.locator('h1').textContent(), /La Rochelle/);
-  // Text only: a title's markup is shown as text; a link that is not http(s) is neither a picture nor a page.
-  assert.equal(await frame.locator('[data-activity="EV1"] b').count(), 0);
-  assert.equal(await frame.locator('[data-activity="SI1"] img').count(), 0);
-  assert.equal(await frame.locator('a[href^="javascript"]').count(), 0);
+  // One card at a time, the outings first; the place, the day and the hour on it.
+  assert.equal(await frame.locator('.card').count(), 1);
+  assert.equal(await frame.locator('[data-count]').textContent(), '1 sur 2');
+  assert.match(await frame.locator('[data-card="EV1"] .when').textContent(), /20:30/);
+  assert.match(await frame.locator('[data-card="EV1"]').textContent(), /Esplanade Saint-Jean-d’Acre/);
+  // Text only: a title's markup is shown as text.
+  assert.equal(await frame.locator('[data-card="EV1"] b').count(), 0);
   // The trips covering the day are read through the host, and offered.
-  await frame.locator('[data-activity="EV1"] [data-action="attach"][data-trip="T1"]').waitFor();
+  await frame.locator('[data-action="attach"][data-trip="T1"]').waitFor();
   assert.deepEqual(await axe(view), []);
   await shot(page, 'activity-search-fr');
 
-  // The details open and close.
-  const details = frame.locator('[data-activity="EV1"] [data-action="details"]');
-  await details.click();
-  assert.equal(await details.getAttribute('aria-expanded'), 'true');
-  await frame.locator('[data-activity="EV1"] [data-details]').waitFor();
-
-  // Added: kept with its source, said added only once Akoste answered; then attached to the trip covering its day.
-  await frame.locator('[data-activity="EV1"] [data-action="add"]').click();
-  await frame.locator('[data-activity="EV1"] [data-added]').waitFor();
+  // Added: kept with its source, said added only once Akoste answered, then the next card.
+  await frame.locator('[data-action="add"]').click();
+  await frame.locator('[data-card="SI1"]').waitFor();
   const calls = () =>
     page.evaluate(() => window.__log.filter(message => message.method === 'tools/call').map(m => m.params));
   const added = (await calls()).find(call => call.name === 'add_calendar_entry');
@@ -3508,23 +3505,30 @@ test('activities without a trip: passed, added to the calendar, attached to a tr
     source: { provider: 'DATAtourisme', externalId: 'EV1' },
   });
   assert.equal((await calls()).filter(call => call.name === 'create_trip').length, 0);
-  await frame.locator('[data-activity="EV1"] [data-action="attach"]').click();
-  await page.waitForFunction(() =>
-    window.__log.some(message => message.params?.name === 'attach_calendar_entry_to_trip'),
-  );
-  assert.deepEqual((await calls()).find(call => call.name === 'attach_calendar_entry_to_trip').arguments, {
-    entryId: 'E9',
-    tripId: 'T1',
-  });
-  await frame.locator('[data-activity="EV1"] [data-added]').filter({ hasText: 'Atlantique' }).waitFor();
+  assert.match(await frame.locator('[data-added]').textContent(), /Les Francofolies/);
 
-  // Passed: gone from the list.
-  await frame.locator('[data-activity="SI1"] [data-action="pass"]').click();
-  assert.equal(await frame.locator('[data-activity="SI1"]').count(), 0);
+  // A place to visit: its hours that day; a link that is not http(s) is neither a picture nor a page.
+  assert.match(await frame.locator('[data-card="SI1"] .when').textContent(), /09:00 – 20:00/);
+  assert.equal(await frame.locator('[data-card="SI1"] img').count(), 0);
+  assert.equal(await frame.locator('a[href^="javascript"]').count(), 0);
+  assert.equal(await frame.locator('[data-count]').textContent(), '2 sur 2');
+
+  // Attached to the trip covering its day: added, then attached, then the end of the deck.
+  await frame.locator('[data-action="attach"][data-trip="T1"]').click();
+  await frame.locator('[data-end]').waitFor();
+  const attach = (await calls()).find(call => call.name === 'attach_calendar_entry_to_trip');
+  assert.deepEqual(attach.arguments, { entryId: 'E9', tripId: 'T1' });
+  assert.match(await frame.locator('[data-added]').textContent(), /Atlantique/);
+  assert.match(await frame.locator('[data-end]').textContent(), /2 ajoutées à votre calendrier/);
   await shot(page, 'activity-search-added-fr');
+
+  // A pack chosen: its cards alone; what was decided stays decided.
+  await frame.locator('[data-filter="sights"]').click();
+  await frame.locator('[data-end]').waitFor();
+  assert.equal(await frame.locator('.card').count(), 0);
   await context.close();
 
-  // A duplicate: the refusal is said by its meaning, and nothing is said added.
+  // Passed with the ← key, and a duplicate: the refusal is said by its meaning, the card stays, and nothing is said added.
   const twice = await open(
     {
       view: 'activity-search',
@@ -3541,14 +3545,24 @@ test('activities without a trip: passed, added to the calendar, attached to a tr
     },
     { colorScheme: 'dark' },
   );
-  await twice.frame.locator('[data-activity="EV1"] [data-action="add"]').click();
+  await twice.frame.locator('[data-card="EV1"]').waitFor();
+  await twice.frame.locator('.deck').focus();
+  await twice.page.keyboard.press('ArrowLeft');
+  await twice.frame.locator('[data-card="SI1"]').waitFor();
+  assert.equal(
+    (await twice.page.evaluate(() => window.__log.filter(m => m.params?.name === 'add_calendar_entry'))).length,
+    0,
+  );
+  await twice.frame.locator('[data-action="add"]').click();
   await twice.frame.locator('#status').filter({ hasText: 'Déjà dans votre calendrier' }).waitFor({ state: 'attached' });
+  assert.equal(await twice.frame.locator('[data-card="SI1"]').count(), 1);
   assert.equal(await twice.frame.locator('[data-added]').count(), 0);
+  assert.equal(await twice.frame.locator('[data-action="attach"]').count(), 0);
   await shot(twice.page, 'activity-search-dark');
   await twice.context.close();
 });
 
-test('a thing to do whose picture does not load shows its kind, never a broken image, and its picture as wide as its column', async () => {
+test('a thing to do whose picture does not load shows its kind, never a broken image', async () => {
   const answer = {
     ...activityAnswer,
     events: [{ ...activityAnswer.events[0], imageUrl: `${photoOrigin}/gone.png` }],
@@ -3560,17 +3574,9 @@ test('a thing to do whose picture does not load shows its kind, never a broken i
     input: {},
     tools: { get_my_calendar: answered({ ...agendaAnswer, items: [], trips: [] }) },
   });
-  const picture = frame.locator('[data-activity="EV1"] .pic');
-  await picture.locator('svg').waitFor();
-  assert.equal(await picture.locator('img').count(), 0);
-  // The shared stylesheet's gallery thumbnails (.thumb) leave it alone: it fills its column.
-  const [column, width] = await frame
-    .locator('[data-activity="EV1"]')
-    .evaluate(act => [
-      getComputedStyle(act).gridTemplateColumns.split(' ')[0],
-      act.querySelector('.pic').getBoundingClientRect().width,
-    ]);
-  assert.equal(`${width}px`, column);
+  const hero = frame.locator('[data-card="EV1"] .hero');
+  await hero.locator('.art svg').waitFor();
+  assert.equal(await hero.locator('img').count(), 0);
   await context.close();
 });
 
