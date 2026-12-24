@@ -17,9 +17,10 @@ export function reason(name: string | undefined): string {
 
 /**
  * Sends a command as the site does (api.js's `page().command`): answered at once (200, 201) or accepted (202) and followed to its
- * outcome. A refusal is shown in the alert box and answered null, or answered with `quiet`; a token gone signs out.
+ * outcome. A refusal is shown in the alert box and answered null, or answered with `quiet`; a token gone signs out, and goes to the
+ * sign-in page, or where `onSignedOut` sends the person (api.js's `onSignedOut`: back to this page after signing in, or nowhere).
  */
-export function useCommand() {
+export function useCommand(onSignedOut?: () => void) {
   const show = useAlert(state => state.show);
   const signOut = useSession(state => state.signOut);
   return useCallback(
@@ -35,7 +36,10 @@ export function useCommand() {
       };
       const accepted = await S().call<{ operationId?: string; error?: string }>(path, { method, ...options });
       if (accepted.status === 401) {
-        signOut();
+        if (onSignedOut) {
+          signOut(false);
+          onSignedOut();
+        } else signOut();
         return null;
       }
       if (accepted.status === 200 || accepted.status === 201) return { status: 'SUCCESS', result: accepted.data };
@@ -48,6 +52,6 @@ export function useCommand() {
       if (outcome.status !== 'SUCCESS') return refuse('error', outcome.error, reason(outcome.error));
       return outcome;
     },
-    [show, signOut],
+    [show, signOut, onSignedOut],
   );
 }

@@ -1,0 +1,1 @@
+{ "route": "bookings", "replaces": ["bookings.js"] }

@@ -1,0 +1,1 @@
+{ "route": "trips/join", "replaces": ["trip-join.js"] }

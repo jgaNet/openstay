@@ -1,0 +1,1 @@
+{ "route": "admin/messages", "replaces": ["admin-messages.js"] }

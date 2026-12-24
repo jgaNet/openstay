@@ -1,0 +1,1 @@
+{ "route": "admin/terms", "replaces": ["admin-terms.js"] }

@@ -1,7 +1,7 @@
 /**
  * The site's client of the Akoste API (site/api.js), as the React pages read it. api.js stays the one client both versions of the
  * site load, as a classic script before the page: it says where the API is, keeps the token, calls the API and follows an
- * operation (ADR 226). Nothing here calls the API another way.
+ * operation (ADR 231). Nothing here calls the API another way.
  */
 
 export type Answer<T = unknown> = { status: number; data: T | null };

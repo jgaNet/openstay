@@ -1,0 +1,159 @@
+/**
+ * A trip as the API answers it (GET /trips/{id}, ADR 179), and what the trip page derives from it: its days, the stages on a
+ * day, the routes on a map (Google Maps' directions) and each day's plan, as plan_trip answers it to the assistant's view.
+ */
+import { addDays, KINDS } from '@web/lib/agenda';
+import type { ItineraryPoint } from '@web/lib/akosteMap';
+
+export type Place = { name: string; lat?: number | null; lng?: number | null };
+export type Booking = { id: string; cancelled: boolean; listingTitle?: string | null; status?: string };
+export type BookedElsewhere = { name: string | null; address: string | null; reference: string | null };
+export type Stage = {
+  id: string;
+  place: Place;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  booking: Booking | null;
+  bookedElsewhere?: BookedElsewhere | null;
+};
+export type Visit = {
+  id: string;
+  title: string;
+  kind?: string;
+  day: string;
+  time: string | null;
+  duration: number | null;
+  place: Place | null;
+  note: string | null;
+  url: string | null;
+  reservation?: string;
+  reservationRef?: string | null;
+};
+export type Suggestion = {
+  id: string;
+  stageId: string;
+  title: string;
+  kind?: string;
+  day: string | null;
+  time: string | null;
+  place: Place | null;
+  note: string | null;
+  url: string | null;
+  reason?: string | null;
+  suggestedBy: string;
+  assistant: string | null;
+};
+export type Member = { accountId: string; name: string | null; owner: boolean };
+export type Trip = {
+  id: string;
+  name: string;
+  from: string;
+  to: string;
+  ownerId: string;
+  invitation: string;
+  members: Member[];
+  stages: Stage[];
+  visits: Visit[];
+  suggestions?: Suggestion[];
+};
+export type TripSummary = {
+  id: string;
+  name: string;
+  from: string;
+  to: string;
+  stages: number;
+  visits: number;
+  members: number;
+};
+
+// Each kind of visit its icon (the trips storm): the same as the assistant's view of the trip.
+export const KIND_ICONS: Record<string, string> = {
+  meal: 'M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12',
+  walk: 'M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
+  culture: 'M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z',
+  nature: 'm8 3 4 8 5-5 5 15H2L8 3Z',
+  activity:
+    'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
+  shopping: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
+  transport: 'M5 17h14v-5l-2-5H7l-2 5ZM5 12h14M7 17v2M17 17v2',
+  other: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+};
+export const PIN_ICON = 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z';
+export const RESERVATIONS = ['none', 'needed', 'booked'] as const;
+
+export const isKind = (kind: unknown): kind is string => (KINDS as readonly unknown[]).includes(kind);
+export const kindOf = (visit: { kind?: string }): string => (isKind(visit.kind) ? visit.kind : 'other');
+
+/** `one` or `many` of a pair of words, with `{n}`. */
+export const plural = (n: number, [one, many]: [string, string]): string =>
+  (n > 1 ? many : one).replace('{n}', String(n));
+
+/** Every day from `from` to `to`, both counted. */
+export const daysOf = (from: string, to: string): string[] => {
+  const days: string[] = [];
+  for (let d = from; d <= to && days.length < 400; d = addDays(d, 1)) days.push(d);
+  return days;
+};
+
+export const located = (place: Place | null | undefined): place is Place & { lat: number; lng: number } =>
+  !!place && Number.isFinite(place.lat) && Number.isFinite(place.lng);
+
+// A route on a map (the same address as a search's journey): from a place to another, or to a place from where the person is.
+export const pointOf = (place: Place | null | undefined): string | null | undefined =>
+  located(place) ? `${place.lat},${place.lng}` : place && place.name;
+
+export const directions = (from: string | null | undefined, to: string): string =>
+  `https://www.google.com/maps/dir/?api=1${from ? `&origin=${encodeURIComponent(from)}` : ''}&destination=${encodeURIComponent(to)}`;
+
+/** A route through several places in turn: the first the origin, the last the destination, at most 9 in between. */
+export const through = (places: (Place | null | undefined)[]): string | null => {
+  const stops = places.map(pointOf).filter(Boolean) as string[];
+  if (!stops.length) return null;
+  if (stops.length === 1) return directions(null, stops[0]);
+  const [origin, ...rest] = stops;
+  const destination = rest.pop() as string;
+  const between = rest.slice(0, 9);
+  return (
+    directions(origin, destination) + (between.length ? `&waypoints=${encodeURIComponent(between.join('|'))}` : '')
+  );
+};
+
+export const stagesOn = (trip: Trip, d: string) =>
+  trip.stages.filter(stage => stage.checkIn <= d && d < stage.checkOut);
+export const arrivals = (trip: Trip, d: string) => trip.stages.filter(stage => stage.checkIn === d);
+export const departures = (trip: Trip, d: string) => trip.stages.filter(stage => stage.checkOut === d);
+
+/**
+ * A day of the trip, as plan_trip answers it to the assistant's view (ADR 187): its route, from the stage it starts at (the one
+ * left that day, else the one slept at) through its visits in the day's order (by their time, those with none after) to the
+ * stage it ends at (the one slept at that night, else its last visit), and the points of its map whose coordinates are known.
+ */
+export const dayPlan = (trip: Trip, d: string): { route: string | null; points: ItineraryPoint[] } => {
+  const stops = trip.visits
+    .filter(v => v.day === d && pointOf(v.place))
+    .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || '').localeCompare(b.time || ''));
+  if (!stops.length) return { route: null, points: [] };
+  const left = trip.stages.find(s => s.checkOut === d);
+  const slept = trip.stages.find(s => s.checkIn <= d && d < s.checkOut);
+  const start = left || slept;
+  const route = through([start && start.place, ...stops.map(v => v.place), slept && slept.place].filter(Boolean));
+  const ends = [start, slept].filter((s, i, all): s is Stage => !!s && all.indexOf(s) === i);
+  const points: ItineraryPoint[] = [
+    ...ends
+      .filter(s => located(s.place))
+      .map(s => ({
+        n: null,
+        label: s.place.name,
+        kind: 'stage',
+        latitude: s.place.lat as number,
+        longitude: s.place.lng as number,
+      })),
+    ...stops.flatMap((v, i) =>
+      located(v.place)
+        ? [{ n: i + 1, label: v.title, kind: kindOf(v), latitude: v.place.lat, longitude: v.place.lng }]
+        : [],
+    ),
+  ];
+  return { route, points };
+};

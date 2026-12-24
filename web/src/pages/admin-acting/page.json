@@ -1,0 +1,1 @@
+{ "route": "admin/acting", "replaces": ["acting.js"] }
