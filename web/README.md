@@ -1,4 +1,4 @@
-# web/ — the site's client in React (ADR 226)
+# web/ — the site's client in React (ADR 231)
 
 The site (`site/`) is being rewritten in React, page by page, **beside** the one it replaces: both are built and served while the
 migration runs (`/` the site, `/v2/` this client). Nothing in `site/` changes for it.

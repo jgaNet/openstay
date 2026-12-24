@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 226); the site otherwise.
+// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
 const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' }; // prettier-ignore
 

@@ -13,7 +13,7 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 226); the site otherwise.
+// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
 const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }; // prettier-ignore

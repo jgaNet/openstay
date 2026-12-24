@@ -11,7 +11,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml', 'src/Bootstrap/Site/**']
+    paths: ['site/**', 'web/**', 'package.json', 'yarn.lock', '.github/workflows/pages.yml', 'src/Bootstrap/Site/**']
   # The indexable pages are written from the API at every publication (ADR 136): every hour, a listing that entered or left the
   # search enters or leaves the site's pages.
   schedule:
@@ -49,6 +49,8 @@ jobs:
       - run: yarn site:pages site
         env:
           AKOSTE_API: https://api.akoste.exostic.com/v1
+      # The React client beside the site (ADR 231), built from the site as it now is, published under /v2/.
+      - run: WEB_DIST="$RUNNER_TEMP/web" yarn web:build && mkdir -p site/v2 && cp -R "$RUNNER_TEMP/web/." site/v2/
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site

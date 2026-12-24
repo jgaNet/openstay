@@ -1,4 +1,4 @@
-// Builds the React client beside the site it replaces (ADR 226), in web/dist: the site as it is, then every page the client has
+// Builds the React client beside the site it replaces (ADR 231), in web/dist: the site as it is, then every page the client has
 // taken over written again from the site's own document — the same head, header, footer, words (window.AKOSTE_UI) and api.js —
 // with its <main> left to the React page (`data-app`) and the page's old script replaced by the client's: each page of
 // web/src/pages/<name>/ says, in its page.json, the route it takes over and the site's scripts it replaces.
@@ -16,6 +16,27 @@ const SITE = join(WEB, '..', 'site');
 const DIST = process.env.WEB_DIST ? resolve(process.env.WEB_DIST) : join(WEB, 'dist');
 const LANGUAGES = ['', 'en/'];
 
+/** A document of the build, unindexed: the site is the one indexed while both are served. */
+export function unindexed(html) {
+  if (/<meta name="robots"/.test(html))
+    return html.replace(
+      /<meta name="robots" content="[^"]*" \/>/,
+      '<meta name="robots" content="noindex, nofollow" />',
+    );
+  return html.replace(
+    '<meta charset="utf-8" />',
+    '<meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />',
+  );
+}
+
+async function* documents(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) yield* documents(path);
+    else if (entry.name.endsWith('.html')) yield path;
+  }
+}
+
 /** The document of a page taken over: its old scripts out, its <main> the React page's, the client's script in. */
 export function takeOver(html, { app, replaces }, depth) {
   let page = html;
@@ -30,12 +51,6 @@ export function takeOver(html, { app, replaces }, depth) {
   const main = /<main([^>]*)>[\s\S]*?<\/main>/;
   if (!main.test(page)) throw new Error(`${app}: the document has no <main>`);
   page = page.replace(main, (_, attributes) => `<main${attributes} data-app="${app}"></main>`);
-  page = page.replace(/<meta name="robots" content="[^"]*" \/>/, '<meta name="robots" content="noindex, nofollow" />');
-  if (!/name="robots"/.test(page))
-    page = page.replace(
-      '<meta charset="utf-8" />',
-      '<meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />',
-    );
   return page.replace(
     '</body>',
     `    <script type="module" src="${'../'.repeat(depth)}app/main.js"></script>\n  </body>`,
@@ -57,6 +72,7 @@ async function main() {
       const depth = relative(DIST, dirname(file)).split(/[\\/]/).filter(Boolean).length;
       await writeFile(file, takeOver(await readFile(file, 'utf8'), page, depth));
     }
+  for await (const file of documents(DIST)) await writeFile(file, unindexed(await readFile(file, 'utf8')));
   process.stdout.write(
     `web: ${pages.length} page(s) in React, ${pages.length * LANGUAGES.length} documents, in ${relative(process.cwd(), DIST)}\n`,
   );

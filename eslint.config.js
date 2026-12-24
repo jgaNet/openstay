@@ -240,6 +240,6 @@ export default tseslint.config(
       },
     ),
   ),
-  // The web client (web/, ADR 226): the words of a page are the dictionary its document carries, read as it is.
+  // The web client (web/, ADR 231): the words of a page are the dictionary its document carries, read as it is.
   { files: ['web/**/*.{ts,tsx}'], rules: { '@typescript-eslint/no-explicit-any': 'off' } },
 );

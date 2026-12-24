@@ -2411,7 +2411,7 @@ const TRIP_INPUT = {
   guests: '2',
 };
 
-// ---- The trip on a phone in ChatGPT (ADR 226): in its place in the conversation, its frame stayed higher than what it drew, the
+// ---- The trip on a phone in ChatGPT (ADR 231): in its place in the conversation, its frame stayed higher than what it drew, the
 // rest the host's black, because the view told the document's scroll height, never less than the frame it was given. ----
 /** Waits until the last height the view told (by `method`) is the height it draws, once its photos and map are in; answers it. */
 async function settled(page, view, method, heightOf) {
