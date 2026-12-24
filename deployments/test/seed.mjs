@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * The test accounts and their listings (ADR 212), made through the public API like any account: a test host and a test traveller on
- * two mailboxes of exostic.com, and about a thousand published listings across every département of France, held by the test host.
+ * two mailboxes of exostic.com, and the published listings catalogue.mjs says, held by the test host: about a thousand across every
+ * département of France, then six in each tourist town (Aix-en-Provence, Arles…).
  * Once an administrator marks both accounts as test accounts (TESTER_EMAILS, or POST /admin/accounts/{id}/mark-as-tester), the
  * listings exist for test accounts only: the test traveller finds them beside the real ones, books them, and pays none of them by
  * card; the test host declares a booking paid directly. Nothing here reaches the database or skips a rule: the codes that verify the
@@ -10,6 +11,8 @@
  *   node deployments/test/seed.mjs                 everything, re-runnable: a listing already published is left as it is
  *   node deployments/test/seed.mjs --count 50      only the first 50 listings (a trial run)
  *   node deployments/test/seed.mjs --accounts      only the two accounts, signed in, verified, terms accepted
+ *   node deployments/test/seed.mjs --tourist       only the tourist towns' listings (Aix-en-Provence, Arles…: catalogue.mjs)
+ *   node deployments/test/seed.mjs --refresh       also gives the listings already published their photo and tourist tax
  *
  * Environment: AKOSTE_API (https://api.akoste.exostic.com/v1), TEST_HOST_EMAIL (akoste-hote@exostic.com), TEST_TRAVELLER_EMAIL
  * (akoste-voyager@exostic.com), TEST_HOST_PASSWORD and
@@ -22,7 +25,7 @@
 import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 
-import { PLACES } from './places.mjs';
+import { ARRIVAL, catalogue } from './catalogue.mjs';
 
 const API = (process.env.AKOSTE_API ?? 'https://api.akoste.exostic.com/v1').replace(/\/$/, '');
 const PER_MINUTE = Number(process.env.TEST_REQUESTS_PER_MINUTE ?? 240);
@@ -41,85 +44,12 @@ const argument = name => {
   const at = process.argv.indexOf(name);
   return at === -1 ? undefined : process.argv[at + 1];
 };
-const COUNT = Number(argument('--count') ?? 1000);
+const LISTINGS = catalogue();
+const onlyTourist = process.argv.includes('--tourist');
+const FROM = onlyTourist ? LISTINGS.findIndex(each => each.place.setting) : 0;
+const COUNT = Math.min(LISTINGS.length, FROM + Number(argument('--count') ?? LISTINGS.length));
 const onlyAccounts = process.argv.includes('--accounts');
-
-/** About twenty photos under a free licence (Unsplash's, served by picsum.photos), reused across the listings. */
-const PHOTOS = [10, 11, 15, 16, 28, 29, 43, 49, 57, 101, 112, 116, 122, 128, 142, 164, 188, 193, 1040, 1048].map(
-  id => `https://picsum.photos/id/${id}/1600/1067.jpg`,
-);
-
-/** The kinds of place, each with what it sleeps and what a night costs around, in cents. */
-const KINDS = [
-  { name: 'Studio', capacity: [1, 2], bedrooms: 0, price: [4500, 8000] },
-  { name: 'Appartement', capacity: [2, 4], bedrooms: 1, price: [6000, 12000] },
-  { name: 'Maison', capacity: [4, 8], bedrooms: 3, price: [9000, 22000] },
-  { name: 'Chambre d’hôtes', capacity: [1, 2], bedrooms: 1, price: [5000, 9000] },
-  { name: 'Gîte', capacity: [4, 10], bedrooms: 3, price: [8000, 20000] },
-  { name: 'Cabane', capacity: [2, 4], bedrooms: 1, price: [7000, 14000] },
-  { name: 'Roulotte', capacity: [2, 3], bedrooms: 1, price: [5500, 9500] },
-  { name: 'Loft', capacity: [2, 4], bedrooms: 2, price: [9000, 16000] },
-];
-const QUALITIES = ['calme', 'au cœur de la ville', 'avec jardin', 'avec vue', 'cosy', 'tout confort', 'pour la famille', 'au vert'];
-const POLICIES = ['flexible', 'moderate', 'strict'];
-const AMENITIES = ['wifi', 'kitchen', 'parking', 'washer', 'air-conditioning', 'heating', 'pool', 'garden', 'workspace'];
-
-const ARRIVAL =
-  'Annonce de test : la boîte à clés est à gauche de la porte, code 1234. Rien de cela n’existe : ce séjour sert à tester Akoste.';
-
-/** A generator seeded by the listing's number (mulberry32): the same run gives the same listings, so a second run finds them by title. */
-function random(seed) {
-  let state = (seed * 0x9e3779b9) >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** The n-th test listing: its département in turn, a kind, a price, a mode; one in twelve is hosted for free. */
-function specOf(n) {
-  const next = random(n + 1);
-  const pick = list => list[Math.floor(next() * list.length)];
-  const between = ([low, high]) => low + Math.floor(next() * (high - low + 1));
-  const place = PLACES[n % PLACES.length];
-  const kind = pick(KINDS);
-  const capacity = between(kind.capacity);
-  const free = n % 12 === 5;
-  const title = `${kind.name} ${pick(QUALITIES)} à ${place.town} — test ${String(n + 1).padStart(4, '0')}`;
-  return {
-    title,
-    place,
-    body: {
-      title,
-      city: place.town,
-      country: 'FR',
-      currency: 'EUR',
-      defaultLanguage: 'fr',
-      capacity,
-      nightlyPrice: free ? null : Math.round(between(kind.price) / 100) * 100,
-      cleaningFee: free ? 0 : pick([0, 0, 2000, 3000, 4000, 5000]),
-      cancellationPolicy: pick(POLICIES),
-      description: `${kind.name} de test pour ${capacity} personne${capacity > 1 ? 's' : ''}, près de ${place.town} (${place.code}). Annonce de test : visible des comptes de test seulement, jamais payée par carte.`,
-      bedrooms: kind.bedrooms,
-      beds: Math.max(1, Math.ceil(capacity / 2)),
-      bathrooms: capacity > 5 ? 2 : 1,
-    },
-    // Around the town, up to about 12 km away, so that a search around a point finds several.
-    location: {
-      latitude: Number((place.latitude + (next() - 0.5) * 0.22).toFixed(5)),
-      longitude: Number((place.longitude + (next() - 0.5) * 0.3).toFixed(5)),
-      postalCode: place.postalCode,
-    },
-    amenities: AMENITIES.filter(() => next() < 0.45),
-    mode: free || next() < 0.35 ? 'request' : 'instant',
-    free: free ? { free: true, maxNights: between([1, 7]) } : null,
-    pets: next() < 0.3,
-    photo: PHOTOS[n % PHOTOS.length],
-  };
-}
+const refresh = process.argv.includes('--refresh');
 
 const say = line => process.stdout.write(`${line}\n`);
 const stop = message => {
@@ -217,10 +147,35 @@ async function acceptTerms(token) {
   return terms.body.version;
 }
 
-/** Makes the listing, or finishes the one a run left unpublished; one already published is left as it is. */
+/**
+ * Gives a listing already published the photo and the tourist tax its catalogue entry now says (`--refresh`): the photo is added
+ * first and the others removed after, so that the listing is never left without one.
+ */
+async function refreshed(spec, id, token) {
+  if (spec.touristTax !== null)
+    await command('PUT', `/listings/${id}/tourist-tax`, { perGuestPerNight: spec.touristTax }, token);
+  const before = (await call('GET', `/listings/${id}`, undefined, token)).body?.photos ?? [];
+  const added = await command('POST', `/listings/${id}/photos/from-url`, { url: spec.photo }, token, {
+    allow: ['PhotosNotConfigured', 'PhotoUnreachable', 'PhotoUrlNotAllowed', 'PhotoStoreUnavailable', 'TooManyPhotos'],
+  });
+  if (!added) return say(`  photo of ${spec.title} kept: the new one was refused`);
+  for (const photo of before)
+    await command('POST', `/listings/${id}/photos/${encodeURIComponent(photo.fileId)}/remove`, undefined, token, {
+      allow: ['PhotoNotFound'],
+    });
+}
+
+/**
+ * Makes the listing, or finishes the one a run left unpublished; one already published is left as it is, unless `--refresh` asks
+ * for its photo and its tourist tax.
+ */
 async function listing(spec, mine, token) {
   const found = mine.get(spec.title);
-  if (found?.status === 'published') return 'kept';
+  if (found?.status === 'published') {
+    if (!refresh) return 'kept';
+    await refreshed(spec, found.id, token);
+    return 'refreshed';
+  }
   const id = found?.id ?? (await command('POST', '/listings', spec.body, token)).id;
   await command('PUT', `/listings/${id}/location`, spec.location, token);
   if (spec.place.timeZone !== 'Europe/Paris')
@@ -233,6 +188,8 @@ async function listing(spec, mine, token) {
     token,
   );
   if (spec.free) await command('PUT', `/listings/${id}/free-hosting`, spec.free, token);
+  if (spec.touristTax !== null)
+    await command('PUT', `/listings/${id}/tourist-tax`, { perGuestPerNight: spec.touristTax }, token);
   await command('PUT', `/listings/${id}/booking-mode`, { mode: spec.mode }, token);
   await command('PUT', `/listings/${id}/arrival-instructions`, { instructions: ARRIVAL }, token);
   if (!found) {
@@ -260,18 +217,19 @@ try {
 
   if (!onlyAccounts) {
     const me = await call('GET', '/accounts/me', undefined, tokens.host);
-    say(`\nlistings of ${me.body?.id ?? 'the test host'}: ${COUNT}, at ${PER_MINUTE} requests a minute`);
+    say(`\nlistings of ${me.body?.id ?? 'the test host'}: ${COUNT - FROM} of ${LISTINGS.length}, at ${PER_MINUTE} requests a minute`);
     const mine = new Map(
       items((await call('GET', '/listings/mine', undefined, tokens.host)).body)
         .filter(each => each.status !== 'archived')
         .map(each => [each.title, each]),
     );
-    const counted = { made: 0, finished: 0, kept: 0 };
-    for (let n = 0; n < COUNT; n++) {
-      const spec = specOf(n);
-      counted[await listing(spec, mine, tokens.host)]++;
-      if ((n + 1) % 25 === 0 || n + 1 === COUNT)
-        say(`  ${n + 1}/${COUNT}: ${counted.made} made, ${counted.finished} finished, ${counted.kept} kept`);
+    const counted = { made: 0, finished: 0, kept: 0, refreshed: 0 };
+    for (let n = FROM; n < COUNT; n++) {
+      counted[await listing(LISTINGS[n], mine, tokens.host)]++;
+      if ((n + 1 - FROM) % 25 === 0 || n + 1 === COUNT)
+        say(
+          `  ${n + 1 - FROM}/${COUNT - FROM}: ${counted.made} made, ${counted.finished} finished, ${counted.kept} kept, ${counted.refreshed} refreshed`,
+        );
     }
   }
 
