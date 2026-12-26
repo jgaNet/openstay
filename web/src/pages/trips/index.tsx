@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
 import { TripList } from '@web/components/organisms/TripList';
-import { TripNewForm } from '@web/components/organisms/TripNewForm';
+import { TripNewForm, type TripDraft } from '@web/components/organisms/TripNewForm';
 import { TripView } from '@web/components/organisms/TripView';
 import { AccountColumn } from '@web/components/templates/AccountColumn';
 import { useCommand } from '@web/hooks/useCommand';
@@ -24,6 +24,18 @@ const COPY = {
   },
 };
 
+/** The trip said on the home page (`?name=…&from=…&to=…`), read once and taken off the address. */
+function readDraft(): TripDraft | null {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('name') && !q.has('from') && !q.has('to')) return null;
+  const draft = { name: q.get('name') || '', from: q.get('from') || '', to: q.get('to') || '' };
+  if (S().token.get()) {
+    for (const k of ['name', 'from', 'to']) q.delete(k);
+    history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : '') + location.hash);
+  }
+  return draft;
+}
+
 type View = { kind: 'none' } | { kind: 'list'; visit: number } | { kind: 'one'; id: string };
 
 /** The token of the page: none before launch (said), none signed in (sent to sign in, and back here). */
@@ -36,7 +48,7 @@ function useAuth(): string | null {
         '../login/' +
         (S().keep ? S().keep + '&' : '?') +
         'next=' +
-        encodeURIComponent(location.pathname + location.hash);
+        encodeURIComponent(location.pathname + location.search + location.hash);
   }, [auth]);
   return auth;
 }
@@ -49,6 +61,7 @@ function useAuth(): string | null {
 export default function TripsPage() {
   const copy = COPY[lang()];
   const T = words();
+  const [draft] = useState(readDraft);
   const auth = useAuth();
   const command = useCommand();
   const [view, setView] = useState<View>({ kind: 'none' });
@@ -79,7 +92,7 @@ export default function TripsPage() {
       <section id="list" hidden={view.kind === 'one'}>
         <h1>{copy.title}</h1> <p class="lede">{copy.lede}</p>{' '}
         {auth && view.kind === 'list' ? <TripList auth={auth} visit={view.visit} /> : <div id="list-body" />}{' '}
-        <TripNewForm auth={auth} copy={copy.form} />
+        <TripNewForm auth={auth} copy={copy.form} draft={draft} />
       </section>{' '}
       <section id="one" hidden={view.kind !== 'one'}>
         <a class="back" href="#">
