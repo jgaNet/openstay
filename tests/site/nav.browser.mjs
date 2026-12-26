@@ -180,13 +180,7 @@ test('an account that lets homes switches between the traveller’s space and th
     const switcher = page.locator('header .bar-actions .space-switch');
     assert.ok(await switcher.isVisible());
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Voyageur');
-    assert.deepEqual(await visible(page, '.nav > a'), [
-      'Rechercher',
-      'Mon voyage',
-      'Mes réservations',
-      'Mes voyages',
-      'Messages',
-    ]);
+    assert.deepEqual(await visible(page, '.nav > a'), ['Rechercher', 'Mes réservations', 'Mes voyages', 'Messages']);
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
     await switcher.getByText('Hôte').click();

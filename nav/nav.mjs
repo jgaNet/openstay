@@ -435,10 +435,11 @@ function header(where, { lockup, install }) {
   const w = WORDS[where.lang];
   const i = '  ';
   const search = `<a href="${where.up}search/" data-nav-keep data-space="traveller"${current(where, SEARCH_PAGES)}>${w.search}</a>`;
-  // Signed in, the links of the space the page is in: a traveller's trip under way (today/), bookings and trips, or a host's day, bookings received
+  // Signed in, the links of the space the page is in: a traveller's bookings and trips, or a host's day, bookings received
   // listings and payouts; the messages are both's.
+  // The traveller's trip under way (today/) is in the account menu and the phone's shortcuts: one more link here would widen
+  // the bar past a 1280px screen for an account that lets homes.
   const signedNav = [
-    ['myTrip', 'traveller'],
     ['bookings', 'traveller'],
     ['trips', 'traveller'],
     ['today', 'host'],

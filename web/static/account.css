@@ -4682,6 +4682,7 @@ html :where(.fold, .subfold) p {
 
 /* The trip at a glance. */
 .tt-hero {
+  border: 1px solid color-mix(in srgb, var(--line) 80%, #0b2433);
   border-radius: var(--r);
   padding: 20px 22px;
   background: #0b2433;
@@ -5089,11 +5090,6 @@ html :where(.fold, .subfold) p {
 }
 
 /* On a phone: four parts in tabs at the top, the magnifier above the shortcuts. */
-.tt-tabs {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
 .tt-tabs [role='tab'] {
   min-height: 44px;
   padding: 0 4px;

@@ -456,8 +456,8 @@ for (const { prefix, lang, t } of LANGS) {
         const budget = await text(page, '#budget');
         assert.ok(budget.includes(t.total) && budget.includes(t.commission), budget);
         assert.ok((await text(page, '#passport')).includes(t.stamps));
-        // The page is the traveller's first entry, marked as the page.
-        assert.equal(await page.getAttribute('.nav a[aria-current="page"]', 'href'), '../today/');
+        // The page is the traveller's first entry of the account menu, marked as the page.
+        assert.equal(await page.getAttribute('#account-menu a[aria-current="page"]', 'href'), '../today/');
         assert.deepEqual(await axe(page), []);
         assert.deepEqual(errors, []);
       } finally {
