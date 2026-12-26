@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { useCommand } from '@web/hooks/useCommand';
 import { S, words } from '@web/lib/akoste';
-import { daysOf, located, type Place, type Stage, type Suggestion, type Trip } from '@web/lib/trip';
+import { daysOf, housed, located, type Place, type Stage, type Suggestion, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 
 /** A card of a stage's pack (ADR 189): an event, a place to visit, or a visit a member or an assistant proposed. */
@@ -61,6 +61,8 @@ type TripState = {
   deck: Deck | null;
   /** The trip just made on this page: its first stage is asked for at once. */
   fresh: string | null;
+  /** The stages whose homes are shown in the trip; on a trip opened, the first stage with nowhere to sleep. */
+  staysOpen: Record<string, boolean>;
   setup(auth: string, command: Command): void;
   whoAmI(): Promise<string | null>;
   open(id: string): Promise<void>;
@@ -71,6 +73,9 @@ type TripState = {
   /** A deck opened from elsewhere on the page (the steps, a day of the plan): opened, and its stage brought into view. */
   showDeck(stageId: string, pack: Pack): Promise<void>;
   closeDeck(reload: boolean): void;
+  /** A stage's homes shown or hidden; shown from elsewhere on the page, its stage brought into view. */
+  toggleStays(stageId: string): void;
+  showStays(stageId: string): void;
   patchDeck(serial: number, patch: Partial<Deck>): void;
 };
 
@@ -93,6 +98,7 @@ export const useTrip = create<TripState>((set, get) => ({
   boxes: {},
   deck: null,
   fresh: null,
+  staysOpen: {},
 
   setup: (auth, command) => set({ auth, command }),
 
@@ -120,7 +126,13 @@ export const useTrip = create<TripState>((set, get) => ({
       return set({ one: { kind: 'error', message: status === 403 ? T.notMember : T.notFound } });
     if (status !== 200 || !data) return set({ one: { kind: 'error', message: T.network } });
     document.title = T.titleOne.replace('{name}', data.name);
-    set({ trip: data, one: { kind: 'read' } });
+    // Another trip opened: the first stage with nowhere to sleep shows its homes at once; the trip read again keeps what is open.
+    const first = get().trip?.id === data.id ? null : data.stages.find(s => !housed(s));
+    set(state => ({
+      trip: data,
+      one: { kind: 'read' },
+      staysOpen: state.trip?.id === data.id ? state.staysOpen : first ? { [first.id]: true } : {},
+    }));
   },
 
   async reread(message) {
@@ -199,6 +211,19 @@ export const useTrip = create<TripState>((set, get) => ({
         },
       };
     });
+  },
+
+  toggleStays(stageId) {
+    set(state => ({ staysOpen: { ...state.staysOpen, [stageId]: !state.staysOpen[stageId] } }));
+  },
+
+  showStays(stageId) {
+    set(state => ({ staysOpen: { ...state.staysOpen, [stageId]: true } }));
+    setTimeout(() =>
+      document
+        .querySelector(`[data-stage="${CSS.escape(stageId)}"]`)
+        ?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+    );
   },
 
   async showDeck(stageId, pack) {
