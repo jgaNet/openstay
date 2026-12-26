@@ -34,11 +34,12 @@
   if (!auth) return void (location.href = login);
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
 
-  // This month and the next two, as the page first shows them.
+  // From the first of this month, a year ahead (the widest range the API reads, 365 nights): the stays under way and every
+  // one to come, as the page first shows them.
   const iso = d => d.toISOString().slice(0, 10);
   const today = new Date();
   const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  const last = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 3, 1));
+  const last = new Date(first.getTime() + 365 * 24 * 60 * 60 * 1000);
   form.elements.from.value = S.params.get('from') || iso(first);
   form.elements.to.value = S.params.get('to') || iso(last);
 

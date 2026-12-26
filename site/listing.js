@@ -280,7 +280,7 @@
     return q;
   };
   const ledger = (p, cur) =>
-    `<table class="ledger-table tabular"><tbody>${(p.lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(l.label)}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(p.total, cur)}</td></tr></tbody></table>`;
+    `<table class="ledger-table tabular"><tbody>${(p.lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(S.lineLabel(l.label, T.locale))}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(p.total, cur)}</td></tr></tbody></table>`;
 
   async function price() {
     hide();

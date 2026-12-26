@@ -57,7 +57,7 @@
 
   async function listing(id) {
     if (!listings.has(id)) {
-      const r = await S.call('/listings/' + encodeURIComponent(id));
+      const r = await S.call('/listings/' + encodeURIComponent(id), { auth });
       listings.set(id, r.status === 200 && r.data ? r.data : null);
     }
     return listings.get(id);

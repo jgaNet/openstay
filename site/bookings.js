@@ -39,7 +39,8 @@
   const listings = new Map();
   async function listingName(id) {
     if (!listings.has(id)) {
-      const r = await S.callKept('/listings/' + encodeURIComponent(id)).catch(() => ({ status: 0 }));
+      // As the signed-in traveller: a test listing (ADR 212) answers its own traveller, and only them.
+      const r = await S.callKept('/listings/' + encodeURIComponent(id), { auth }).catch(() => ({ status: 0 }));
       listings.set(id, r.status === 200 && r.data ? r.data : null);
     }
     const l = listings.get(id);
@@ -250,7 +251,7 @@
       </div>
       <div class="actions">${reviewable(b) ? `<a class="pill-btn primary" href="../review/${S.keep}#${encodeURIComponent(b.id)}" data-review>${esc(T.reviewStay)}</a>` : ''}<a class="pill-btn" href="../listing/${S.keep}#${encodeURIComponent(b.listingId)}">${esc(T.seeListing)}</a><a class="pill-btn" href="../listing-history/${S.keep}#${encodeURIComponent(b.listingId)}" data-history>${esc(T.listingHistory)}</a><a class="pill-btn" href="../messages/?listing=${encodeURIComponent(b.listingId)}&booking=${encodeURIComponent(b.id)}${S.keep ? '&' + S.keep.slice(1) : ''}">${esc(T.writeHost)}</a></div>
       <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
-        <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
+        <p class="muted small">${esc((T.policies && T.policies[b.cancellationPolicy]) || `${T.policy}: ${b.cancellationPolicy}`)}</p></section>
       ${b.introduction ? `<section class="auth-card"><h3>${T.introduction}</h3><p>${esc(b.introduction)}</p></section>` : ''}
       ${
         b.event

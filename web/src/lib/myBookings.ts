@@ -79,12 +79,16 @@ export const reviewable = (b: MyBooking) =>
   b.status === 'confirmed' && b.checkOut <= localDay(0) && b.checkOut >= localDay(-14);
 
 const listings = new Map<string, { title?: string; city?: string } | null>();
-/** A listing's name and city (GET /listings/{id}, kept for offline), read once per page. */
+/**
+ * A listing's name and city (GET /listings/{id}, kept for offline), read once per page, as the signed-in traveller: a listing
+ * only some accounts see (a test listing, ADR 212) answers its own traveller, where an anonymous read would answer 404.
+ */
 export async function listingName(id: string): Promise<string> {
   const T = words();
   if (!listings.has(id)) {
+    const auth = S().token.get();
     const r = await B()
-      .callKept<{ title?: string; city?: string }>('/listings/' + encodeURIComponent(id))
+      .callKept<{ title?: string; city?: string }>('/listings/' + encodeURIComponent(id), { auth })
       .catch(() => ({ status: 0, data: null }));
     listings.set(id, r.status === 200 && r.data ? r.data : null);
   }

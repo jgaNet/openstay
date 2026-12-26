@@ -56,10 +56,11 @@ const RangeForm = memo(function RangeForm({ copy }: { copy: (typeof COPY)['fr'] 
     const keep = S().keep;
     const login = '../login/' + (keep ? keep + '&' : '?') + 'next=' + encodeURIComponent(here);
     if (!auth) return void (location.href = login);
-    // This month and the next two, as the page first shows them: a display default, not a decision.
+    // From the first of this month, a year ahead (the widest range the API reads, 365 nights): the stays under way and every
+    // one to come, as the page first shows them. A display default, not a decision.
     const today = new Date();
     const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-    const last = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 3, 1));
+    const last = new Date(first.getTime() + 365 * 24 * 60 * 60 * 1000);
     field('from')!.value = S().params.get('from') || iso(first);
     field('to')!.value = S().params.get('to') || iso(last);
     state.set({ range: () => ({ from: field('from')?.value ?? '', to: field('to')?.value ?? '' }) });
