@@ -4411,3 +4411,58 @@ html :where(.fold, .subfold) p {
 .deck-how {
   text-align: center;
 }
+/* In its window the deck takes the room it has: the head at the top, the card in the middle, taller and airier, the buttons at
+   the bottom of the screen. */
+@media (max-width: 760px) {
+  .trip-deck-sheet .trip-deck {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .trip-deck-sheet .deck {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 14px auto 0;
+  }
+  /* The card stretches to the height there is: its picture takes what its text leaves. */
+  .trip-deck-sheet .deck-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .trip-deck-sheet .deck-card .deck-hero {
+    flex: 1;
+    aspect-ratio: auto;
+    min-height: 220px;
+  }
+  .trip-deck-sheet .deck-actions {
+    margin-top: 24px;
+  }
+}
+.trip-deck-sheet .deck-head {
+  padding-bottom: 6px;
+}
+.trip-deck-sheet .deck-hero {
+  aspect-ratio: 4 / 3;
+}
+.trip-deck-sheet .deck-top {
+  top: 16px;
+  left: 16px;
+  right: 16px;
+}
+.trip-deck-sheet .deck-bottom {
+  left: 20px;
+  right: 20px;
+  bottom: 20px;
+}
+.trip-deck-sheet .deck-card-body {
+  gap: 14px;
+  padding: 20px 20px 22px;
+}
+.trip-deck-sheet .deck-actions {
+  gap: 40px;
+  padding-top: 14px;
+}
