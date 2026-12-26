@@ -1,6 +1,6 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
-import { AccountInvitedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { AccountInvitedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountInvitationIntegrationEvents';
 
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 

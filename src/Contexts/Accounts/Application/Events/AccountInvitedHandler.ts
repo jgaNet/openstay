@@ -1,6 +1,6 @@
 import { EventHandler, ExecutionContext, publishIntegrationEvent } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
-import { AccountInvitedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { AccountInvitedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountInvitationIntegrationEvents';
 
 import { AccountInvitedEvent } from '@Contexts/Accounts/Domain/Account/TemporaryPassword';
 

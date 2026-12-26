@@ -5,7 +5,7 @@ feature: invite-a-companion
 intent: >-
   A member of a trip brings a companion in without asking them to sign up first: they give the companion's email, and the
   companion receives a temporary password and the trip's link; they choose their own password at their first sign-in, then join.
-done: false
+done: true
 hotSpots:
 - question: Who invites, and into what?
   decision: >-
@@ -61,6 +61,8 @@ contexts:
     route: POST /accounts/password/replace-temporary
     aggregate: Account
     events:
+    - EmailVerified
+    - OrganisationCreated
     - TemporaryPasswordReplaced
   events:
   - AccountInvited
@@ -70,8 +72,8 @@ contexts:
     kind: integration-event
     publishes: []
     events:
-    - AccountRegistered
     - AccountInvited
+    - OrganisationCreated
   - 'on': AccountInvited
     kind: domain-event
     publishes:
@@ -82,7 +84,8 @@ contexts:
   - 'on': AccountInvited
     kind: integration-event
     publishes: []
-    events: []
+    events:
+    - NoticeOwed
 links:
 - mechanism: integration-event
   upstream: Trips

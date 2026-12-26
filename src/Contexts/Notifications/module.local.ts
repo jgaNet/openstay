@@ -36,7 +36,7 @@ import { ListingReinstatedIntegrationEventHandler } from '@Contexts/Notification
 import { TermsAnnouncedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/TermsAnnouncedIntegrationEventHandler';
 import { TermsNoticeOwing } from '@Contexts/Notifications/Domain/TermsNotice/TermsNoticeOwing';
 import { AccountInvitedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountInvitedIntegrationEventHandler';
-import { AccountInvitedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { AccountInvitedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountInvitationIntegrationEvents';
 import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
 import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
 import { EmailChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailChangedIntegrationEventHandler';

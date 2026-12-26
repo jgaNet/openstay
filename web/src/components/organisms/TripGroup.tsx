@@ -1,5 +1,7 @@
 import { BusyButton } from '@web/components/atoms/BusyButton';
-import { words } from '@web/lib/akoste';
+import { Button } from '@web/components/atoms/Button';
+import { useBusy } from '@web/hooks/useBusy';
+import { fill, words } from '@web/lib/akoste';
 import type { Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { useTrip } from '@web/stores/trip';
@@ -17,13 +19,29 @@ export function copyField(id: string): void {
   );
 }
 
-/** The group: its members (the organiser removes one), the invitation link to share, and a new one. */
+/** The group: its members (the organiser removes one), the invitation link to share, an invitation by email, and a new link. */
 export function TripGroup({ trip, me }: { trip: Trip; me: string | null }) {
   const T = words();
   const owner = trip.ownerId === me;
   const invitation = new URL('join/#' + trip.invitation, location.href.split('#')[0]).href;
   const base = `/trips/${encodeURIComponent(trip.id)}`;
   const hide = () => useAlert.getState().hide();
+  const [inviting, run] = useBusy();
+  // Any member invites a companion by email (ADR 237): Akoste sends the link, with a temporary password to an address with no account.
+  const invite = (e: Event) => {
+    e.preventDefault();
+    hide();
+    const input = (e.currentTarget as HTMLFormElement).elements.namedItem('email') as HTMLInputElement;
+    const email = input.value.trim();
+    if (!email) return void input.focus();
+    void run(async () => {
+      const { command, auth } = useTrip.getState();
+      if (await command!(base + '/invitation/send', { auth, body: { email } })) {
+        input.value = '';
+        useAlert.getState().show('ok', fill(T.invited, { email }));
+      }
+    });
+  };
   const send = async (path: string, message: string) => {
     const { command, auth, reread } = useTrip.getState();
     if (await command!(path, { auth })) await reread(message);
@@ -79,6 +97,16 @@ export function TripGroup({ trip, me }: { trip: Trip; me: string | null }) {
         </div>{' '}
         <span class="hint">{T.invitationHint}</span>
       </div>{' '}
+      <form class="field trip-invite" noValidate onSubmit={invite}>
+        <label for="invite-email">{T.inviteByEmail}</label>{' '}
+        <div class="trip-copy">
+          <input type="email" id="invite-email" name="email" autocomplete="off" inputMode="email" required />
+          <Button class="pill-btn" type="submit" busy={inviting} data-action="invite">
+            {T.inviteSend}
+          </Button>
+        </div>{' '}
+        <span class="hint">{T.inviteEmailHint}</span>
+      </form>{' '}
       {owner && (
         <BusyButton
           class="link-btn"

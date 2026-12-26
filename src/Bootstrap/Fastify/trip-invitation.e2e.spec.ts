@@ -81,6 +81,8 @@ async function emailsTo(to: string, count = 1): Promise<OutgoingEmail[]> {
   throw new Error(`No email was sent to ${to}`);
 }
 
+/** French typesetting puts thin and non-breaking spaces before « : » and inside « »: read as plain spaces. */
+const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ');
 const temporaryOf = (email: OutgoingEmail) => /: ([A-Za-z0-9]{12})\b/.exec(email.text)?.[1] ?? null;
 const joinOf = (email: OutgoingEmail) => /\/trips\/join\/#([A-Za-z0-9_-]+)/.exec(email.text)?.[1] ?? null;
 
@@ -167,5 +169,48 @@ describe('Trips → Accounts (ADR 237)', () => {
     expect(
       await command(`/trips/${tripId}/invitation/send`, { email: 'eleventh@example.com' }, owner.token),
     ).toMatchObject({ status: 'ERROR', error: 'TooManyInvitations' });
+  });
+});
+
+describe('Accounts → Notifications (ADR 237)', () => {
+  it('emails the account the invitation under the id the invitation was answered with', async () => {
+    const owner = await account('notice-owner@example.com');
+    const tripId = (await command('/trips', { name: 'Pyrénées', from: '2027-06-01', to: '2027-06-04' }, owner.token))
+      .result!.id!;
+    const invited = await command(
+      `/trips/${tripId}/invitation/send`,
+      { email: 'notice-friend@example.com' },
+      owner.token,
+    );
+    expect(invited.status).toBe('SUCCESS');
+    const [email] = await emailsTo('notice-friend@example.com');
+    expect(email.messageId.startsWith(`<${invited.result!.id}@`)).toBe(true);
+    expect(plain(email.subject)).toBe('Un membre du voyage vous invite au voyage « Pyrénées »');
+  });
+});
+
+describe('Accounts → Trips (ADR 237)', () => {
+  it('names the member who invited as the trip shows them, from their passport', async () => {
+    const owner = await account('named-owner@example.com');
+    const passport = await request(
+      'PUT',
+      '/accounts/me/passport',
+      { firstName: 'Camille', lastName: 'Durand', presentation: '', languages: [], city: 'Nantes' },
+      owner.token,
+    );
+    expect(passport.status).toBeLessThan(300);
+    if (passport.status === 202) {
+      await settled(((await passport.json()) as { operationId: string }).operationId, owner.token);
+    }
+    const tripId = (await command('/trips', { name: 'Bretagne', from: '2027-08-01', to: '2027-08-04' }, owner.token))
+      .result!.id!;
+    expect(
+      (await command(`/trips/${tripId}/invitation/send`, { email: 'named-friend@example.com' }, owner.token)).status,
+    ).toBe('SUCCESS');
+    const [email] = await emailsTo('named-friend@example.com');
+    expect(plain(email.subject)).toBe('Camille D. vous invite au voyage « Bretagne »');
+    expect(plain(email.text)).toContain(
+      'Camille D. vous invite à préparer le voyage « Bretagne » ensemble sur Akoste.',
+    );
   });
 });
