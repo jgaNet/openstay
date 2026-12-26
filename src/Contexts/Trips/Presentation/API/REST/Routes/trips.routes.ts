@@ -33,6 +33,7 @@ import {
   GetTripResSchema,
   InvitationParamsSchema,
   InvitationResSchema,
+  InviteCompanionBodySchema,
   KeepSuggestionBodySchema,
   JoinTripResSchema,
   ListTripsResSchema,
@@ -188,6 +189,11 @@ export const tripRoutes = function (
     '/trips/:id/members/:accountId/remove',
     { schema: { tags, params: MemberParamsSchema } },
     trips.removeMember.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/invitation/send',
+    { schema: { tags, params: TripParamsSchema, body: InviteCompanionBodySchema } },
+    trips.inviteCompanion.bind(trips),
   );
   fastify.post(
     '/trips/:id/invitation/renew',

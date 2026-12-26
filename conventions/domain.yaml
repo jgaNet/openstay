@@ -628,6 +628,16 @@ relationships:
       its traveller one notice for it (feature 66, ADR 69). A stay paid is said as StayPaid, with how it was paid: the host of a card
       payment is told it is received and that the payout follows the arrival; and the day before a paid stay's check-in, Booking says
       ArrivalInstructionsDue with the listing's private instructions, which Notifications sends to the traveller (ADR 118).
+  - upstream: Trips
+    downstream: Accounts
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A member of a trip invites a companion by email (ADR 237). Who has an account, and the password that opens it, are Accounts'
+      facts: Trips says only that it invited this address to this trip, in its own words (the invitation's id, the trip, its name,
+      the address, who invited, the link that joins the trip), and Accounts makes an account for an address that has none, with a
+      temporary password, and announces the invitation for Notifications to send. Carried by the integration event CompanionInvited
+      (SharedKernel), read by Accounts through an anti-corruption handler.
   - upstream: Accounts
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

@@ -176,6 +176,42 @@ describe('Trip: members', () => {
   });
 });
 
+describe('Trip: companions invited by email (ADR 237)', () => {
+  it('lets a member invite, ten a day, keeping when and not whom; a stranger, NotATripMember; a full trip, TripFull', () => {
+    const trip = planned();
+    const day = (n: number, hour = 10) => new Date(`2027-07-0${n}T${String(hour).padStart(2, '0')}:00:00Z`);
+    const ids = Array.from({ length: 10 }, (_, i) =>
+      trip.inviteCompanion({ by: OWNER, email: `friend${i}@example.com`, at: day(2, 8 + i) }),
+    );
+    expect(ids.every(id => id.isSuccess())).toBe(true);
+    const events = trip.pullDomainEvents();
+    expect(events.map(e => e.name)).toEqual(Array(10).fill('CompanionInvitedEvent'));
+    expect(events[0].payload).toMatchObject({
+      tripId: trip.id,
+      by: OWNER,
+      email: 'friend0@example.com',
+      tripName: 'Atlantic coast',
+      invitation: 'invite-1',
+      id: ids[0].data,
+    });
+    expect(refusal(trip.inviteCompanion({ by: OWNER, email: 'eleven@example.com', at: day(2, 23) }))).toBe(
+      'TooManyInvitations',
+    );
+    // The next day, again; the trip keeps when it sent its last ten, never an address.
+    expect(trip.inviteCompanion({ by: OWNER, email: 'friend0@example.com', at: day(3) }).isSuccess()).toBe(true);
+    const kept = trip.toSnapshot();
+    expect(kept.invitationsSent).toHaveLength(10);
+    expect(JSON.stringify(kept)).not.toContain('friend');
+    expect(refusal(trip.inviteCompanion({ by: 'stranger', email: 'a@example.com', at: day(3) }))).toBe(
+      'NotATripMember',
+    );
+    for (let i = 1; i < 20; i++) {
+      trip.join({ accountId: `member-${i}`, invitation: 'invite-1', calendarSecret: next(), at: day(3) });
+    }
+    expect(refusal(trip.inviteCompanion({ by: OWNER, email: 'b@example.com', at: day(4) }))).toBe('TripFull');
+  });
+});
+
 describe('Trip: stages', () => {
   it('adds, changes and removes stages within the trip, sharing no night', () => {
     const trip = Trip.plan({

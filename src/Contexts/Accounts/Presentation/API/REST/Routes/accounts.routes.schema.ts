@@ -147,6 +147,13 @@ export const ResetPasswordBodySchema = {
   properties: { accountId: { type: 'string' }, token: { type: 'string' }, password: { type: 'string' } },
 } as const;
 
+/** An invited account's own password in place of its temporary one (ADR 237): the rules on each are the domain's. */
+export const ReplaceTemporaryPasswordBodySchema = {
+  type: 'object',
+  required: ['email', 'temporaryPassword', 'password'],
+  properties: { email: { type: 'string' }, temporaryPassword: { type: 'string' }, password: { type: 'string' } },
+} as const;
+
 /** Both password commands are accepted at once; their outcome is followed at the operation (ADR 128). */
 export const PasswordCommandResSchema = {
   202: {

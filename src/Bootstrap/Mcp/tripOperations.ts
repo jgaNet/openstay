@@ -23,6 +23,7 @@ import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands
 import { PassProposalCommandEvent } from '@Contexts/Trips/Application/Commands/PassProposal/PassProposalCommandEvent';
 import { PassActivityCommandEvent } from '@Contexts/Trips/Application/Commands/PassActivity/PassActivityCommandEvent';
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
+import { InviteCompanionCommandEvent } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { AddAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandEvent';
@@ -45,6 +46,7 @@ import {
   tripCalendarUrl,
 } from '@Contexts/Trips/Presentation/API/REST/Controllers/FastifyTripsController';
 import {
+  InviteCompanionBodySchema,
   AddAgendaEntryBodySchema,
   AgendaCalendarLinkResSchema,
   GetAgendaResSchema,
@@ -318,6 +320,9 @@ export const tripOperations: Operation[] = [
   settling('LeaveTrip', TRIP_ID, input => LeaveTripCommandEvent.set({ tripId: tripId(input) })),
   onTrip('RemoveTripMember', underPath(['tripId', 'accountId'], { type: 'object', properties: {} }), input =>
     RemoveTripMemberCommandEvent.set({ tripId: tripId(input), accountId: String(input.accountId) }),
+  ),
+  onTrip('InviteCompanion', underPath(['tripId'], schema(InviteCompanionBodySchema)), input =>
+    InviteCompanionCommandEvent.set({ tripId: tripId(input), email: String(input.email) }),
   ),
   onTrip('RenewInvitation', TRIP_ID, input => RenewInvitationCommandEvent.set({ tripId: tripId(input) })),
   {

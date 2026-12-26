@@ -272,6 +272,12 @@ export const SuggestVisitsBodySchema = {
     },
   },
 } as const;
+/** A companion invited by email (ADR 237): whether it is an address is the domain's to say. */
+export const InviteCompanionBodySchema = {
+  type: 'object',
+  required: ['email'],
+  properties: { email: { type: 'string', description: 'The address of the companion invited' } },
+} as const;
 export const KeepSuggestionBodySchema = {
   anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
