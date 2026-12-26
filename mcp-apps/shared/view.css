@@ -1,7 +1,7 @@
 /* The styles every Akoste view shares (ADR 135): the host's variables first, Akoste's own as fallbacks; light and dark. */
 :root {
   color-scheme: light dark;
-  /* Akoste's palette, as the site draws it (site/styles.css); the host decides light or dark, and the font. */
+  /* Akoste's palette, as the site draws it (web/static/styles.css); the host decides light or dark, and the font. */
   --os-bg: light-dark(#ffffff, #123447);
   --os-bg-2: light-dark(#f3efe6, #0b2433);
   --os-text: light-dark(#0b2433, #f3efe6);
@@ -15,7 +15,7 @@
   --os-error-text: light-dark(#7f1d1d, #fecaca);
   --os-radius: var(--border-radius-md, 12px);
   --os-font: var(--font-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
-  /* The passport's cover, as the site paints it (site/passport.css): the evening sky over the range (site/brand/horizon-range.svg). */
+  /* The passport's cover, as the site paints it (web/static/passport.css): the evening sky over the range (web/static/brand/horizon-range.svg). */
   --os-horizon:
     url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 800 140%22 preserveAspectRatio=%22xMidYMax slice%22%3E %3Ccircle cx=%22610%22 cy=%2292%22 r=%2234%22 fill=%22%23f5b800%22/%3E %3Cpath d=%22M0 110 90 62l80 34 90-52 90 48 80-26 90 42 80-38 90 34 110-46v82H0Z%22 fill=%22%231b4a61%22/%3E %3Cpath d=%22M0 126 110 96l110 26 110-32 130 36 120-26 120 28 100-24v36H0Z%22 fill=%22%23123447%22/%3E%3C/svg%3E')
       center bottom / 100% 56px no-repeat,

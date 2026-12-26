@@ -127,7 +127,7 @@ const siteUrl = (site: string | undefined, language: Language, path: string) =>
 function page(language: Language, title: string, body: string, site?: string): string {
   const t = TEXTS[language];
   const home = siteUrl(site, language, '');
-  // The site's own typefaces, as every page of the site has them (site/fonts): no request to another host than the site's. With
+  // The site's own typefaces, as every page of the site has them (web/static/fonts): no request to another host than the site's. With
   // no site configured, the page keeps the fallbacks its styles name.
   const fonts = site ? `${site.replace(/\/$/, '')}/fonts/fonts.css` : undefined;
   const brand = BRAND_MARK;

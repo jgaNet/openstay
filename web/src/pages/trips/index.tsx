@@ -42,7 +42,7 @@ function useAuth(): string | null {
 }
 
 /**
- * My trips (site/trips.js, ADR 179): the trips the account keeps with its group (GET /trips/mine), a new one (POST /trips), and
+ * My trips (the site's former trips.js, ADR 179): the trips the account keeps with its group (GET /trips/mine), a new one (POST /trips), and
  * one trip chosen by the hash (#<id>, GET /trips/{id}), day by day: its stages, with the booking each one has, and the places to
  * visit, added, changed or removed by any member; the group, the invitation link to share and the member's own calendar link.
  */

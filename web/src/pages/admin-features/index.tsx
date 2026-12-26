@@ -50,7 +50,7 @@ const monthsAhead = (months: number) => {
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
 /**
- * The administrators' page of the reservable features (site/admin-features.js, ADR 223): each feature as it stands — never
+ * The administrators' page of the reservable features (the site's former admin-features.js, ADR 223): each feature as it stands — never
  * reserved, reserved until a date to its beneficiaries, or open to everyone for good — and the decisions on it, each answered at
  * once by the API: reserve it, add or take out a beneficiary, extend the reservation, open it to everyone now.
  */

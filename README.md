@@ -118,26 +118,26 @@ transfer to the host stays the person's, at their bank (`get_payment_instruction
 
 ## The product page
 
-[`site/`](site/) is the page that presents the product, served on GitHub Pages by `.github/workflows/pages.yml` from
-`main`: the facts an assistant or a person can rely on, the MCP tools, and a `llms.txt` beside it. It states what the
+The web client, [`web/`](web/README.md), is the page that presents the product and the app, served on GitHub Pages by
+`.github/workflows/pages.yml` from `main`: the facts an assistant or a person can rely on, the MCP tools, and a `llms.txt` beside it. It states what the
 code does and nothing more.
 
 `/connect/` (and `/en/connect/`) is where a person connects Akoste to their assistant. The page renders what
-[`site/connect-registry.js`](site/connect-registry.js) lists: the MCP endpoint, each assistant with how it is installed
+[`web/static/connect-registry.js`](web/static/connect-registry.js) lists: the MCP endpoint, each assistant with how it is installed
 (Claude by Anthropic's documented install link, ChatGPT by its custom MCP server steps until the app's address is set,
 Gemini as coming soon, any other MCP client by the URL), and the example prompts with the tools that answer them. A new
-assistant is an entry there and its words in [`site/connect-i18n.js`](site/connect-i18n.js). Two meta tags override the
+assistant is an entry there and its words in [`web/static/connect-i18n.js`](web/static/connect-i18n.js). Two meta tags override the
 registry at deploy time: `akoste-mcp` (the endpoint) and `akoste-chatgpt-app` (the app's page in ChatGPT's
 directory, once published). `tests/site/connect.spec.ts` holds the registry, the links, the translations, the SEO and
-the colour contrasts in `yarn test:units`; `yarn test:site` runs the page in Chromium (both languages, phone and
+the colour contrasts in `yarn test:units`; `yarn test:web` runs the page in Chromium (both languages, phone and
 desktop, light and dark, clipboard, keyboard, axe), every outside host mocked.
 
 `/messages/` (and `/en/messages/`) is where a signed-in account reads and answers its conversations, starts one from a
 listing (`?listing=<id>`) or a booking (`&booking=<id>`), attaches files and reports a message; the bar of the account
-pages counts the unread ones. The site is installable (`site/manifest.webmanifest`) and its service worker
-(`site/sw.js`, which caches nothing) shows the notices pushed to the devices an account turns on from its account page,
+pages counts the unread ones. The site is installable (`web/static/manifest.webmanifest`) and its service worker
+(`web/static/sw.js`, which caches nothing) shows the notices pushed to the devices an account turns on from its account page,
 under the same settings as the email (ADR 129; the VAPID keys are in the [deployment guide](deployments/k8s/README.md)).
-`tests/site/pwa.spec.ts` holds the manifest and the service worker in `yarn test:units`; `yarn test:site` runs the
+`tests/site/pwa.spec.ts` holds the manifest and the service worker in `yarn test:units`; `yarn test:web` runs the
 messages page and the account's notifications in Chromium too.
 
 ## First steps
@@ -279,7 +279,7 @@ Your own decisions go in [`docs/adr`](docs/adr/README.md), numbered from 1.
 - **The texts**, the documentation under [`docs`](docs) and the words of the site's pages, are under
   [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) (`CC-BY-SA-4.0`):
   they may be shared and adapted, for any use, crediting Akoste (EXOSTIC) and sharing the adaptation under the same licence.
-- **Not covered:** the name Akoste, its logos and the brand's drawings (`site/brand/`), which stay EXOSTIC's;
-  the fonts, under their own licence ([`site/fonts/OFL.txt`](site/fonts/OFL.txt)); the plugin under `plugins/akoste`,
+- **Not covered:** the name Akoste, its logos and the brand's drawings (`web/static/brand/`), which stay EXOSTIC's;
+  the fonts, under their own licence ([`web/static/fonts/OFL.txt`](web/static/fonts/OFL.txt)); the plugin under `plugins/akoste`,
   under the MIT licence its manifest names; and what hosts and travellers publish (listings, photos, reviews, messages),
   which stays theirs, under the terms of use.

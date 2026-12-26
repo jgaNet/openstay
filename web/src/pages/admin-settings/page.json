@@ -1,1 +1,1 @@
-{ "route": "admin/settings", "replaces": ["admin-settings.js"] }
+{ "route": "admin/settings" }

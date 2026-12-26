@@ -25,7 +25,7 @@ const COPY = {
 };
 
 /**
- * The appeal of a moderation decision (site/appeal.js, ADR 154), opened with ?report=<id> from the notice that told the owner a
+ * The appeal of a moderation decision (the site's former appeal.js, ADR 154), opened with ?report=<id> from the notice that told the owner a
  * content of theirs was taken away: the owner, signed in, says why they disagree (POST /reports/{id}/appeal, answered at once).
  */
 export default function AppealPage() {

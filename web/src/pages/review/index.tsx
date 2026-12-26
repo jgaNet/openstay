@@ -84,7 +84,7 @@ function Done({ review, traveller }: { review: Review; traveller: boolean }) {
 }
 
 /**
- * A review of a stay that ended (site/review.js, `review/#<booking id>`), for whichever side of it reads the page: its host reviews
+ * A review of a stay that ended (the site's former review.js, `review/#<booking id>`), for whichever side of it reads the page: its host reviews
  * the guest (a rating, a comment, and the one word the traveller's passport shows on the stay's stamp), its traveller reviews the
  * stay (cleanliness, accuracy, communication, a comment). The page decides nothing: the API refuses what it must.
  */

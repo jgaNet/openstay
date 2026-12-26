@@ -6,9 +6,9 @@ node_modules
 coverage
 dist
 docs
-site
-# The one file of the site an MCP view inlines (the passport's ink stamps).
-!site/ink-stamp.js
+web/static
+# The one file of the web client an MCP view inlines (the passport's ink stamps).
+!web/static/ink-stamp.js
 plugins
 deployments
 **/*.spec.ts

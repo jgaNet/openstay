@@ -61,7 +61,7 @@ const signedOut = () => {
 let reads = 0;
 
 /**
- * The hotels page's state (site/hotels.js, ADR 109): the organisation and its trader information first (GET /organisations/mine,
+ * The hotels page's state (the site's former hotels.js, ADR 109): the organisation and its trader information first (GET /organisations/mine,
  * GET /hosts/me/trader), then each establishment of it (GET /establishments/mine). What a change made is read again.
  */
 export const useHotels = create<HotelsState>((set, get) => ({

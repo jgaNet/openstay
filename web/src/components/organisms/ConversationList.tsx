@@ -83,7 +83,7 @@ function ConversationRow({ row: c, selected }: { row: Row; selected: string }) {
 }
 
 /**
- * The account's conversations (site/messages.js), latest first, with what is unread in each, the team's among them; for an
+ * The account's conversations (the site's former messages.js), latest first, with what is unread in each, the team's among them; for an
  * administrator, the team's inbox first. An account the team never wrote to writes to it from the link under the list.
  */
 export function ConversationList() {

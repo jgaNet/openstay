@@ -31,7 +31,7 @@ const COPY: Record<'fr' | 'en', StayCopy> = {
 type Shown = { kind: 'waiting' } | { kind: 'notFound'; login: string | null } | { kind: 'failed' } | { kind: 'shown' };
 
 /**
- * A listing's page (site/listing.js): what the host declared (GET /listings/{id}), its reviews, the nights and the price of a
+ * A listing's page (the site's former listing.js): what the host declared (GET /listings/{id}), its reviews, the nights and the price of a
  * stay for anyone, then, signed in, the quote and the booking made from it. The page decides nothing: a stay the listing does not
  * take is refused by the rule's name. A listing of a demo host is badged, its price still read, and no quote is offered.
  */

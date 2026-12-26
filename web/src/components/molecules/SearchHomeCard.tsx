@@ -27,7 +27,7 @@ function JourneyNote({ note }: { note: { advice: string[]; maps: string | null }
   );
 }
 
-/** A home of the results (site/search.js's homeCard): its cover, title, rating, city, price and total, or its free stays. */
+/** A home of the results (the site's former search.js's homeCard): its cover, title, rating, city, price and total, or its free stays. */
 export function SearchHomeCard({
   listing: l,
   total,

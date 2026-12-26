@@ -21,7 +21,7 @@ const COPY = {
 };
 
 /**
- * My establishments (site/hotels.js, ADR 109), for an organisation that runs a hotel: the organisation and its trader
+ * My establishments (the site's former hotels.js, ADR 109), for an organisation that runs a hotel: the organisation and its trader
  * information first, then each establishment — opened, described, published; its room types, each priced once for all its
  * units, given units, blocked a few units at a time, and read night by night. The page decides nothing: every refusal is the
  * API's rule, by its name, in the page's words.

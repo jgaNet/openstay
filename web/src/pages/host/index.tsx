@@ -58,7 +58,7 @@ function Listings({ auth }: { auth: string }) {
 }
 
 /**
- * My listings, for a host (site/host.js, site/host-invoicing.js): each listing's photos, its place, its settings, its arrival,
+ * My listings, for a host (the site's former host.js, the site's former host-invoicing.js): each listing's photos, its place, its settings, its arrival,
  * how it is let and booked, the calendars it follows and the stays taken elsewhere, and where its verification stands; each
  * listing on a page of its own (`#<listing id>`); then the host's page, where the bookings came from, the figures of the stays
  * taken elsewhere and the invoicing. The page decides nothing: every state and refusal is the API's, in the page's words.

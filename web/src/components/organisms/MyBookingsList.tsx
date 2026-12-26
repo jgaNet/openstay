@@ -16,7 +16,7 @@ type Read =
 
 /**
  * My bookings (GET /bookings/mine, kept for offline), in three sections: under way and to come, being processed, past and
- * closed (site/bookings.js).
+ * closed (the site's former bookings.js).
  */
 export function MyBookingsList({ auth }: { auth: string }) {
   const [read, setRead] = useState<Read>({ kind: 'loading' });

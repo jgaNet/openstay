@@ -59,7 +59,7 @@ function Line({ line }: { line: ChatLine }) {
 }
 
 /**
- * The assistant's page, for hosts or for travellers (site/assistant/, site/assistant.js): what it does, the phrases to copy, what
+ * The assistant's page, for hosts or for travellers (web/static/assistant/, the site's former assistant.js): what it does, the phrases to copy, what
  * waits for the person's approval, what it never does, how to connect it. A phrase and the MCP address are copied in one click,
  * and the page's live region says so; the page is whole without it.
  */

@@ -1,6 +1,6 @@
 import { S, words } from '@web/lib/akoste';
 
-/** The lines of a stay's price as the API words them, and its total (`.ledger-table`, site/listing.js and room.js). */
+/** The lines of a stay's price as the API words them, and its total (`.ledger-table`, the site's former listing.js and room.js). */
 export function StayLedger({ price, currency }: { price: { lines?: any[]; total: number }; currency: string }) {
   const T = words();
   const money = (c: number) => S().money(c, currency, T.locale);

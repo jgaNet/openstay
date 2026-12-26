@@ -1,7 +1,7 @@
 // The home page's first screen, in a real browser (Chromium, through Playwright), in both languages: on a desktop window the
 // hero is the window under the bar and the whole horizon is in it, the sun and the water included, with no scroll; below it, the
 // four ways to open a door fill the sentence's kind, and the venues lead to their search. The API is not reached.
-// `yarn test:site`.
+// `yarn test:web`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -9,8 +9,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
-const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
 
 let server;

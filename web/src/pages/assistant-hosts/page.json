@@ -1,1 +1,1 @@
-{ "route": "assistant/hosts", "replaces": ["assistant.js"] }
+{ "route": "assistant/hosts" }

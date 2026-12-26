@@ -48,7 +48,7 @@ const COPY = {
 type Step = 'credentials' | 'code';
 
 /**
- * Signing in (site/account.js), in two steps for an account with two-factor sign-in (request 77): the email and the password, then,
+ * Signing in (the site's former account.js), in two steps for an account with two-factor sign-in (request 77): the email and the password, then,
  * on a screen of its own, the code of the authenticator app (or a recovery code), sent with the email and the password kept from
  * the first step. Another account goes back to the first step.
  */

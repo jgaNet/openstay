@@ -1,1 +1,1 @@
-{ "route": "listing-history", "replaces": ["listing-history.js"] }
+{ "route": "listing-history" }

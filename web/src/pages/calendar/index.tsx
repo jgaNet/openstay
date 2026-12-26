@@ -95,7 +95,7 @@ const COPY = {
 };
 
 /**
- * My calendar (site/calendar.js, ADR 193): the person's own agenda, without any trip — their entries beside, read-only, the
+ * My calendar (the site's former calendar.js, ADR 193): the person's own agenda, without any trip — their entries beside, read-only, the
  * stages and visits of the trips they belong to (GET /agenda), by list, week or month; things to do found around a place on a
  * day (GET /activities), added to the calendar; one calendar link for a calendar application gathers it all.
  */

@@ -7,7 +7,7 @@ import { depositSaid, type StayDeposit } from '@web/lib/stayDeposit';
 import { useAlert } from '@web/stores/alert';
 
 /**
- * An event venue's deposit, for its traveller (site/bookings.js): where it is, and, when the card refused it, another card
+ * An event venue's deposit, for its traveller (the site's former bookings.js): where it is, and, when the card refused it, another card
  * verified and the hold asked again. Hidden until the API answers it.
  */
 export function TravellerDepositCard({ bookingId, auth }: { bookingId: string; auth: string }) {

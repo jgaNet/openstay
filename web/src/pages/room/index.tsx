@@ -32,7 +32,7 @@ type Read =
   | { kind: 'read'; establishment: any; type: any; unit: any | null };
 
 /**
- * A room type's page (site/room.js): the establishment and the type (GET /establishments/{e}, GET /establishments/{e}/room-types/{t}),
+ * A room type's page (the site's former room.js): the establishment and the type (GET /establishments/{e}, GET /establishments/{e}/room-types/{t}),
  * the price of one room for anyone, then, signed in, the stay of several rooms held, quoted and booked together. The page decides
  * nothing: what the establishment or the calendar refuses comes back by the rule's name.
  */

@@ -20,7 +20,7 @@ const COPY = {
   },
 };
 
-/** The features reserved now (site/features.js): what each does and the day it opens to everyone; signed in, the account's own. */
+/** The features reserved now (the site's former features.js): what each does and the day it opens to everyone; signed in, the account's own. */
 export default function FeaturesPage() {
   const copy = COPY[lang()];
   const [read, setRead] = useState(false);

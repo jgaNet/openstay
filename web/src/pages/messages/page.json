@@ -1,1 +1,1 @@
-{ "route": "messages", "replaces": ["messages.js"] }
+{ "route": "messages" }

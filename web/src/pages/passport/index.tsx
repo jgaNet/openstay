@@ -42,7 +42,7 @@ const COPY = {
 type Setting = { name: string; label: string };
 
 /**
- * The traveller's passport (site/passport.js, ADR 145): the card a host the traveller asked sees, beside what makes it — which
+ * The traveller's passport (the site's former passport.js, ADR 145): the card a host the traveller asked sees, beside what makes it — which
  * elements a host sees, the description, the photo, the stamps of the completed stays, and the travel preferences, never shown.
  * Opened with a traveller's id (passport/#<id>), it is that traveller's passport as the host reads it, and nothing else. The page
  * decides nothing: every value is the API's to refuse, and a refusal is shown in the page's words.

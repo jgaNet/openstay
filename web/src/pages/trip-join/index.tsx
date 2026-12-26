@@ -15,7 +15,7 @@ type State =
 const withKeep = (path: string, query: string): string => path + (S().keep ? S().keep + '&' : '?') + query;
 
 /**
- * Joining a trip by its invitation link (site/trip-join.js, ADR 179): the link's secret is the hash (#<invitation>); what the
+ * Joining a trip by its invitation link (the site's former trip-join.js, ADR 179): the link's secret is the hash (#<invitation>); what the
  * trip is (GET /trip-invitations/{invitation}, no sign-in) is shown first, then a signed-in account joins it (POST
  * /trip-invitations/{invitation}/join) and the trip opens. Someone not signed in is sent to sign in and brought back here.
  */

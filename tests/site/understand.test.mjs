@@ -1,4 +1,4 @@
-// The home page's reading of a sentence (site/understand.js): each sentence and the criteria it says, read on a fixed day,
+// The home page's reading of a sentence (web/static/understand.js): each sentence and the criteria it says, read on a fixed day,
 // so that "ce week-end" and "le 10 juillet" always read the same. The script runs as the page runs it, in a sandbox.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const sandbox = { URLSearchParams, Intl };
-vm.runInNewContext(readFileSync(new URL('../../site/understand.js', import.meta.url), 'utf8'), sandbox);
+vm.runInNewContext(readFileSync(new URL('../../web/static/understand.js', import.meta.url), 'utf8'), sandbox);
 const U = sandbox.AkosteUnderstand;
 /** The sandbox's values as this realm's, so that deepEqual compares their content only. */
 const here = v => JSON.parse(JSON.stringify(v));

@@ -77,7 +77,7 @@ const toLoginAgain = () => {
 let serials = 0;
 
 /**
- * The trip page's state (site/trips.js): the trip open (#<id>) and who reads it, and the deck of things to do open on one of its
+ * The trip page's state (the site's former trips.js): the trip open (#<id>) and who reads it, and the deck of things to do open on one of its
  * stages; what the parts of the page share. The list of trips is its own component's.
  */
 export const useTrip = create<TripState>((set, get) => ({

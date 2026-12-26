@@ -68,7 +68,7 @@ function Decision({ b, auth, reload }: { b: Booking; auth: string; reload: () =>
 }
 
 /**
- * A booking request, for its host (site/request.js): the page a request's email links to (`request/#<booking id>`), the stay, the
+ * A booking request, for its host (the site's former request.js): the page a request's email links to (`request/#<booking id>`), the stay, the
  * price and when it expires, accepted (POST /bookings/{id}/accept) or declined (POST /bookings/{id}/decline). The API decides.
  */
 export default function RequestPage() {

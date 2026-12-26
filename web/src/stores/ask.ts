@@ -10,7 +10,7 @@ import {
 } from '@web/lib/ask';
 
 /**
- * The home page's request (site/index.html's own script), shared by its sentence, its editor and its destination menu: the
+ * The home page's request (web/static/index.html's own script), shared by its sentence, its editor and its destination menu: the
  * criteria the blanks say, the blank whose editor is open (and the last one opened, which the editor keeps while hidden, as the
  * site's did), where the request goes and whether its menu is open. `focus` asks the page to move the focus once it is drawn.
  */

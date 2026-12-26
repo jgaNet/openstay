@@ -1,1 +1,1 @@
-{ "route": "admin/reports", "replaces": ["admin-reports.js"] }
+{ "route": "admin/reports" }

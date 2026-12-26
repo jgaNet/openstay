@@ -182,7 +182,7 @@ export async function writeIndexablePages(api: string, site: string): Promise<{ 
 
 if (process.argv[1] && /writeIndexablePages\.ts$/.test(process.argv[1])) {
   const api = (process.env.AKOSTE_API ?? 'https://api.akoste.exostic.com/v1').replace(/\/$/, '');
-  const site = process.argv[2] ?? 'site';
+  const site = process.argv[2] ?? 'web/static';
   writeIndexablePages(api, site).then(
     ({ pages }) => process.stdout.write(`${pages} indexable pages written to ${site}\n`),
     error => {

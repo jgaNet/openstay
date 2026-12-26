@@ -1,1 +1,1 @@
-{ "route": "account", "replaces": ["account.js", "notices.js"] }
+{ "route": "account" }

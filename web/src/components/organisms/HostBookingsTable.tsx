@@ -30,7 +30,7 @@ const joined = (parts: ComponentChildren[]) =>
   ));
 
 /**
- * The bookings a host received in the range asked (site/host-bookings.js): the summary, a legend of the origins, and one row per
+ * The bookings a host received in the range asked (the site's former host-bookings.js): the summary, a legend of the origins, and one row per
  * booking here or stay elsewhere, the one the address names (`#<id>`) marked and brought into view.
  */
 export function HostBookingsTable() {

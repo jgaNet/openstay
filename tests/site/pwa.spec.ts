@@ -10,7 +10,7 @@ import { runInNewContext } from 'node:vm';
  */
 
 const ROOT = process.cwd();
-const SITE = join(ROOT, 'site');
+const SITE = join(ROOT, 'web', 'static');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 type Listener = (event: Record<string, unknown>) => void;
@@ -50,7 +50,7 @@ function worker(
       listeners[name] = listener;
     },
   };
-  runInNewContext(read('site/sw.js'), { self, URL, ...globals });
+  runInNewContext(read('web/static/sw.js'), { self, URL, ...globals });
   const fire = async (name: string, event: Record<string, unknown>) => {
     let waited: Promise<unknown> = Promise.resolve();
     listeners[name]({ ...event, waitUntil: (p: Promise<unknown>) => (waited = p) });
@@ -60,7 +60,7 @@ function worker(
 }
 
 describe('the installable site', () => {
-  const manifest = JSON.parse(read('site/manifest.webmanifest')) as {
+  const manifest = JSON.parse(read('web/static/manifest.webmanifest')) as {
     display: string;
     start_url: string;
     scope: string;
@@ -89,7 +89,7 @@ describe('the installable site', () => {
       'en/index.html',
     ];
     for (const page of pages) {
-      const href = /<link rel="manifest" href="([^"]+)"/.exec(read(`site/${page}`))?.[1];
+      const href = /<link rel="manifest" href="([^"]+)"/.exec(read(`web/static/${page}`))?.[1];
       expect([page, href && resolve(dirname(join(SITE, page)), href)]).toEqual([
         page,
         join(SITE, 'manifest.webmanifest'),

@@ -21,7 +21,8 @@ beforeAll(async () => {
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   site = await mkdtemp(join(tmpdir(), 'akoste-site-'));
-  for (const path of ['listing', 'en/listing']) await cp(join('site', path), join(site, path), { recursive: true });
+  for (const path of ['listing', 'en/listing'])
+    await cp(join('web', 'static', path), join(site, path), { recursive: true });
 });
 afterAll(async () => {
   await app.stop();

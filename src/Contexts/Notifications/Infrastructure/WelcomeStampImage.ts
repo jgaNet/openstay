@@ -24,7 +24,7 @@ interface InkStamp {
   markup(node: unknown): string;
 }
 
-/** The passport's ink (`site/passport.css`, `.stamp.ink-welcome`, in light): the stamp is the same one, in the same ink. */
+/** The passport's ink (`web/static/passport.css`, `.stamp.ink-welcome`, in light): the stamp is the same one, in the same ink. */
 const INK = '#7a5600';
 /** Twice the size the email shows it at, so that it stays sharp on a dense screen. */
 const WIDTH = 360;
@@ -51,15 +51,15 @@ const fontFiles = (): string[] =>
 let loaded: InkStamp | null = null;
 
 /**
- * The passport's own drawing (`site/ink-stamp.js`, ADR 145), run where there is no page: the file the site and the MCP views
+ * The passport's own drawing (`web/static/ink-stamp.js`, ADR 145), run where there is no page: the file the site and the MCP views
  * use, read from the server's directory as the views are (the image copies it), so the email's stamp is never a second
  * drawing. It runs in a context of its own, which holds nothing but what the drawing needs.
  */
 function inkStamp(root: string): InkStamp {
   if (!loaded) {
     const context: { AkosteInkStamp?: InkStamp } = {};
-    runInNewContext(readFileSync(join(root, 'site/ink-stamp.js'), 'utf8'), context);
-    if (!context.AkosteInkStamp) throw new Error('site/ink-stamp.js did not define AkosteInkStamp');
+    runInNewContext(readFileSync(join(root, 'web/static/ink-stamp.js'), 'utf8'), context);
+    if (!context.AkosteInkStamp) throw new Error('web/static/ink-stamp.js did not define AkosteInkStamp');
     loaded = context.AkosteInkStamp;
   }
   return loaded;

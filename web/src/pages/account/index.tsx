@@ -20,7 +20,7 @@ const COPY = {
 };
 
 /**
- * My account (site/account.js, site/notices.js): who I am and the language of my notices, my email and its verification, the
+ * My account (the site's former account.js, the site's former notices.js): who I am and the language of my notices, my email and its verification, the
  * terms, a host's trader information, two-factor sign-in, my sessions, the assistants acting for me, my notifications, my data and
  * closing the account; each card folds under its title.
  */

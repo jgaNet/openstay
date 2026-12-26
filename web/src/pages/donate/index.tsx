@@ -111,7 +111,7 @@ function MyMonthlyDonations({ auth }: { auth: string }) {
 }
 
 /**
- * Supporting Akoste (site/donate.js, ADR 139): a donation once (POST /donations) or every month (POST /monthly-donations), paid on
+ * Supporting Akoste (the site's former donate.js, ADR 139): a donation once (POST /donations) or every month (POST /monthly-donations), paid on
  * the provider's page the API answers; then the account's monthly donations. The page decides nothing.
  */
 export default function DonatePage() {

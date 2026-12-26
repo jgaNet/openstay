@@ -1,1 +1,1 @@
-{ "route": "host", "replaces": ["host.js", "host-invoicing.js"] }
+{ "route": "host" }

@@ -3,7 +3,7 @@
 // account's own reservations under #mine; the administrators' page shows each reservable feature as it stands and sends each
 // decision — reserve to an account found by its email and an organisation, take a beneficiary out, open to everyone — showing a
 // refusal by its name in plain words; both languages, with axe's WCAG 2.2 AA rules. The API is a fake answered here: nothing outside
-// is reached. `yarn test:site`.
+// is reached. `yarn test:web`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -13,8 +13,8 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
-const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const API = 'https://api.akoste.exostic.com/v1';
 

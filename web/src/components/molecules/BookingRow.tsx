@@ -7,7 +7,7 @@ export function BookingPill({ status, kind }: { status: string; kind?: string })
   return <Pill kind={kind || status}>{words().status[status] || status}</Pill>;
 }
 
-/** One booking as a row of my bookings (site/bookings.js): its stay, when it was made, its price and its pills. */
+/** One booking as a row of my bookings (the site's former bookings.js): its stay, when it was made, its price and its pills. */
 export function BookingRow({ booking: b, name }: { booking: MyBooking; name: string }) {
   const T = words();
   const paid = payState(b);

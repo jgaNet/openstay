@@ -84,7 +84,7 @@ function ListingReviews({ id }: { id: string }) {
 }
 
 /**
- * What the host declared of a listing (site/listing.js): its title and rating, its photos, its description, its facts, its
+ * What the host declared of a listing (the site's former listing.js): its title and rating, its photos, its description, its facts, its
  * amenities, its settings, its house rules, the tourist tax, where it is, the reviews, and why one can book in confidence.
  */
 export function ListingDetails({

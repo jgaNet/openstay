@@ -47,7 +47,7 @@ const Chip = ({ name, value, text }: { name: string; value?: string; text: strin
 );
 
 /**
- * The search form (site/search/): the destination, around it, the dates (exact, or a period and its nights), the guests and the
+ * The search form (web/static/search/): the destination, around it, the dates (exact, or a period and its nights), the guests and the
  * filters. Its fields are the form's own: the page shows what is asked in them and reads them back (`show`, `read`); the store
  * says whether the dates are flexible and which filters the search asked.
  */

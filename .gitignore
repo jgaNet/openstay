@@ -14,13 +14,13 @@ plugins/akoste.zip
 *.secrets.env
 
 # the indexable pages, written from the API by `yarn site:pages` when the site is published (ADR 136), never committed
-site/logements/
-site/villes/
-site/etablissements/
-site/en/homes/
-site/en/cities/
-site/en/establishments/
-site/sitemap-pages.xml
+web/static/logements/
+web/static/villes/
+web/static/etablissements/
+web/static/en/homes/
+web/static/en/cities/
+web/static/en/establishments/
+web/static/sitemap-pages.xml
 
 # the React client built (yarn web:build)
 web/dist/

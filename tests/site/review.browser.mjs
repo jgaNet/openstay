@@ -1,7 +1,7 @@
 // Reviewing a stay that ended, in a real browser (Chromium, through Playwright): its host rates the guest and picks the word the
 // traveller's passport shows on the stay's stamp; its traveller rates the stay; a review already left is shown, not asked again;
 // a refusal is named in the reader's words. The site is served from site/ by a static server in this process, and the API is
-// answered here. `yarn test:site`.
+// answered here. `yarn test:web`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -9,8 +9,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
-const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' }; // prettier-ignore
 
 let server;

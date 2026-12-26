@@ -1,7 +1,7 @@
 import { CoverArt } from '@web/components/atoms/CoverArt';
 import { fill, money, nightsOf, plural, roomHref, roomsFor, shownCity, T } from '@web/lib/searchQuery';
 
-/** A hotel's room type of the results (site/search.js's roomCard): the rooms the party needs, their total, the rooms free. */
+/** A hotel's room type of the results (the site's former search.js's roomCard): the rooms the party needs, their total, the rooms free. */
 export function SearchRoomCard({ type: t, query: q }: { type: any; query: any }) {
   const W = T();
   const n = roomsFor(t, q);

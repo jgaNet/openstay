@@ -32,7 +32,7 @@ export type MyBooking = {
   } | null;
 };
 
-/** What api.js offers the bookings page beyond the client every page reads (site/api.js). */
+/** What api.js offers the bookings page beyond the client every page reads (web/static/api.js). */
 export type BookingsClient = Omit<AkosteClient, 'callKept'> & {
   callKept<T = unknown>(path: string, options?: CallOptions): Promise<Answer<T> & { offline?: string }>;
   lineLabel(label: string, locale: string): string;

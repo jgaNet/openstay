@@ -9,7 +9,7 @@ const COPY = {
   en: { title: 'Notifications', lede: 'What happened to your stays, your places and your account.' },
 };
 
-/** My notifications (site/notifications.js): the unread messages on one line, then what happened, newest first. */
+/** My notifications (the site's former notifications.js): the unread messages on one line, then what happened, newest first. */
 export default function NotificationsPage() {
   const auth = useSignedIn();
   const copy = COPY[lang()];

@@ -1,1 +1,1 @@
-{ "route": "search", "replaces": ["search.js"] }
+{ "route": "search" }

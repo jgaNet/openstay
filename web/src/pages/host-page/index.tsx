@@ -66,7 +66,7 @@ function HomeCard({ home: l }: { home: Home }) {
 }
 
 /**
- * A host's page, the direct channel (site/host-page.js, the direct-channel storm): the homes a host, or an organisation, shows at
+ * A host's page, the direct channel (the site's former host-page.js, the direct-channel storm): the homes a host, or an organisation, shows at
  * one address of their own, /h/<name> (404.html brings the traveller here with the name after the hash). The page reads
  * GET /host-pages/{name}, which anyone may, and shows what it answers; each card opens the listing's page saying the traveller
  * came from the host's page, so the booking made there says so too.

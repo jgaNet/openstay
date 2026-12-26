@@ -1,7 +1,7 @@
 import { S } from '@web/lib/akoste';
 
 /**
- * What a search asks, as the page's address, the form and the API read it (site/search.js): the address of a search, the rules
+ * What a search asks, as the page's address, the form and the API read it (the site's former search.js): the address of a search, the rules
  * the form can tell before asking, the API's requests for the homes and the rooms, and the helpers of a flexible place or
  * flexible dates. The page decides nothing the API does not.
  */

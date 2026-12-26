@@ -6,7 +6,7 @@ import { words } from '@web/lib/akoste';
 import { useAlert } from '@web/stores/alert';
 
 /**
- * The composer of a conversation (site/messages.js): the text, the files (PDF, JPEG or PNG) where the conversation takes them,
+ * The composer of a conversation (the site's former messages.js): the text, the files (PDF, JPEG or PNG) where the conversation takes them,
  * Ctrl + Enter to send. A text left empty is not sent; what is sent is emptied once it is.
  */
 export function MessageComposer({

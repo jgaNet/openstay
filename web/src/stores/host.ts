@@ -70,7 +70,7 @@ async function unitsOfMyHotels(auth: string): Promise<Map<string, Unit>> {
 }
 
 /**
- * The host's listings page (site/host.js): the listings the host has (GET /listings/mine), the rooms of their hotels among them,
+ * The host's listings page (the site's former host.js): the listings the host has (GET /listings/mine), the rooms of their hotels among them,
  * and the one the address names. Every tool of a listing reads it here, and says here what it changed.
  */
 export const useHost = create<HostState>((set, get) => ({

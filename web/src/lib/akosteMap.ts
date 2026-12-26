@@ -1,5 +1,5 @@
 /**
- * The site's maps (site/map.js, `window.AkosteMap`), loaded by the document as a classic script and used by the React pages from
+ * The site's maps (web/static/map.js, `window.AkosteMap`), loaded by the document as a classic script and used by the React pages from
  * an effect on a ref: Leaflet is its business, loaded only when a map is drawn. Absent (a page that does not load it), nothing.
  */
 export type MapPoint = { latitude: number; longitude: number };

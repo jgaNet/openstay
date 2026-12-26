@@ -32,7 +32,7 @@ type PassportState = {
 };
 
 /**
- * The passport the page shows (site/passport.js, ADR 145): the traveller's own, or the one a host reads; its photo, which is never
+ * The passport the page shows (the site's former passport.js, ADR 145): the traveller's own, or the one a host reads; its photo, which is never
  * at a public address (answered inline, or its bytes read with the token), and the hosts' rating of its traveller.
  */
 export const usePassport = create<PassportState>((set, get) => ({

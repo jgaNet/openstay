@@ -1,1 +1,1 @@
-{ "route": "photos", "replaces": ["photo-upload.js"] }
+{ "route": "photos" }
