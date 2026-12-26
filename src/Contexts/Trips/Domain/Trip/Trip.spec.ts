@@ -425,6 +425,65 @@ describe('Trip: visits', () => {
     expect(trip.removeVisit({ by: OWNER, visitId: id, at: AT }).isSuccess()).toBe(true);
     expect(trip.change({ by: OWNER, name: 'Atlantic', at: AT }).isSuccess()).toBe(true);
   });
+
+  it('moves a visit kept with when it can be done within it, VisitOutsideItsHours; one written by hand anywhere in the trip (the storm fresh-proposals)', () => {
+    const trip = planned();
+    const window = [
+      { day: '2027-07-11', opens: '14:00', closes: '18:00' },
+      { day: '2027-07-12', opens: '10:00', closes: '12:00' },
+      { day: '2027-07-13', opens: '22:00', closes: '02:00' },
+      { day: '2027-07-14', opens: '21:00', closes: null },
+    ];
+    const [fair, port] = trip.addVisits({
+      by: OWNER,
+      visits: [
+        { title: 'Fair', day: '2027-07-11', time: '15:00', window },
+        { title: 'Port', day: '2027-07-11' },
+      ],
+      at: AT,
+    }).data!;
+    const move = (visitId: string, changes: object) => trip.changeVisit({ by: OWNER, visitId, changes, at: AT });
+    // Within its days and their hours: past midnight, at its start when it has no end, or with no time said.
+    for (const changes of [
+      { day: '2027-07-12', time: '11:30' },
+      { day: '2027-07-13', time: '01:00' },
+      { day: '2027-07-14', time: '21:00' },
+      { day: '2027-07-11', time: null },
+    ]) {
+      expect(move(fair, changes).isSuccess()).toBe(true);
+    }
+    for (const changes of [
+      { day: '2027-07-10', time: '15:00' },
+      { day: '2027-07-12', time: '13:00' },
+      { day: '2027-07-13', time: '12:00' },
+      { day: '2027-07-14', time: '22:00' },
+    ]) {
+      expect(refusal(move(fair, changes))).toBe('VisitOutsideItsHours');
+    }
+    // When it can be done is kept as its source gave it: a change does not widen it.
+    expect(refusal(move(fair, { day: '2027-07-10', window: [{ day: '2027-07-10', opens: null, closes: null }] }))).toBe(
+      'VisitOutsideItsHours',
+    );
+    expect(trip.toSnapshot().visits.find(v => v.id === fair)!.window).toEqual(window);
+    // A visit written by hand goes to any day of the trip, at any time.
+    expect(move(port, { day: '2027-07-14', time: '07:00' }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().visits.find(v => v.id === port)!.window).toBeNull();
+    // Kept outside of it, or with a window no source gives, it is refused.
+    expect(
+      refusal(
+        trip.addVisits({ by: OWNER, visits: [{ title: 'Late', day: '2027-07-12', time: '13:00', window }], at: AT }),
+      ),
+    ).toBe('VisitOutsideItsHours');
+    expect(
+      refusal(
+        trip.addVisits({
+          by: OWNER,
+          visits: [{ title: 'Odd', day: '2027-07-12', window: [window[1], window[0]] }],
+          at: AT,
+        }),
+      ),
+    ).toBe('InvalidVisit');
+  });
 });
 
 describe('Trip: visits proposed (ADR 189)', () => {

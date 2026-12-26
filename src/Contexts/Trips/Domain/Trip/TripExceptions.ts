@@ -89,6 +89,13 @@ export class VisitOutsideTrip extends Exception {
   }
 }
 
+/** A visit kept with the days and hours it can be done in is on one of those days, within its hours (the storm fresh-proposals). */
+export class VisitOutsideItsHours extends Exception {
+  constructor(day: string, time: string | null) {
+    super(refusal('VisitOutsideItsHours', 'A visit is on a day and at a time it can be done', { day, time }));
+  }
+}
+
 /** Only a member reads or changes a trip; to anyone else it does not exist. */
 export class NotATripMember extends Exception {
   constructor() {

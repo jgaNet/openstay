@@ -16,7 +16,24 @@ const StageBodyProperties = {
   checkOut: { type: 'string' },
 } as const;
 
-const VisitBodyProperties = {
+/** The days and hours a thing to do can be done in, as its source gave them (the storm fresh-proposals). */
+const VisitHoursBody = {
+  type: 'object',
+  required: ['day'],
+  properties: { day: { type: 'string' }, opens: { type: ['string', 'null'] }, closes: { type: ['string', 'null'] } },
+} as const;
+const VisitHoursView = {
+  type: 'object',
+  required: ['day', 'opens', 'closes'],
+  properties: { day: { type: 'string' }, opens: { type: ['string', 'null'] }, closes: { type: ['string', 'null'] } },
+} as const;
+const WindowView = {
+  anyOf: [{ type: 'array', items: VisitHoursView }, { type: 'null' }],
+  description:
+    'The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day',
+} as const;
+
+const VisitChangeProperties = {
   title: { type: 'string' },
   kind: { type: ['string', 'null'] },
   day: { type: 'string' },
@@ -27,6 +44,15 @@ const VisitBodyProperties = {
   url: { type: ['string', 'null'] },
   reservation: { type: ['string', 'null'] },
   reservationRef: { type: ['string', 'null'] },
+} as const;
+
+const VisitBodyProperties = {
+  ...VisitChangeProperties,
+  window: {
+    anyOf: [{ type: 'array', items: VisitHoursBody }, { type: 'null' }],
+    description:
+      'The days, with their hours, it can be done in, as its source gives them: it is kept and moved within them',
+  },
 } as const;
 
 const BookedElsewhereSchema = {
@@ -249,7 +275,7 @@ export const SuggestVisitsBodySchema = {
 export const KeepSuggestionBodySchema = {
   anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
-export const ChangeVisitBodySchema = { type: 'object', properties: VisitBodyProperties } as const;
+export const ChangeVisitBodySchema = { type: 'object', properties: VisitChangeProperties } as const;
 
 const PlaceView = {
   type: 'object',
@@ -271,6 +297,7 @@ const VisitView = {
     'url',
     'reservation',
     'reservationRef',
+    'window',
     'addedBy',
   ],
   properties: {
@@ -285,6 +312,7 @@ const VisitView = {
     url: { type: ['string', 'null'] },
     reservation: { type: 'string' },
     reservationRef: { type: ['string', 'null'] },
+    window: WindowView,
     addedBy: { type: 'string' },
   },
 } as const;
@@ -797,7 +825,7 @@ export const AgendaQuerySchema = {
 
 const AgendaItemSchema = {
   type: 'object',
-  required: ['id', 'origin', 'tripId', 'tripName', 'title', 'kind', 'day', 'endDay', 'time', 'duration', 'place', 'note', 'url', 'reservation', 'reservationRef', 'booked', 'source', 'overlaps'],
+  required: ['id', 'origin', 'tripId', 'tripName', 'title', 'kind', 'day', 'endDay', 'time', 'duration', 'place', 'note', 'url', 'reservation', 'reservationRef', 'window', 'booked', 'source', 'overlaps'],
   properties: {
     id: { type: 'string' },
     origin: { type: 'string', description: 'entry (the caller\'s own), visit or stage (of a trip, read-only here)' },
@@ -814,6 +842,7 @@ const AgendaItemSchema = {
     url: { type: ['string', 'null'] },
     reservation: { type: 'string' },
     reservationRef: { type: ['string', 'null'] },
+    window: WindowView,
     booked: { type: 'boolean' },
     source: SourceSchema,
     overlaps: { type: 'array', items: { type: 'string' }, description: 'The ids of the things at the same time that day' },

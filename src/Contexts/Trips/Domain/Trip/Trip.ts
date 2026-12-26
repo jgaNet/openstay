@@ -549,7 +549,8 @@ export class Trip extends AggregateRoot {
     if (member.isFailure()) return member;
     const current = this.#visits.find(v => v.id === input.visitId);
     if (!current) return Result.fail(new NotFoundException('Trips', 'Visit not found'));
-    const visit = checkVisit({ ...current, ...input.changes });
+    // When it can be done is its source's, kept as it was given: a change moves it within it, never changes it.
+    const visit = checkVisit({ ...current, ...input.changes, window: current.window ?? null });
     if (visit.isFailure()) return visit;
     if (visit.data.day < this.#from || visit.data.day > this.#to)
       return Result.fail(new VisitOutsideTrip(visit.data.day));
@@ -889,6 +890,7 @@ function withoutAuthor(v: TripVisit): Omit<TripVisit, 'addedBy'> {
     url: v.url,
     reservation: v.reservation,
     reservationRef: v.reservationRef,
+    window: v.window ?? null,
   };
 }
 

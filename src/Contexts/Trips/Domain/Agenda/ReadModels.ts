@@ -1,4 +1,4 @@
-import { EntrySource, TripPlace, VisitReservation } from '@Contexts/Trips/Domain/Trip/DTOs';
+import { EntrySource, TripPlace, VisitHours, VisitReservation } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { StageEventView, StageSightView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 
 /**
@@ -23,6 +23,8 @@ export interface AgendaItemView {
   url: string | null;
   reservation: VisitReservation;
   reservationRef: string | null;
+  /** The days and hours it can be moved within, as its source gave them; none for a stage, or a thing written by hand. */
+  window: VisitHours[] | null;
   booked: boolean;
   source: EntrySource | null;
   overlaps: string[];

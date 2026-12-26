@@ -74,6 +74,28 @@ describe('Agenda (ADR 193)', () => {
     expect(agenda.toSnapshot().entries).toEqual([]);
   });
 
+  it('moves an entry kept with when it can be done within it, VisitOutsideItsHours, and a trip takes it with it (the storm fresh-proposals)', () => {
+    const agenda = opened();
+    const window = [
+      { day: '2027-03-06', opens: '10:00', closes: '18:00' },
+      { day: '2027-03-07', opens: '10:00', closes: '12:00' },
+    ];
+    const id = agenda.keep({ entry: { title: 'Fair', day: '2027-03-06', time: '10:00', window }, at }).data!;
+    expect(agenda.changeEntry({ entryId: id, changes: { day: '2027-03-07', time: '11:00' }, at }).isSuccess()).toBe(
+      true,
+    );
+    expect(agenda.changeEntry({ entryId: id, changes: { day: '2027-03-08' }, at }).error?.type).toBe(
+      'VisitOutsideItsHours',
+    );
+    expect(agenda.changeEntry({ entryId: id, changes: { time: '13:00' }, at }).error?.type).toBe(
+      'VisitOutsideItsHours',
+    );
+    const entry = agenda.toSnapshot().entries[0];
+    expect([entry.day, entry.time, entry.window]).toEqual(['2027-03-07', '11:00', window]);
+    expect(visitOfEntry(entry).visit.window).toEqual(window);
+    expect(agendaItems(agenda.toSnapshot(), [], '2027-03-01', null)[0].window).toEqual(window);
+  });
+
   it('hands an entry over to a trip with the same id, and takes it back once', () => {
     const agenda = opened();
     const source = { provider: 'DATAtourisme', externalId: 'concert' };

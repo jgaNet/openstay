@@ -105,7 +105,8 @@ export class Agenda extends AggregateRoot {
   changeEntry(input: { entryId: string; changes: Partial<VisitInput>; at: Date }): IResult<string> {
     const current = this.#entries.find(e => e.id === input.entryId);
     if (!current) return Result.fail(entryNotFound());
-    const visit = checkVisit({ ...current, ...input.changes });
+    // When it can be done is its source's, kept as it was given: a change moves it within it, never changes it.
+    const visit = checkVisit({ ...current, ...input.changes, window: current.window ?? null });
     if (visit.isFailure()) return visit;
     const twin = this.#twinOf({ ...visit.data, source: current.source }, current.id);
     if (twin) return Result.fail(new DuplicateAgendaEntry(twin.id));
@@ -255,6 +256,7 @@ export function visitOfEntry(entry: AgendaEntry): { visit: Omit<TripVisit, 'adde
       url: entry.url,
       reservation: entry.reservation,
       reservationRef: entry.reservationRef,
+      window: entry.window ?? null,
     },
     source: entry.source,
   };

@@ -662,6 +662,40 @@
               "null"
             ]
           },
+          "window": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "day"
+                  ],
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "opens": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closes": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The days, with their hours, it can be done in, as its source gives them: it is kept and moved within them"
+          },
           "source": {
             "anyOf": [
               {
@@ -1274,6 +1308,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -1353,6 +1388,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -1654,6 +1725,40 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be done in, as its source gives them: it is kept and moved within them"
                 }
               }
             }
@@ -1882,6 +1987,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -1961,6 +2067,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -3304,6 +3446,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -3383,6 +3526,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -3765,6 +3944,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -3844,6 +4024,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -5747,6 +5963,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -5826,6 +6043,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -6213,6 +6466,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -6292,6 +6546,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -6752,6 +7042,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -6831,6 +7122,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -10280,6 +10607,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -10359,6 +10687,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -15146,6 +15510,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -15225,6 +15590,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -24068,6 +24469,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "booked",
                 "source",
                 "overlaps"
@@ -24174,6 +24576,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "booked": {
                   "type": "boolean"
@@ -29327,6 +29765,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -29406,6 +29845,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -29864,6 +30339,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -29943,6 +30419,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -30479,6 +30991,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -30558,6 +31071,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -30947,6 +31496,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -31026,6 +31576,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -34838,6 +35424,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -34917,6 +35504,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -35306,6 +35929,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -35385,6 +36009,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -38846,6 +39506,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -38925,6 +39586,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -39307,6 +40004,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -39386,6 +40084,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -39768,6 +40502,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -39847,6 +40582,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -40323,6 +41094,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -40402,6 +41174,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -41927,6 +42735,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -42006,6 +42815,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
@@ -59613,6 +60458,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "booked",
                 "source",
                 "overlaps"
@@ -59719,6 +60565,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "booked": {
                   "type": "boolean"
@@ -62506,6 +63388,7 @@
                 "url",
                 "reservation",
                 "reservationRef",
+                "window",
                 "addedBy"
               ],
               "properties": {
@@ -62585,6 +63468,42 @@
                     "string",
                     "null"
                   ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
                 },
                 "addedBy": {
                   "type": "string"
