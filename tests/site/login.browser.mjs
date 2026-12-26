@@ -50,6 +50,8 @@ after(async () => {
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true };
 const DESKTOP = { viewport: { width: 1280, height: 900 } };
 const PASSWORD = 'a-long-password';
+const TEMPORARY = 'Abcd2345Efgh';
+const OWN = 'my-very-own-password';
 
 /**
  * The fake API: `POST /accounts/login` as the server answers it — a wrong password `401 { error }`, a missing or wrong second proof
@@ -59,11 +61,23 @@ function answer(w, method, url, body) {
   const path = url.slice(API.length);
   if (method === 'POST' && path === '/accounts/login') {
     w.sent.push(body);
+    if (body.email === 'invited@example.com' && body.password === TEMPORARY)
+      return { status: 422, data: { error: 'PasswordChangeRequired', message: 'temporary' } };
+    if (body.email === 'invited@example.com' && body.password === OWN)
+      return { status: 200, data: { token: 'a-token' } };
+    if (body.email === 'expired@example.com' && body.password === TEMPORARY)
+      return { status: 422, data: { error: 'TemporaryPasswordExpired', message: 'expired' } };
     if (body.password !== PASSWORD) return { status: 401, data: { error: 'SignInRefused', message: 'refused' } };
     if (body.email === 'protected@example.com' && body.code !== '123456' && body.recoveryCode !== 'abcd-efgh')
       return { status: 401, data: { twoFactorRequired: true } };
     return { status: 200, data: { token: 'a-token' } };
   }
+  if (method === 'POST' && path === '/accounts/password/replace-temporary') {
+    w.replaced.push(body);
+    return { status: 202, data: { operationId: 'op-replace' } };
+  }
+  if (method === 'GET' && path === '/operations/op-replace')
+    return { status: 200, data: { status: 'SUCCESS', result: {} } };
   if (method === 'GET' && path === '/accounts/me')
     return { status: 200, data: { id: 'a1', email: 'protected@example.com', roles: ['traveller'] } };
   return { status: 404, data: { error: 'NotFound' } };
@@ -71,7 +85,7 @@ function answer(w, method, url, body) {
 
 /** A page of a new context, not signed in, with every outside request answered by the fake API or mocked. */
 async function open(path, { device = DESKTOP, colorScheme = 'light' } = {}) {
-  const w = { sent: [] };
+  const w = { sent: [], replaced: [] };
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const request = route.request();
@@ -129,6 +143,10 @@ const PAGES = [
     back: 'Utiliser un autre compte',
     wrong: /Ce code n'est pas le bon/,
     bad: /E-mail ou mot de passe incorrect/,
+    chooseTitle: 'Choisir votre mot de passe',
+    choose: 'Enregistrer et se connecter',
+    mismatch: /ne sont pas identiques/,
+    expired: /a expiré/,
   },
   {
     path: '/en/login/',
@@ -139,12 +157,65 @@ const PAGES = [
     back: 'Use another account',
     wrong: /This code is not the right one/,
     bad: /Wrong email or password/,
+    chooseTitle: 'Choose your password',
+    choose: 'Save and sign in',
+    mismatch: /are not the same|do not match/,
+    expired: /has expired/,
   },
 ];
 
 const visible = (page, selector) => page.locator(selector).isVisible();
 
 for (const t of PAGES) {
+  test(`${t.path} has an invited account choose its own password in place of the temporary one, then signs it in (ADR 237)`, async () => {
+    const { page, context, errors, w } = await open(t.path, { device: PHONE });
+    try {
+      await page.fill('#email', 'invited@example.com');
+      await page.fill('#password', TEMPORARY);
+      await page.click('#submit');
+      await page.locator('h1', { hasText: t.chooseTitle }).waitFor();
+      assert.equal(await visible(page, '#credentials'), false);
+      assert.equal(await visible(page, '#choose'), true);
+      assert.equal(await page.locator('#submit').textContent(), t.choose);
+      assert.match(await page.locator('#lede').textContent(), /invited@example\.com/);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'newPassword');
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
+      await shot(page, `login-${t.lang}-choose`);
+
+      await page.fill('#newPassword', OWN);
+      await page.fill('#confirm', 'something-else');
+      await page.click('#submit');
+      await page.locator('#alert', { hasText: t.mismatch }).waitFor();
+      assert.deepEqual(w.replaced, []);
+
+      await page.fill('#confirm', OWN);
+      await page.click('#submit');
+      // Replaced, then signed in with the person's own password.
+      for (let i = 0; i < 100 && w.sent.length < 2; i++) await page.waitForTimeout(20);
+      assert.deepEqual(w.replaced, [{ email: 'invited@example.com', temporaryPassword: TEMPORARY, password: OWN }]);
+      assert.deepEqual(w.sent.at(-1), { email: 'invited@example.com', password: OWN });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} says a temporary password has expired, with the way to a new one (ADR 237)`, async () => {
+    const { page, context, errors } = await open(t.path);
+    try {
+      await page.fill('#email', 'expired@example.com');
+      await page.fill('#password', TEMPORARY);
+      await page.click('#submit');
+      await page.locator('#alert', { hasText: t.expired }).waitFor();
+      assert.equal(await page.locator('#alert a[href*="reset/"]').count(), 1);
+      assert.equal(await visible(page, '#credentials'), true);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   for (const [deviceName, device] of [
     ['phone', PHONE],
     ['desktop', DESKTOP],

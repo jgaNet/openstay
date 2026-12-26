@@ -18,6 +18,7 @@ import {
 import {
   BookingAttachedEvent,
   BookingDetachedEvent,
+  CompanionInvitedEvent,
   InvitationRenewedEvent,
   MemberJoinedEvent,
   MemberLeftEvent,
@@ -44,6 +45,7 @@ import {
 import {
   BookingAlreadyAttached,
   BookingDatesDiffer,
+  TooManyInvitations,
   InvalidSuggestion,
   InvalidVisit,
   NotATripMember,
@@ -98,6 +100,7 @@ export class Trip extends AggregateRoot {
   #suggestions: TripSuggestion[];
   #fromAgendas: AgendaOrigin[];
   #passed: PassedProposal[];
+  #invitationsSent: string[];
   #deleted: boolean;
   readonly #createdAt: string;
 
@@ -114,6 +117,7 @@ export class Trip extends AggregateRoot {
     this.#suggestions = s.suggestions ?? [];
     this.#fromAgendas = s.fromAgendas ?? [];
     this.#passed = s.passed ?? [];
+    this.#invitationsSent = s.invitationsSent ?? [];
     this.#deleted = s.deleted;
     this.#createdAt = s.createdAt;
   }
@@ -821,6 +825,37 @@ export class Trip extends AggregateRoot {
     return Result.ok(input.invitation);
   }
 
+  /**
+   * A member invites a companion by email (ADR 237): the address is the value object's, checked by the caller. A full trip invites
+   * nobody (TripFull), and a trip sends ten invitations a day at most, the day of `at` (TooManyInvitations). The trip keeps when it
+   * sent its last ten, never the address, and records the invitation with its own id for Trips to announce; inviting the same
+   * address again sends again. Answers the invitation's id.
+   */
+  inviteCompanion(input: { by: string; email: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (this.#members.length >= TRIP_LIMITS.members) return Result.fail(new TripFull());
+    const at = input.at.toISOString();
+    const today = at.slice(0, 10);
+    if (this.#invitationsSent.filter(sent => sent.slice(0, 10) === today).length >= TRIP_LIMITS.invitationsPerDay) {
+      return Result.fail(new TooManyInvitations());
+    }
+    const id = Id.generate().value;
+    this.#invitationsSent = [...this.#invitationsSent, at].slice(-TRIP_LIMITS.invitationsPerDay);
+    this.record(
+      CompanionInvitedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at,
+        id,
+        email: input.email,
+        tripName: this.#name,
+        invitation: this.#invitation,
+      }),
+    );
+    return Result.ok(id);
+  }
+
   /** A member renews their own calendar link: the old one answers no more. Answers the new one. */
   renewCalendarLink(input: { by: string; calendarSecret: string; at: Date }): IResult<string> {
     const member = this.#member(input.by);
@@ -847,6 +882,7 @@ export class Trip extends AggregateRoot {
       suggestions: this.#suggestions,
       fromAgendas: this.#fromAgendas,
       passed: this.#passed,
+      invitationsSent: this.#invitationsSent,
       deleted: this.#deleted,
       createdAt: this.#createdAt,
     };

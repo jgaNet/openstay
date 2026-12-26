@@ -65,6 +65,7 @@ describe('Account', () => {
       welcomedOn: '2026-01-15',
       emailCodeTally: null,
       wrongProofs: [],
+      temporaryPasswordUntil: null,
       version: 3,
     };
 
@@ -73,6 +74,7 @@ describe('Account', () => {
     expect(account.toSnapshot()).toEqual(snapshot);
     expect(() => Account.fromSnapshot({ ...snapshot, roles: [] })).toThrow();
     expect(() => Account.fromSnapshot({ ...snapshot, welcomedOn: '2026-02-30' })).toThrow();
+    expect(() => Account.fromSnapshot({ ...snapshot, temporaryPasswordUntil: 'soon' })).toThrow();
     expect(() => Account.fromSnapshot({ ...snapshot, wrongProofs: ['not a time'] })).toThrow();
     // An account made before the welcome stamp holds none.
     expect(Account.fromSnapshot({ ...snapshot, welcomedOn: undefined }).welcomedOn).toBeNull();

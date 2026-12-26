@@ -40,6 +40,7 @@ import {
   VerifyEmailBodySchema,
   PasswordCommandResSchema,
   RequestPasswordResetBodySchema,
+  ReplaceTemporaryPasswordBodySchema,
   ResetPasswordBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes.schema';
 
@@ -69,6 +70,11 @@ export const accountRoutes = function (
     controller.requestPasswordReset.bind(controller),
   );
 
+  fastify.post(
+    '/accounts/password/replace-temporary',
+    { schema: { tags: ['accounts'], body: ReplaceTemporaryPasswordBodySchema, response: PasswordCommandResSchema } },
+    controller.replaceTemporaryPassword.bind(controller),
+  );
   fastify.post(
     '/accounts/password/reset',
     { schema: { tags: ['accounts'], body: ResetPasswordBodySchema, response: PasswordCommandResSchema } },

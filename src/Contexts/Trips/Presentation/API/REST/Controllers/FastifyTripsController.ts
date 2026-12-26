@@ -24,6 +24,7 @@ import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/Re
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
 import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { InviteCompanionCommandEvent } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandEvent';
 import { PassProposalCommandEvent } from '@Contexts/Trips/Application/Commands/PassProposal/PassProposalCommandEvent';
 import { PassActivityCommandEvent } from '@Contexts/Trips/Application/Commands/PassActivity/PassActivityCommandEvent';
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
@@ -214,6 +215,11 @@ export class FastifyTripsController {
   async passProposal(req: FastifyRequest<ProposalId>, reply: FastifyReply) {
     const { id, stageId, proposalId } = req.params;
     return reply.acceptCommand(PassProposalCommandEvent.set({ tripId: id, stageId, proposalId }));
+  }
+
+  /** A member invites a companion by email (ADR 237): answered 202, the operation's result the invitation's id. */
+  async inviteCompanion(req: FastifyRequest<Id & { Body: { email: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(InviteCompanionCommandEvent.set({ tripId: req.params.id, email: req.body.email }));
   }
 
   async passActivity(req: FastifyRequest<{ Params: { activityId: string } }>, reply: FastifyReply) {

@@ -190,6 +190,13 @@ function answer(w, method, url, body) {
     return accept({ id: 'T1' });
   }
   if (method === 'GET' && path === '/trips/T1') return json(200, w.trip);
+  if (method === 'POST' && path === '/trips/T1/invitation/send') {
+    w.sent.push({ path, body });
+    if (body.email !== 'too-many@example.com') return accept({ id: 'I1' });
+    const id = 'op-' + Object.keys(w.operations).length;
+    w.operations[id] = { status: 'ERROR', error: 'TooManyInvitations' };
+    return json(202, { operationId: id });
+  }
   if (method === 'GET' && path === '/listings') {
     // Kept apart from what the page sent: a search reads, and the homes of a stage are looked for as soon as it is shown.
     (w.searched ??= []).push(url.split('?')[1] || '');
@@ -591,6 +598,31 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
     assert.match(await page.textContent('.trip-members'), /Jeanne D\. Organiser \(you\)/);
     assert.equal(await page.locator('[data-action="remove-member"]').count(), 1);
     assert.equal(await page.locator('[data-action="delete"]').count(), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a member invites a companion by email from the group; the eleventh of a day is said in the page’s words (ADR 237)', async () => {
+  const { page, context, errors, w } = await open('/trips/#T1', { wait: '.trip-stage' });
+  try {
+    // The group opens from the faces of the header.
+    await page.click('button[data-action="invite"]');
+    const form = page.locator('form.trip-invite');
+    assert.match(await form.textContent(), /Inviter par e-mail/);
+    await page.fill('#invite-email', 'ami@example.com');
+    await form.locator('button[type="submit"]').click();
+    await page.locator('#alert', { hasText: 'Invitation envoyée à ami@example.com.' }).waitFor();
+    assert.equal(await page.inputValue('#invite-email'), '');
+    assert.deepEqual(
+      w.sent.filter(x => x.path.endsWith('/invitation/send')).map(x => x.body),
+      [{ email: 'ami@example.com' }],
+    );
+    await page.fill('#invite-email', 'too-many@example.com');
+    await form.locator('button[type="submit"]').click();
+    await page.locator('#alert', { hasText: /dix invitations aujourd’hui/ }).waitFor();
+    assert.equal(await page.inputValue('#invite-email'), 'too-many@example.com');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

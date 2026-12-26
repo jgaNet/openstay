@@ -23,6 +23,7 @@ import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Applica
 import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
 import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
 import { RequestPasswordResetCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandEvent';
+import { ReplaceTemporaryPasswordCommandEvent } from '@Contexts/Accounts/Application/Commands/ReplaceTemporaryPassword/ReplaceTemporaryPasswordCommandEvent';
 import { ResetPasswordCommandEvent } from '@Contexts/Accounts/Application/Commands/ResetPassword/ResetPasswordCommandEvent';
 import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
 import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
@@ -174,6 +175,15 @@ export class FastifyAccountController {
   }
 
   /** Accepted at once, from anyone: the new password, set through the link sent by email (ADR 128). */
+  /** An invited account chooses its own password in place of the temporary one (ADR 237); answered 202 like a reset. */
+  async replaceTemporaryPassword(
+    req: FastifyRequest<{ Body: { email: string; temporaryPassword: string; password: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { email, temporaryPassword, password } = req.body;
+    return reply.acceptCommand(ReplaceTemporaryPasswordCommandEvent.set({ email, temporaryPassword, password }));
+  }
+
   async resetPassword(
     req: FastifyRequest<{ Body: { accountId: string; token: string; password: string } }>,
     reply: FastifyReply,

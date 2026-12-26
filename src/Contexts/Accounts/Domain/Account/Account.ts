@@ -2,6 +2,15 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { Email } from '@SharedKernel/Domain';
 
 import { AccountClosedEvent } from './AccountClosed';
+import {
+  AccountInvitedEvent,
+  MalformedTemporaryPassword,
+  TEMPORARY_PASSWORD_DAYS,
+  TEMPORARY_PASSWORD_FORMAT,
+  TemporaryPasswordExpired,
+  TemporaryPasswordReplacedEvent,
+  TripInvitation,
+} from './TemporaryPassword';
 import { AccountIsDemo, AccountMarkedAsDemoEvent, AccountNotDemo, AccountUnmarkedAsDemoEvent } from './AccountDemo';
 import {
   AccountIsTester,
@@ -139,6 +148,11 @@ export interface AccountSnapshot {
   emailCodeTally?: EmailCodeTally | null;
   /** When the wrong passwords and codes given to prove it again were given, the last five at most (ADR 155); absent before. */
   wrongProofs?: string[];
+  /**
+   * Until when the password it has is a temporary one, given by an invitation (ADR 237), an ISO instant; null (or absent) once it
+   * has its own. A temporary password signs in to nothing: it is replaced first.
+   */
+  temporaryPasswordUntil?: string | null;
   version: number;
 }
 
@@ -178,6 +192,7 @@ export class Account extends AggregateRoot {
   #welcomedOn: string | null = null;
   #emailCodeTally: EmailCodeTally | null = null;
   #wrongProofs: string[] = [];
+  #temporaryPasswordUntil: string | null = null;
 
   private constructor(
     id: Id,
@@ -247,6 +262,117 @@ export class Account extends AggregateRoot {
     return account;
   }
 
+  /**
+   * Makes the account of an address a member of a trip invited (ADR 237): a traveller, reading in the language of the member who
+   * invited, whose password is the temporary one the port proposed, kept only as the hash the caller made, for seven days from `at`.
+   * Records its registration and the invitation, with the password for the email. A temporary password not of its shape is refused.
+   */
+  static invite({
+    email,
+    language,
+    temporaryPassword,
+    temporaryPasswordHash,
+    invitation,
+    at,
+  }: {
+    email: Email;
+    language: AccountLanguage;
+    temporaryPassword: string;
+    temporaryPasswordHash: string;
+    invitation: TripInvitation;
+    at: Date;
+  }): IResult<Account> {
+    if (!TEMPORARY_PASSWORD_FORMAT.test(temporaryPassword)) return Result.fail(new MalformedTemporaryPassword());
+    const roles = AccountRoles.create(['traveller']);
+    if (roles.isFailure()) return roles;
+    const account = Account.register({ email, passwordHash: temporaryPasswordHash, roles: roles.data, language });
+    account.#giveTemporaryPassword({ temporaryPassword, temporaryPasswordHash, invitation, at });
+    return Result.ok(account);
+  }
+
+  /**
+   * The account is invited to a trip again (ADR 237). Still waiting with a temporary password, it is given a new one, for seven
+   * days from `at`, and the old one stops working; with its own password, it is given none, and the invitation carries only the
+   * trip's link. Refused when the account is closed or suspended, which the caller answers by sending nothing.
+   */
+  inviteAgain({
+    temporaryPassword,
+    temporaryPasswordHash,
+    invitation,
+    at,
+  }: {
+    temporaryPassword: string;
+    temporaryPasswordHash: string;
+    invitation: TripInvitation;
+    at: Date;
+  }): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (this.#suspended) return Result.fail(new AccountIsSuspended());
+    if (this.#temporaryPasswordUntil === null) {
+      this.record(
+        AccountInvitedEvent.set({ ...invitation, accountId: this._id.value, temporaryPassword: null, expiresAt: null }),
+      );
+      return Result.ok();
+    }
+    if (!TEMPORARY_PASSWORD_FORMAT.test(temporaryPassword)) return Result.fail(new MalformedTemporaryPassword());
+    this.#passwordHash = temporaryPasswordHash;
+    this.#giveTemporaryPassword({ temporaryPassword, temporaryPasswordHash, invitation, at });
+    return Result.ok();
+  }
+
+  #giveTemporaryPassword(input: {
+    temporaryPassword: string;
+    temporaryPasswordHash: string;
+    invitation: TripInvitation;
+    at: Date;
+  }): void {
+    const expiresAt = new Date(input.at.getTime() + TEMPORARY_PASSWORD_DAYS * 86_400_000).toISOString();
+    this.#temporaryPasswordUntil = expiresAt;
+    this.record(
+      AccountInvitedEvent.set({
+        ...input.invitation,
+        accountId: this._id.value,
+        temporaryPassword: input.temporaryPassword,
+        expiresAt,
+      }),
+    );
+  }
+
+  /**
+   * What the password the account signs in with is at `at` (ADR 237): its own, a temporary one still working, which signs in to
+   * nothing until it is replaced, or a temporary one whose seven days are over.
+   */
+  passwordStateAt(at: Date): 'own' | 'temporary' | 'expired' {
+    if (this.#temporaryPasswordUntil === null) return 'own';
+    return at.getTime() >= Date.parse(this.#temporaryPasswordUntil) ? 'expired' : 'temporary';
+  }
+
+  /**
+   * The invited account sets its own password in place of the temporary one (ADR 237): the caller checked the temporary password
+   * given against the hash, and checked and hashed the new one. The temporary one must still work (TemporaryPasswordExpired). The
+   * email is verified, since the temporary password reached it, and the session epoch moves on.
+   */
+  replaceTemporaryPassword({ passwordHash, at }: { passwordHash: string; at: Date }): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (this.#suspended) return Result.fail(new AccountIsSuspended());
+    if (this.passwordStateAt(at) === 'expired') return Result.fail(new TemporaryPasswordExpired());
+    if (this.#temporaryPasswordUntil === null) return Result.ok();
+    this.#passwordHash = passwordHash;
+    this.#temporaryPasswordUntil = null;
+    this.#passwordReset = null;
+    this.#sessionEpoch += 1;
+    this.record(TemporaryPasswordReplacedEvent.set({ accountId: this._id.value, at: at.toISOString() }));
+    if (!this.#emailVerified) {
+      this.#emailVerified = true;
+      this.#emailCode = null;
+      this.record(
+        EmailVerifiedEvent.set({ accountId: this._id.value, email: this.#email.value, at: at.toISOString() }),
+      );
+      this.#stamp(at.toISOString().slice(0, 10));
+    }
+    return Result.ok();
+  }
+
   static fromSnapshot(snapshot: AccountSnapshot): Account {
     const roles = AccountRoles.create(snapshot.roles);
     if (roles.isFailure()) throw new Error(`Account ${snapshot.id} holds invalid roles`);
@@ -307,6 +433,10 @@ export class Account extends AggregateRoot {
     }
     const wrongProofs = snapshot.wrongProofs ?? [];
     if (!isStoredProofs(wrongProofs)) throw new Error(`Account ${snapshot.id} holds invalid wrong proofs`);
+    const temporaryPasswordUntil = snapshot.temporaryPasswordUntil ?? null;
+    if (temporaryPasswordUntil !== null && (email === null || Number.isNaN(Date.parse(temporaryPasswordUntil)))) {
+      throw new Error(`Account ${snapshot.id} holds an invalid temporary password`);
+    }
 
     const account = new Account(
       new Id(snapshot.id),
@@ -330,6 +460,7 @@ export class Account extends AggregateRoot {
     account.#welcomedOn = welcomedOn;
     account.#emailCodeTally = emailCodeTally === null ? null : { ...emailCodeTally };
     account.#wrongProofs = [...wrongProofs];
+    account.#temporaryPasswordUntil = temporaryPasswordUntil;
     return account;
   }
 
@@ -407,6 +538,7 @@ export class Account extends AggregateRoot {
     this.#emailVerified = false;
     this.#emailCode = null;
     this.#passwordReset = null;
+    this.#temporaryPasswordUntil = null;
     this.#pendingTwoFactorSecret = null;
     this.#twoFactor = null;
     this.#emailCodeTally = null;
@@ -632,6 +764,8 @@ export class Account extends AggregateRoot {
 
     this.#passwordHash = passwordHash;
     this.#passwordReset = null;
+    // A password set through the link is the account's own: a temporary one given by an invitation goes with it (ADR 237).
+    this.#temporaryPasswordUntil = null;
     this.#sessionEpoch += 1;
     this.record(PasswordResetEvent.set({ id: Id.generate().value, accountId: this._id.value, at: at.toISOString() }));
     return Result.ok();
@@ -998,6 +1132,7 @@ export class Account extends AggregateRoot {
       welcomedOn: this.#welcomedOn,
       emailCodeTally: this.#emailCodeTally === null ? null : { ...this.#emailCodeTally },
       wrongProofs: [...this.#wrongProofs],
+      temporaryPasswordUntil: this.#temporaryPasswordUntil,
       version: this.version,
     };
   }
