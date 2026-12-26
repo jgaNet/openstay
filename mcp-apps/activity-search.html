@@ -70,6 +70,13 @@
       .chips input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
       .chips label:has(input:checked) { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 16%, var(--os-bg)); }
       .chips label:has(input:focus-visible) { outline: 2px solid var(--os-accent); outline-offset: 2px; }
+      .time { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+      .time input { font: inherit; padding: 4px 8px; border: 1px solid var(--os-border); border-radius: 8px; background: transparent; color: inherit; }
+      .proposal-sky { display: flex; flex-wrap: wrap; gap: 6px; }
+      .proposal-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.85rem; background: var(--os-soft, rgba(0, 105, 120, 0.12)); }
+      .proposal-chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      .proposal-underway { font-weight: 700; }
+      .proposal-wet { background: var(--os-warn-bg); color: var(--os-warn-text); }
       .note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--os-warn-bg); color: var(--os-warn-text); justify-self: start; }
       .foot { font-size: 0.78rem; color: var(--os-muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
       .foot a { color: inherit; }
@@ -505,6 +512,150 @@
   function IconSvg({ path }) {
     return /* @__PURE__ */ u$1("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ u$1("path", { d: path }) });
   }
+  const formatDay = (iso, locale, options) => (/* @__PURE__ */ new Date(iso + "T00:00:00")).toLocaleDateString(locale, options);
+  const longDay = (iso, locale) => formatDay(iso, locale, { weekday: "long", day: "numeric", month: "long" });
+  const httpLink = (url) => /^https?:\/\//i.test(String(url || "")) ? String(url) : null;
+  const KINDS = ["meal", "walk", "culture", "nature", "activity", "shopping", "transport", "other"];
+  const isAgendaKind = (kind) => KINDS.includes(kind);
+  const SKY_ICONS = {
+    sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+    partly: "M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.6a4 4 0 0 0-6.8-4.1M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z",
+    cloud: "M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z",
+    fog: "M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 17H7M17 21H9",
+    rain: "M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 14v6M8 14v6M12 16v6",
+    snow: "M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01",
+    storm: "M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.2M13 11l-4 6h6l-4 6",
+    sunrise: "M12 2v8M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0",
+    sunset: "M12 10V2M4.9 10.9l1.4 1.4M2 18h2M20 18h2M19.1 10.9l-1.4 1.4M22 22H2M16 6l-4 4-4-4M16 18a4 4 0 0 0-8 0"
+  };
+  const SKY_OF = {
+    clear: "sun",
+    partlyCloudy: "partly",
+    cloudy: "cloud",
+    fog: "fog",
+    drizzle: "rain",
+    rain: "rain",
+    freezingRain: "rain",
+    showers: "rain",
+    snow: "snow",
+    snowShowers: "snow",
+    thunderstorm: "storm"
+  };
+  const skyPath = (name) => SKY_ICONS[name ?? ""] || SKY_ICONS.cloud;
+  const COPY$1 = {
+    fr: {
+      underway: "En cours",
+      wet: "Dehors, sous la pluie : prévoyez une solution de repli",
+      rain: (p2) => `pluie ${p2} %`,
+      skies: {
+        clear: "Ciel dégagé",
+        partlyCloudy: "Partiellement nuageux",
+        cloudy: "Nuageux",
+        fog: "Brouillard",
+        drizzle: "Bruine",
+        rain: "Pluie",
+        freezingRain: "Pluie verglaçante",
+        snow: "Neige",
+        showers: "Averses",
+        snowShowers: "Averses de neige",
+        thunderstorm: "Orage"
+      }
+    },
+    en: {
+      underway: "Under way",
+      wet: "Outdoors, in the rain: have a plan B",
+      rain: (p2) => `${p2}% rain`,
+      skies: {
+        clear: "Clear sky",
+        partlyCloudy: "Partly cloudy",
+        cloudy: "Cloudy",
+        fog: "Fog",
+        drizzle: "Drizzle",
+        rain: "Rain",
+        freezingRain: "Freezing rain",
+        snow: "Snow",
+        showers: "Showers",
+        snowShowers: "Snow showers",
+        thunderstorm: "Thunderstorm"
+      }
+    }
+  };
+  function ProposalSky({ item, locale }) {
+    const t2 = locale.startsWith("fr") ? COPY$1.fr : COPY$1.en;
+    const weather = item.weather ?? null;
+    if (!weather && !item.underway && !item.wet) return null;
+    const number = (n2) => String(Math.round(n2));
+    return /* @__PURE__ */ u$1("div", { class: "proposal-sky", "data-sky": weather?.sky ?? "", children: [
+      item.underway ? /* @__PURE__ */ u$1("span", { class: "proposal-chip proposal-underway", children: t2.underway }) : null,
+      weather ? /* @__PURE__ */ u$1("span", { class: "proposal-chip proposal-weather", children: [
+        /* @__PURE__ */ u$1(IconSvg, { path: skyPath(SKY_OF[weather.sky]) }),
+        [
+          t2.skies[weather.sky] || "",
+          `${number(weather.minC)}–${number(weather.maxC)} °C`,
+          typeof weather.rainChance === "number" ? t2.rain(weather.rainChance) : ""
+        ].filter(Boolean).join(" · ")
+      ] }) : null,
+      item.wet ? /* @__PURE__ */ u$1("span", { class: "proposal-chip proposal-wet", children: t2.wet }) : null
+    ] });
+  }
+  function hoursOn(card, day) {
+    const open = card.days && card.days.find((d2) => d2.day === day);
+    if (open) return { opens: open.opens, closes: open.closes };
+    return { opens: card.time ?? null, closes: card.endTime ?? null };
+  }
+  function chosenTime(node, card) {
+    const input = node?.querySelector("[data-time-choice] input");
+    if (!input) return card.time || null;
+    return input.value && input.checkValidity() ? input.value : null;
+  }
+  function daysOfEvent(event) {
+    const days = Array.isArray(event.days) ? event.days.filter((d2) => typeof d2 === "string") : [];
+    if (days.length < 2) return void 0;
+    return days.map((day) => ({ day, opens: event.time ?? null, closes: event.endTime ?? null }));
+  }
+  function windowOf(item) {
+    if (item.suggestion) return null;
+    const hourly = (list) => Array.isArray(list) ? list.flatMap(
+      (each) => typeof each === "string" ? [{ day: each, opens: item.time ?? null, closes: item.endTime ?? null }] : each && typeof each.day === "string" ? [{ day: each.day, opens: each.opens ?? null, closes: each.closes ?? null }] : []
+    ) : [];
+    const days = hourly(item.openDays).length ? hourly(item.openDays) : hourly(item.days);
+    if (days.length) return days.slice(0, 62);
+    return item.day ? [{ day: item.day, opens: item.time ?? null, closes: item.endTime ?? null }] : null;
+  }
+  const COPY = { fr: { time: "À quelle heure ?" }, en: { time: "At what time?" } };
+  function timeIsChosen(hours, fixed) {
+    if (hours.opens && hours.closes) return hours.opens < hours.closes;
+    return !fixed;
+  }
+  function timeWithin(hours, chosen) {
+    const value = chosen && /^\d{2}:\d{2}$/.test(chosen) ? chosen : null;
+    if (!value) return null;
+    if (hours.opens && value < hours.opens) return hours.opens;
+    if (hours.closes && value > hours.closes) return hours.opens ?? null;
+    return value;
+  }
+  function TimeChoice({
+    hours,
+    value,
+    locale,
+    class: cls
+  }) {
+    const t2 = locale.startsWith("fr") ? COPY.fr : COPY.en;
+    return /* @__PURE__ */ u$1("label", { class: cls ?? "time-choice", "data-time-choice": "", children: [
+      /* @__PURE__ */ u$1("span", { children: t2.time }),
+      /* @__PURE__ */ u$1(
+        "input",
+        {
+          type: "time",
+          name: "time",
+          step: 300,
+          min: hours.opens ?? void 0,
+          max: hours.closes ?? void 0,
+          value: timeWithin(hours, value) ?? ""
+        }
+      )
+    ] });
+  }
   function useSwipe(element, onDecide) {
     const decide = A(onDecide);
     decide.current = onDecide;
@@ -554,11 +705,6 @@
       };
     }, []);
   }
-  const formatDay = (iso, locale, options) => (/* @__PURE__ */ new Date(iso + "T00:00:00")).toLocaleDateString(locale, options);
-  const longDay = (iso, locale) => formatDay(iso, locale, { weekday: "long", day: "numeric", month: "long" });
-  const httpLink = (url) => /^https?:\/\//i.test(String(url || "")) ? String(url) : null;
-  const KINDS = ["meal", "walk", "culture", "nature", "activity", "shopping", "transport", "other"];
-  const isAgendaKind = (kind) => KINDS.includes(kind);
   const KIND_ICONS = {
     meal: "M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 2c-2 2-3 5-3 8h3v12",
     walk: "M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4",
@@ -572,8 +718,20 @@
   const PIN_ICON = "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z";
   const isKind = (kind) => KINDS.includes(kind);
   const CALENDAR_ICON = "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z";
-  function When({ item, locale, t: t2 }) {
+  function When({
+    item,
+    locale,
+    t: t2,
+    onDay
+  }) {
     const long = (iso) => longDay(iso, locale);
+    if (item.days && item.days.length === 1) {
+      const d2 = item.days[0];
+      return /* @__PURE__ */ u$1("p", { class: "when", children: [
+        /* @__PURE__ */ u$1(IconSvg, { path: CALENDAR_ICON }),
+        `${long(d2.day)}${d2.opens ? ` · ${d2.opens}–${d2.closes || ""}` : ""}`
+      ] });
+    }
     if (item.days && item.days.length)
       return /* @__PURE__ */ u$1("fieldset", { class: "days", children: [
         /* @__PURE__ */ u$1("legend", { children: t2.day }),
@@ -585,6 +743,7 @@
               name: "day",
               value: d2.day,
               defaultChecked: d2.day === item.day,
+              onChange: () => onDay(d2.day),
               "aria-label": `${long(d2.day)}${d2.opens ? `, ${d2.opens}–${d2.closes || ""}` : ""}`
             }
           ),
@@ -611,6 +770,8 @@
   }) {
     const element = A(null);
     useSwipe(element, onDecide);
+    const [day, setDay] = d(item.day ?? item.days?.[0]?.day ?? null);
+    const hours = hoursOn(item, day);
     const kind = isKind(item.kind) ? item.kind : "activity";
     const [failed, setFailed] = d(null);
     const link = httpLink(item.imageUrl);
@@ -651,7 +812,9 @@
       ] }),
       /* @__PURE__ */ u$1("div", { class: "body", children: [
         item.reason ? /* @__PURE__ */ u$1("p", { class: "reason", children: item.reason }) : null,
-        /* @__PURE__ */ u$1(When, { item, locale, t: t2 }),
+        /* @__PURE__ */ u$1(When, { item, locale, t: t2, onDay: setDay }),
+        !item.suggestion && timeIsChosen(hours, item.time) ? /* @__PURE__ */ u$1(TimeChoice, { hours, value: item.time, locale, class: "time" }, day) : null,
+        /* @__PURE__ */ u$1(ProposalSky, { item, locale }),
         item.hoursKnown === false ? /* @__PURE__ */ u$1("p", { class: "note", children: t2.hoursUnknown }) : null,
         item.summary ? /* @__PURE__ */ u$1("p", { class: "summary", children: item.summary }) : null,
         url ? /* @__PURE__ */ u$1("p", { children: /* @__PURE__ */ u$1("a", { class: "open", href: url, target: "_blank", rel: "noopener noreferrer", children: t2.openLink }) }) : null,
@@ -1311,7 +1474,7 @@
     const locale = document.documentElement.lang === "en" ? "en-GB" : "fr-FR";
     const long = (iso) => longDay(iso, locale);
     const cards = [
-      ...answer.events.map((e2) => ({ ...e2, pack: "events" })),
+      ...answer.events.map((e2) => ({ ...e2, days: daysOfEvent(e2), pack: "events" })),
       ...answer.sights.map((s2) => {
         const hours = (s2.openDays || []).find((d2) => d2.day === s2.day);
         return {
@@ -1341,18 +1504,21 @@
       };
     }, [answer]);
     function entryOf(item2) {
+      const node = document.querySelector(".card");
+      const chosen = node && node.querySelector(".days input:checked");
       return {
         title: item2.title.slice(0, 120),
         kind: kindOf(item2),
-        day: item2.day,
-        time: item2.time || null,
+        day: chosen ? chosen.value : item2.day,
+        time: chosenTime(node, item2),
         place: item2.place && Number.isFinite(item2.place.lat) && Number.isFinite(item2.place.lng) ? { name: item2.place.name, lat: item2.place.lat, lng: item2.place.lng } : null,
         note: item2.summary ? item2.summary.slice(0, 2e3) : null,
         url: httpLink(item2.url),
         source: {
           provider: answer.source ? answer.source.name : "DATAtourisme",
           externalId: String(item2.id).slice(0, 200)
-        }
+        },
+        window: windowOf(item2)
       };
     }
     async function leave(keep) {
@@ -1393,7 +1559,15 @@
         const said = attachedTo ? t2.attached(item2.title, attachedTo) : t2.added(item2.title, long(item2.day));
         state.added.push({ title: item2.title, said });
         if (!trip || attachedTo) status(said);
-      } else status(t2.passed);
+      } else {
+        const passed = await kit.command("pass_activity", { activityId: String(item2.id) });
+        if (passed.refusal) {
+          state.busy = false;
+          back();
+          return void status(`${t2.refused}${t2.colon}${passed.refusal.error}`);
+        }
+        status(t2.passed);
+      }
       await leave(keep);
       state.decided.add(item2.id);
       state.busy = false;

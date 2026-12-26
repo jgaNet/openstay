@@ -5,6 +5,7 @@ import {
   BookedElsewhereInput,
   EntrySource,
   StageInput,
+  PassedProposal,
   TRIP_LIMITS,
   TripMember,
   TripSnapshot,
@@ -37,6 +38,7 @@ import {
   VisitsAddedEvent,
   VisitsSuggestedEvent,
   SuggestionKeptEvent,
+  ProposalPassedEvent,
   SuggestionPassedEvent,
 } from './TripEvents';
 import {
@@ -59,7 +61,16 @@ import {
   VisitOutsideTrip,
 } from './TripExceptions';
 import { planStageMove, StageMoveInput, StageMovePlan } from './StageMove';
-import { addDays, checkBookedElsewhere, checkName, checkSpan, checkStage, checkVisit, daysBetween } from './TripRules';
+import {
+  addDays,
+  checkBookedElsewhere,
+  checkName,
+  checkProposalId,
+  checkSpan,
+  checkStage,
+  checkVisit,
+  daysBetween,
+} from './TripRules';
 
 /** A booking as the trip is told it, to attach it to a stage. */
 export interface BookingToAttach {
@@ -86,6 +97,7 @@ export class Trip extends AggregateRoot {
   #visits: TripVisit[];
   #suggestions: TripSuggestion[];
   #fromAgendas: AgendaOrigin[];
+  #passed: PassedProposal[];
   #deleted: boolean;
   readonly #createdAt: string;
 
@@ -101,6 +113,7 @@ export class Trip extends AggregateRoot {
     this.#visits = s.visits;
     this.#suggestions = s.suggestions ?? [];
     this.#fromAgendas = s.fromAgendas ?? [];
+    this.#passed = s.passed ?? [];
     this.#deleted = s.deleted;
     this.#createdAt = s.createdAt;
   }
@@ -168,6 +181,7 @@ export class Trip extends AggregateRoot {
       visits: [],
       suggestions: [],
       fromAgendas: [],
+      passed: [],
       deleted: false,
       createdAt: at,
     });
@@ -375,6 +389,7 @@ export class Trip extends AggregateRoot {
     if (current.isFailure()) return current;
     this.#stages = this.#stages.filter(s => s.id !== input.stageId);
     this.#suggestions = this.#suggestions.filter(s => s.stageId !== input.stageId);
+    this.#passed = this.#passed.filter(p => p.stageId !== input.stageId);
     this.record(
       StageRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), stageId: input.stageId }),
     );
@@ -534,7 +549,8 @@ export class Trip extends AggregateRoot {
     if (member.isFailure()) return member;
     const current = this.#visits.find(v => v.id === input.visitId);
     if (!current) return Result.fail(new NotFoundException('Trips', 'Visit not found'));
-    const visit = checkVisit({ ...current, ...input.changes });
+    // When it can be done is its source's, kept as it was given: a change moves it within it, never changes it.
+    const visit = checkVisit({ ...current, ...input.changes, window: current.window ?? null });
     if (visit.isFailure()) return visit;
     if (visit.data.day < this.#from || visit.data.day > this.#to)
       return Result.fail(new VisitOutsideTrip(visit.data.day));
@@ -724,6 +740,32 @@ export class Trip extends AggregateRoot {
     return Result.ok(input.suggestionId);
   }
 
+  /**
+   * A member passes a proposal of a stage, an event or a place to visit named by its source's id (the storm fresh-proposals): it is
+   * not proposed to them again on that stage, for the rest of the trip; the other members still see it. Passing it again changes
+   * nothing. The trip keeps its last 1000 passes. Refused NotATripMember, a stage not found, or InvalidProposal.
+   */
+  passProposal(input: { by: string; stageId: string; proposalId: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const stage = this.#stage(input.stageId);
+    if (stage.isFailure()) return stage;
+    const id = checkProposalId(input.proposalId);
+    if (id.isFailure()) return id;
+    const again = this.#passed.some(
+      p => p.accountId === input.by && p.stageId === input.stageId && p.proposalId === id.data,
+    );
+    if (again) return Result.ok(id.data);
+    const at = input.at.toISOString();
+    this.#passed = [...this.#passed, { accountId: input.by, stageId: input.stageId, proposalId: id.data, at }].slice(
+      -TRIP_LIMITS.passed,
+    );
+    this.record(
+      ProposalPassedEvent.set({ tripId: this.id, by: input.by, at, stageId: input.stageId, proposalId: id.data }),
+    );
+    return Result.ok(id.data);
+  }
+
   /** An account joins by the invitation: 20 members at most; a member who joins again changes nothing. */
   join(input: { accountId: string; invitation: string; calendarSecret: string; at: Date }): IResult<string> {
     if (this.#deleted || input.invitation !== this.#invitation) {
@@ -804,6 +846,7 @@ export class Trip extends AggregateRoot {
       visits: this.#visits,
       suggestions: this.#suggestions,
       fromAgendas: this.#fromAgendas,
+      passed: this.#passed,
       deleted: this.#deleted,
       createdAt: this.#createdAt,
     };
@@ -847,6 +890,7 @@ function withoutAuthor(v: TripVisit): Omit<TripVisit, 'addedBy'> {
     url: v.url,
     reservation: v.reservation,
     reservationRef: v.reservationRef,
+    window: v.window ?? null,
   };
 }
 

@@ -232,7 +232,7 @@ export const VIEWS: View[] = [
       "A stage's outings or places to visit, one card at a time, the visits proposed to the group first: each kept as a visit or passed",
     file: join('mcp-apps', 'stage-cards.html'),
     omit: [],
-    calls: ['get_trip', 'add_trip_visits', 'keep_trip_suggestion', 'pass_trip_suggestion'],
+    calls: ['get_trip', 'add_trip_visits', 'keep_trip_suggestion', 'pass_trip_suggestion', 'pass_stage_proposal'],
     pictures: true,
   },
   {
@@ -243,7 +243,7 @@ export const VIEWS: View[] = [
       'Things to do around a place on the days asked, without a trip: one card at a time to swipe: added to the personal calendar, attached to a trip covering its day, or passed; also what to do today where the person is',
     file: join('mcp-apps', 'activity-search.html'),
     omit: [],
-    calls: ['add_calendar_entry', 'attach_calendar_entry_to_trip', 'get_my_calendar'],
+    calls: ['add_calendar_entry', 'attach_calendar_entry_to_trip', 'get_my_calendar', 'pass_activity'],
     pictures: true,
   },
   {

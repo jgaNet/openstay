@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageCard, type StageCardWords } from '@web/components/molecules/StageCard';
+import { chosenTime, daysOfEvent, windowOf } from '@web/components/molecules/TimeChoice';
 import { httpLink, isAgendaKind, longDay, type AgendaTrip } from '@web/lib/agenda';
 import type { DeckCardData } from '@web/stores/trip';
 import { akosteView, type ViewProps, type ViewTexts } from '@web/view/bridge';
@@ -10,10 +11,10 @@ import { Toolbar } from '@web/view/Toolbar';
 /**
  * Akoste's things to do around a place, an MCP Apps view (ADR 135, ADR 193, ADR 232): what show_activity_search answers, with no
  * trip needed, one card at a time as the cards of a stage are (StageCard). Swiped right, the → key or « Ajouter », a card is added
- * to the person's own calendar (add_calendar_entry); left, the ← key or « Passer », it is skipped and nothing is kept. When the
- * person has a trip on its day (read with get_my_calendar), « Associer au voyage » adds it and attaches it to that trip
- * (attach_calendar_entry_to_trip). The deck moves on only once Akoste answered. Each action is a tool of the server run through the
- * host on the person's gesture: the same caller, scopes and rules as the model's call.
+ * to the person's own calendar (add_calendar_entry); left, the ← key or « Passer », it is passed (pass_activity) and no longer
+ * proposed to the person. When the person has a trip on its day (read with get_my_calendar), « Associer au voyage » adds it and
+ * attaches it to that trip (attach_calendar_entry_to_trip). The deck moves on only once Akoste answered. Each action is a tool of
+ * the server run through the host on the person's gesture: the same caller, scopes and rules as the model's call.
  */
 interface Words extends ViewTexts, StageCardWords {
   title: (place?: string | null) => string;
@@ -232,7 +233,7 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
   const long = (iso: string) => longDay(iso, locale);
   // A place to visit is shown on the day asked, with its hours that day.
   const cards: Card[] = [
-    ...answer.events.map(e => ({ ...e, pack: 'events' as const })),
+    ...answer.events.map(e => ({ ...e, days: daysOfEvent(e), pack: 'events' as const })),
     ...answer.sights.map(s => {
       const hours = (s.openDays || []).find(d => d.day === s.day);
       return {
@@ -264,11 +265,13 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
   }, [answer]);
 
   function entryOf(item: Card) {
+    const node = document.querySelector<HTMLElement>('.card');
+    const chosen = node && node.querySelector<HTMLInputElement>('.days input:checked');
     return {
       title: item.title.slice(0, 120),
       kind: kindOf(item),
-      day: item.day,
-      time: item.time || null,
+      day: chosen ? chosen.value : item.day,
+      time: chosenTime(node, item),
       place:
         item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng)
           ? { name: item.place.name, lat: item.place.lat, lng: item.place.lng }
@@ -279,6 +282,7 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
         provider: answer.source ? answer.source.name : 'DATAtourisme',
         externalId: String(item.id).slice(0, 200),
       },
+      window: windowOf(item),
     };
   }
 
@@ -324,7 +328,16 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
       const said = attachedTo ? t.attached(item.title, attachedTo) : t.added(item.title, long(item.day));
       state.added.push({ title: item.title, said });
       if (!trip || attachedTo) status(said);
-    } else status(t.passed);
+    } else {
+      // Passed: the person's searches no longer propose it (the storm fresh-proposals).
+      const passed = await kit.command('pass_activity', { activityId: String(item.id) });
+      if (passed.refusal) {
+        state.busy = false;
+        back();
+        return void status(`${t.refused}${t.colon}${passed.refusal.error}`);
+      }
+      status(t.passed);
+    }
     await leave(keep);
     state.decided.add(item.id);
     state.busy = false;

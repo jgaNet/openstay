@@ -24,6 +24,8 @@ import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/Re
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
 import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { PassProposalCommandEvent } from '@Contexts/Trips/Application/Commands/PassProposal/PassProposalCommandEvent';
+import { PassActivityCommandEvent } from '@Contexts/Trips/Application/Commands/PassActivity/PassActivityCommandEvent';
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
@@ -67,6 +69,7 @@ type Id = { Params: { id: string } };
 type StageId = { Params: { id: string; stageId: string } };
 type VisitId = { Params: { id: string; visitId: string } };
 type SuggestionId = { Params: { id: string; suggestionId: string } };
+type ProposalId = { Params: { id: string; stageId: string; proposalId: string } };
 
 /** Trips over HTTP (ADR 179). A command is answered 202 with its operation, as request 1 says; a refusal is named by its rule. */
 export class FastifyTripsController {
@@ -206,6 +209,15 @@ export class FastifyTripsController {
     return reply.acceptCommand(
       PassSuggestionCommandEvent.set({ tripId: req.params.id, suggestionId: req.params.suggestionId }),
     );
+  }
+
+  async passProposal(req: FastifyRequest<ProposalId>, reply: FastifyReply) {
+    const { id, stageId, proposalId } = req.params;
+    return reply.acceptCommand(PassProposalCommandEvent.set({ tripId: id, stageId, proposalId }));
+  }
+
+  async passActivity(req: FastifyRequest<{ Params: { activityId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(PassActivityCommandEvent.set({ activityId: req.params.activityId }));
   }
 
   /** Joining answers at once with the trip's id, so that the page opens the trip. */

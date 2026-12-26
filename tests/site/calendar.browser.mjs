@@ -146,6 +146,10 @@ function world() {
         day: '2027-07-04',
         time: '09:00',
         note: LONG_NOTE,
+        window: [
+          { day: '2027-07-04', opens: '08:00', closes: '13:00' },
+          { day: '2027-07-05', opens: '08:00', closes: '13:00' },
+        ],
       }),
     ],
     trips: [{ id: 'T1', name: 'Atlantique', from: '2027-07-03', to: '2027-07-05' }],
@@ -198,8 +202,14 @@ function answer(w, method, url, body) {
     w.sent.push({ path, method, body });
     if (method === 'DELETE') w.items = w.items.filter(i => i.id !== m[1]);
     if (method === 'PATCH')
-      w.items = w.items.map(i => (i.id === m[1] ? { ...i, ...body, booked: body.reservation === 'booked' } : i));
+      w.items = w.items.map(i =>
+        i.id === m[1] ? { ...i, ...body, booked: body.reservation ? body.reservation === 'booked' : i.booked } : i,
+      );
     return accept({ id: m[1] });
+  }
+  if (method === 'POST' && (m = path.match(/^\/agenda\/activities\/([^/]+)\/pass$/))) {
+    w.sent.push({ path, body });
+    return accept({ id: decodeURIComponent(m[1]) });
   }
   if (method === 'POST' && (m = path.match(/^\/agenda\/entries\/([^/]+)\/attach$/))) {
     w.sent.push({ path, body });
@@ -457,6 +467,21 @@ test('an entry removed on a second gesture, marked booked, attached to the trip 
     await page.waitForSelector('[data-item="E2"] [data-booked="yes"]');
     assert.deepEqual(sent(w, '/agenda/entries/E2')[0].body, { reservation: 'booked' });
 
+    // Moved within the days and hours its source gave (the storm fresh-proposals).
+    const move = page.locator('[data-item="E2"] .move-visit');
+    await move.locator('summary').click();
+    assert.deepEqual(await move.locator('select[name="day"] option').evaluateAll(list => list.map(o => o.value)), [
+      '2027-07-04',
+      '2027-07-05',
+    ]);
+    await move.locator('select[name="day"]').selectOption('2027-07-05');
+    await move.locator('[data-time-choice] input').fill('10:00');
+    await move.locator('[data-action="move-visit"]').click();
+    await page.waitForFunction(() =>
+      /Déplacé\s:\sMarché central/.test(document.querySelector('#alert')?.textContent || ''),
+    );
+    assert.deepEqual(sent(w, '/agenda/entries/E2')[1].body, { day: '2027-07-05', time: '10:00' });
+
     await page.click('[data-item="E2"] [data-action="attach"][data-trip="T1"]');
     await page.waitForSelector('[data-item="E2"][data-origin="visit"]');
     assert.deepEqual(sent(w, '/agenda/entries/E2/attach')[0].body, { tripId: 'T1' });
@@ -483,7 +508,12 @@ test('things to do found around a place on a day, added to the calendar without 
     );
     assert.equal(await page.locator('#found a[href^="javascript"]').count(), 0);
     await page.click('[data-activity="SI1"] [data-pass]');
-    assert.equal(await page.locator('[data-activity="SI1"]').count(), 0);
+    await page.waitForSelector('[data-activity="SI1"]', { state: 'detached' });
+    // Passed, it is kept passed: the person's searches no longer propose it (the storm fresh-proposals).
+    assert.deepEqual(sent(w, '/agenda/activities/SI1/pass')[0], {
+      path: '/agenda/activities/SI1/pass',
+      body: undefined,
+    });
     await page.click('[data-activity="EV1"] [data-keep]');
     await page.waitForSelector('[data-activity="EV1"] [data-added]');
     assert.deepEqual(sent(w, '/agenda/entries')[0].body, {
@@ -495,6 +525,7 @@ test('things to do found around a place on a day, added to the calendar without 
       note: 'Jazz au coucher du soleil.',
       url: 'https://concert.example/',
       source: { provider: 'DATAtourisme', externalId: 'EV1' },
+      window: [{ day: '2027-07-10', opens: '19:00', closes: null }],
     });
     assert.equal(w.sent.filter(s => s.path === '/trips').length, 0);
 

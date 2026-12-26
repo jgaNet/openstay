@@ -2,6 +2,7 @@ import { useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { DeckCard } from '@web/components/molecules/DeckCard';
+import { chosenTime, windowOf } from '@web/components/molecules/TimeChoice';
 import { httpLink, longDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { isKind, located, type Stage, type Trip } from '@web/lib/trip';
@@ -15,7 +16,8 @@ const KEEP_ICON =
 /**
  * What to do around a stage, one card at a time (ADR 189): a card kept (swiped right, the → key or the button) becomes a visit —
  * a visit proposed is kept (POST /trips/{id}/suggestions/{sid}/keep), anything else is added (POST /trips/{id}/visits); passed
- * (left), a visit proposed is passed for the whole group (…/pass), any other card is only skipped.
+ * (left), a visit proposed is passed for the whole group (…/pass), an event or a place for the person alone, on this stage
+ * (POST /trips/{id}/stages/{stageId}/proposals/{pid}/pass, the storm fresh-proposals): it is not proposed to them again.
  */
 export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
   const T = words();
@@ -31,6 +33,7 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
     const element = root.current?.querySelector<HTMLElement>('.deck-card') ?? null;
     const chosen = element?.querySelector<HTMLInputElement>('.deck-days input:checked');
     const onDay = chosen ? chosen.value : card.day;
+    const atTime = chosenTime(element, card);
     const base = `/trips/${encodeURIComponent(trip.id)}`;
     patchDeck(current.serial, { busy: true });
     let done: unknown = true;
@@ -43,12 +46,16 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
           title: card.title.slice(0, 120),
           kind: isKind(card.kind) ? card.kind : 'activity',
           day: onDay,
-          time: card.time || null,
+          time: atTime,
           place: card.place && located(card.place) ? card.place : null,
           note: card.summary ? card.summary.slice(0, 2000) : null,
           url: httpLink(card.url),
+          window: windowOf(card),
         };
         done = await command!(`${base}/visits`, { body: { visits: [visit] }, auth });
+      } else {
+        const path = `${base}/stages/${encodeURIComponent(stage.id)}/proposals/${encodeURIComponent(card.id)}/pass`;
+        done = await command!(path, { auth });
       }
     } catch {
       done = null;

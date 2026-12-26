@@ -63,6 +63,8 @@ export class VisitsSuggestedEvent extends DomainEvent<
 export class SuggestionKeptEvent extends DomainEvent<TripFact & { suggestionId: string; visitId: string }> {}
 /** A member passed a visit proposed: it is gone. */
 export class SuggestionPassedEvent extends DomainEvent<TripFact & { suggestionId: string }> {}
+/** A member passed a proposal of a stage (an event or a place to visit): it is not proposed to them again there. */
+export class ProposalPassedEvent extends DomainEvent<TripFact & { stageId: string; proposalId: string }> {}
 /** An account joined a trip by its invitation. */
 export class MemberJoinedEvent extends DomainEvent<{ tripId: string; accountId: string; at: string }> {}
 /** A member left a trip. */

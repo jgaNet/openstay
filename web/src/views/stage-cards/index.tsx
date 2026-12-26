@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageCard, type StageCardWords } from '@web/components/molecules/StageCard';
+import { chosenTime, daysOfEvent, windowOf } from '@web/components/molecules/TimeChoice';
 import { httpLink, longDay } from '@web/lib/agenda';
 import { daysOf, isKind, located, type Place, type Suggestion, type Trip } from '@web/lib/trip';
 import type { DeckCardData } from '@web/stores/trip';
@@ -15,8 +16,8 @@ import { Toolbar } from '@web/view/Toolbar';
  * named for who proposed it and why; then the outings or the places DATAtourisme knows around it. A card kept (swiped right, the →
  * key or the button) becomes a visit: a visit proposed is kept (keep_trip_suggestion), anything else is added (add_trip_visits), on
  * the day the card shows or the one chosen among the days it is open. Passed (left), a visit proposed is passed for the whole group
- * (pass_trip_suggestion); any other card is only skipped. Each action is a tool of the server run through the host on the person's
- * gesture: the same caller, scopes and rules as the model's call.
+ * (pass_trip_suggestion), an event or a place for the person alone, on this stage (pass_stage_proposal). Each action is a tool of
+ * the server run through the host on the person's gesture: the same caller, scopes and rules as the model's call.
  */
 interface Words extends ViewTexts, StageCardWords {
   outings: (place: string) => string;
@@ -203,7 +204,9 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
   const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
   const long = (iso: string) => longDay(iso, locale);
   const found: DeckCardData[] =
-    pack === 'events' ? answer.events! : answer.sights!.map(sight => ({ ...sight, days: sight.openDays }));
+    pack === 'events'
+      ? answer.events!.map(event => ({ ...event, days: daysOfEvent(event) }))
+      : answer.sights!.map(sight => ({ ...sight, days: sight.openDays }));
   // Each answer, and each trip it is read for, deals the deck afresh.
   const dealt = useRef<{ answer: Answer | null; tripId: string | null; deck: Deck; serial: number }>({
     answer: null,
@@ -249,10 +252,11 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
     const node = document.querySelector<HTMLElement>('.card');
     const chosen = node && node.querySelector<HTMLInputElement>('.days input:checked');
     const day = chosen ? chosen.value : (item.day as string);
+    const time = chosenTime(node, item);
     if (!tripId) return void status(t.noTrip);
     deck.busy = true;
     let outcome: { data?: unknown; refusal?: { error: string } } = { data: {} };
-    if (item.suggestion || keep) status(t.working);
+    status(t.working);
     if (item.suggestion)
       outcome = await kit.command(keep ? 'keep_trip_suggestion' : 'pass_trip_suggestion', {
         tripId,
@@ -267,13 +271,15 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
             title: item.title.slice(0, 120),
             kind: isKind(item.kind) ? item.kind : 'activity',
             day,
-            time: item.time || null,
+            time,
             place: located(item.place as Place | null) ? item.place : null,
             note: item.summary ? item.summary.slice(0, 2000) : null,
             url: httpLink(item.url),
+            window: windowOf(item),
           },
         ],
       });
+    else outcome = await kit.command('pass_stage_proposal', { tripId, stageId: stage.id, proposalId: item.id });
     if (outcome.refusal) {
       deck.busy = false;
       if (node) {

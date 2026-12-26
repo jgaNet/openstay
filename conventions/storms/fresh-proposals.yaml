@@ -1,0 +1,74 @@
+# Akoste: what to do is never what was already done or passed, and is checked against its day, its hour and its weather, as the
+# maintainer's storm of 26 December 2026 decided it.
+schemaVersion: 1
+feature: fresh-proposals
+intent: >-
+  The outings and the places to visit Akoste proposes, on a trip's cards and in the search for things to do, never come back once
+  kept or passed, never offer what is over, and say what the weather will be on their day: a traveller sees what is still to choose,
+  on a day it really takes place, with the sky it will have.
+done: true
+hotSpots:
+- question: Where does this hold?
+  decision: >-
+    On a trip's cards (the outings and the places to visit of each stage) and in the search for things to do (the calendar page, the
+    home page's « Que faire » tab and the assistant), decided on 26 December 2026 (« Cartes du voyage », « Recherche « Que faire » »).
+- question: A passed card is not kept, and comes back (the trips storm, « passes one by keeping nothing »). Does a pass now stay, and for whom?
+  decision: >-
+    Changed on 26 December 2026 (« Celui qui l'a passée »): a pass is kept. On a trip, a member passes a proposal of a stage
+    (PassProposal, ProposalPassed) and no longer sees it there, for the rest of the trip; the other members still do. In the search,
+    an account passes an activity (PassActivity, ActivityPassed) and its own searches no longer propose it. A proposal or an activity
+    is named by its source's identity; an id no source gives is refused InvalidProposal. A trip keeps its last 1000 passes, an
+    agenda its last 1000, so that neither grows without end; a stage removed takes its passes with it.
+- question: What counts as already done?
+  decision: >-
+    Decided on 26 December 2026: what the trip already keeps as a visit, whatever its day, is not proposed again on its cards, and
+    what the account's agenda or its trips keep, whatever the day, is not proposed again in its searches; the trips storm kept only
+    the visits on the days looked at.
+- question: Which outings are over, and on which day is one proposed?
+  decision: >-
+    Decided on 26 December 2026 (« Déjà terminées »): a past day is never proposed. On today, at the place's own time, an outing whose
+    end has passed is over and is proposed on its next day, if it has one among the days looked at, else not at all; one without an
+    end is over once it has started; one that has started and is not over is proposed today, marked as under way. The place's time
+    comes from the forecast, as a trip's now reads it; without one, Akoste's day and time. Written the same day: a place to visit
+    whose closing hour has passed is not proposed today either, only on its next open day.
+- question: What does the weather do?
+  decision: >-
+    Decided on 26 December 2026 (« Afficher et prévenir »): each proposal carries the forecast of its day where the stage or the
+    searched point is — its sky, its lowest and highest temperatures, its chance of rain — for the days a forecast covers (the next
+    seven, as a trip's now reads it). An outing
+    out of doors (a walk, nature) on a day of rain, showers, freezing rain or storm is marked as such and put after the others of its
+    day; it is never hidden. A forecast not configured or failing refuses nothing: the proposals are answered without the weather.
+- question: When an outing spans several days or hours, when is it kept?
+  decision: >-
+    Asked on 26 December 2026 (« choisir le moment où faire l'activité si elle est sur une plage de temps (jour heure) quand on
+    décide de l'ajouter », « si c'est pour aujourd'hui, juste choisir l'heure »): each outing proposed gives the days it can still
+    be done on among those looked at; kept, it is put on the day chosen among them, at a time chosen within its hours that day. On
+    one day only, today among them, only the time is chosen; at a set time with no end, nothing is. A visit a member or the
+    assistant proposed keeps its own time.
+- question: Can an outing already kept be moved?
+  decision: >-
+    Asked on 26 December 2026 (« déplacer à un autre jour ou heure si c'est possible pour les événements déjà choisis »): an
+    outing or a place kept from a proposal keeps the days and hours its source gave, as given, and a member (on a trip) or the
+    owner (in an agenda) moves it to another of those days, at another time within its hours, through the change of a visit or of
+    an entry; anywhere else is refused VisitOutsideItsHours, and the days and hours are never changed. A visit written by hand, or
+    kept before this was known, moves to any day of the trip.
+contexts:
+- id: Trips
+  commands:
+  - name: PassProposal
+    actor: a signed-in account
+    route: POST /trips/{param}/stages/{param}/proposals/{param}/pass
+    aggregate: Trip
+    events:
+    - ProposalPassed
+  - name: PassActivity
+    actor: a signed-in account
+    route: POST /agenda/activities/{param}/pass
+    aggregate: Agenda
+    events:
+    - AgendaOpened
+    - ActivityPassed
+  events:
+  - ProposalPassed
+  - ActivityPassed
+links: []

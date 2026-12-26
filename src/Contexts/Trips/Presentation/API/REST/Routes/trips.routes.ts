@@ -42,6 +42,8 @@ import {
   StageEventsResSchema,
   StageSightsResSchema,
   SuggestionParamsSchema,
+  ProposalParamsSchema,
+  ActivityParamsSchema,
   SuggestVisitsBodySchema,
   TripParamsSchema,
   VisitParamsSchema,
@@ -175,6 +177,11 @@ export const tripRoutes = function (
     { schema: { tags, params: SuggestionParamsSchema } },
     trips.passSuggestion.bind(trips),
   );
+  fastify.post(
+    '/trips/:id/stages/:stageId/proposals/:proposalId/pass',
+    { schema: { tags, params: ProposalParamsSchema } },
+    trips.passProposal.bind(trips),
+  );
 
   fastify.post('/trips/:id/leave', { schema: { tags, params: TripParamsSchema } }, trips.leaveTrip.bind(trips));
   fastify.post(
@@ -240,6 +247,11 @@ export const tripRoutes = function (
     '/agenda/entries/:entryId/attach',
     { schema: { tags: agendaTags, params: EntryParamsSchema, body: AttachAgendaEntryBodySchema } },
     trips.attachAgendaEntry.bind(trips),
+  );
+  fastify.post(
+    '/agenda/activities/:activityId/pass',
+    { schema: { tags: agendaTags, params: ActivityParamsSchema } },
+    trips.passActivity.bind(trips),
   );
   fastify.post(
     '/trips/:id/visits/:visitId/detach',

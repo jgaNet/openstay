@@ -151,11 +151,14 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-async function settled(operationId: string, token?: string): Promise<{ status: string; result?: { id: string } }> {
+async function settled(
+  operationId: string,
+  token?: string,
+): Promise<{ status: string; result?: { id: string }; error?: string }> {
   for (let attempt = 0; attempt < 400; attempt++) {
     const record = (await (
       await fetch(`${api}/operations/${operationId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
-    ).json()) as { status: string; result?: { id: string } };
+    ).json()) as { status: string; result?: { id: string }; error?: string };
     if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
@@ -318,5 +321,127 @@ describe('Trips: events proposed for a stage', () => {
       await request('GET', `/trips/${tripId}/stages/${stageId}/sights`, undefined, token)
     ).json()) as { sights: { id: string }[] };
     expect(again.sights.map(s => s.id)).toEqual(['bistro', 'park']);
+  });
+
+  it('proposes no event kept on any day of the trip, nor one a member passed, to that member only (the storm fresh-proposals)', async () => {
+    const token = await account(`passes-${Date.now()}@example.com`);
+    const friend = await account(`passes-friend-${Date.now()}@example.com`);
+    const created = await command(
+      'POST',
+      '/trips',
+      {
+        name: 'Loire',
+        from: today,
+        to: after(6),
+        stages: [
+          { place: { name: 'Nantes', lat: 47.218, lng: -1.554 }, checkIn: today, checkOut: after(3) },
+          { place: { name: 'Angers', lat: 47.47, lng: -0.55 }, checkIn: after(3), checkOut: after(6) },
+        ],
+      },
+      token,
+    );
+    const tripId = created.result!.id;
+    const trip = (await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as {
+      invitation: string;
+      stages: { id: string }[];
+    };
+    expect((await request('POST', `/trip-invitations/${trip.invitation}/join`, undefined, friend)).status).toBe(200);
+    const [nantes, angers] = trip.stages.map(stage => stage.id);
+    const events = `/trips/${tripId}/stages/${nantes}/events`;
+    const sights = `/trips/${tripId}/stages/${nantes}/sights`;
+    const read = async (path: string, who: string) =>
+      (await (await request('GET', path, undefined, who)).json()) as {
+        events?: { id: string }[];
+        sights?: { id: string }[];
+      };
+
+    const first = (await (await request('GET', events, undefined, token)).json()) as {
+      events: { id: string; underway: boolean; weather: unknown; wet: boolean }[];
+    };
+    expect(first.events.map(e => e.id)).toEqual(['market', 'concert']);
+    // No forecast is configured here: the events are answered without the weather, never refused for it.
+    expect(first.events[1]).toMatchObject({ underway: false, weather: null, wet: false });
+
+    // The concert kept on a day of the next stage is not proposed in Nantes either.
+    await command(
+      'POST',
+      `/trips/${tripId}/visits`,
+      { visits: [{ title: 'Concert au château', day: after(4) }] },
+      token,
+    );
+    expect((await read(events, token)).events!.map(e => e.id)).toEqual(['market']);
+
+    // The owner passes the market and the park: gone for them, on this stage only; their friend still sees them.
+    expect((await request('POST', `/trips/${tripId}/stages/${nantes}/proposals/market/pass`)).status).toBe(401);
+    const passed = await command('POST', `/trips/${tripId}/stages/${nantes}/proposals/market/pass`, undefined, token);
+    expect(passed).toMatchObject({ status: 'SUCCESS', result: { id: 'market' } });
+    await command('POST', `/trips/${tripId}/stages/${nantes}/proposals/park/pass`, undefined, token);
+    expect((await read(events, token)).events!.map(e => e.id)).toEqual([]);
+    expect((await read(events, friend)).events!.map(e => e.id)).toEqual(['market']);
+    expect((await read(sights, token)).sights!.map(s => s.id)).toEqual(['bistro', 'museum']);
+    expect((await read(sights, friend)).sights!.map(s => s.id)).toEqual(['bistro', 'museum', 'park']);
+    expect((await read(`/trips/${tripId}/stages/${angers}/events`, token)).events!.map(e => e.id)).toContain('market');
+
+    // An id no source gives is refused by name; a stranger is not a member.
+    const invalid = await command('POST', `/trips/${tripId}/stages/${nantes}/proposals/a%20b/pass`, undefined, token);
+    expect(invalid).toMatchObject({ status: 'ERROR', error: 'InvalidProposal' });
+    const stranger = await account(`passes-stranger-${Date.now()}@example.com`);
+    const refused = await command(
+      'POST',
+      `/trips/${tripId}/stages/${nantes}/proposals/market/pass`,
+      undefined,
+      stranger,
+    );
+    expect(refused).toMatchObject({ status: 'ERROR', error: 'NotATripMember' });
+  });
+
+  it('keeps an outing chosen on one of its days and at a time within its hours, and moves it only within them (the storm fresh-proposals)', async () => {
+    const token = await account(`moves-${Date.now()}@example.com`);
+    const created = await command(
+      'POST',
+      '/trips',
+      {
+        name: 'Loire',
+        from: today,
+        to: after(4),
+        stages: [{ place: { name: 'Nantes', lat: 47.218, lng: -1.554 }, checkIn: today, checkOut: after(4) }],
+      },
+      token,
+    );
+    const tripId = created.result!.id;
+    const window = [after(1), after(2)].map(day => ({ day, opens: '14:00', closes: '18:00' }));
+    const kept = await command(
+      'POST',
+      `/trips/${tripId}/visits`,
+      { visits: [{ title: 'Foire', kind: 'shopping', day: after(1), time: '15:30', window }] },
+      token,
+    );
+    expect(kept.status).toBe('SUCCESS');
+    const read = async () =>
+      (await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as {
+        visits: { id: string; day: string; time: string | null; window: unknown }[];
+      };
+    const [visit] = (await read()).visits;
+    expect(visit).toMatchObject({ day: after(1), time: '15:30', window });
+
+    // Moved to its other day, later in its hours: done. Outside its days or its hours: refused, and it stays where it was.
+    const path = `/trips/${tripId}/visits/${visit.id}`;
+    expect((await command('PATCH', path, { day: after(2), time: '17:00' }, token)).status).toBe('SUCCESS');
+    expect(await command('PATCH', path, { day: after(3) }, token)).toMatchObject({
+      status: 'ERROR',
+      error: 'VisitOutsideItsHours',
+    });
+    expect(await command('PATCH', path, { time: '19:00' }, token)).toMatchObject({
+      status: 'ERROR',
+      error: 'VisitOutsideItsHours',
+    });
+    expect((await read()).visits[0]).toMatchObject({ day: after(2), time: '17:00', window });
+
+    // A visit written by hand keeps no hours: it moves to any day of the trip.
+    await command('POST', `/trips/${tripId}/visits`, { visits: [{ title: 'Port', day: today }] }, token);
+    const port = (await read()).visits.find(v => v.window === null)!;
+    expect(
+      (await command('PATCH', `/trips/${tripId}/visits/${port.id}`, { day: after(3), time: '07:00' }, token)).status,
+    ).toBe('SUCCESS');
   });
 });

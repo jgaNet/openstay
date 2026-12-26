@@ -204,6 +204,8 @@ describe('the exposure fragments', () => {
       'open_passport_photo_upload_link',
       'open_payout_account',
       'open_photo_upload_link',
+      'pass_activity',
+      'pass_stage_proposal',
       'pass_trip_suggestion',
       'pause_channel_connection',
       'pay_booking',

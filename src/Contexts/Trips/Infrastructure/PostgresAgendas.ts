@@ -2,7 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { Agenda } from '@Contexts/Trips/Domain/Agenda/Agenda';
-import { AgendaEntry, AgendaSnapshot } from '@Contexts/Trips/Domain/Agenda/DTOs';
+import { AgendaEntry, AgendaSnapshot, PassedActivity } from '@Contexts/Trips/Domain/Agenda/DTOs';
 import { IAgendaRepository } from '@Contexts/Trips/Domain/Agenda/Ports/IAgendaRepository';
 
 import { AGENDAS_SCHEMA } from './TripsSchema';
@@ -13,6 +13,8 @@ export type AgendaRow = {
   owner_id: string;
   calendar_secret: string;
   entries: AgendaEntry[];
+  /** None in a row saved before a pass was kept. */
+  passed?: PassedActivity[] | null;
   created_at: string;
   version: number;
 };
@@ -25,6 +27,7 @@ export function agendaSnapshotOf(row: AgendaRow): AgendaSnapshot {
     ownerId: row.owner_id,
     calendarSecret: row.calendar_secret,
     entries: row.entries,
+    passed: row.passed ?? [],
     createdAt: row.created_at,
   };
 }
@@ -43,21 +46,24 @@ export class PostgresAgendas implements IAgendaRepository {
   async save(agenda: Agenda): Promise<IResult<undefined>> {
     const s = agenda.toSnapshot();
     const entries = JSON.stringify(s.entries);
+    const passed = JSON.stringify(s.passed ?? []);
     const changes =
       s.version === 0
         ? await this.database.run(
-            `INSERT INTO agendas (id, owner_id, calendar_secret, entries, created_at, version)
-             VALUES (?, ?, ?, ?::jsonb, ?, 1) ON CONFLICT DO NOTHING`,
+            `INSERT INTO agendas (id, owner_id, calendar_secret, entries, passed, created_at, version)
+             VALUES (?, ?, ?, ?::jsonb, ?::jsonb, ?, 1) ON CONFLICT DO NOTHING`,
             s.id,
             s.ownerId,
             s.calendarSecret,
             entries,
+            passed,
             s.createdAt,
           )
         : await this.database.run(
-            'UPDATE agendas SET calendar_secret = ?, entries = ?::jsonb, version = ? WHERE id = ? AND version = ?',
+            'UPDATE agendas SET calendar_secret = ?, entries = ?::jsonb, passed = ?::jsonb, version = ? WHERE id = ? AND version = ?',
             s.calendarSecret,
             entries,
+            passed,
             s.version + 1,
             s.id,
             s.version,

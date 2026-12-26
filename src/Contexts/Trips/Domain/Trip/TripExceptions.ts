@@ -89,6 +89,13 @@ export class VisitOutsideTrip extends Exception {
   }
 }
 
+/** A visit kept with the days and hours it can be done in is on one of those days, within its hours (the storm fresh-proposals). */
+export class VisitOutsideItsHours extends Exception {
+  constructor(day: string, time: string | null) {
+    super(refusal('VisitOutsideItsHours', 'A visit is on a day and at a time it can be done', { day, time }));
+  }
+}
+
 /** Only a member reads or changes a trip; to anyone else it does not exist. */
 export class NotATripMember extends Exception {
   constructor() {
@@ -199,6 +206,13 @@ export class SuggestionOutsideStage extends Exception {
 export class TooManySuggestions extends Exception {
   constructor() {
     super(refusal('TooManySuggestions', 'A trip keeps at most 60 visits proposed: keep or pass some first'));
+  }
+}
+
+/** A proposal passed is named by its source's id: 1 to 200 letters, digits, dots, colons, dashes or underscores. */
+export class InvalidProposal extends Exception {
+  constructor(reason: string) {
+    super(refusal('InvalidProposal', `The proposal passed is not valid: ${reason}`, { reason }));
   }
 }
 

@@ -16,7 +16,24 @@ const StageBodyProperties = {
   checkOut: { type: 'string' },
 } as const;
 
-const VisitBodyProperties = {
+/** The days and hours a thing to do can be done in, as its source gave them (the storm fresh-proposals). */
+const VisitHoursBody = {
+  type: 'object',
+  required: ['day'],
+  properties: { day: { type: 'string' }, opens: { type: ['string', 'null'] }, closes: { type: ['string', 'null'] } },
+} as const;
+const VisitHoursView = {
+  type: 'object',
+  required: ['day', 'opens', 'closes'],
+  properties: { day: { type: 'string' }, opens: { type: ['string', 'null'] }, closes: { type: ['string', 'null'] } },
+} as const;
+const WindowView = {
+  anyOf: [{ type: 'array', items: VisitHoursView }, { type: 'null' }],
+  description:
+    'The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day',
+} as const;
+
+const VisitChangeProperties = {
   title: { type: 'string' },
   kind: { type: ['string', 'null'] },
   day: { type: 'string' },
@@ -27,6 +44,15 @@ const VisitBodyProperties = {
   url: { type: ['string', 'null'] },
   reservation: { type: ['string', 'null'] },
   reservationRef: { type: ['string', 'null'] },
+} as const;
+
+const VisitBodyProperties = {
+  ...VisitChangeProperties,
+  window: {
+    anyOf: [{ type: 'array', items: VisitHoursBody }, { type: 'null' }],
+    description:
+      'The days, with their hours, it can be done in, as its source gives them: it is kept and moved within them',
+  },
 } as const;
 
 const BookedElsewhereSchema = {
@@ -58,6 +84,16 @@ export const SuggestionParamsSchema = {
   type: 'object',
   required: ['id', 'suggestionId'],
   properties: { id: { type: 'string' }, suggestionId: { type: 'string' } },
+} as const;
+export const ProposalParamsSchema = {
+  type: 'object',
+  required: ['id', 'stageId', 'proposalId'],
+  properties: { id: { type: 'string' }, stageId: { type: 'string' }, proposalId: { type: 'string' } },
+} as const;
+export const ActivityParamsSchema = {
+  type: 'object',
+  required: ['activityId'],
+  properties: { activityId: { type: 'string' } },
 } as const;
 export const MemberParamsSchema = {
   type: 'object',
@@ -239,7 +275,7 @@ export const SuggestVisitsBodySchema = {
 export const KeepSuggestionBodySchema = {
   anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
-export const ChangeVisitBodySchema = { type: 'object', properties: VisitBodyProperties } as const;
+export const ChangeVisitBodySchema = { type: 'object', properties: VisitChangeProperties } as const;
 
 const PlaceView = {
   type: 'object',
@@ -261,6 +297,7 @@ const VisitView = {
     'url',
     'reservation',
     'reservationRef',
+    'window',
     'addedBy',
   ],
   properties: {
@@ -275,6 +312,7 @@ const VisitView = {
     url: { type: ['string', 'null'] },
     reservation: { type: 'string' },
     reservationRef: { type: ['string', 'null'] },
+    window: WindowView,
     addedBy: { type: 'string' },
   },
 } as const;
@@ -610,7 +648,7 @@ const ImageCreditSchema = {
 
 const StageEventSchema = {
   type: 'object',
-  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'imageCredit', 'url', 'publisher'],
+  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'imageCredit', 'url', 'publisher', 'days', 'underway', 'weather', 'wet'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -631,6 +669,24 @@ const StageEventSchema = {
     imageCredit: ImageCreditSchema,
     url: { type: ['string', 'null'] },
     publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+    days: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'The days it can still be done on, among those asked, `day` first: the one to keep it on is chosen among them',
+    },
+    underway: { type: 'boolean', description: 'Started today, at the place’s own time, and not over yet' },
+    weather: {
+      type: ['object', 'null'],
+      description: 'The forecast of its day where it is, for the days a forecast covers; null beyond them or without one',
+      required: ['sky', 'minC', 'maxC', 'rainChance'],
+      properties: {
+        sky: { type: 'string', description: 'clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm' },
+        minC: { type: 'number' },
+        maxC: { type: 'number' },
+        rainChance: { type: ['number', 'null'] },
+      },
+    },
+    wet: { type: 'boolean', description: 'Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others' },
   },
 } as const; // prettier-ignore
 
@@ -668,7 +724,7 @@ export const StageEventsResSchema = {
 
 const StageSightSchema = {
   type: 'object',
-  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'imageCredit', 'url', 'publisher'],
+  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'imageCredit', 'url', 'publisher', 'weather', 'wet'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -695,6 +751,18 @@ const StageSightSchema = {
     imageCredit: ImageCreditSchema,
     url: { type: ['string', 'null'] },
     publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+    weather: {
+      type: ['object', 'null'],
+      description: 'The forecast of its day where it is, for the days a forecast covers; null beyond them or without one',
+      required: ['sky', 'minC', 'maxC', 'rainChance'],
+      properties: {
+        sky: { type: 'string', description: 'clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm' },
+        minC: { type: 'number' },
+        maxC: { type: 'number' },
+        rainChance: { type: ['number', 'null'] },
+      },
+    },
+    wet: { type: 'boolean', description: 'Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others' },
   },
 } as const; // prettier-ignore
 
@@ -757,7 +825,7 @@ export const AgendaQuerySchema = {
 
 const AgendaItemSchema = {
   type: 'object',
-  required: ['id', 'origin', 'tripId', 'tripName', 'title', 'kind', 'day', 'endDay', 'time', 'duration', 'place', 'note', 'url', 'reservation', 'reservationRef', 'booked', 'source', 'overlaps'],
+  required: ['id', 'origin', 'tripId', 'tripName', 'title', 'kind', 'day', 'endDay', 'time', 'duration', 'place', 'note', 'url', 'reservation', 'reservationRef', 'window', 'booked', 'source', 'overlaps'],
   properties: {
     id: { type: 'string' },
     origin: { type: 'string', description: 'entry (the caller\'s own), visit or stage (of a trip, read-only here)' },
@@ -774,6 +842,7 @@ const AgendaItemSchema = {
     url: { type: ['string', 'null'] },
     reservation: { type: 'string' },
     reservationRef: { type: ['string', 'null'] },
+    window: WindowView,
     booked: { type: 'boolean' },
     source: SourceSchema,
     overlaps: { type: 'array', items: { type: 'string' }, description: 'The ids of the things at the same time that day' },

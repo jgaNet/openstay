@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { useCommand } from '@web/hooks/useCommand';
 import { S, words } from '@web/lib/akoste';
 import { daysOf, housed, located, type Place, type Stage, type Suggestion, type Trip } from '@web/lib/trip';
+import { daysOfEvent } from '@web/components/molecules/TimeChoice';
 import { useAlert } from '@web/stores/alert';
 
 /** A card of a stage's pack (ADR 189): an event, a place to visit, or a visit a member or an assistant proposed. */
@@ -27,12 +28,16 @@ export type DeckCardData = {
   publisher?: string | null;
   distanceKm?: number | null;
   hoursKnown?: boolean;
+  /** Started today and not over yet; the weather of its day; out of doors under rain (the storm fresh-proposals). */
+  underway?: boolean;
+  weather?: { sky: string; minC: number; maxC: number; rainChance: number | null } | null;
+  wet?: boolean;
 };
 
 export type Pack = 'events' | 'sights';
 export const PACKS: Pack[] = ['events', 'sights'];
 
-/** The deck open on a stage: its cards, the one shown, how many were kept, whether a proposal was passed. */
+/** The deck open on a stage: its cards, the one shown, how many were kept, whether a visit proposed was passed. */
 export type Deck = {
   serial: number;
   stageId: string;
@@ -190,7 +195,7 @@ export const useTrip = create<TripState>((set, get) => ({
     const found: DeckCardData[] = failure
       ? []
       : pack === 'events'
-        ? data.events
+        ? data.events.map((event: any) => ({ ...event, days: daysOfEvent(event) }))
         : data.sights.map((sight: any) => ({ ...sight, days: sight.openDays }));
     set(state => {
       const boxes = { ...state.boxes };

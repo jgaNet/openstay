@@ -1,0 +1,15 @@
+operation: PassActivity
+context: Trips
+mcp:
+  name: pass_activity
+  description: >-
+    Passes a thing to do found by search_activities or show_things_to_do_today (its id), once the person has said so: their
+    searches no longer propose it. Passing it again changes nothing. Refused InvalidProposal.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

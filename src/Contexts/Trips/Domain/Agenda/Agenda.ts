@@ -2,10 +2,11 @@ import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architec
 
 import { EntrySource, TripVisit, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { InvalidVisit } from '@Contexts/Trips/Domain/Trip/TripExceptions';
-import { checkVisit } from '@Contexts/Trips/Domain/Trip/TripRules';
+import { checkProposalId, checkVisit } from '@Contexts/Trips/Domain/Trip/TripRules';
 
-import { AGENDA_LIMITS, AgendaEntry, AgendaEntryInput, AgendaSnapshot, EntrySourceInput } from './DTOs';
+import { AGENDA_LIMITS, AgendaEntry, AgendaEntryInput, AgendaSnapshot, EntrySourceInput, PassedActivity } from './DTOs';
 import {
+  ActivityPassedEvent,
   AgendaCalendarLinkRenewedEvent,
   AgendaEntryAddedEvent,
   AgendaEntryAttachedEvent,
@@ -26,6 +27,7 @@ export class Agenda extends AggregateRoot {
   readonly #ownerId: string;
   #calendarSecret: string;
   #entries: AgendaEntry[];
+  #passed: PassedActivity[];
   readonly #createdAt: string;
 
   private constructor(id: Id, version: number, s: Omit<AgendaSnapshot, 'id' | 'version'>) {
@@ -33,6 +35,7 @@ export class Agenda extends AggregateRoot {
     this.#ownerId = s.ownerId;
     this.#calendarSecret = s.calendarSecret;
     this.#entries = s.entries;
+    this.#passed = s.passed ?? [];
     this.#createdAt = s.createdAt;
   }
 
@@ -44,6 +47,7 @@ export class Agenda extends AggregateRoot {
       ownerId: input.ownerId,
       calendarSecret: input.calendarSecret,
       entries: [],
+      passed: [],
       createdAt: at,
     });
     agenda.record(AgendaOpenedEvent.set({ agendaId: agenda.id, ownerId: input.ownerId, at }));
@@ -63,6 +67,20 @@ export class Agenda extends AggregateRoot {
 
   get ownerId(): string {
     return this.#ownerId;
+  }
+
+  /**
+   * Passes a thing to do found in a search, named by its source's id (the storm fresh-proposals): the owner's searches no longer
+   * propose it. Passing it again changes nothing. The agenda keeps its last 1000 passes. Refused InvalidProposal.
+   */
+  pass(input: { activityId: string; at: Date }): IResult<string> {
+    const id = checkProposalId(input.activityId);
+    if (id.isFailure()) return id;
+    if (this.#passed.some(p => p.activityId === id.data)) return Result.ok(id.data);
+    const at = input.at.toISOString();
+    this.#passed = [...this.#passed, { activityId: id.data, at }].slice(-AGENDA_LIMITS.passed);
+    this.record(ActivityPassedEvent.set({ agendaId: this.id, ownerId: this.#ownerId, at, activityId: id.data }));
+    return Result.ok(id.data);
   }
 
   /** Keeps something to do. Answers its id. */
@@ -87,7 +105,8 @@ export class Agenda extends AggregateRoot {
   changeEntry(input: { entryId: string; changes: Partial<VisitInput>; at: Date }): IResult<string> {
     const current = this.#entries.find(e => e.id === input.entryId);
     if (!current) return Result.fail(entryNotFound());
-    const visit = checkVisit({ ...current, ...input.changes });
+    // When it can be done is its source's, kept as it was given: a change moves it within it, never changes it.
+    const visit = checkVisit({ ...current, ...input.changes, window: current.window ?? null });
     if (visit.isFailure()) return visit;
     const twin = this.#twinOf({ ...visit.data, source: current.source }, current.id);
     if (twin) return Result.fail(new DuplicateAgendaEntry(twin.id));
@@ -178,6 +197,7 @@ export class Agenda extends AggregateRoot {
       ownerId: this.#ownerId,
       calendarSecret: this.#calendarSecret,
       entries: this.#entries,
+      passed: this.#passed,
       createdAt: this.#createdAt,
     };
   }
@@ -236,6 +256,7 @@ export function visitOfEntry(entry: AgendaEntry): { visit: Omit<TripVisit, 'adde
       url: entry.url,
       reservation: entry.reservation,
       reservationRef: entry.reservationRef,
+      window: entry.window ?? null,
     },
     source: entry.source,
   };

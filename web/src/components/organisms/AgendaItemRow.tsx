@@ -1,5 +1,6 @@
 import { BusyButton } from '@web/components/atoms/BusyButton';
 import { LongText } from '@web/components/molecules/LongText';
+import { MoveVisit } from '@web/components/molecules/MoveVisit';
 import { useCommand } from '@web/hooks/useCommand';
 import { agendaKindOf, endOf, formatDay, httpLink } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
@@ -138,6 +139,20 @@ export function AgendaItemRow({ item, trips }: { item: AgendaItem; trips: Agenda
       </p>{' '}
       {item.place && item.place.name && item.origin !== 'stage' && <p class="muted">{item.place.name}</p>}{' '}
       {item.note && <LongText tag="p" class="muted" text={item.note} />}{' '}
+      {item.origin === 'entry' && (
+        <MoveVisit
+          title={item.title}
+          day={item.day}
+          time={item.time ?? null}
+          window={item.window}
+          locale={T.locale}
+          onMove={async (day, time) => {
+            start();
+            if (await command(entry, { method: 'PATCH', body: { day, time }, auth }))
+              await done(T.moved.replace('{title}', item.title));
+          }}
+        />
+      )}{' '}
       {(url || acts.length > 0) && (
         <p class="agenda-acts">
           {url && (

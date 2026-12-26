@@ -11,7 +11,8 @@ import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { StageEventsView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 import { NotATripMember, StageNotLocated } from '@Contexts/Trips/Domain/Trip/TripExceptions';
 import { EVENTS_AROUND_KM } from '@Contexts/Trips/Domain/Trip/LocalEvents';
-import { proposeEvents } from '@Contexts/Trips/Application/Proposals';
+import { checksOf, forecastOver, proposeEvents } from '@Contexts/Trips/Application/Proposals';
+import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
 
 export type GetStageEventsQuery = { id: string; stageId: string; lang?: string };
 
@@ -23,10 +24,12 @@ export const EVENTS_SOURCE = {
 };
 
 /**
- * The events to propose for a stage (ADR 189), as a member asks what there is to do there: those within 15 km of its place, on a day of
- * the stay from today on, soonest first, each with the kind of visit and the day it would be kept on; an event the trip already keeps
- * as a visit (the same page, or the same title on one of its days) is not proposed again. Nothing is kept: a member keeps an event by
- * adding it as a visit, and passes one by keeping nothing. A stage with no coordinates is StageNotLocated; a stage over has none.
+ * The events to propose for a stage (ADR 189, the storm fresh-proposals), as a member asks what there is to do there: those within
+ * 15 km of its place, on a day of the stay from today on, soonest first, each with the kind of visit, the day it would be kept on,
+ * whether it is under way, and the weather of that day where the stage is (ADR 188). An event the trip already keeps as a visit (the
+ * same page, or the same title, whatever its day), one the caller passed on this stage, and one over — at the place's own time — are
+ * not proposed. A member keeps an event by adding it as a visit, and passes one with PassProposal. A stage with no coordinates is
+ * StageNotLocated; a stage over has none. A forecast missing or failing refuses nothing: the events are answered without it.
  */
 export class GetStageEventsQueryHandler extends QueryHandler<
   ITripQueries,
@@ -37,6 +40,7 @@ export class GetStageEventsQueryHandler extends QueryHandler<
     queries: ITripQueries,
     private readonly events: ITripEvents,
     private readonly pictures: ITripPictures,
+    private readonly weather: ITripWeather,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -57,7 +61,16 @@ export class GetStageEventsQueryHandler extends QueryHandler<
     if (stage.place.lat === null || stage.place.lng === null) return Result.fail(new StageNotLocated(stageId));
     const at = { lat: stage.place.lat, lng: stage.place.lng };
 
-    const today = this.clock().toISOString().slice(0, 10);
+    const now = this.clock();
+    const forecast = await forecastOver(this.weather, at, now, stage.checkIn, stage.checkOut);
+    const checks = checksOf(
+      (trip.passed ?? [])
+        .filter(p => p.accountId === caller.data.value && p.stageId === stage.id)
+        .map(p => p.proposalId),
+      now,
+      forecast,
+    );
+    const today = checks.now.day;
     const from = stage.checkIn > today ? stage.checkIn : today;
     const to = stage.checkOut;
     const answer = {
@@ -71,7 +84,7 @@ export class GetStageEventsQueryHandler extends QueryHandler<
     const found = await this.events.eventsAround(at, EVENTS_AROUND_KM, { from, to }, lang === 'en' ? 'en' : 'fr');
     if (found.isFailure()) return Result.fail(found.error);
 
-    const events = proposeEvents(found.data, at, from, to, trip.visits);
+    const events = proposeEvents(found.data, at, from, to, trip.visits, checks);
     return Result.ok({ ...answer, events: await withPictures(this.pictures, events, lang === 'en' ? 'en' : 'fr') });
   }
 }

@@ -12,13 +12,31 @@ import {
   VISIT_RESERVATIONS,
   VisitInput,
   VisitKind,
+  VisitHours,
   VisitReservation,
 } from './DTOs';
-import { InvalidStage, InvalidTripDates, InvalidTripName, InvalidVisit, TripTooLong } from './TripExceptions';
+import {
+  InvalidProposal,
+  InvalidStage,
+  InvalidTripDates,
+  InvalidTripName,
+  InvalidVisit,
+  TripTooLong,
+  VisitOutsideItsHours,
+} from './TripExceptions';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_MS = 86_400_000;
+
+const PROPOSAL_ID = /^[A-Za-z0-9._:-]{1,200}$/;
+
+/** A proposal's id, as its source names it (the storm fresh-proposals): 1 to 200 letters, digits, dots, colons, dashes or underscores. */
+export function checkProposalId(id: string): IResult<string> {
+  return PROPOSAL_ID.test(id)
+    ? Result.ok(id)
+    : Result.fail(new InvalidProposal('its id is 1 to 200 letters, digits or . : - _'));
+}
 
 /** Whether a text is a real day, YYYY-MM-DD. */
 export function isDay(value: unknown): value is string {
@@ -110,6 +128,10 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
   // A reference belongs to what was booked: a visit no longer booked keeps none.
   const given = reservation === 'booked' && input.reservationRef?.trim() ? input.reservationRef.trim() : null;
   if (given !== null && given.length > 120) return fail('its reservation reference is at most 120 characters');
+  const window = checkWindow(input.window);
+  if (window.isFailure()) return window;
+  if (window.data && !fitsWindow(window.data, input.day, time))
+    return Result.fail(new VisitOutsideItsHours(input.day, time));
   return Result.ok({
     title,
     kind: kind as VisitKind,
@@ -121,7 +143,44 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
     url,
     reservation: reservation as VisitReservation,
     reservationRef: given,
+    window: window.data,
   });
+}
+
+/** The days and hours a visit can be done in: 62 days at most, each once, in order, with hours HH:MM or unknown. */
+function checkWindow(input: VisitHours[] | null | undefined): IResult<VisitHours[] | null> {
+  if (input === undefined || input === null) return Result.ok(null);
+  const fail = (reason: string) => Result.fail(new InvalidVisit(reason));
+  if (!Array.isArray(input) || input.length < 1 || input.length > TRIP_LIMITS.window) {
+    return fail(`the days it can be done on are 1 to ${TRIP_LIMITS.window}`);
+  }
+  const days: VisitHours[] = [];
+  for (const each of input) {
+    if (!each || !isDay(each.day)) return fail('the days it can be done on are YYYY-MM-DD');
+    const opens = each.opens ?? null;
+    const closes = each.closes ?? null;
+    if ((opens !== null && !TIME.test(opens)) || (closes !== null && !TIME.test(closes))) {
+      return fail('its hours are HH:MM');
+    }
+    if (days.length && days[days.length - 1].day >= each.day)
+      return fail('the days it can be done on are in order, each once');
+    days.push({ day: each.day, opens, closes });
+  }
+  return Result.ok(days);
+}
+
+/**
+ * Whether a day and a time fit the days and hours a visit can be done in: the day is one of them, and the time, when there is one,
+ * is within its hours that day: from its start to its end, past midnight when it ends before it starts, at its start when it has
+ * no end. A day whose hours are unknown takes any time.
+ */
+export function fitsWindow(window: VisitHours[], day: string, time: string | null): boolean {
+  const hours = window.find(each => each.day === day);
+  if (!hours) return false;
+  if (time === null || hours.opens === null) return true;
+  if (hours.closes === null) return time === hours.opens;
+  if (hours.opens <= hours.closes) return time >= hours.opens && time <= hours.closes;
+  return time >= hours.opens || time <= hours.closes;
 }
 
 /** A stay booked elsewhere: a name, an address and a reference, each optional, each at most 200 characters; kept trimmed. */

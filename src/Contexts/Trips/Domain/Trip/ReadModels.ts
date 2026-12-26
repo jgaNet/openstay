@@ -126,6 +126,14 @@ export interface ImageCredit {
   page: string;
 }
 
+/** The forecast of a proposal's day where it is (the storm fresh-proposals): its sky, its lowest and highest temperatures, its chance of rain. */
+export interface ProposalWeather {
+  sky: string;
+  minC: number;
+  maxC: number;
+  rainChance: number | null;
+}
+
 export interface StageEventView {
   id: string;
   title: string;
@@ -143,6 +151,14 @@ export interface StageEventView {
   imageCredit: ImageCredit | null;
   url: string | null;
   publisher: string | null;
+  /** The days it can still be done on, among those looked at, the day it is proposed on first among them; chosen when it is kept. */
+  days: string[];
+  /** Started on today, at the place's own time, and not over yet. */
+  underway: boolean;
+  /** The forecast of its day, for the days a forecast covers; null beyond them or without a forecast. */
+  weather: ProposalWeather | null;
+  /** Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others of its day, never hidden. */
+  wet: boolean;
 }
 
 /** The events proposed for a stage, soonest first, and the source they are read from, to be credited where they are shown. */
@@ -174,6 +190,10 @@ export interface StageSightView {
   imageCredit: ImageCredit | null;
   url: string | null;
   publisher: string | null;
+  /** The forecast of the day it is proposed on, for the days a forecast covers; null beyond them or without a forecast. */
+  weather: ProposalWeather | null;
+  /** Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others, never hidden. */
+  wet: boolean;
 }
 
 /** The places to visit proposed for a stage, nearest first, the days of the stay, and their source, to be credited. */

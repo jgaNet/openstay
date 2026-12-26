@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { BusyButton } from '@web/components/atoms/BusyButton';
 import { Button } from '@web/components/atoms/Button';
 import { LongText } from '@web/components/molecules/LongText';
+import { ProposalSky } from '@web/components/molecules/ProposalSky';
+import { TimeChoice, timeIsChosen, windowOf } from '@web/components/molecules/TimeChoice';
 import { useBusy } from '@web/hooks/useBusy';
 import { useCommand } from '@web/hooks/useCommand';
 import { httpLink, isAgendaKind, longDay } from '@web/lib/agenda';
@@ -18,11 +20,16 @@ type Activity = {
   kind?: string;
   day: string;
   time?: string | null;
+  endTime?: string | null;
+  days?: string[];
   summary?: string | null;
   url?: string | null;
   distanceKm?: number | null;
   place?: { name?: string; lat?: number; lng?: number } | null;
   openDays?: { day: string; opens: string | null; closes: string | null }[];
+  underway?: boolean;
+  weather?: { sky: string; minC: number; maxC: number; rainChance: number | null } | null;
+  wet?: boolean;
 };
 
 export type AgendaFinderCopy = { title: string; where: string; day: string; search: string; searching: string };
@@ -49,11 +56,15 @@ export function ActivitiesLoading({ label }: { label: string }) {
   );
 }
 
-/** A thing to do found: its kind, when, how far; added to the calendar (POST /agenda/entries), or passed. */
+/**
+ * A thing to do found: its kind, when, how far, its day's weather; added to the calendar (POST /agenda/entries), or passed
+ * (POST /agenda/activities/{id}/pass, the storm fresh-proposals): it is not proposed to the person again.
+ */
 function ActivityItem({ item }: { item: Activity }) {
   const T = words();
   const command = useCommand();
   const [state, setState] = useState<'shown' | 'passed' | 'added'>('shown');
+  const row = useRef<HTMLLIElement>(null);
   if (state === 'passed') return null;
   const kind = isAgendaKind(item.kind) ? item.kind : 'activity';
   const added = (
@@ -76,24 +87,37 @@ function ActivityItem({ item }: { item: Activity }) {
     .filter(Boolean)
     .join(' · ');
   const url = httpLink(item.url);
+  // The time to keep it at, chosen within its hours that day (the storm fresh-proposals); a set start with no end is kept.
+  const span = hours
+    ? { opens: hours.opens, closes: hours.closes }
+    : { opens: item.time ?? null, closes: item.endTime ?? null };
+  const choose = timeIsChosen(span, item.pack === 'sights' ? null : item.time);
   const keep = async () => {
+    const input = row.current?.querySelector<HTMLInputElement>('[data-time-choice] input');
+    const time = input ? (input.value && input.checkValidity() ? input.value : null) : item.time || null;
     const place = item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng) ? item.place : null;
     const entry = {
       title: item.title.slice(0, 120),
       kind: isAgendaKind(item.kind) ? item.kind : 'activity',
       day: item.day,
-      time: item.time || null,
+      time,
       place,
       note: item.summary ? item.summary.slice(0, 2000) : null,
       url: httpLink(item.url),
       source: { provider: 'DATAtourisme', externalId: String(item.id) },
+      window: windowOf(item),
     };
     if (!(await command('/agenda/entries', { body: entry, auth: useAgenda.getState().auth }))) return;
     setState('added');
     await useAgenda.getState().load();
   };
+  const pass = async () => {
+    const path = `/agenda/activities/${encodeURIComponent(String(item.id))}/pass`;
+    if (!(await command(path, { auth: useAgenda.getState().auth }))) return;
+    setState('passed');
+  };
   return (
-    <li class={`agenda-item k-${kind} planned`} data-activity={item.id}>
+    <li ref={row} class={`agenda-item k-${kind} planned`} data-activity={item.id}>
       <p class="agenda-line">
         <strong>{item.title}</strong>
       </p>{' '}
@@ -101,6 +125,8 @@ function ActivityItem({ item }: { item: Activity }) {
         {T.kinds[kind]} · {when}
         {item.distanceKm != null ? ` · ${T.away.replace('{km}', String(item.distanceKm))}` : ''}
       </p>{' '}
+      <ProposalSky item={item} locale={T.locale} />{' '}
+      {choose && <TimeChoice hours={span} value={item.pack === 'sights' ? null : item.time} locale={T.locale} />}{' '}
       {item.summary && <LongText tag="p" class="muted" text={item.summary} />}{' '}
       <p class="agenda-acts">
         {url && (
@@ -111,9 +137,9 @@ function ActivityItem({ item }: { item: Activity }) {
         <BusyButton class="pill-btn primary" data-keep={item.id} ask={() => useAlert.getState().hide()} work={keep}>
           {T.addToCalendar}
         </BusyButton>{' '}
-        <button type="button" class="pill-btn" data-pass={item.id} onClick={() => setState('passed')}>
+        <BusyButton class="pill-btn" data-pass={item.id} ask={() => useAlert.getState().hide()} work={pass}>
           {T.pass}
-        </button>
+        </BusyButton>
       </p>
     </li>
   );

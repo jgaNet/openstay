@@ -3704,6 +3704,85 @@ html :where(.fold, .subfold) p {
   color: var(--on-teal);
 }
 
+/* A proposal's day (the storm fresh-proposals): under way, its weather, out of doors under rain. */
+.proposal-sky {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.proposal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: var(--teal-soft);
+}
+.proposal-chip svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.proposal-underway {
+  font-weight: 700;
+  background: color-mix(in srgb, #2e8b57 22%, var(--surface));
+}
+.proposal-wet {
+  background: color-mix(in srgb, #c99a1e 22%, var(--surface));
+}
+
+/* The time to keep a thing to do at, chosen within its hours (the storm fresh-proposals). */
+.deck-time,
+.time-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.deck-time input,
+.time-choice input {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--line, #c9c2b3);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+
+/* A kept thing to do moved to another day or time it can be done (the storm fresh-proposals). */
+.move-visit summary {
+  cursor: pointer;
+  color: var(--accent, inherit);
+  font-weight: 600;
+}
+.move-visit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.move-visit-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.move-visit-form select,
+.move-visit-form input {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+
 /* The homes proposed for a stage with nowhere to sleep, in the trip itself: a few free on its nights, each to book. */
 .trip-stays {
   width: 100%;

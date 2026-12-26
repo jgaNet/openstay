@@ -425,6 +425,65 @@ describe('Trip: visits', () => {
     expect(trip.removeVisit({ by: OWNER, visitId: id, at: AT }).isSuccess()).toBe(true);
     expect(trip.change({ by: OWNER, name: 'Atlantic', at: AT }).isSuccess()).toBe(true);
   });
+
+  it('moves a visit kept with when it can be done within it, VisitOutsideItsHours; one written by hand anywhere in the trip (the storm fresh-proposals)', () => {
+    const trip = planned();
+    const window = [
+      { day: '2027-07-11', opens: '14:00', closes: '18:00' },
+      { day: '2027-07-12', opens: '10:00', closes: '12:00' },
+      { day: '2027-07-13', opens: '22:00', closes: '02:00' },
+      { day: '2027-07-14', opens: '21:00', closes: null },
+    ];
+    const [fair, port] = trip.addVisits({
+      by: OWNER,
+      visits: [
+        { title: 'Fair', day: '2027-07-11', time: '15:00', window },
+        { title: 'Port', day: '2027-07-11' },
+      ],
+      at: AT,
+    }).data!;
+    const move = (visitId: string, changes: object) => trip.changeVisit({ by: OWNER, visitId, changes, at: AT });
+    // Within its days and their hours: past midnight, at its start when it has no end, or with no time said.
+    for (const changes of [
+      { day: '2027-07-12', time: '11:30' },
+      { day: '2027-07-13', time: '01:00' },
+      { day: '2027-07-14', time: '21:00' },
+      { day: '2027-07-11', time: null },
+    ]) {
+      expect(move(fair, changes).isSuccess()).toBe(true);
+    }
+    for (const changes of [
+      { day: '2027-07-10', time: '15:00' },
+      { day: '2027-07-12', time: '13:00' },
+      { day: '2027-07-13', time: '12:00' },
+      { day: '2027-07-14', time: '22:00' },
+    ]) {
+      expect(refusal(move(fair, changes))).toBe('VisitOutsideItsHours');
+    }
+    // When it can be done is kept as its source gave it: a change does not widen it.
+    expect(refusal(move(fair, { day: '2027-07-10', window: [{ day: '2027-07-10', opens: null, closes: null }] }))).toBe(
+      'VisitOutsideItsHours',
+    );
+    expect(trip.toSnapshot().visits.find(v => v.id === fair)!.window).toEqual(window);
+    // A visit written by hand goes to any day of the trip, at any time.
+    expect(move(port, { day: '2027-07-14', time: '07:00' }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().visits.find(v => v.id === port)!.window).toBeNull();
+    // Kept outside of it, or with a window no source gives, it is refused.
+    expect(
+      refusal(
+        trip.addVisits({ by: OWNER, visits: [{ title: 'Late', day: '2027-07-12', time: '13:00', window }], at: AT }),
+      ),
+    ).toBe('VisitOutsideItsHours');
+    expect(
+      refusal(
+        trip.addVisits({
+          by: OWNER,
+          visits: [{ title: 'Odd', day: '2027-07-12', window: [window[1], window[0]] }],
+          at: AT,
+        }),
+      ),
+    ).toBe('InvalidVisit');
+  });
 });
 
 describe('Trip: visits proposed (ADR 189)', () => {
@@ -489,6 +548,38 @@ describe('Trip: visits proposed (ADR 189)', () => {
     expect(trip.toSnapshot().suggestions.map(s => [s.title, s.assistant])).toEqual([['Lighthouse', null]]);
     expect(trip.removeStage({ by: OWNER, stageId: second, at: AT }).isSuccess()).toBe(true);
     expect(trip.toSnapshot().suggestions).toEqual([]);
+  });
+
+  it("passes a stage's event or place for the member who passes it only, once, and forgets it with the stage (the storm fresh-proposals)", () => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    const [first, second] = [stageOf(trip), stageOf(trip, 1)];
+    trip.pullDomainEvents();
+    expect(trip.passProposal({ by: OWNER, stageId: first, proposalId: 'e-1', at: AT }).data).toBe('e-1');
+    expect(names(trip)).toEqual(['ProposalPassedEvent']);
+    expect(trip.passProposal({ by: OWNER, stageId: first, proposalId: 'e-1', at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual([]);
+    trip.passProposal({ by: FRIEND, stageId: second, proposalId: 'e-1', at: AT });
+    expect(
+      trip.toSnapshot().passed!.map(p => [p.accountId, p.stageId === first ? 'first' : 'second', p.proposalId]),
+    ).toEqual([
+      [OWNER, 'first', 'e-1'],
+      [FRIEND, 'second', 'e-1'],
+    ]);
+    expect(trip.removeStage({ by: OWNER, stageId: second, at: AT }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().passed!.map(p => p.accountId)).toEqual([OWNER]);
+  });
+
+  it('refuses a pass from outside the trip, NotATripMember; on a stage it has not, not found; of an id no source gives, InvalidProposal', () => {
+    const trip = planned();
+    const stageId = stageOf(trip);
+    expect(refusal(trip.passProposal({ by: 'stranger', stageId, proposalId: 'e-1', at: AT }))).toBe('NotATripMember');
+    expect(trip.passProposal({ by: OWNER, stageId: 'no-stage', proposalId: 'e-1', at: AT }).isFailure()).toBe(true);
+    expect(refusal(trip.passProposal({ by: OWNER, stageId, proposalId: 'a b', at: AT }))).toBe('InvalidProposal');
+    expect(refusal(trip.passProposal({ by: OWNER, stageId, proposalId: 'x'.repeat(201), at: AT }))).toBe(
+      'InvalidProposal',
+    );
+    expect(trip.toSnapshot().passed).toEqual([]);
   });
 
   it('refuses a proposal with no reason, InvalidSuggestion; a day outside its stage, SuggestionOutsideStage; past 60, TooManySuggestions', () => {

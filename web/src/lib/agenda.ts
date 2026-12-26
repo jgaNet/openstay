@@ -39,6 +39,8 @@ export type AgendaItem = {
   place?: { name?: string | null } | null;
   note?: string | null;
   url?: string | null;
+  /** The days and hours it can be moved within, as its source gave them; none: any day. */
+  window?: { day: string; opens: string | null; closes: string | null }[] | null;
 };
 export type AgendaTrip = { id: string; name: string; from: string; to: string };
 export type Agenda = { items: AgendaItem[]; trips: AgendaTrip[] };

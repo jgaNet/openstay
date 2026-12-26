@@ -3,6 +3,7 @@ import { IconSvg } from '@web/components/atoms/IconSvg';
 import { RouteLink } from '@web/components/atoms/RouteLink';
 import { Button } from '@web/components/atoms/Button';
 import { LongText } from '@web/components/molecules/LongText';
+import { MoveVisit } from '@web/components/molecules/MoveVisit';
 import { useBusy } from '@web/hooks/useBusy';
 import { httpLink } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
@@ -108,6 +109,21 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
               </a>
             </div>
           )}{' '}
+          <MoveVisit
+            title={visit.title}
+            day={visit.day}
+            time={visit.time}
+            window={visit.window}
+            from={useTrip.getState().trip?.from}
+            to={useTrip.getState().trip?.to}
+            locale={T.locale}
+            onMove={async (day, time) => {
+              useAlert.getState().hide();
+              const { trip, command, auth, reread } = useTrip.getState();
+              const path = `/trips/${encodeURIComponent(trip!.id)}/visits/${encodeURIComponent(visit.id)}`;
+              if (await command!(path, { method: 'PATCH', body: { day, time }, auth })) await reread(T.visitMoved);
+            }}
+          />{' '}
           {point && (
             <div>
               <RouteLink

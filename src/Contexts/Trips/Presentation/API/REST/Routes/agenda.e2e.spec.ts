@@ -176,6 +176,41 @@ describe('Trips: a personal agenda (ADR 193)', () => {
     expect(next.events).toEqual([]);
   });
 
+  it('proposes no thing to do the caller passed, and still proposes it to anyone else (the storm fresh-proposals)', async () => {
+    const ana = await account(`agenda-pass-ana-${Date.now()}@example.com`);
+    const bob = await account(`agenda-pass-bob-${Date.now()}@example.com`);
+    const search = `/activities?lat=46.16&lng=-1.15&from=${after(2)}&to=${after(2)}`;
+    const found = async (token: string) => {
+      const answered = (await (await request('GET', search, undefined, token)).json()) as {
+        events: { id: string; weather: unknown; wet: boolean; underway: boolean }[];
+        sights: { id: string }[];
+      };
+      return answered;
+    };
+    const first = await found(ana);
+    expect(first.events[0]).toMatchObject({ id: 'concert', weather: null, wet: false, underway: false });
+
+    expect((await request('POST', '/agenda/activities/concert/pass')).status).toBe(401);
+    // No agenda yet: passing opens it, never a trip.
+    expect(await command('POST', '/agenda/activities/concert/pass', undefined, ana)).toMatchObject({
+      status: 'SUCCESS',
+      result: { id: 'concert' },
+    });
+    await command('POST', '/agenda/activities/aquarium/pass', undefined, ana);
+    expect(await command('POST', '/agenda/activities/concert/pass', undefined, ana)).toMatchObject({
+      status: 'SUCCESS',
+    });
+    expect(((await (await request('GET', '/trips/mine', undefined, ana)).json()) as unknown[]).length).toBe(0);
+
+    const later = await found(ana);
+    expect([later.events.map(e => e.id), later.sights.map(s => s.id)]).toEqual([[], []]);
+    const other = await found(bob);
+    expect([other.events.map(e => e.id), other.sights.map(s => s.id)]).toEqual([['concert'], ['aquarium']]);
+
+    const invalid = await command('POST', '/agenda/activities/a%20b/pass', undefined, ana);
+    expect(invalid).toMatchObject({ status: 'ERROR', error: 'InvalidProposal' });
+  });
+
   it('shows, changes and removes the caller’s own entries, never another’s', async () => {
     const ana = await account(`agenda-ana-${Date.now()}@example.com`);
     const bob = await account(`agenda-bob-${Date.now()}@example.com`);
