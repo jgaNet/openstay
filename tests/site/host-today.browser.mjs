@@ -115,8 +115,35 @@ function world({ status = 200, hold } = {}) {
       return {
         status: 200,
         data: [
-          { id: 'l1', title: 'Casa Azul' },
-          { id: 'l2', title: 'Loft du port' },
+          { id: 'l1', title: 'Casa Azul', city: 'Arles', status: 'published', nightlyPrice: 11300, currency: 'EUR' },
+          {
+            id: 'l2',
+            title: 'Loft du port',
+            city: 'Cassis',
+            status: 'published',
+            nightlyPrice: 17400,
+            currency: 'EUR',
+          },
+          {
+            id: 'l3',
+            title: 'Loft avec jardin',
+            city: 'Cassis',
+            status: 'draft',
+            nightlyPrice: 14500,
+            currency: 'EUR',
+          },
+          { id: 'l4', title: 'Vieux mas', city: 'Arles', status: 'archived', nightlyPrice: 9000, currency: 'EUR' },
+        ],
+      };
+    if (path === '/hosts/me/bookings')
+      return {
+        status: 200,
+        data: [
+          { listingId: 'l1', checkIn: '2027-07-10', status: 'confirmed', elsewhere: false },
+          { listingId: 'l1', checkIn: '2027-08-01', status: 'requested', elsewhere: false },
+          { listingId: 'l2', checkIn: '2027-07-14', status: 'active', elsewhere: true },
+          { listingId: 'l2', checkIn: '2027-07-30', status: 'confirmed', elsewhere: false },
+          { listingId: 'l3', checkIn: '2027-07-20', status: 'cancelled', elsewhere: true },
         ],
       };
     if (path === '/conversations/unread') return { status: 200, data: { total: 2 } };
@@ -238,6 +265,25 @@ for (const { prefix, lang, words } of [
         assert.ok(figures.includes(words.charged) && figures.includes(words.paidOut), figures);
         assert.ok(!figures.includes('999'), 'only this month');
         assert.ok(w.asked.includes('/hosts/me/earnings?year=2027'));
+        // The host's listings, the archived ones left out, each with its next arrival, searched and filtered on the page.
+        assert.ok(w.asked.includes('/hosts/me/bookings?from=2027-07-10&to=2028-07-09'));
+        const listed = () => page.$$eval('#listings tbody tr', trs => trs.map(tr => tr.dataset.listing));
+        assert.deepEqual(await listed(), ['l1', 'l2', 'l3']);
+        const nextOf = id => page.textContent(`#listings tr[data-listing="${id}"] td:nth-of-type(2)`);
+        assert.ok((await nextOf('l1')).includes('10'), 'the confirmed stay of tonight');
+        assert.ok((await nextOf('l2')).includes('14'), 'the stay taken elsewhere comes first');
+        assert.equal(await nextOf('l3'), '—', 'a cancelled stay is no arrival');
+        assert.equal(await page.getAttribute('#listings tr[data-listing="l1"] a', 'href'), '../#l1');
+        await page.selectOption('#listing-city', 'Cassis');
+        assert.deepEqual(await listed(), ['l2', 'l3']);
+        await page.fill('#listing-search', 'jardin');
+        assert.deepEqual(await listed(), ['l3']);
+        await page.fill('#listing-search', '');
+        await page.selectOption('#listing-city', '');
+        await page.selectOption('#listing-status', 'archived');
+        assert.deepEqual(await listed(), ['l4']);
+        await page.selectOption('#listing-status', '');
+
         // The fourteen coming nights: a row a listing, a cell a night, coloured and named by what the night is.
         const rows = await page.$$eval('#coming tbody tr', trs =>
           trs.map(tr => [

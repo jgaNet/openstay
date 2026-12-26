@@ -43,6 +43,7 @@
 .field input[type='text'],
 .field input[type='number'],
 .field input[type='url'],
+.field input[type='search'],
 .field textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -3531,4 +3532,72 @@ html :where(.fold, .subfold) p {
   gap: 6px 16px;
   font-size: 0.82rem;
   color: var(--muted);
+}
+
+#listings {
+  margin-top: 16px;
+}
+.today-listings-head {
+  align-items: flex-end;
+}
+.today-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.today-filters .field {
+  margin: 0;
+}
+.today-filters input {
+  min-width: 12em;
+}
+.today-table {
+  overflow-x: auto;
+  position: relative;
+}
+.today-table table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+}
+.today-table th,
+.today-table td {
+  padding: 10px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.today-table thead th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.today-table tbody th {
+  font-weight: 400;
+}
+.today-table tbody th strong,
+.today-table tbody th span {
+  display: block;
+}
+.today-table tbody th span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.today-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.today-status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.today-status[data-status='draft'] {
+  background: var(--sun-soft);
 }

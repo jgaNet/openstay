@@ -26,6 +26,10 @@ hotSpots:
     coming nights, tonight first, at each listing the host has but the archived ones; each night is booked (confirmed and paid),
     waiting (a request, or a confirmed booking not paid yet), taken elsewhere, blocked (nobody may book it) or free. The earlier
     « not on it: the occupancy of the coming days » no longer holds.
+    Changed again the same day (« J'aime bien la liste des annonces également »): the page also lists the host's listings,
+    as Listings answers them to their owner, each with its status, its nightly price and its next arrival, read from the
+    host's bookings and stays elsewhere of the coming year; the page searches them by name or city and filters them by city
+    and status. Nothing new is asked of Booking for it.
 - question: Do the stays taken elsewhere count in the day?
   decision: >-
     Yes, kept from outside-stays (confirmed on 26 December 2026, « Oui, marqués »): the host's figures include the stays taken elsewhere, each marked as such. An arrival or a

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 
 import { Alert } from '@web/components/molecules/Alert';
 import { lang, S, words } from '@web/lib/akoste';
@@ -24,13 +24,32 @@ type Stay = {
 type Night = 'booked' | 'waiting' | 'elsewhere' | 'blocked' | 'free';
 type Coming = { nights: string[]; listings: { listingId: string; title: string; nights: Night[] }[] };
 type Day = { day: string; arrivals: Stay[]; departures: Stay[]; staying: Stay[]; requests: Stay[]; coming?: Coming };
+type Listing = {
+  id: string;
+  title: string;
+  city: string;
+  status: string;
+  nightlyPrice: number;
+  free?: boolean;
+  currency: string;
+};
+type Booked = { listingId: string; checkIn: string; status: string; elsewhere?: boolean };
 type Earned = { month: string; currency: string; charged: number; fees: number; refunded: number; paidOut: number };
 
 type Read =
   | { kind: 'loading' }
   | { kind: 'failed' }
   | { kind: 'notAHost' }
-  | { kind: 'read'; day: Day; titles: Map<string, string>; unread: number; earned: Earned[] };
+  | {
+      kind: 'read';
+      day: Day;
+      titles: Map<string, string>;
+      unread: number;
+      earned: Earned[];
+      listings: Listing[];
+      /** The next arrival at each listing, from tonight on: a booking confirmed here or a stay taken elsewhere. */
+      next: Map<string, string>;
+    };
 
 const COPY = {
   fr: {
@@ -68,6 +87,25 @@ const COPY = {
     paidOut: 'Reversé',
     noCommission: 'Akoste ne prend aucune commission.',
     allEarnings: 'Mes reversements',
+    listings: 'Mes annonces',
+    search: 'Chercher',
+    searchHint: 'Nom ou ville',
+    city: 'Ville',
+    allCities: (n: number) => `Toutes (${n})`,
+    status: 'Statut',
+    allStatuses: 'Toutes',
+    statuses: { published: 'Publiée', draft: 'À compléter', suspended: 'Suspendue', archived: 'Archivée' } as Record<
+      string,
+      string
+    >,
+    listingCol: 'Annonce',
+    nextArrival: 'Prochaine arrivée',
+    price: 'Prix la nuit',
+    free: 'Gratuit',
+    manage: 'Gérer',
+    manageOf: (title: string) => `Gérer ${title}`,
+    noMatch: 'Aucune annonce ne correspond.',
+    seeAll: (n: number) => (n === 1 ? 'Voir l’annonce' : `Voir les ${n} annonces`),
     coming: 'Les 14 prochains jours',
     comingAll: 'Toutes les réservations',
     comingRegion: 'Les 14 prochains jours, par annonce',
@@ -116,6 +154,25 @@ const COPY = {
     paidOut: 'Paid out',
     noCommission: 'Akoste takes no commission.',
     allEarnings: 'My payouts',
+    listings: 'My listings',
+    search: 'Search',
+    searchHint: 'Name or city',
+    city: 'City',
+    allCities: (n: number) => `All (${n})`,
+    status: 'Status',
+    allStatuses: 'All',
+    statuses: { published: 'Published', draft: 'To complete', suspended: 'Suspended', archived: 'Archived' } as Record<
+      string,
+      string
+    >,
+    listingCol: 'Listing',
+    nextArrival: 'Next arrival',
+    price: 'Nightly price',
+    free: 'Free',
+    manage: 'Manage',
+    manageOf: (title: string) => `Manage ${title}`,
+    noMatch: 'No listing matches.',
+    seeAll: (n: number) => (n === 1 ? 'See the listing' : `See the ${n} listings`),
     coming: 'The next 14 days',
     comingAll: 'All bookings',
     comingRegion: 'The next 14 days, by listing',
@@ -221,6 +278,138 @@ function ComingDays({ coming, copy, locale, keep }: { coming: Coming; copy: Copy
   );
 }
 
+/** How many listings the day shows before « see them all ». */
+const LISTINGS_SHOWN = 8;
+
+/** The host's listings, searched by name or city, filtered by city and status, each with its next arrival and its nightly price. */
+function MyListings({
+  listings,
+  next,
+  copy,
+  locale,
+  keep,
+}: {
+  listings: Listing[];
+  next: Map<string, string>;
+  copy: Copy;
+  locale: string;
+  keep: string;
+}) {
+  const [query, setQuery] = useState('');
+  const [city, setCity] = useState('');
+  const [status, setStatus] = useState('');
+  const cities = useMemo(
+    () => [...new Set(listings.map(l => l.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, locale)),
+    [listings, locale],
+  );
+  const statuses = ['published', 'draft', 'suspended', 'archived'].filter(st => listings.some(l => l.status === st));
+  const needle = query.trim().toLocaleLowerCase(locale);
+  const shown = listings.filter(
+    l =>
+      (status ? l.status === status : l.status !== 'archived') &&
+      (!city || l.city === city) &&
+      (!needle || `${l.title} ${l.city}`.toLocaleLowerCase(locale).includes(needle)),
+  );
+  return (
+    <section class="today-card" id="listings" aria-labelledby="listings-title">
+      <div class="today-card-head today-listings-head">
+        <h2 id="listings-title">
+          {copy.listings} <span class="today-count">{listings.length}</span>
+        </h2>
+        <div class="today-filters">
+          <div class="field">
+            <label for="listing-search">{copy.search}</label>
+            <input
+              id="listing-search"
+              type="search"
+              placeholder={copy.searchHint}
+              value={query}
+              onInput={e => setQuery(e.currentTarget.value)}
+            />
+          </div>
+          <div class="field">
+            <label for="listing-city">{copy.city}</label>
+            <select id="listing-city" value={city} onChange={e => setCity(e.currentTarget.value)}>
+              <option value="">{copy.allCities(cities.length)}</option>
+              {cities.map(c => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div class="field">
+            <label for="listing-status">{copy.status}</label>
+            <select id="listing-status" value={status} onChange={e => setStatus(e.currentTarget.value)}>
+              <option value="">{copy.allStatuses}</option>
+              {statuses.map(st => (
+                <option key={st} value={st}>
+                  {copy.statuses[st] ?? st}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <p class="today-none">{copy.noMatch}</p>
+      ) : (
+        <div class="today-table" role="region" aria-label={copy.listings} tabindex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{copy.listingCol}</th>
+                <th scope="col">{copy.status}</th>
+                <th scope="col">{copy.nextArrival}</th>
+                <th scope="col" class="num">
+                  {copy.price}
+                </th>
+                <th scope="col">
+                  <span class="sr-only">{copy.manage}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.slice(0, LISTINGS_SHOWN).map(l => (
+                <tr key={l.id} data-listing={l.id}>
+                  <th scope="row">
+                    <strong>{l.title}</strong>
+                    <span>{l.city}</span>
+                  </th>
+                  <td>
+                    <span class="today-status" data-status={l.status}>
+                      {copy.statuses[l.status] ?? l.status}
+                    </span>
+                  </td>
+                  <td>
+                    {next.has(l.id)
+                      ? utc(next.get(l.id)!).toLocaleDateString(locale, {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'short',
+                          timeZone: 'UTC',
+                        })
+                      : '—'}
+                  </td>
+                  <td class="num">{l.free ? copy.free : S().money(l.nightlyPrice, l.currency, locale)}</td>
+                  <td class="num">
+                    <a href={`../${keep}#${encodeURIComponent(l.id)}`} aria-label={copy.manageOf(l.title)}>
+                      {copy.manage}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <a href={`../${keep}`} data-nav-keep>
+        {copy.seeAll(listings.length)} →
+      </a>
+    </section>
+  );
+}
+
 /** Who stays: the guests of a booking made on Akoste (and its contact once confirmed), the name the host gave a stay taken elsewhere. */
 function who(stay: Stay, copy: Copy): string {
   const guests = stay.guests ? copy.guests(stay.guests) : null;
@@ -278,18 +467,29 @@ export default function HostTodayPage() {
       if (day.status === 403) return setRead({ kind: 'notAHost' });
       if (day.status !== 200 || !day.data) return setRead({ kind: 'failed' });
       const year = day.data.day.slice(0, 4);
-      const [listings, unread, earnings] = await Promise.all([
-        S().call<{ id: string; title: string }[]>('/listings/mine', { auth }),
+      // A year ahead, the widest range the bookings are read over (365 nights): the next arrival of each listing.
+      const yearOn = new Date(Date.parse(`${day.data.day}T00:00:00Z`) + 365 * 86_400_000).toISOString().slice(0, 10);
+      const [listings, unread, earnings, bookings] = await Promise.all([
+        S().call<Listing[]>('/listings/mine', { auth }),
         S().call<{ total?: number }>('/conversations/unread', { auth }),
         S().call<Earned[]>('/hosts/me/earnings?year=' + year, { auth }),
+        S().call<Booked[]>(`/hosts/me/bookings?from=${day.data.day}&to=${yearOn}`, { auth }),
       ]);
+      const next = new Map<string, string>();
+      for (const b of bookings.status === 200 && Array.isArray(bookings.data) ? bookings.data : []) {
+        const arrives = b.elsewhere ? b.status === 'active' : b.status === 'confirmed';
+        if (!arrives || b.checkIn < day.data.day) continue;
+        const known = next.get(b.listingId);
+        if (!known || b.checkIn < known) next.set(b.listingId, b.checkIn);
+      }
+      const mine = listings.status === 200 && Array.isArray(listings.data) ? listings.data : [];
       const month = day.data.day.slice(0, 7);
       setRead({
         kind: 'read',
         day: day.data,
-        titles: new Map(
-          listings.status === 200 && Array.isArray(listings.data) ? listings.data.map(l => [l.id, l.title]) : [],
-        ),
+        titles: new Map(mine.map(l => [l.id, l.title])),
+        listings: mine,
+        next,
         unread: unread.status === 200 && unread.data ? unread.data.total || 0 : 0,
         earned:
           earnings.status === 200 && Array.isArray(earnings.data)
@@ -440,6 +640,9 @@ export default function HostTodayPage() {
               </section>
             </div>
           </div>
+        )}
+        {read.kind === 'read' && (
+          <MyListings listings={read.listings} next={read.next} copy={copy} locale={locale} keep={keep} />
         )}
       </section>
     </div>
