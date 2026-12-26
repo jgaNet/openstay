@@ -1,0 +1,16 @@
+operation: PassProposal
+context: Trips
+mcp:
+  name: pass_stage_proposal
+  description: >-
+    Passes an event or a place to visit proposed for a stage of a trip (its id from get_stage_events or get_stage_sights),
+    once the person has said so: it is no longer proposed to them on that stage, for the rest of the trip; their companions
+    still see it. Passing it again changes nothing. Refused NotATripMember or InvalidProposal.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

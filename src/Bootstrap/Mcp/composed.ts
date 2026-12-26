@@ -1854,7 +1854,7 @@ const TODAY: ComposedTool = {
     name: 'show_things_to_do_today',
     title: 'things to do today',
     description:
-      'Things to do today where the person is (« Que faire aujourd’hui ? »), as cards to swipe: the place given (lat, lng, place), else tonight’s stage of their trip under way, else the rough place their client passed. `around` says which: say it. PlaceUnknown: ask where they are, find its point with search_places, call again. Keep what they choose with add_calendar_entry.',
+      'Things to do today where the person is (« Que faire aujourd’hui ? »), as cards to swipe: the place given (lat, lng, place), else tonight’s stage of their trip under way, else the rough place their client passed. `around` says which: say it. PlaceUnknown: ask where they are, find its point with search_places, call again. Keep what they choose with add_calendar_entry, pass what they refuse with pass_activity.',
     inputSchema: {
       type: 'object',
       properties: {

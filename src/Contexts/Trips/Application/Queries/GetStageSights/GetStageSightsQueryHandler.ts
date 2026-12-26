@@ -18,16 +18,19 @@ import {
   SIGHTS_AROUND_KM,
   SIGHTS_PROPOSED,
 } from '@Contexts/Trips/Domain/Trip/LocalEvents';
-import { proposeSights } from '@Contexts/Trips/Application/Proposals';
+import { checksOf, forecastOver, nearestDryFirst, proposeSights } from '@Contexts/Trips/Application/Proposals';
+import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
 
 export type GetStageSightsQuery = { id: string; stageId: string; lang?: string };
 
 /**
  * The places to visit to propose for a stage (ADR 189), as a member asks what there is to see there: the sites within 10 km of its
  * place and the places to eat within 3 km, nearest first (at most 20 and 10), each with the days of the stay, from today on, it is
- * open and its hours those days. A place closed every one of those days is left out; one whose hours are not known is proposed every
- * day. A place the trip already keeps as a visit (the same page, or the same title) is not proposed again. Nothing is kept: a member
- * keeps a place by adding it as a visit on the day they choose.
+ * open and its hours those days, and the weather of the day it is proposed on (ADR 188). A place closed every one of those days is
+ * left out — today too, once its closing hour has passed at the place's own time (the storm fresh-proposals); one whose hours are not
+ * known is proposed every day. A place the trip already keeps as a visit (the same page, or the same title) or the caller passed on
+ * this stage is not proposed again; one out of doors under rain comes after the others. A member keeps a place by adding it as a
+ * visit on the day they choose, and passes one with PassProposal. A forecast missing or failing refuses nothing.
  */
 export class GetStageSightsQueryHandler extends QueryHandler<
   ITripQueries,
@@ -38,6 +41,7 @@ export class GetStageSightsQueryHandler extends QueryHandler<
     queries: ITripQueries,
     private readonly sights: ITripSights,
     private readonly pictures: ITripPictures,
+    private readonly weather: ITripWeather,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -58,7 +62,16 @@ export class GetStageSightsQueryHandler extends QueryHandler<
     if (stage.place.lat === null || stage.place.lng === null) return Result.fail(new StageNotLocated(stageId));
     const at = { lat: stage.place.lat, lng: stage.place.lng };
 
-    const today = this.clock().toISOString().slice(0, 10);
+    const now = this.clock();
+    const forecast = await forecastOver(this.weather, at, now, stage.checkIn, stage.checkOut);
+    const checks = checksOf(
+      (trip.passed ?? [])
+        .filter(p => p.accountId === caller.data.value && p.stageId === stage.id)
+        .map(p => p.proposalId),
+      now,
+      forecast,
+    );
+    const today = checks.now.day;
     const from = stage.checkIn > today ? stage.checkIn : today;
     const to = stage.checkOut;
     const days = from > to ? [] : daysBetween(from, to);
@@ -81,9 +94,9 @@ export class GetStageSightsQueryHandler extends QueryHandler<
 
     const seen = new Set<string>();
     const proposed = (found: TripSight[], most: number): StageSightView[] =>
-      proposeSights(found, at, days, trip.visits, most, seen);
+      proposeSights(found, at, days, trip.visits, most, seen, checks);
     const sights = [...proposed(sites.data, SIGHTS_PROPOSED), ...proposed(food.data, FOOD_PROPOSED)].sort(
-      (a, b) => a.distanceKm - b.distanceKm,
+      nearestDryFirst,
     );
     return Result.ok({ ...answer, sights: await withPictures(this.pictures, sights, language) });
   }

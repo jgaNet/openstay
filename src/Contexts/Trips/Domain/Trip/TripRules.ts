@@ -14,11 +14,27 @@ import {
   VisitKind,
   VisitReservation,
 } from './DTOs';
-import { InvalidStage, InvalidTripDates, InvalidTripName, InvalidVisit, TripTooLong } from './TripExceptions';
+import {
+  InvalidProposal,
+  InvalidStage,
+  InvalidTripDates,
+  InvalidTripName,
+  InvalidVisit,
+  TripTooLong,
+} from './TripExceptions';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_MS = 86_400_000;
+
+const PROPOSAL_ID = /^[A-Za-z0-9._:-]{1,200}$/;
+
+/** A proposal's id, as its source names it (the storm fresh-proposals): 1 to 200 letters, digits, dots, colons, dashes or underscores. */
+export function checkProposalId(id: string): IResult<string> {
+  return PROPOSAL_ID.test(id)
+    ? Result.ok(id)
+    : Result.fail(new InvalidProposal('its id is 1 to 200 letters, digits or . : - _'));
+}
 
 /** Whether a text is a real day, YYYY-MM-DD. */
 export function isDay(value: unknown): value is string {

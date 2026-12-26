@@ -20,6 +20,8 @@ import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/Re
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
 import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
+import { PassProposalCommandEvent } from '@Contexts/Trips/Application/Commands/PassProposal/PassProposalCommandEvent';
+import { PassActivityCommandEvent } from '@Contexts/Trips/Application/Commands/PassActivity/PassActivityCommandEvent';
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
@@ -287,6 +289,13 @@ export const tripOperations: Operation[] = [
   onTrip('PassSuggestion', underPath(['tripId', 'suggestionId'], { type: 'object', properties: {} }), input =>
     PassSuggestionCommandEvent.set({ tripId: tripId(input), suggestionId: String(input.suggestionId) }),
   ),
+  onTrip('PassProposal', underPath(['tripId', 'stageId', 'proposalId'], { type: 'object', properties: {} }), input =>
+    PassProposalCommandEvent.set({
+      tripId: tripId(input),
+      stageId: String(input.stageId),
+      proposalId: String(input.proposalId),
+    }),
+  ),
   {
     name: 'JoinTrip',
     kind: 'command',
@@ -512,6 +521,12 @@ export const agendaOperations: Operation[] = [
     schema(AddAgendaEntryBodySchema),
     input => AddAgendaEntryCommandEvent.set({ entry: input as never }),
     () => null,
+  ),
+  onAgenda(
+    'PassActivity',
+    underPath(['activityId'], { type: 'object', properties: {} }),
+    input => PassActivityCommandEvent.set({ activityId: String(input.activityId) }),
+    input => String(input.activityId),
   ),
   onAgenda(
     'ChangeAgendaEntry',

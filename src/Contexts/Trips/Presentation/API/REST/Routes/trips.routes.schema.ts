@@ -59,6 +59,16 @@ export const SuggestionParamsSchema = {
   required: ['id', 'suggestionId'],
   properties: { id: { type: 'string' }, suggestionId: { type: 'string' } },
 } as const;
+export const ProposalParamsSchema = {
+  type: 'object',
+  required: ['id', 'stageId', 'proposalId'],
+  properties: { id: { type: 'string' }, stageId: { type: 'string' }, proposalId: { type: 'string' } },
+} as const;
+export const ActivityParamsSchema = {
+  type: 'object',
+  required: ['activityId'],
+  properties: { activityId: { type: 'string' } },
+} as const;
 export const MemberParamsSchema = {
   type: 'object',
   required: ['id', 'accountId'],
@@ -610,7 +620,7 @@ const ImageCreditSchema = {
 
 const StageEventSchema = {
   type: 'object',
-  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'imageCredit', 'url', 'publisher'],
+  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'imageCredit', 'url', 'publisher', 'underway', 'weather', 'wet'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -631,6 +641,19 @@ const StageEventSchema = {
     imageCredit: ImageCreditSchema,
     url: { type: ['string', 'null'] },
     publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+    underway: { type: 'boolean', description: 'Started today, at the place’s own time, and not over yet' },
+    weather: {
+      type: ['object', 'null'],
+      description: 'The forecast of its day where it is, for the days a forecast covers; null beyond them or without one',
+      required: ['sky', 'minC', 'maxC', 'rainChance'],
+      properties: {
+        sky: { type: 'string', description: 'clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm' },
+        minC: { type: 'number' },
+        maxC: { type: 'number' },
+        rainChance: { type: ['number', 'null'] },
+      },
+    },
+    wet: { type: 'boolean', description: 'Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others' },
   },
 } as const; // prettier-ignore
 
@@ -668,7 +691,7 @@ export const StageEventsResSchema = {
 
 const StageSightSchema = {
   type: 'object',
-  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'imageCredit', 'url', 'publisher'],
+  required: ['id', 'title', 'summary', 'kind', 'place', 'distanceKm', 'hoursKnown', 'openDays', 'day', 'imageUrl', 'imageCredit', 'url', 'publisher', 'weather', 'wet'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -695,6 +718,18 @@ const StageSightSchema = {
     imageCredit: ImageCreditSchema,
     url: { type: ['string', 'null'] },
     publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+    weather: {
+      type: ['object', 'null'],
+      description: 'The forecast of its day where it is, for the days a forecast covers; null beyond them or without one',
+      required: ['sky', 'minC', 'maxC', 'rainChance'],
+      properties: {
+        sky: { type: 'string', description: 'clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm' },
+        minC: { type: 'number' },
+        maxC: { type: 'number' },
+        rainChance: { type: ['number', 'null'] },
+      },
+    },
+    wet: { type: 'boolean', description: 'Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others' },
   },
 } as const; // prettier-ignore
 

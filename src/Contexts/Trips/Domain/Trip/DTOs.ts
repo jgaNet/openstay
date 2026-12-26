@@ -105,6 +105,17 @@ export interface AgendaOrigin {
   source: EntrySource | null;
 }
 
+/**
+ * A proposal of a stage a member passed (the storm fresh-proposals): an event or a place to visit, named by its source's id, which
+ * that member is not proposed again on that stage; the other members still are.
+ */
+export interface PassedProposal {
+  accountId: string;
+  stageId: string;
+  proposalId: string;
+  at: string;
+}
+
 /** A trip as it is kept, with the version it was read at; `from` is its first day, `to` its last (the last departure). */
 export interface TripSnapshot {
   id: string;
@@ -120,6 +131,8 @@ export interface TripSnapshot {
   suggestions: TripSuggestion[];
   /** The visits that came from an agenda (ADR 193); none in a trip saved before agendas. */
   fromAgendas?: AgendaOrigin[];
+  /** The proposals its members passed; none in a trip saved before a pass was kept. */
+  passed?: PassedProposal[];
   deleted: boolean;
   createdAt: string;
 }
@@ -174,4 +187,4 @@ export interface SuggestionInput {
 }
 
 /** The most a trip holds (the trips storm), and the most visits proposed it keeps waiting (ADR 189). */
-export const TRIP_LIMITS = { days: 60, stages: 20, visits: 300, members: 20, suggestions: 60 } as const;
+export const TRIP_LIMITS = { days: 60, stages: 20, visits: 300, members: 20, suggestions: 60, passed: 1000 } as const;

@@ -1,5 +1,6 @@
 import { Agenda, visitOfEntry } from './Agenda';
 import {
+  ActivityPassedEvent,
   AgendaCalendarLinkRenewedEvent,
   AgendaEntryAddedEvent,
   AgendaEntryAttachedEvent,
@@ -123,6 +124,21 @@ describe('Agenda (ADR 193)', () => {
     expect(trip.visitsFromAgendas()).toEqual([expect.objectContaining({ accountId: 'ana' })]);
     trip.removeVisit({ by: 'ana', visitId: id, at });
     expect(trip.visitsFromAgendas()).toEqual([]);
+  });
+
+  it('passes a thing to do once, keeping its last 1000 passes; refuses an id no source gives, InvalidProposal (the storm fresh-proposals)', () => {
+    const agenda = opened();
+    agenda.pullDomainEvents();
+    expect(agenda.pass({ activityId: 'e-1', at }).data).toBe('e-1');
+    expect(agenda.pullDomainEvents().map(e => e.constructor)).toEqual([ActivityPassedEvent]);
+    expect(agenda.pass({ activityId: 'e-1', at }).isSuccess()).toBe(true);
+    expect(agenda.pullDomainEvents()).toEqual([]);
+    expect(agenda.pass({ activityId: '', at }).error?.type).toBe('InvalidProposal');
+    for (let i = 0; i < AGENDA_LIMITS.passed; i++) agenda.pass({ activityId: `x-${i}`, at });
+    const passed = agenda.toSnapshot().passed!.map(p => p.activityId);
+    expect(passed).toHaveLength(AGENDA_LIMITS.passed);
+    expect(passed[0]).toBe('x-0');
+    expect(passed).not.toContain('e-1');
   });
 
   it('renews its calendar link', () => {

@@ -6,7 +6,15 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { ITripEvents } from '@Contexts/Trips/Application/Ports/ITripEvents';
 import { ITripPictures } from '@Contexts/Trips/Application/Ports/ITripPictures';
 import { ITripSights } from '@Contexts/Trips/Application/Ports/ITripSights';
-import { AlreadyKept, proposeEvents, proposeSights } from '@Contexts/Trips/Application/Proposals';
+import {
+  AlreadyKept,
+  checksOf,
+  forecastOver,
+  nearestDryFirst,
+  proposeEvents,
+  proposeSights,
+} from '@Contexts/Trips/Application/Proposals';
+import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
 import { EVENTS_SOURCE } from '@Contexts/Trips/Application/Queries/GetStageEvents/GetStageEventsQueryHandler';
 import { withPictures } from '@Contexts/Trips/Application/WithPictures';
 import { InvalidActivitySearch } from '@Contexts/Trips/Domain/Agenda/AgendaExceptions';
@@ -38,8 +46,11 @@ export const ACTIVITY_SEARCH_DAYS = 31;
  * Things to do around a point, without a trip (ADR 193): the events within 15 km on the days asked and the places to visit open on
  * them (sites within 10 km, places to eat within 3 km), from the same sources as a stage's (ADR 189), each with a picture where its
  * source gave none (ADR 190). The days run from `from` (today, from Akoste's one clock, when none is given or one past) to `to` (the
- * same day when none is given), 31 at most. What the caller's calendar already keeps (their entries, their trips' visits) is not
- * proposed again. Nothing is kept. Refused InvalidActivitySearch, TourismNotConfigured or TourismUnavailable.
+ * same day when none is given), 31 at most; today is the point's own day when a forecast gives its time zone. What the caller's
+ * calendar already keeps (their entries, their trips' visits, whatever their day) and what they passed (PassActivity) are not
+ * proposed again, nor what is over at the point's own time (the storm fresh-proposals); each carries the weather of its day there
+ * (ADR 188), an outing out of doors under rain after the others. A forecast missing or failing refuses nothing. Refused
+ * InvalidActivitySearch, TourismNotConfigured or TourismUnavailable.
  */
 export class SearchActivitiesQueryHandler extends QueryHandler<
   IAgendaQueries,
@@ -51,6 +62,7 @@ export class SearchActivitiesQueryHandler extends QueryHandler<
     private readonly events: ITripEvents,
     private readonly sights: ITripSights,
     private readonly pictures: ITripPictures,
+    private readonly weather: ITripWeather,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -64,10 +76,19 @@ export class SearchActivitiesQueryHandler extends QueryHandler<
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
       return Result.fail(new InvalidActivitySearch('the point is a latitude and a longitude'));
     }
-    const today = this.clock().toISOString().slice(0, 10);
+    const now = this.clock();
+    const utcDay = now.toISOString().slice(0, 10);
     if ((query.from !== undefined && !isDay(query.from)) || (query.to !== undefined && !isDay(query.to))) {
       return Result.fail(new InvalidActivitySearch('the days are YYYY-MM-DD'));
     }
+    const forecast = await forecastOver(
+      this.weather,
+      { lat, lng },
+      now,
+      query.from ?? utcDay,
+      query.to ?? query.from ?? utcDay,
+    );
+    const today = checksOf([], now, forecast).now.day;
     const from = query.from && query.from > today ? query.from : today;
     const to = query.to ?? from;
     if (to < from) return Result.fail(new InvalidActivitySearch('the last day is on or after the first, from today'));
@@ -90,12 +111,17 @@ export class SearchActivitiesQueryHandler extends QueryHandler<
     if (food.isFailure()) return Result.fail(food.error);
 
     const kept: AlreadyKept[] = [...(agenda?.entries ?? []), ...trips.flatMap(t => t.visits)];
+    const checks = checksOf(
+      (agenda?.passed ?? []).map(p => p.activityId),
+      now,
+      forecast,
+    );
     const seen = new Set<string>();
     const sights = [
-      ...proposeSights(sites.data, at, days, kept, SIGHTS_PROPOSED, seen),
-      ...proposeSights(food.data, at, days, kept, FOOD_PROPOSED, seen),
-    ].sort((a, b) => a.distanceKm - b.distanceKm);
-    const events = proposeEvents(found.data, at, from, to, kept);
+      ...proposeSights(sites.data, at, days, kept, SIGHTS_PROPOSED, seen, checks),
+      ...proposeSights(food.data, at, days, kept, FOOD_PROPOSED, seen, checks),
+    ].sort(nearestDryFirst);
+    const events = proposeEvents(found.data, at, from, to, kept, checks);
     const [pictured, picturedSights] = await Promise.all([
       withPictures(this.pictures, events, language),
       withPictures(this.pictures, sights, language),

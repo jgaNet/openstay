@@ -202,6 +202,13 @@ export class TooManySuggestions extends Exception {
   }
 }
 
+/** A proposal passed is named by its source's id: 1 to 200 letters, digits, dots, colons, dashes or underscores. */
+export class InvalidProposal extends Exception {
+  constructor(reason: string) {
+    super(refusal('InvalidProposal', `The proposal passed is not valid: ${reason}`, { reason }));
+  }
+}
+
 /** A visit proposed says why, in 1 to 500 characters (ADR 189). */
 export class InvalidSuggestion extends Exception {
   constructor(reason: string) {

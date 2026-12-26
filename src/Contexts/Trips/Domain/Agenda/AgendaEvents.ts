@@ -16,3 +16,5 @@ export class AgendaEntryAttachedEvent extends DomainEvent<AgendaFact & { entryId
 export class AgendaEntryReturnedEvent extends DomainEvent<AgendaFact & { entryId: string; tripId: string }> {}
 /** The owner renewed their agenda's calendar link; the old one reads nothing from then on. */
 export class AgendaCalendarLinkRenewedEvent extends DomainEvent<AgendaFact> {}
+/** An agenda's owner passed a thing to do found in a search: it is not proposed to them again. */
+export class ActivityPassedEvent extends DomainEvent<AgendaFact & { activityId: string }> {}

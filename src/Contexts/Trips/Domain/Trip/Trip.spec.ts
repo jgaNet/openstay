@@ -491,6 +491,38 @@ describe('Trip: visits proposed (ADR 189)', () => {
     expect(trip.toSnapshot().suggestions).toEqual([]);
   });
 
+  it("passes a stage's event or place for the member who passes it only, once, and forgets it with the stage (the storm fresh-proposals)", () => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    const [first, second] = [stageOf(trip), stageOf(trip, 1)];
+    trip.pullDomainEvents();
+    expect(trip.passProposal({ by: OWNER, stageId: first, proposalId: 'e-1', at: AT }).data).toBe('e-1');
+    expect(names(trip)).toEqual(['ProposalPassedEvent']);
+    expect(trip.passProposal({ by: OWNER, stageId: first, proposalId: 'e-1', at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual([]);
+    trip.passProposal({ by: FRIEND, stageId: second, proposalId: 'e-1', at: AT });
+    expect(
+      trip.toSnapshot().passed!.map(p => [p.accountId, p.stageId === first ? 'first' : 'second', p.proposalId]),
+    ).toEqual([
+      [OWNER, 'first', 'e-1'],
+      [FRIEND, 'second', 'e-1'],
+    ]);
+    expect(trip.removeStage({ by: OWNER, stageId: second, at: AT }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().passed!.map(p => p.accountId)).toEqual([OWNER]);
+  });
+
+  it('refuses a pass from outside the trip, NotATripMember; on a stage it has not, not found; of an id no source gives, InvalidProposal', () => {
+    const trip = planned();
+    const stageId = stageOf(trip);
+    expect(refusal(trip.passProposal({ by: 'stranger', stageId, proposalId: 'e-1', at: AT }))).toBe('NotATripMember');
+    expect(trip.passProposal({ by: OWNER, stageId: 'no-stage', proposalId: 'e-1', at: AT }).isFailure()).toBe(true);
+    expect(refusal(trip.passProposal({ by: OWNER, stageId, proposalId: 'a b', at: AT }))).toBe('InvalidProposal');
+    expect(refusal(trip.passProposal({ by: OWNER, stageId, proposalId: 'x'.repeat(201), at: AT }))).toBe(
+      'InvalidProposal',
+    );
+    expect(trip.toSnapshot().passed).toEqual([]);
+  });
+
   it('refuses a proposal with no reason, InvalidSuggestion; a day outside its stage, SuggestionOutsideStage; past 60, TooManySuggestions', () => {
     const trip = planned();
     const stageId = stageOf(trip);

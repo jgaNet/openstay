@@ -27659,7 +27659,10 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "underway",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -27773,6 +27776,45 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "underway": {
+                  "type": "boolean",
+                  "description": "Started today, at the place’s own time, and not over yet"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -27911,7 +27953,9 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -28039,6 +28083,41 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -34448,6 +34527,534 @@
         "akoste/operation": "OpenPhotoUploadLink",
         "akoste/risk": "L2",
         "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "pass_activity",
+      "title": "pass activity",
+      "description": "Passes a thing to do found by search_activities or show_things_to_do_today (its id), once the person has said so: their searches no longer propose it. Passing it again changes nothing. Refused InvalidProposal.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "activityId"
+        ],
+        "properties": {
+          "activityId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Pass activity…",
+        "openai/toolInvocation/invoked": "Pass activity: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "PassActivity",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
+      }
+    },
+    {
+      "name": "pass_stage_proposal",
+      "title": "pass stage proposal",
+      "description": "Passes an event or a place to visit proposed for a stage of a trip (its id from get_stage_events or get_stage_sights), once the person has said so: it is no longer proposed to them on that stage, for the rest of the trip; their companions still see it. Passing it again changes nothing. Refused NotATripMember or InvalidProposal.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "stageId",
+          "proposalId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": "string"
+          },
+          "proposalId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits",
+          "suggestions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "bookedElsewhere",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Pass stage proposal…",
+        "openai/toolInvocation/invoked": "Pass stage proposal: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "PassProposal",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
       }
     },
     {
@@ -42586,7 +43193,10 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "underway",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -42700,6 +43310,45 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "underway": {
+                  "type": "boolean",
+                  "description": "Started today, at the place’s own time, and not over yet"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -42721,7 +43370,9 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -42849,6 +43500,41 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -56649,7 +57335,10 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "underway",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -56763,6 +57452,45 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "underway": {
+                  "type": "boolean",
+                  "description": "Started today, at the place’s own time, and not over yet"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -56784,7 +57512,9 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -56912,6 +57642,41 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -60025,7 +60790,10 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "underway",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -60139,6 +60907,45 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "underway": {
+                  "type": "boolean",
+                  "description": "Started today, at the place’s own time, and not over yet"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -60286,7 +61093,9 @@
                 "imageUrl",
                 "imageCredit",
                 "url",
-                "publisher"
+                "publisher",
+                "weather",
+                "wet"
               ],
               "properties": {
                 "id": {
@@ -60414,6 +61223,41 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "weather": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The forecast of its day where it is, for the days a forecast covers; null beyond them or without one",
+                  "required": [
+                    "sky",
+                    "minC",
+                    "maxC",
+                    "rainChance"
+                  ],
+                  "properties": {
+                    "sky": {
+                      "type": "string",
+                      "description": "clear, partlyCloudy, cloudy, fog, drizzle, rain, freezingRain, snow, showers, snowShowers or thunderstorm"
+                    },
+                    "minC": {
+                      "type": "number"
+                    },
+                    "maxC": {
+                      "type": "number"
+                    },
+                    "rainChance": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "wet": {
+                  "type": "boolean",
+                  "description": "Out of doors on a day of rain, showers, freezing rain or storm: proposed after the others"
                 }
               }
             }
@@ -65442,7 +66286,7 @@
     {
       "name": "show_things_to_do_today",
       "title": "things to do today",
-      "description": "Things to do today where the person is (« Que faire aujourd’hui ? »), as cards to swipe: the place given (lat, lng, place), else tonight’s stage of their trip under way, else the rough place their client passed. `around` says which: say it. PlaceUnknown: ask where they are, find its point with search_places, call again. Keep what they choose with add_calendar_entry.",
+      "description": "Things to do today where the person is (« Que faire aujourd’hui ? »), as cards to swipe: the place given (lat, lng, place), else tonight’s stage of their trip under way, else the rough place their client passed. `around` says which: say it. PlaceUnknown: ask where they are, find its point with search_places, call again. Keep what they choose with add_calendar_entry, pass what they refuse with pass_activity.",
       "inputSchema": {
         "type": "object",
         "properties": {

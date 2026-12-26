@@ -45,6 +45,10 @@ import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/
 import { SuggestVisitsCommandHandler } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandHandler';
 import { KeepSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandEvent';
 import { KeepSuggestionCommandHandler } from '@Contexts/Trips/Application/Commands/KeepSuggestion/KeepSuggestionCommandHandler';
+import { PassProposalCommandEvent } from '@Contexts/Trips/Application/Commands/PassProposal/PassProposalCommandEvent';
+import { PassProposalCommandHandler } from '@Contexts/Trips/Application/Commands/PassProposal/PassProposalCommandHandler';
+import { PassActivityCommandEvent } from '@Contexts/Trips/Application/Commands/PassActivity/PassActivityCommandEvent';
+import { PassActivityCommandHandler } from '@Contexts/Trips/Application/Commands/PassActivity/PassActivityCommandHandler';
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { PassSuggestionCommandHandler } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandHandler';
 import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandEvent';
@@ -145,6 +149,7 @@ export function tripsWiring(
       { event: SuggestVisitsCommandEvent, handlers: [new SuggestVisitsCommandHandler(trips, clock)] },
       { event: KeepSuggestionCommandEvent, handlers: [new KeepSuggestionCommandHandler(trips, clock)] },
       { event: PassSuggestionCommandEvent, handlers: [new PassSuggestionCommandHandler(trips, clock)] },
+      { event: PassProposalCommandEvent, handlers: [new PassProposalCommandHandler(trips, clock)] },
       { event: JoinTripCommandEvent, handlers: [new JoinTripCommandHandler(trips, secrets, clock)] },
       { event: LeaveTripCommandEvent, handlers: [new LeaveTripCommandHandler(trips, clock)] },
       { event: RemoveTripMemberCommandEvent, handlers: [new RemoveTripMemberCommandHandler(trips, clock)] },
@@ -154,6 +159,7 @@ export function tripsWiring(
         handlers: [new RenewTripCalendarLinkCommandHandler(trips, secrets, clock)],
       },
       { event: AddAgendaEntryCommandEvent, handlers: [new AddAgendaEntryCommandHandler(agendas, secrets, clock)] },
+      { event: PassActivityCommandEvent, handlers: [new PassActivityCommandHandler(agendas, secrets, clock)] },
       { event: ChangeAgendaEntryCommandEvent, handlers: [new ChangeAgendaEntryCommandHandler(agendas, clock)] },
       { event: RemoveAgendaEntryCommandEvent, handlers: [new RemoveAgendaEntryCommandHandler(agendas, clock)] },
       {
@@ -175,10 +181,10 @@ export function tripsWiring(
       new GetTravelLegsQueryHandler(routes),
       new ExportTripCalendarQueryHandler(queries, clock),
       new GetTripNowQueryHandler(queries, bookings, weather, clock, testers),
-      new GetStageEventsQueryHandler(queries, events, pictures, clock),
-      new GetStageSightsQueryHandler(queries, sights, pictures, clock),
+      new GetStageEventsQueryHandler(queries, events, pictures, weather, clock),
+      new GetStageSightsQueryHandler(queries, sights, pictures, weather, clock),
       new GetMyAgendaQueryHandler(agendaQueries, clock),
-      new SearchActivitiesQueryHandler(agendaQueries, events, sights, pictures, clock),
+      new SearchActivitiesQueryHandler(agendaQueries, events, sights, pictures, weather, clock),
       new GetAgendaCalendarLinkQueryHandler(agendaQueries),
       new ExportAgendaCalendarQueryHandler(agendaQueries, clock),
     ],

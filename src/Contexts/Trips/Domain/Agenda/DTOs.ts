@@ -1,7 +1,13 @@
 import { EntrySource, TripVisit, VisitInput } from '@Contexts/Trips/Domain/Trip/DTOs';
 
 /** How much an agenda holds (ADR 193). */
-export const AGENDA_LIMITS = { entries: 500 } as const;
+export const AGENDA_LIMITS = { entries: 500, passed: 1000 } as const;
+
+/** A thing to do its owner passed in a search (the storm fresh-proposals), named by its source's id: not proposed to them again. */
+export interface PassedActivity {
+  activityId: string;
+  at: string;
+}
 
 /**
  * Something to do kept in a person's agenda (ADR 193): what a visit is, so that it moves into a trip and back unchanged, where it was
@@ -19,6 +25,8 @@ export interface AgendaSnapshot {
   ownerId: string;
   calendarSecret: string;
   entries: AgendaEntry[];
+  /** The things to do its owner passed; none in an agenda saved before a pass was kept. */
+  passed?: PassedActivity[];
   createdAt: string;
 }
 
