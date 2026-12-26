@@ -61,7 +61,7 @@ export const ListHostBookingsResSchema = {
 export const GetHostDayResSchema = {
   200: {
     type: 'object',
-    required: ['day', 'arrivals', 'departures', 'staying', 'requests'],
+    required: ['day', 'arrivals', 'departures', 'staying', 'requests', 'coming'],
     properties: {
       day: { type: 'string', description: 'OpenStay’s day, YYYY-MM-DD' },
       arrivals: {
@@ -84,6 +84,33 @@ export const GetHostDayResSchema = {
         description:
           'The requests waiting for the host’s answer, whatever their dates, the one that lapses first first',
         items: BookingSchema,
+      },
+      coming: {
+        type: 'object',
+        description:
+          'The coming nights, tonight first, and what each of them is at each listing the host has but the archived ones',
+        required: ['nights', 'listings'],
+        properties: {
+          nights: { type: 'array', items: { type: 'string' } },
+          listings: {
+            type: 'array',
+            description: 'By listing id',
+            items: {
+              type: 'object',
+              required: ['listingId', 'title', 'nights'],
+              properties: {
+                listingId: { type: 'string' },
+                title: { type: 'string' },
+                nights: {
+                  type: 'array',
+                  description:
+                    'In the order of `nights`: booked (confirmed and paid), waiting (a request or a booking not paid yet), elsewhere (a stay taken elsewhere), blocked (nobody may book it), free',
+                  items: { type: 'string', enum: ['booked', 'waiting', 'elsewhere', 'blocked', 'free'] },
+                },
+              },
+            },
+          },
+        },
       },
     },
   },

@@ -21,7 +21,9 @@ type Stay = {
   currency?: string;
   expiresAt?: string;
 };
-type Day = { day: string; arrivals: Stay[]; departures: Stay[]; staying: Stay[]; requests: Stay[] };
+type Night = 'booked' | 'waiting' | 'elsewhere' | 'blocked' | 'free';
+type Coming = { nights: string[]; listings: { listingId: string; title: string; nights: Night[] }[] };
+type Day = { day: string; arrivals: Stay[]; departures: Stay[]; staying: Stay[]; requests: Stay[]; coming?: Coming };
 type Earned = { month: string; currency: string; charged: number; fees: number; refunded: number; paidOut: number };
 
 type Read =
@@ -66,6 +68,18 @@ const COPY = {
     paidOut: 'Reversé',
     noCommission: 'Akoste ne prend aucune commission.',
     allEarnings: 'Mes reversements',
+    coming: 'Les 14 prochains jours',
+    comingAll: 'Toutes les réservations',
+    comingRegion: 'Les 14 prochains jours, par annonce',
+    comingListing: 'Annonce',
+    noListings: 'Aucune annonce pour l’instant.',
+    night: {
+      booked: 'Réservé et payé',
+      waiting: 'En attente (demande ou paiement)',
+      elsewhere: 'Pris ailleurs',
+      blocked: 'Bloqué',
+      free: 'Libre',
+    } as Record<Night, string>,
   },
   en: {
     title: 'Today',
@@ -102,6 +116,18 @@ const COPY = {
     paidOut: 'Paid out',
     noCommission: 'Akoste takes no commission.',
     allEarnings: 'My payouts',
+    coming: 'The next 14 days',
+    comingAll: 'All bookings',
+    comingRegion: 'The next 14 days, by listing',
+    comingListing: 'Listing',
+    noListings: 'No listing yet.',
+    night: {
+      booked: 'Booked and paid',
+      waiting: 'Waiting (request or payment)',
+      elsewhere: 'Taken elsewhere',
+      blocked: 'Blocked',
+      free: 'Free',
+    } as Record<Night, string>,
   },
 };
 type Copy = (typeof COPY)['fr'];
@@ -129,6 +155,72 @@ const monthLabel = (day: string, locale: string) =>
 const moment = (at: string, locale: string) =>
   new Date(at).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+const NIGHTS: Night[] = ['booked', 'waiting', 'elsewhere', 'blocked', 'free'];
+
+/** The coming fourteen nights of each listing, a row a listing, a column a night, each cell coloured by what the night is. */
+function ComingDays({ coming, copy, locale, keep }: { coming: Coming; copy: Copy; locale: string; keep: string }) {
+  const head = (night: string) => {
+    const at = utc(night);
+    return {
+      day: at.toLocaleDateString(locale, { weekday: 'narrow', timeZone: 'UTC' }) + ' ' + at.getUTCDate(),
+      long: at.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }),
+    };
+  };
+  return (
+    <section class="today-card" id="coming" aria-labelledby="coming-title">
+      <div class="today-card-head">
+        <h2 id="coming-title">{copy.coming}</h2>
+        <a href={`../../host-bookings/${keep}`} data-nav-keep>
+          {copy.comingAll} →
+        </a>
+      </div>
+      {coming.listings.length === 0 ? (
+        <p class="today-none">{copy.noListings}</p>
+      ) : (
+        <div class="today-coming" role="region" aria-label={copy.comingRegion} tabindex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="sr-only-cell">
+                  <span class="sr-only">{copy.comingListing}</span>
+                </th>
+                {coming.nights.map(night => {
+                  const { day, long } = head(night);
+                  return (
+                    <th key={night} scope="col">
+                      <abbr title={long}>{day}</abbr>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {coming.listings.map(listing => (
+                <tr key={listing.listingId} data-listing={listing.listingId}>
+                  <th scope="row">{listing.title}</th>
+                  {listing.nights.map((night, n) => (
+                    <td key={coming.nights[n]} data-night={night}>
+                      <span class="sr-only">{copy.night[night]}</span>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ul class="today-legend" aria-hidden="true">
+        {NIGHTS.map(night => (
+          <li key={night}>
+            <span class="today-swatch" data-night={night} />
+            {copy.night[night]}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Who stays: the guests of a booking made on Akoste (and its contact once confirmed), the name the host gave a stay taken elsewhere. */
 function who(stay: Stay, copy: Copy): string {
   const guests = stay.guests ? copy.guests(stay.guests) : null;
@@ -151,7 +243,10 @@ function TodayLoading({ label }: { label: string }) {
   return (
     <div class="today-layout" role="status">
       <span class="sr-only">{label}</span>
-      <div class="today-main">{card(['86%', '72%', '80%', '64%'])}</div>
+      <div class="today-main">
+        {card(['86%', '72%', '80%', '64%'])}
+        {card(['92%', '92%', '92%'])}
+      </div>
       <div class="today-side">
         {card(['78%', '60%'])}
         {card(['70%', '54%'])}
@@ -291,6 +386,7 @@ export default function HostTodayPage() {
                   </ul>
                 )}
               </section>
+              {read.day.coming && <ComingDays coming={read.day.coming} copy={copy} locale={locale} keep={keep} />}
             </div>
             <div class="today-side">
               <section class="today-card" id="moves" aria-labelledby="moves-title">

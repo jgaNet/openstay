@@ -83,6 +83,21 @@ const DAY = {
   departures: [booking('b2', 'l2', '2027-07-07', '2027-07-10', 'confirmed')],
   staying: [],
   requests: [booking('r1', 'l1', '2027-08-01', '2027-08-04', 'requested', { expiresAt: '2027-07-11T09:00:00.000Z' })],
+  coming: {
+    nights: Array.from({ length: 14 }, (_, n) => new Date(Date.UTC(2027, 6, 10 + n)).toISOString().slice(0, 10)),
+    listings: [
+      {
+        listingId: 'l1',
+        title: 'Casa Azul',
+        nights: ['booked', 'booked', 'booked', ...Array(9).fill('free'), 'waiting', 'waiting'],
+      },
+      {
+        listingId: 'l2',
+        title: 'Loft du port',
+        nights: ['elsewhere', 'elsewhere', 'free', 'blocked', ...Array(10).fill('free')],
+      },
+    ],
+  },
 };
 
 /** The fake API: the host's day (or a refusal), their listings, the unread conversations, the year's earnings. */
@@ -174,6 +189,7 @@ for (const { prefix, lang, words } of [
       charged: '1 200,00',
       paidOut: '450,00',
       notHost: 'n’a pas le rôle hôte',
+      booked: 'Réservé et payé',
     },
   },
   {
@@ -188,6 +204,7 @@ for (const { prefix, lang, words } of [
       charged: '1,200.00',
       paidOut: '450.00',
       notHost: 'does not have the host role',
+      booked: 'Booked and paid',
     },
   },
 ]) {
@@ -221,6 +238,25 @@ for (const { prefix, lang, words } of [
         assert.ok(figures.includes(words.charged) && figures.includes(words.paidOut), figures);
         assert.ok(!figures.includes('999'), 'only this month');
         assert.ok(w.asked.includes('/hosts/me/earnings?year=2027'));
+        // The fourteen coming nights: a row a listing, a cell a night, coloured and named by what the night is.
+        const rows = await page.$$eval('#coming tbody tr', trs =>
+          trs.map(tr => [
+            tr.querySelector('th').textContent,
+            [...tr.querySelectorAll('td')].map(td => td.dataset.night),
+          ]),
+        );
+        assert.deepEqual(
+          rows.map(([title]) => title),
+          ['Casa Azul', 'Loft du port'],
+        );
+        assert.equal(rows[0][1].length, 14);
+        assert.deepEqual(rows[1][1].slice(0, 4), ['elsewhere', 'elsewhere', 'free', 'blocked']);
+        assert.equal(await page.textContent('#coming tbody tr:first-child td:first-of-type .sr-only'), words.booked);
+        assert.equal(await page.$$eval('#coming thead th', ths => ths.length), 15);
+        const colours = await page.$$eval('#coming tbody tr:first-child td', tds =>
+          [0, 3, 12].map(n => getComputedStyle(tds[n]).backgroundColor),
+        );
+        assert.equal(new Set(colours).size, 3, `booked, free and waiting look apart: ${colours}`);
         // The host's space opens here: the bar's first host link, marked as the page.
         assert.equal(await page.getAttribute('.nav a[aria-current="page"]', 'href'), '../../host/today/');
         assert.deepEqual(await axe(page), []);
@@ -237,7 +273,7 @@ for (const { prefix, lang, words } of [
     const { page, context } = await open(`${prefix}/host/today/`, { w: world({ hold }) });
     try {
       await page.waitForSelector('#today[aria-busy="true"] .skeleton-card');
-      assert.equal(await page.$$eval('.today-layout .skeleton-card', cards => cards.length), 3);
+      assert.equal(await page.$$eval('.today-layout .skeleton-card', cards => cards.length), 4);
       release();
       await page.waitForSelector('#moves li');
       assert.equal(await page.$('.skeleton-card'), null);
@@ -253,3 +289,18 @@ for (const { prefix, lang, words } of [
     }
   });
 }
+
+test('host/today on a phone: one column, and the coming days scroll in their own area, never the page', async () => {
+  const { page, context, errors } = await open('/host/today/', { viewport: { width: 390, height: 844 } });
+  try {
+    await page.waitForSelector('#coming tbody tr');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `the page scrolls sideways by ${overflow}px`);
+    const area = await page.$eval('.today-coming', el => [el.scrollWidth, el.clientWidth]);
+    assert.ok(area[0] > area[1], 'the nights scroll in their own area');
+    assert.deepEqual(await axe(page), []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});

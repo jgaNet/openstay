@@ -18,7 +18,7 @@ function handler() {
         asked.push({ from, to });
         return [
           booking('arrives-b', 'L2', '2027-07-10', '2027-07-12'),
-          booking('arrives-a', 'L1', '2027-07-10', '2027-07-13'),
+          { ...booking('arrives-a', 'L1', '2027-07-10', '2027-07-13'), paidAt: '2027-07-01T10:00:00.000Z' },
           booking('leaves', 'L1', '2027-07-07', '2027-07-10'),
           booking('stays-long', 'L3', '2027-07-01', '2027-07-20'),
           booking('stays-short', 'L4', '2027-07-08', '2027-07-11'),
@@ -39,6 +39,19 @@ function handler() {
         elsewhere('never-came', 'L2', '2027-07-10', '2027-07-11', false),
       ],
     } as never,
+    {
+      findByHost: async () => [
+        { id: 'L1', title: 'Casa Azul', status: 'published' },
+        { id: 'L2', title: 'Loft du port', status: 'published' },
+        { id: 'L9', title: 'Gone', status: 'archived' },
+      ],
+    } as never,
+    {
+      findByListing: async (id: string) =>
+        id === 'L2'
+          ? { availability: (nights: string[]) => nights.map(date => ({ date, available: date !== '2027-07-15' })) }
+          : null,
+    } as never,
     () => new Date('2027-07-10T08:30:00.000Z'),
   );
   return { instance, asked };
@@ -52,12 +65,39 @@ describe('GetHostDayQueryHandler (the host-today storm)', () => {
     const ids = (list: { id: string }[]) => list.map(entry => entry.id);
 
     expect(read.data.day).toBe('2027-07-10');
-    expect(asked).toEqual([{ from: '2027-07-09', to: '2027-07-11' }]);
+    expect(asked).toEqual([
+      { from: '2027-07-09', to: '2027-07-11' },
+      { from: '2027-07-10', to: '2027-07-24' },
+    ]);
     expect(ids(read.data.arrivals)).toEqual(['airbnb-arrives', 'arrives-a', 'arrives-b']);
     expect(read.data.arrivals.map(entry => entry.elsewhere)).toEqual([true, false, false]);
     expect(ids(read.data.departures)).toEqual(['leaves']);
     expect(ids(read.data.staying)).toEqual(['stays-short', 'stays-long']);
     expect(ids(read.data.requests)).toEqual(['sooner', 'later']);
+  });
+
+  it('tells what each of the fourteen coming nights is at each listing but the archived ones', async () => {
+    const { instance } = handler();
+    const read = await instance.execute({}, context('host-1'));
+    if (!read.isSuccess()) throw new Error('refused');
+    const { nights, listings } = read.data.coming;
+
+    expect(nights).toHaveLength(14);
+    expect([nights[0], nights[13]]).toEqual(['2027-07-10', '2027-07-23']);
+    expect(listings.map(listing => [listing.listingId, listing.title])).toEqual([
+      ['L1', 'Casa Azul'],
+      ['L2', 'Loft du port'],
+    ]);
+    const at = (listingId: string, night: string) =>
+      listings.find(listing => listing.listingId === listingId)!.nights[nights.indexOf(night)];
+    // A booking confirmed and paid, one confirmed and not paid yet, a night closed, a night free.
+    expect(at('L1', '2027-07-10')).toBe('booked');
+    expect(at('L1', '2027-07-12')).toBe('booked');
+    expect(at('L1', '2027-07-13')).toBe('free');
+    expect(at('L2', '2027-07-10')).toBe('waiting');
+    expect(at('L2', '2027-07-11')).toBe('waiting');
+    expect(at('L2', '2027-07-12')).toBe('free');
+    expect(at('L2', '2027-07-15')).toBe('blocked');
   });
 
   it('refuses an account that is not a host, and a caller nobody signed in', async () => {

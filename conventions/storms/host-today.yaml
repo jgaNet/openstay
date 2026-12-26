@@ -21,8 +21,11 @@ hotSpots:
   decision: >-
     Decided on 26 December 2026: the arrivals and the departures of the day and the stays in progress; the requests waiting for the host's answer, with when they lapse; the conversations not
     read; the month's earnings, per currency. Each stay is named by its listing and its guests; a stay taken elsewhere also by
-    the guest's name the host gave it (Booking keeps no traveller's name: the email of a confirmed stay is read on the booking). The occupancy of the coming days and the host's other things to do are not on
-    it.
+    the guest's name the host gave it (Booking keeps no traveller's name: the email of a confirmed stay is read on the booking). The host's other things to do are not on it.
+    Changed the same day, once the mockup was seen (« J'aime bien la liste des 14 jours »): the day also shows the fourteen
+    coming nights, tonight first, at each listing the host has but the archived ones; each night is booked (confirmed and paid),
+    waiting (a request, or a confirmed booking not paid yet), taken elsewhere, blocked (nobody may book it) or free. The earlier
+    « not on it: the occupancy of the coming days » no longer holds.
 - question: Do the stays taken elsewhere count in the day?
   decision: >-
     Yes, kept from outside-stays (confirmed on 26 December 2026, « Oui, marqués »): the host's figures include the stays taken elsewhere, each marked as such. An arrival or a

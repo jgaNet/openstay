@@ -241,6 +241,16 @@ describe('Accounts → Booking', () => {
     ]);
     expect([...body.arrivals, ...body.requests].map(each => each.id)).not.toContain(later);
 
+    // The fourteen coming nights of each listing: the stay arriving tonight, confirmed and not paid yet, waits for its payment.
+    const coming = (
+      body as unknown as { coming: { nights: string[]; listings: { listingId: string; nights: string[] }[] } }
+    ).coming;
+    expect(coming.nights).toHaveLength(14);
+    expect(coming.nights[0]).toBe(day(0));
+    expect(coming.listings.map(each => each.listingId)).toEqual([instant, requests].sort());
+    const atInstant = coming.listings.find(each => each.listingId === instant)!.nights;
+    expect(atInstant.slice(0, 3)).toEqual(['waiting', 'waiting', 'free']);
+
     expect((await dashboard('/hosts/me/day', traveller)).status).toBe(403);
     expect((await dashboard('/hosts/me/day')).status).toBe(401);
   });

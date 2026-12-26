@@ -3331,6 +3331,7 @@ html :where(.fold, .subfold) p {
 }
 .today-main,
 .today-side {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -3341,6 +3342,7 @@ html :where(.fold, .subfold) p {
   }
 }
 .today-card {
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--r);
   padding: 18px 20px;
@@ -3444,4 +3446,89 @@ html :where(.fold, .subfold) p {
   margin: 0;
   font-weight: 600;
   text-align: right;
+}
+
+.today-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.today-coming {
+  /* The cells' words for a reader are placed absolutely: they stay in the scrolled area, never widen the page. */
+  position: relative;
+  overflow-x: auto;
+}
+.today-coming table {
+  border-collapse: separate;
+  border-spacing: 4px;
+  width: 100%;
+  min-width: 560px;
+  table-layout: fixed;
+}
+.today-coming thead th:first-child {
+  width: 9.5em;
+}
+.today-coming th {
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+.today-coming abbr {
+  text-decoration: none;
+}
+.today-coming tbody th {
+  text-align: left;
+  font-size: 0.88rem;
+  color: var(--ink);
+  padding-right: 8px;
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.today-coming td,
+.today-swatch {
+  height: 22px;
+  min-width: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.today-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  border-radius: 4px;
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+/* What a night is, on the coming days' cells and on their legend. */
+.today-card [data-night='booked'] {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.today-card [data-night='waiting'] {
+  background: var(--sun);
+  border-color: var(--sun);
+}
+.today-card [data-night='elsewhere'],
+.today-card [data-night='blocked'] {
+  background: var(--line);
+}
+.today-card [data-night='blocked'] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, 0.08) 4px 6px);
+}
+.today-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 0.82rem;
+  color: var(--muted);
 }

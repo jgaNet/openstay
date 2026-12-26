@@ -691,7 +691,7 @@ export function bookingWiring(
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyHoldsQueryHandler(new PostgresHoldQueries(database), clock),
       new GetHostBookingsQueryHandler(bookingQueries, hosts, outsideStays),
-      new GetHostDayQueryHandler(bookingQueries, hosts, outsideStays, clock),
+      new GetHostDayQueryHandler(bookingQueries, hosts, outsideStays, listingTerms, calendars, clock),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
       new GetBookingSourcesQueryHandler(bookingQueries, hosts),
       new GetNightsBookedQueryHandler(listingTerms, calendars, collaborators, nightCaps),
