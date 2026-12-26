@@ -3,7 +3,6 @@ import { Button } from '@web/components/atoms/Button';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { RouteLink } from '@web/components/atoms/RouteLink';
 import { TripBookingLine } from '@web/components/molecules/TripBookingLine';
-import { TripDeck } from '@web/components/organisms/TripDeck';
 import { TripStayOptions } from '@web/components/organisms/TripStayOptions';
 import { useBusy } from '@web/hooks/useBusy';
 import { shortDay } from '@web/lib/agenda';
@@ -60,7 +59,7 @@ function ElsewhereForm({ trip, stage: s }: { trip: Trip; stage: Stage }) {
 
 /**
  * A stage of the trip, on the trip's thread: where and when; where it sleeps, with the homes proposed when it sleeps nowhere
- * yet; what is done there, with the one button that adds to it; its deck of things to do when one is open. Its rarer gestures —
+ * yet; what is done there, with the one button that adds to it. Its rarer gestures —
  * the booking detached, the nights booked elsewhere, its route, its removal — wait under « ⋯ ».
  */
 export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage: Stage; index: number }) {
@@ -152,7 +151,6 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
           <span class="sr-only"> · {s.place.name}</span>
         </button>
       </div>{' '}
-      <TripDeck trip={trip} stage={s} />{' '}
       <details class="trip-more">
         <summary aria-label={T.moreFor.replace('{place}', s.place.name)}>⋯</summary>
         <div class="trip-more-body">

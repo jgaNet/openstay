@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 
 import { BusyButton } from '@web/components/atoms/BusyButton';
 import { TripAddSheet } from '@web/components/organisms/TripAddSheet';
+import { TripDeckDialog } from '@web/components/organisms/TripDeck';
 import { TripCalendarLink } from '@web/components/organisms/TripCalendarLink';
 import { TripGroup } from '@web/components/organisms/TripGroup';
 import { TripDaysTab, TripMapTab } from '@web/components/organisms/TripProgram';
@@ -186,7 +187,7 @@ export function TripView({ trip, me }: { trip: Trip; me: string | null }) {
       >
         + {T.add}
       </button>{' '}
-      <TripAddSheet trip={trip} />
+      <TripAddSheet trip={trip} /> <TripDeckDialog trip={trip} />
     </div>
   );
 }
