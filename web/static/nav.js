@@ -187,7 +187,33 @@
     return set;
   }
 
+  /**
+   * The footer's columns fold under their titles on a phone, where they would take a screen of their own: closed there, and opened
+   * by a touch on a title; on a wider screen they are open and their titles are titles, not buttons.
+   */
+  function foldFooter() {
+    const columns = [...document.querySelectorAll('.site-foot details.foot-col')];
+    if (!columns.length || !window.matchMedia) return;
+    const phone = window.matchMedia('(max-width: 640px)');
+    const apply = () => {
+      for (const column of columns) {
+        column.open = !phone.matches;
+        const title = column.querySelector('summary');
+        if (phone.matches) title.removeAttribute('tabindex');
+        else title.setAttribute('tabindex', '-1');
+      }
+    };
+    for (const column of columns) {
+      column.querySelector('summary').addEventListener('click', event => {
+        if (!phone.matches) event.preventDefault();
+      });
+    }
+    apply();
+    phone.addEventListener('change', apply);
+  }
+
   function wire() {
+    foldFooter();
     const header = document.querySelector('header.bar[data-root]');
     if (!header) return;
     for (const link of document.querySelectorAll('[data-space-link]')) {
