@@ -3602,108 +3602,6 @@ html :where(.fold, .subfold) p {
   background: var(--sun-soft);
 }
 
-/* Preparing a trip, step by step: the stages, a stay at each, what to do there, the group; the step to do now stands out. */
-.trip-prepare {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  padding: 16px !important;
-}
-.trip-steps-count {
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-.trip-steps-ready {
-  font-weight: 600;
-  color: var(--teal-ink);
-}
-.trip-steps {
-  display: grid;
-  gap: 4px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.trip-step {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 10px 8px;
-  border-radius: 12px;
-}
-.trip-step.now {
-  background: var(--teal-soft);
-}
-.trip-step-mark {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 0.9rem;
-  border: 2px solid var(--line);
-  color: var(--muted);
-}
-.trip-step.now .trip-step-mark {
-  border-color: var(--teal);
-  color: var(--teal-ink);
-}
-.trip-step.done .trip-step-mark {
-  border-color: var(--teal);
-  background: var(--teal);
-  color: #fff;
-}
-.trip-step-mark svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.trip-step-body {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.trip-step.now .trip-step-body .muted {
-  color: var(--ink);
-}
-.trip-step-go {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
-}
-.trip-step.later .trip-step-go .pill-btn {
-  font-size: 0.9rem;
-}
-.trip-day-find {
-  margin: 4px 0 0;
-}
-.trip-more {
-  margin-block: 16px 24px;
-}
-.trip-more > summary {
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 1.05rem;
-  min-height: 24px;
-}
-.trip-more > .trip-form {
-  margin-top: 12px;
-}
-/* The step to do now: its gesture is the page's first. */
-.trip-step.now .trip-step-go .pill-btn {
-  background: var(--teal);
-  border-color: var(--teal);
-  color: var(--on-teal);
-}
-
 /* A proposal's day (the storm fresh-proposals): under way, its weather, out of doors under rain. */
 .proposal-sky {
   display: flex;
@@ -3786,23 +3684,21 @@ html :where(.fold, .subfold) p {
 /* The homes proposed for a stage with nowhere to sleep, in the trip itself: a few free on its nights, each to book. */
 .trip-stays {
   width: 100%;
-  margin-top: 10px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-}
-.trip-stays h3 {
-  font-size: 1rem;
-  margin: 0 0 2px;
+  margin: 2px 0 6px;
 }
 .trip-stay-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(150px, 46%);
   gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
   list-style: none;
-  padding: 0;
-  margin: 10px 0 0;
+  padding: 0 0 4px;
+  margin: 0;
+}
+.trip-stay-list > li {
+  scroll-snap-align: start;
 }
 .trip-stay {
   display: flex;
@@ -3857,6 +3753,567 @@ html :where(.fold, .subfold) p {
 .trip-stage > .trip-stays {
   box-sizing: border-box;
   min-width: 0;
+}
+
+/* One trip, short to read on a phone: its header with its group, three tabs, a thread of stages, days one line a visit, the
+   maps apart, and one « + Ajouter » at hand that opens a sheet of what to add. */
+.trip-page {
+  padding-bottom: 72px;
+}
+.trip-page > [role='tabpanel'] {
+  padding: 0;
+  border: 0;
+}
+.trip-visit-fold,
+.trip-stage > .trip-more {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+.trip-visit-fold > summary {
+  font: 400 1rem var(--body);
+}
+.trip-rail > li,
+.trip-stays {
+  min-width: 0;
+}
+.trip-head h1 {
+  margin-bottom: 4px;
+}
+.trip-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.93rem;
+}
+.trip-faces {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.trip-face {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: 700 0.8rem/1 var(--body);
+  border: 2px solid var(--bg);
+  margin-left: -8px;
+}
+.trip-faces .trip-face:first-child {
+  margin-left: 0;
+}
+.trip-face.more {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.trip-face.invite {
+  margin-left: -4px;
+  background: var(--surface);
+  color: var(--teal-ink);
+  border: 1.5px dashed var(--teal);
+  cursor: pointer;
+  font-size: 1rem;
+}
+.trip-group-panel {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.trip-group-panel .trip-section {
+  margin-block: 0 18px !important;
+}
+.trip-group-panel .trip-end {
+  margin: 0;
+}
+.trip-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 16px 0 14px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 70%, var(--bg));
+}
+.trip-tabs [role='tab'] {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: 600 0.93rem var(--body);
+  cursor: pointer;
+}
+.trip-tabs [aria-selected='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.trip-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 0.93rem;
+}
+.trip-bar {
+  flex: 1;
+  height: 6px;
+  min-width: 40px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--line) 80%, var(--bg));
+  overflow: hidden;
+}
+.trip-bar i {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+}
+.trip-ready {
+  color: var(--teal-ink);
+}
+.trip-rail {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 22px;
+  display: grid;
+  gap: 10px;
+}
+.trip-rail::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 14px;
+  bottom: 20px;
+  border-left: 2px dashed var(--line);
+}
+.trip-rail > li {
+  position: relative;
+}
+.trip-rail > li::before {
+  content: '';
+  position: absolute;
+  left: -22px;
+  top: 16px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--teal);
+  border: 3px solid var(--bg);
+}
+.trip-rail > .trip-rail-gap::before {
+  background: var(--bg);
+  border: 2px dashed var(--teal);
+  top: 12px;
+}
+.trip-rail .trip-stage {
+  display: block;
+  padding: 12px 14px 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.trip-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-right: 34px;
+}
+.trip-stage-head strong {
+  font-size: 1.1rem;
+}
+.trip-stage-head .muted {
+  font-size: 0.85rem;
+}
+.trip-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  font-size: 0.93rem;
+}
+.trip-stage-head + .trip-line {
+  border-top: 0;
+}
+.trip-line-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.trip-line.todo .trip-line-icon {
+  background: var(--sun-soft);
+  color: var(--ink);
+}
+.trip-line-icon svg,
+.trip-choice-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trip-line-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trip-line-text .muted {
+  font-size: 0.85rem;
+}
+.trip-line-btn {
+  flex: none;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1.5px solid var(--teal);
+  border-radius: 999px;
+  background: none;
+  color: var(--teal-ink);
+  font: 700 0.85rem var(--body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.trip-line-btn.fill {
+  background: var(--teal);
+  color: var(--on-teal);
+}
+.trip-stage > .trip-more {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  margin: 0;
+}
+.trip-stage > .trip-more[open] {
+  position: static;
+  margin: 0 0 8px;
+}
+.trip-stage > .trip-more > summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.trip-stage > .trip-more > summary::-webkit-details-marker {
+  display: none;
+}
+.trip-stage > .trip-more[open] > summary {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: var(--teal-soft);
+}
+.trip-more-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.trip-more-body .trip-elsewhere {
+  flex-basis: 100%;
+}
+.link-btn.danger {
+  color: #b42318;
+}
+.trip-gap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--muted);
+  font: 500 0.93rem var(--body);
+  cursor: pointer;
+  text-align: left;
+}
+.trip-gap b {
+  color: var(--teal-ink);
+}
+.trip-journey {
+  margin: 12px 0 0;
+}
+.trip-days {
+  display: grid;
+  gap: 14px;
+}
+.trip-days .trip-day,
+.trip-maps .trip-day {
+  border: 0;
+  padding: 0;
+}
+.trip-maps {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 16px;
+}
+.trip-day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.trip-day-head h3 {
+  margin: 0;
+}
+.trip-day-head .muted {
+  font-size: 0.85rem;
+  text-align: right;
+}
+.trip-days .trip-visits {
+  gap: 6px;
+  margin: 4px 0 0;
+}
+.trip-days .trip-visit {
+  display: block;
+  padding: 0;
+}
+.trip-visit-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.trip-visit-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.trip-visit-time {
+  flex: none;
+  width: 42px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.trip-visit-fold .trip-visit-kind {
+  width: 28px;
+  height: 28px;
+}
+.trip-visit-fold .trip-visit-kind svg {
+  width: 15px;
+  height: 15px;
+}
+.trip-visit-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.trip-visit-text .muted {
+  font-size: 0.85rem;
+}
+.trip-visit-text strong {
+  font: 600 0.95rem var(--body);
+}
+.trip-visit-body {
+  display: grid;
+  gap: 6px;
+  padding: 0 12px 10px 62px;
+  font-size: 0.93rem;
+}
+.trip-visit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.trip-day-add {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 0.9rem var(--body);
+  cursor: pointer;
+}
+.trip-day-add b {
+  color: var(--teal-ink);
+}
+.trip-day-add.empty {
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  text-align: left;
+}
+.trip-fab {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 8;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: 700 1rem var(--body);
+  box-shadow: 0 6px 16px rgb(11 36 51 / 0.3);
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  html.signed-in .trip-fab {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+}
+.trip-sheet {
+  width: min(560px, 100%);
+  max-width: 100%;
+  max-height: 88vh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+@media (min-width: 761px) {
+  .trip-sheet {
+    margin: auto;
+    border-radius: 22px;
+  }
+}
+.trip-sheet::backdrop {
+  background: rgb(11 36 51 / 0.45);
+}
+.trip-sheet-body {
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+.trip-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.trip-sheet-head h2 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+.trip-sheet-head h2::first-letter {
+  text-transform: uppercase;
+}
+.trip-sheet-head p {
+  margin: 2px 0 0;
+}
+.trip-sheet .trip-form {
+  margin: 0;
+}
+.trip-sheet .trip-add-stage {
+  border: 0;
+  padding: 0;
+}
+.trip-choices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.trip-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.trip-choice:hover,
+.trip-choice:focus-visible {
+  border-color: var(--teal);
+}
+.trip-choice-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.trip-choice-icon.events {
+  background: color-mix(in srgb, #9466d6 18%, transparent);
+  color: #6b45ad;
+}
+.trip-choice-icon.write {
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+  color: var(--ink);
+}
+.trip-choice-icon.stage {
+  background: var(--sun-soft);
+  color: var(--ink);
+}
+.trip-choice-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.trip-choice-text .muted {
+  font-size: 0.85rem;
+}
+.trip-form-more {
+  margin: 4px 0 14px;
+}
+.trip-form-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.trip-first h2 {
+  font-size: 1.2rem;
+  margin: 0 0 4px;
+}
+.trip-first .trip-add-stage {
+  border: 0;
+  padding-top: 4px;
 }
 
 /* A page cut into parts shown one at a time (PageTabs): a row of pills, on two lines on a narrow phone, every part in sight. */

@@ -9,6 +9,19 @@ events:
       - version: 1
         payload:
           accountId: string
+  AccountInvited:
+    publisher: Accounts
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          expiresAt: string?
+          id: string
+          invitationUrl: string
+          invitedBy: string
+          invitedByName: string
+          temporaryPassword: string?
+          tripName: string
   AccountMarkedAsDemo:
     publisher: Accounts
     versions:
@@ -344,6 +357,18 @@ events:
           by: string
           claimId: string
           note: string
+  CompanionInvited:
+    publisher: Trips
+    versions:
+      - version: 1
+        payload:
+          email: string
+          id: string
+          invitationUrl: string
+          invitedBy: string
+          invitedByName: string
+          tripId: string
+          tripName: string
   ConversationStarted:
     publisher: Messaging
     versions:

@@ -177,6 +177,7 @@ describe('the exposure fragments', () => {
       'get_trip_now',
       'get_unread_messages',
       'hold_nights',
+      'invite_trip_companion',
       'join_trip',
       'keep_trip_suggestion',
       'leave_trip',

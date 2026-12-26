@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { Exception, IResult, Result } from '@Architecture/Domain';
 import { Email } from '@SharedKernel/Domain';
+import { PasswordChangeRequired, TemporaryPasswordExpired } from '@Contexts/Accounts/Domain/Account/TemporaryPassword';
 
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 import { IPasswordHasher } from '@Contexts/Accounts/Application/Ports/IPasswordHasher';
@@ -45,6 +46,11 @@ export class SignInCommandHandler extends CommandHandler<SignInCommandEvent> {
     const matches = await this.hasher.verify(payload.password, account?.passwordHash ?? null);
 
     if (!account || account.isSuspended || !matches) return Result.fail(new SignInRefused());
+
+    // A temporary password, given by an invitation, opens nothing but its own replacement (ADR 237).
+    const state = account.passwordStateAt(this.clock());
+    if (state === 'temporary') return Result.fail(new PasswordChangeRequired());
+    if (state === 'expired') return Result.fail(new TemporaryPasswordExpired());
 
     if (account.twoFactorEnabled) {
       const proved = account.proveTwoFactor({

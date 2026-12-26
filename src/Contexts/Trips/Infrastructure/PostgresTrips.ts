@@ -38,6 +38,8 @@ export type TripRow = {
   from_agendas?: AgendaOrigin[] | null;
   /** The proposals its members passed; none in a row saved before a pass was kept. */
   passed?: PassedProposal[] | null;
+  /** When its last invitations by email were sent (ADR 237); none in a row saved before they were kept. */
+  invitations_sent?: string[] | null;
   deleted: boolean;
   created_at: string;
   version: number;
@@ -78,6 +80,7 @@ export function tripSnapshotOf(row: TripRow): TripSnapshot {
     suggestions: row.suggestions ?? [],
     fromAgendas: row.from_agendas ?? [],
     passed: row.passed ?? [],
+    invitationsSent: row.invitations_sent ?? [],
     deleted: row.deleted,
     createdAt: row.created_at,
   };
@@ -123,11 +126,12 @@ export class PostgresTrips implements ITripRepository {
     const suggestions = JSON.stringify(s.suggestions);
     const fromAgendas = JSON.stringify(s.fromAgendas ?? []);
     const passed = JSON.stringify(s.passed ?? []);
+    const invitationsSent = JSON.stringify(s.invitationsSent ?? []);
     const changes =
       s.version === 0
         ? await this.database.run(
-            `INSERT INTO trips (id, name, owner_id, from_day, to_day, invitation, members, stages, visits, suggestions, from_agendas, passed, deleted, created_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, 1)`,
+            `INSERT INTO trips (id, name, owner_id, from_day, to_day, invitation, members, stages, visits, suggestions, from_agendas, passed, invitations_sent, deleted, created_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, 1)`,
             s.id,
             s.name,
             s.ownerId,
@@ -140,12 +144,13 @@ export class PostgresTrips implements ITripRepository {
             suggestions,
             fromAgendas,
             passed,
+            invitationsSent,
             s.deleted,
             s.createdAt,
           )
         : await this.database.run(
             `UPDATE trips SET name = ?, from_day = ?, to_day = ?, invitation = ?, members = ?::jsonb, stages = ?::jsonb,
-               visits = ?::jsonb, suggestions = ?::jsonb, from_agendas = ?::jsonb, passed = ?::jsonb, deleted = ?, version = ? WHERE id = ? AND version = ?`,
+               visits = ?::jsonb, suggestions = ?::jsonb, from_agendas = ?::jsonb, passed = ?::jsonb, invitations_sent = ?::jsonb, deleted = ?, version = ? WHERE id = ? AND version = ?`,
             s.name,
             s.from,
             s.to,
@@ -156,6 +161,7 @@ export class PostgresTrips implements ITripRepository {
             suggestions,
             fromAgendas,
             passed,
+            invitationsSent,
             s.deleted,
             s.version + 1,
             s.id,

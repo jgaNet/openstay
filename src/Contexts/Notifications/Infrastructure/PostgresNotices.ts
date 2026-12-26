@@ -244,6 +244,18 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, token: body.token, expiresAt: body.expiresAt };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  // The temporary password travels in the notice as a reset's token does, until it is sent (ADR 237).
+  if (body.kind === 'trip-invitation') {
+    const rest = {
+      accountId: body.accountId,
+      invitedByName: body.invitedByName,
+      tripName: body.tripName,
+      invitationUrl: body.invitationUrl,
+      temporaryPassword: body.temporaryPassword,
+      expiresAt: body.expiresAt,
+    };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'monthly-donation-interrupted') {
     const rest = { accountId: body.accountId, amount: body.amount };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -482,6 +494,7 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
   const lang = row.lang;
   if (
     row.kind === 'password-reset' ||
+    row.kind === 'trip-invitation' ||
     row.kind === 'password-changed' ||
     row.kind === 'bank-details-changed' ||
     row.kind === 'host-debt-incurred' ||

@@ -133,6 +133,14 @@ import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands
 import { SetLanguageCommandHandler } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandHandler';
 import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
 import { PasswordResetRequestedHandler } from '@Contexts/Accounts/Application/Events/PasswordResetRequestedHandler';
+import { AccountInvitedHandler } from '@Contexts/Accounts/Application/Events/AccountInvitedHandler';
+import { CompanionInvitedIntegrationEventHandler } from '@Contexts/Accounts/Application/Events/CompanionInvitedIntegrationEventHandler';
+import { ReplaceTemporaryPasswordCommandEvent } from '@Contexts/Accounts/Application/Commands/ReplaceTemporaryPassword/ReplaceTemporaryPasswordCommandEvent';
+import { ReplaceTemporaryPasswordCommandHandler } from '@Contexts/Accounts/Application/Commands/ReplaceTemporaryPassword/ReplaceTemporaryPasswordCommandHandler';
+import { ITemporaryPasswords } from '@Contexts/Accounts/Application/Ports/ITemporaryPasswords';
+import { RandomTemporaryPasswords } from '@Contexts/Accounts/Infrastructure/RandomTemporaryPasswords';
+import { AccountInvitedEvent } from '@Contexts/Accounts/Domain/Account/TemporaryPassword';
+import { CompanionInvitedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/TripIntegrationEvents';
 import { PasswordResetHandler } from '@Contexts/Accounts/Application/Events/PasswordResetHandler';
 import { EmailChangedHandler } from '@Contexts/Accounts/Application/Events/EmailChangedHandler';
 import { AccountWelcomedHandler } from '@Contexts/Accounts/Application/Events/AccountWelcomedHandler';
@@ -289,6 +297,7 @@ export function accountsWiring(
   approvalPage: ApprovalPage = id => `/approvals/${id}`,
   passwordResetTokens: IPasswordResetTokens = new RandomPasswordResetTokens(),
   tokenKey?: string,
+  temporaryPasswords: ITemporaryPasswords = new RandomTemporaryPasswords(),
 ) {
   const accounts = new PostgresAccounts(database);
   const administrators = new Administrators(administratorEmails);
@@ -409,6 +418,10 @@ export function accountsWiring(
       },
       { event: ResetPasswordCommandEvent, handlers: [new ResetPasswordCommandHandler(accounts, hasher, clock)] },
       {
+        event: ReplaceTemporaryPasswordCommandEvent,
+        handlers: [new ReplaceTemporaryPasswordCommandHandler(accounts, hasher, clock)],
+      },
+      {
         event: ChangeEmailCommandEvent,
         handlers: [
           new ChangeEmailCommandHandler(accounts, administrators, hasher, twoFactorCodes, clock, machineClock),
@@ -521,6 +534,7 @@ export function accountsWiring(
       { event: TermsAnnouncedEvent, handlers: [new TermsAnnouncedHandler(accountQueries)] },
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       { event: PasswordResetRequestedEvent, handlers: [new PasswordResetRequestedHandler()] },
+      { event: AccountInvitedEvent, handlers: [new AccountInvitedHandler()] },
       { event: PasswordResetEvent, handlers: [new PasswordResetHandler()] },
       { event: EmailChangedEvent, handlers: [new EmailChangedHandler()] },
       // The welcome stamp is announced, for Notifications to send the welcome email (ADR 145).
@@ -551,6 +565,12 @@ export function accountsWiring(
       { event: ActingEndedEvent, handlers: [new ActingEndedHandler()] },
     ],
     integrationEvents: [
+      {
+        event: CompanionInvitedIntegrationEvent,
+        handlers: [
+          new CompanionInvitedIntegrationEventHandler(accounts, hasher, temporaryPasswords, administrators, clock),
+        ],
+      },
       {
         event: ReportUpheldIntegrationEvent,
         handlers: [new PassportReportUpheldIntegrationEventHandler(passports, passportPhotos)],

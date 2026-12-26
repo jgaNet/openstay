@@ -8,10 +8,10 @@ import { useAlert } from '@web/stores/alert';
 import { useTrip } from '@web/stores/trip';
 
 /**
- * A place to visit added to the plan by hand, on a day of the trip, its place found on the map by its name when it can be. Folded
- * under the plan: what to do is first found in the stages' decks, and this form is for what the group already knows.
+ * A place to visit added to the plan by hand, on a day of the trip, its place found on the map by its name when it can be. Said in
+ * the sheet of what to add: its title, its day and its time first; the rest, each part optional, folded under « Plus de détails ».
  */
-export function TripAddVisitForm({ trip }: { trip: Trip }) {
+export function TripAddVisitForm({ trip, day }: { trip: Trip; day: string | null }) {
   const T = words();
   const [busy, run] = useBusy();
   const days = daysOf(trip.from, trip.to);
@@ -39,18 +39,36 @@ export function TripAddVisitForm({ trip }: { trip: Trip }) {
       const at = place ? await locate(place) : null;
       if (at) visit.place = { name: place, lat: at.latitude, lng: at.longitude };
       const { command, auth, reread } = useTrip.getState();
-      if (await command!(`/trips/${encodeURIComponent(trip.id)}/visits`, { body: { visits: [visit] }, auth }))
+      if (await command!(`/trips/${encodeURIComponent(trip.id)}/visits`, { body: { visits: [visit] }, auth })) {
+        useTrip.getState().closeSheet();
         await reread(T.visitAdded);
+      }
     });
   };
   return (
-    <details class="trip-more" id="add-visit-box">
-      <summary id="add-visit-title">{T.addVisit}</summary>{' '}
-      <form class="auth-card trip-form" id="add-visit" aria-labelledby="add-visit-title" onSubmit={submit}>
+    <form class="trip-form" id="add-visit" aria-label={T.addVisit} onSubmit={submit}>
+      <div class="field">
+        <label for="visit-title">{T.visitTitle}</label>
+        <input type="text" id="visit-title" name="title" required maxLength={200} />
+      </div>{' '}
+      <div class="trip-row">
         <div class="field">
-          <label for="visit-title">{T.visitTitle}</label>
-          <input type="text" id="visit-title" name="title" required maxLength={200} />
+          <label for="visit-day">{T.visitDay}</label>
+          <select id="visit-day" name="day" defaultValue={day ?? days[0]}>
+            {days.map(d => (
+              <option key={d} value={d}>
+                {longDay(d, T.locale)}
+              </option>
+            ))}
+          </select>
         </div>{' '}
+        <div class="field">
+          <label for="visit-time">{T.visitTime}</label>
+          <input type="time" id="visit-time" name="time" />
+        </div>
+      </div>{' '}
+      <details class="trip-form-more">
+        <summary>{T.moreDetails}</summary>
         <div class="field">
           <label for="visit-kind">{T.visitKind}</label>
           <select id="visit-kind" name="kind">
@@ -61,25 +79,9 @@ export function TripAddVisitForm({ trip }: { trip: Trip }) {
             ))}
           </select>
         </div>{' '}
-        <div class="trip-row">
-          <div class="field">
-            <label for="visit-day">{T.visitDay}</label>
-            <select id="visit-day" name="day">
-              {days.map(d => (
-                <option key={d} value={d}>
-                  {longDay(d, T.locale)}
-                </option>
-              ))}
-            </select>
-          </div>{' '}
-          <div class="field">
-            <label for="visit-time">{T.visitTime}</label>
-            <input type="time" id="visit-time" name="time" />
-          </div>{' '}
-          <div class="field">
-            <label for="visit-duration">{T.visitDuration}</label>
-            <input type="number" id="visit-duration" name="duration" min="1" max="1440" inputMode="numeric" />
-          </div>
+        <div class="field">
+          <label for="visit-duration">{T.visitDuration}</label>
+          <input type="number" id="visit-duration" name="duration" min="1" max="1440" inputMode="numeric" />
         </div>{' '}
         <div class="field">
           <label for="visit-place">{T.visitPlace}</label>
@@ -108,11 +110,11 @@ export function TripAddVisitForm({ trip }: { trip: Trip }) {
             <label for="visit-reservation-ref">{T.visitReservationRef}</label>
             <input type="text" id="visit-reservation-ref" name="reservationRef" maxLength={120} />
           </div>
-        </div>{' '}
-        <Button type="submit" class="pill-btn primary" busy={busy}>
-          {T.addVisitSend}
-        </Button>
-      </form>
-    </details>
+        </div>
+      </details>{' '}
+      <Button type="submit" class="pill-btn primary" busy={busy}>
+        {T.addVisitSend}
+      </Button>
+    </form>
   );
 }

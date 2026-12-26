@@ -879,6 +879,56 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'trip-invitation': {
+      // Who invited, the trip, and the link that joins it; the temporary password, for an account that has none of its own (ADR 237).
+      const who = notice.invitedByName || (lang === 'fr' ? 'Un membre du voyage' : 'A member of the trip');
+      const until = notice.expiresAt ? deadline(notice.expiresAt, null, lang) : null;
+      const password = notice.temporaryPassword;
+      return lang === 'fr'
+        ? {
+            subject: `${who} vous invite au voyage « ${notice.tripName} »`,
+            blocks: [
+              paragraph(`${who} vous invite à préparer le voyage « ${notice.tripName} » ensemble sur Akoste.`),
+              ...(password
+                ? [
+                    paragraph(
+                      `Un compte a été créé pour cette adresse. Votre mot de passe temporaire : ${password}` +
+                        (until ? ` (valable jusqu'au ${until})` : '') +
+                        `. À la première connexion, vous choisirez le vôtre.`,
+                    ),
+                  ]
+                : []),
+              action('Rejoindre le voyage', notice.invitationUrl),
+              paragraph(
+                password
+                  ? `Si vous ne connaissez pas cette personne, ignorez cet e-mail : le mot de passe temporaire cessera de fonctionner.`
+                  : `Connectez-vous avec votre compte Akoste habituel pour rejoindre le voyage.`,
+              ),
+            ],
+          }
+        : {
+            subject: `${who} invites you to the trip “${notice.tripName}”`,
+            blocks: [
+              paragraph(`${who} invites you to plan the trip “${notice.tripName}” together on Akoste.`),
+              ...(password
+                ? [
+                    paragraph(
+                      `An account was made for this address. Your temporary password: ${password}` +
+                        (until ? ` (it works until ${until})` : '') +
+                        `. When you first sign in, you will choose your own.`,
+                    ),
+                  ]
+                : []),
+              action('Join the trip', notice.invitationUrl),
+              paragraph(
+                password
+                  ? `If you do not know this person, ignore this email: the temporary password will stop working.`
+                  : `Sign in with your usual Akoste account to join the trip.`,
+              ),
+            ],
+          };
+    }
+
     case 'password-reset': {
       // The token is in the fragment: it never reaches a server's logs, nor a page's referrer (ADR 128).
       const link = `${page('reset/')}#account=${encodeURIComponent(notice.accountId)}&token=${encodeURIComponent(notice.token)}`;
@@ -1556,6 +1606,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'email-changed':
       return { accountId: notice.accountId, address: notice.previousEmail };
     case 'password-reset':
+    case 'trip-invitation':
     case 'password-changed':
     case 'bank-details-changed':
     case 'host-debt-incurred':

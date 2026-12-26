@@ -96,6 +96,13 @@ export class VisitOutsideItsHours extends Exception {
   }
 }
 
+/** A trip sends ten invitations by email a day at most, by Akoste's day (ADR 237): so that it is no way to mail strangers. */
+export class TooManyInvitations extends Exception {
+  constructor() {
+    super(refusal('TooManyInvitations', 'A trip sends at most 10 invitations by email a day'));
+  }
+}
+
 /** Only a member reads or changes a trip; to anyone else it does not exist. */
 export class NotATripMember extends Exception {
   constructor() {
