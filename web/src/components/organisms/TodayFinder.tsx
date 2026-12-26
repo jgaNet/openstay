@@ -184,7 +184,7 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
   const pick = (scope: Scope) =>
     set({ scope, mode: scope === 'link' ? 'write' : 'search', said: null, draft: { title: '', url: '' } });
   return (
-    <div class={`tt-finder${inline ? ' inline' : ''}`}>
+    <div class={`tt-finder${inline ? ' wide' : ''}`}>
       <form class="tt-finder-form" role="search" aria-label={F.title} onSubmit={submit}>
         <div class="tt-field">
           <label for="finder-q" class="sr-only">
@@ -264,7 +264,7 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
           )}
           {shown.length > 0 && (
             <ul class="tt-results">
-              {shown.slice(0, RESULTS).map(thing => (
+              {shown.slice(0, inline && !query ? 3 : RESULTS).map(thing => (
                 <TodayThing key={thing.id} thing={thing} stage={stage} trip={trip} today={now.today} variant="row" />
               ))}
             </ul>

@@ -197,7 +197,9 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
                   <span class="tt-state" data-state={state.kind}>
                     {state.kind === 'paid' || state.kind === 'booked' || state.kind === 'elsewhere'
                       ? W.nights(stage.nights)
-                      : stateWords(state)}
+                      : state.kind === 'toPay' && !state.action
+                        ? W.state.toPay(null)
+                        : stateWords(state)}
                   </span>
                 </li>
               );
@@ -207,11 +209,11 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
       </section>
     );
   return (
-    <section class="tt-hero" id="hero" aria-labelledby="trip-name">
+    <section class="tt-hero" id="hero" aria-labelledby="hero-name">
       <p class="tt-eyebrow" data-countdown={clock.kind}>
         {eyebrow}
       </p>
-      <h2 id="trip-name">{trip.name}</h2>
+      <h2 id="hero-name">{trip.name}</h2>
       <p class="tt-meta">
         {shortDay(trip.from, locale, false)} → {shortDay(trip.to, locale, false)} · {W.nights(nights)} ·{' '}
         {W.stages(trip.stages.length)} · {W.travellers(trip.members.length)}

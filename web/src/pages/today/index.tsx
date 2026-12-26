@@ -194,7 +194,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
   return (
     <>
       {switcher}
-      <section class="today-card tt-add" id="add" aria-labelledby="add-title">
+      <section class="today-card tt-adder" id="add" aria-labelledby="add-title">
         <div class="tt-add-head">
           <h2 id="add-title">{W.finder.title}</h2>
           <p class="muted">{W.finder.lede}</p>

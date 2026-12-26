@@ -1,0 +1,598 @@
+// The traveller's dashboard, « Mon voyage » (today/), in a real browser (Chromium, through Playwright): the trip under way or the
+// next one as the API answers it — the countdown, the stages and where each sleeps, the payment due first, the arrival with the
+// host's instructions, the things to do added on their day in one gesture, a link found elsewhere kept as it is, what is left to
+// do, the unread messages, the budget and the passport; on a phone, four tabs and the finder in a sheet behind a magnifier, each
+// part a screen or two; with no trip, a new one; signed out, the login and back — in both languages and both colour schemes, with
+// axe's WCAG 2.2 AA rules. The API is a fake answered here. `yarn test:web`.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const require = createRequire(import.meta.url);
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
+const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+const API = 'https://api.akoste.exostic.com/v1';
+
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
+
+let server;
+let origin;
+let browser;
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    if (path.endsWith('/')) path += 'index.html';
+    try {
+      const body = await readFile(join(SITE, path));
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/html' });
+      res.end(await readFile(join(SITE, '404.html')));
+    }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise(r => server?.close(r));
+});
+
+const SOURCE = { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' };
+
+/** A trip leaving tomorrow (Akoste's day, 9 July 2027): Nîmes booked and to pay tonight, Arles with nowhere yet, Marseille elsewhere. */
+function world({ trips = true, signedOut = false } = {}) {
+  const w = {
+    sent: [],
+    operations: {},
+    today: '2027-07-09',
+    trip: {
+      id: 'T1',
+      name: 'Provence en famille',
+      from: '2027-07-10',
+      to: '2027-07-17',
+      ownerId: 'me',
+      invitation: 'INV123',
+      members: [
+        { accountId: 'me', name: 'Camille', owner: true },
+        { accountId: 'm2', name: 'Noé', owner: false },
+      ],
+      stages: [
+        {
+          id: 'S1',
+          place: { name: 'Nîmes', lat: 43.836, lng: 4.36 },
+          checkIn: '2027-07-10',
+          checkOut: '2027-07-13',
+          nights: 3,
+          booking: {
+            id: 'B1',
+            status: 'confirmed',
+            cancelled: false,
+            listingId: 'L1',
+            listingTitle: 'Mas des Oliviers',
+          },
+          bookedElsewhere: null,
+        },
+        {
+          id: 'S2',
+          place: { name: 'Arles', lat: 43.677, lng: 4.63 },
+          checkIn: '2027-07-13',
+          checkOut: '2027-07-15',
+          nights: 2,
+          booking: null,
+          bookedElsewhere: null,
+        },
+        {
+          id: 'S3',
+          place: { name: 'Marseille', lat: 43.296, lng: 5.37 },
+          checkIn: '2027-07-15',
+          checkOut: '2027-07-17',
+          nights: 2,
+          booking: null,
+          bookedElsewhere: { name: 'Hôtel du Vieux-Port', address: '12 quai du Port, Marseille', reference: 'HVP-881' },
+        },
+      ],
+      visits: [
+        { id: 'V1', title: 'Arènes de Nîmes', kind: 'culture', day: '2027-07-11', time: '10:00', addedBy: 'me' },
+      ],
+    },
+  };
+  const now = () => ({
+    trip: { id: 'T1' },
+    today: w.today,
+    localTime: '18:20',
+    timeZone: 'Europe/Paris',
+    phase: 'before',
+    stage: null,
+    nextStage: { id: 'S1' },
+    leaving: null,
+    visits: [],
+    problems: [{ kind: 'stageNotBooked', stageId: 'S2', place: 'Arles', day: '2027-07-13' }],
+  });
+  w.answer = (method, url, body) => {
+    const u = new URL(url);
+    const path = u.pathname.slice(new URL(API).pathname.length);
+    const json = (status, data) => ({ status, data });
+    const accept = (result = {}) => {
+      const id = 'op-' + Object.keys(w.operations).length;
+      w.operations[id] = { status: 'SUCCESS', result };
+      return json(202, { operationId: id });
+    };
+    let m;
+    if (signedOut) return json(401, { error: 'Unauthorized', message: 'sign in' });
+    if (method === 'GET' && (m = path.match(/^\/operations\/(.+)$/)))
+      return json(200, w.operations[m[1]] || { status: 'PENDING' });
+    if (path === '/accounts/me') return json(200, { id: 'me', email: 'me@example.com', roles: ['traveller'] });
+    if (path === '/conversations/unread') return json(200, { total: 2 });
+    if (path === '/accounts/me/notifications') return json(200, { unread: 0, notifications: [] });
+    if (path === '/trips/mine')
+      return json(
+        200,
+        trips
+          ? [
+              { id: 'T0', name: 'Bretagne', from: '2027-04-01', to: '2027-04-05', stages: 1, visits: 0, members: 1 },
+              { id: 'T1', name: w.trip.name, from: w.trip.from, to: w.trip.to, stages: 3, visits: 1, members: 2 },
+              { id: 'T2', name: 'Lisbonne', from: '2027-10-01', to: '2027-10-06', stages: 1, visits: 0, members: 1 },
+            ]
+          : w.made
+            ? [{ id: 'T1', name: w.trip.name, from: w.trip.from, to: w.trip.to, stages: 3, visits: 1, members: 2 }]
+            : [],
+      );
+    if (method === 'POST' && path === '/trips') {
+      w.sent.push({ path, body });
+      w.made = true;
+      return accept({ id: 'T1' });
+    }
+    if (path === '/trips/T1') return json(200, w.trip);
+    if (path.match(/^\/trips\/T[02]$/))
+      return json(200, { ...w.trip, id: path.slice(7), name: path.endsWith('2') ? 'Lisbonne' : 'Bretagne', stages: [], visits: [] }); // prettier-ignore
+    if (path.match(/^\/trips\/T[012]\/now$/)) return json(200, { ...now(), trip: { id: path.split('/')[2] } });
+    if (path === '/trips/T1/calendar-link') return json(200, { url: '/v1/trips/T1/calendar.ics?key=k' });
+    if (method === 'POST' && path === '/trips/T1/visits') {
+      w.sent.push({ path, body });
+      w.trip.visits.push(...body.visits.map((v, i) => ({ ...v, id: `VN${i}`, addedBy: 'me' })));
+      return accept({ ids: ['VN0'] });
+    }
+    if (path === '/trips/T1/stages/S1/events')
+      return json(200, {
+        source: SOURCE,
+        events: [
+          {
+            id: 'E1',
+            title: 'Marché nocturne des Halles',
+            summary: 'Producteurs et musique.',
+            kind: 'shopping',
+            day: '2027-07-12',
+            time: '19:00',
+            endTime: '23:00',
+            days: ['2027-07-12'],
+            place: { name: 'Nîmes', lat: 43.84, lng: 4.36 },
+            distanceKm: 0.6,
+            url: 'https://halles.example/marche',
+          },
+          {
+            id: 'E2',
+            title: 'Arènes de Nîmes',
+            summary: 'Visite guidée.',
+            kind: 'culture',
+            day: '2027-07-11',
+            time: '10:00',
+            endTime: null,
+            days: ['2027-07-11'],
+            place: { name: 'Nîmes', lat: 43.835, lng: 4.36 },
+            distanceKm: 0.3,
+            url: null,
+          },
+        ],
+      });
+    if (path === '/trips/T1/stages/S1/sights')
+      return json(200, {
+        source: SOURCE,
+        sights: [
+          {
+            id: 'M1',
+            title: 'Maison Carrée',
+            summary: 'Un temple romain.',
+            kind: 'culture',
+            place: { name: 'Nîmes', lat: 43.838, lng: 4.356 },
+            distanceKm: 0.4,
+            hoursKnown: true,
+            openDays: [{ day: '2027-07-10', opens: '09:30', closes: '18:30' }],
+            day: '2027-07-10',
+            url: null,
+          },
+          {
+            id: 'R1',
+            title: 'Le Bistrot du Jardin',
+            summary: 'Cuisine du marché.',
+            kind: 'meal',
+            place: { name: 'Nîmes', lat: 43.84, lng: 4.35 },
+            distanceKm: 1.2,
+            hoursKnown: false,
+            openDays: [],
+            day: '2027-07-10',
+            url: null,
+          },
+        ],
+      });
+    if (path.match(/^\/trips\/T1\/stages\/S[23]\/(events|sights)$/))
+      return json(200, { source: SOURCE, events: [], sights: [] });
+    if (path === '/travel-legs')
+      return json(200, {
+        legs: [{ distanceKm: 31.4, minutes: 34, mode: 'driving', source: 'osrm', estimated: false }],
+      });
+    if (path === '/bookings/mine')
+      return json(200, [
+        {
+          id: 'B1',
+          listingId: 'L1',
+          travellerId: 'me',
+          hostId: 'h1',
+          checkIn: '2027-07-10',
+          checkOut: '2027-07-13',
+          guests: 2,
+          total: 42000,
+          currency: 'EUR',
+          status: 'confirmed',
+          stay: 'upcoming',
+          paidAt: null,
+          payment: { status: 'due', amount: 42000, dueBy: '2027-07-09T20:00:00.000Z' },
+          houseRules: { pets: false, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
+        },
+      ]);
+    if (path === '/bookings/B1/arrival-instructions')
+      return json(200, {
+        arrivesAt: '2027-07-10T14:00:00.000Z',
+        timeZone: 'Europe/Paris',
+        instructions: 'La boîte à clés est à gauche du portail.\nCode : 4821.',
+        localTips: 'Le boulanger ouvre à 7 h.',
+        confirmable: false,
+      });
+    if (path === '/conversations/mine')
+      return json(200, [
+        { id: 'C1', listingId: 'L1', travellerId: 'me', hostId: 'h1', lastMessageAt: '2027-07-09T09:00:00.000Z', unread: 2 }, // prettier-ignore
+        { id: 'C2', listingId: 'L9', travellerId: 'me', hostId: 'h9', lastMessageAt: '2027-06-01T09:00:00.000Z', unread: 0 }, // prettier-ignore
+      ]);
+    if (path === '/listings/L1')
+      return json(200, {
+        id: 'L1',
+        title: 'Mas des Oliviers',
+        city: 'Nîmes',
+        location: { latitude: 43.83, longitude: 4.37, withinMetres: 100 },
+      });
+    if (path === '/accounts/me/passport') return json(200, { stamps: [{ id: 'x' }, { id: 'y' }, { id: 'z' }] });
+    return json(404, { message: 'Not found' });
+  };
+  return w;
+}
+
+const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
+const DESKTOP = { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 };
+
+async function open(path, { w = world(), colorScheme = 'light', device = DESKTOP, signedIn = true } = {}) {
+  const context = await browser.newContext({ ...device, colorScheme });
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
+    const request = route.request();
+    const url = request.url();
+    if (url.startsWith(API)) {
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
+      let body;
+      try {
+        body = request.postData() ? JSON.parse(request.postData()) : undefined;
+      } catch {
+        body = undefined;
+      }
+      const { status, data } = w.answer(request.method(), url, body);
+      return route.fulfill({
+        status,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(data),
+      });
+    }
+    if (/fonts\.(googleapis|gstatic)\.com/.test(url))
+      return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
+  });
+  await context.addInitScript(signedIn => {
+    if (signedIn && location.protocol === 'http:') localStorage.setItem('akoste.token', 'a-token');
+  }, signedIn);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`${origin}${path}`);
+  return { page, context, errors, w };
+}
+
+async function axe(page) {
+  await page.addScriptTag({ content: AXE });
+  return page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
+    });
+    return result.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`);
+  });
+}
+
+const text = async (page, selector) => (await page.textContent(selector)).replace(/\s+/g, ' ').trim();
+
+const LANGS = [
+  {
+    prefix: '',
+    lang: 'fr',
+    t: {
+      h1: 'Mon voyage',
+      countdown: 'Départ demain',
+      toPay: 'À payer avant le',
+      none: 'Pas encore de logement',
+      elsewhere: 'Réservé ailleurs',
+      due: 'Payer Mas des Oliviers',
+      amount: '420,00',
+      lapse: 'la réservation tombe',
+      instructions: 'Code : 4821.',
+      arrive: 'à partir de 16:00',
+      leg: 'Nîmes → Arles',
+      km: '31 km',
+      kept: 'Dans le voyage',
+      add: '+ Ajouter au voyage',
+      todo: 'Avant de partir',
+      unread: '2 messages non lus',
+      total: '420,00',
+      commission: 'Akoste ne prend aucune commission',
+      stamps: '3 tampons',
+      tabs: ['Aujourd’hui', 'Voyage', 'À faire · 3', 'Messages · 2'],
+      noTrip: 'Aucun voyage en cours ni à venir',
+      noMatch: 'Ajouter « Pique-nique au Pont du Gard » vous-même',
+      stays: 'Voir les logements',
+      linkHint: 'Akoste n’ouvre jamais cette page',
+      added: 'Ajouté au voyage',
+    },
+  },
+  {
+    prefix: '/en',
+    lang: 'en',
+    t: {
+      h1: 'My trip',
+      countdown: 'You leave tomorrow',
+      toPay: 'To pay before',
+      none: 'Nowhere to sleep yet',
+      elsewhere: 'Booked elsewhere',
+      due: 'Pay for Mas des Oliviers',
+      amount: '420.00',
+      lapse: 'the booking lapses',
+      instructions: 'Code : 4821.',
+      arrive: 'from 16:00',
+      leg: 'Nîmes → Arles',
+      km: '31 km',
+      kept: 'In the trip',
+      add: '+ Add to the trip',
+      todo: 'Before you leave',
+      unread: '2 unread messages',
+      total: '420.00',
+      commission: 'Akoste takes no commission',
+      stamps: '3 stamps',
+      tabs: ['Today', 'Trip', 'To do · 3', 'Messages · 2'],
+      noTrip: 'No trip under way or to come',
+      noMatch: 'Add “Pique-nique au Pont du Gard” yourself',
+      stays: 'See the places',
+      linkHint: 'Akoste never opens that page',
+      added: 'Added to the trip',
+    },
+  },
+];
+
+for (const { prefix, lang, t } of LANGS) {
+  for (const colorScheme of ['light', 'dark']) {
+    test(`today (${lang}, ${colorScheme}): the next trip, what is due first, the arrival, the things to do, the side`, async () => {
+      const { page, context, errors, w } = await open(`${prefix}/today/`, { colorScheme });
+      try {
+        await page.waitForSelector('#hero .tt-stage');
+        await page.waitForSelector('#outings .tt-thing');
+        await page.waitForSelector('#arrival[data-booking="B1"] [data-instructions="read"]');
+        assert.equal(await page.getAttribute('html', 'lang'), lang);
+        assert.equal(await page.textContent('h1'), t.h1);
+        // The trip shown is the next one (the past one and the later one are a choice away), its countdown on Akoste's day.
+        assert.equal(await page.getAttribute('#trip-switch', 'id'), 'trip-switch');
+        assert.deepEqual(await page.$$eval('#trip-switch option', os => os.map(o => o.value)), ['T1', 'T2']);
+        assert.ok((await text(page, '.tt-eyebrow')).startsWith(t.countdown));
+        assert.equal(await page.textContent('#hero-name'), 'Provence en famille');
+        const stages = await page.$$eval('#hero .tt-stage', lis => lis.map(li => [li.dataset.stage, li.dataset.state, li.textContent])); // prettier-ignore
+        assert.deepEqual(
+          stages.map(([id, state]) => `${id}:${state}`),
+          ['S1:toPay', 'S2:none', 'S3:elsewhere'],
+        );
+        assert.ok(stages[0][2].includes(t.toPay), stages[0][2]);
+        assert.ok(stages[1][2].includes(t.none));
+        assert.ok(stages[2][2].includes(t.elsewhere) && stages[2][2].includes('Hôtel du Vieux-Port'));
+        assert.equal(
+          await page.getAttribute('#hero .tt-stage[data-stage="S2"] .tt-stage-find', 'href'),
+          '../search/?city=Arles&checkIn=2027-07-13&checkOut=2027-07-15',
+        );
+        const leg = await text(page, '[data-leg]');
+        assert.ok(leg.includes(t.leg) && leg.includes(t.km), leg);
+        // What is due first: the payment of the stay, its amount and its deadline, paid on the booking's page.
+        const due = await text(page, '#due');
+        assert.ok(due.includes(t.due) && due.includes(t.amount) && due.includes(t.lapse), due);
+        assert.equal(await page.getAttribute('#due a', 'href'), '../bookings/#B1');
+        // The arrival: the hours, the host's instructions (the day before), a word to the host, the house rules.
+        const arrival = await text(page, '#arrival');
+        assert.ok(arrival.includes(t.instructions) && arrival.includes(t.arrive), arrival);
+        assert.equal(
+          await page.getAttribute('#arrival a.pill-btn.primary', 'href'),
+          '../messages/?listing=L1&booking=B1',
+        );
+        assert.ok(await page.$('#arrival details.tt-rules'));
+        // The things to do at Nîmes: one already in the trip, the others added on their day in one gesture.
+        assert.ok((await text(page, '#outings [data-thing="E2"]')).includes(t.kept));
+        assert.ok(w.sent.length === 0);
+        await page.click('#outings [data-thing="E1"] .tt-add');
+        await page.waitForSelector('#outings [data-thing="E1"] .tt-kept');
+        const sent = w.sent.find(x => x.path === '/trips/T1/visits');
+        assert.equal(sent.body.visits[0].title, 'Marché nocturne des Halles');
+        assert.equal(sent.body.visits[0].day, '2027-07-12');
+        assert.equal(sent.body.visits[0].time, '19:00');
+        assert.equal(sent.body.visits[0].kind, 'shopping');
+        assert.equal(sent.body.visits[0].url, 'https://halles.example/marche');
+        assert.ok((await text(page, '#outings .tt-credit')).includes('DATAtourisme'));
+        // The side: what is left to do, the unread conversations, the budget, the passport.
+        assert.ok((await text(page, '#todo h2')).includes(t.todo));
+        assert.deepEqual(await page.$$eval('#todo li', lis => lis.map(li => li.dataset.todo)), [
+          'pay',
+          'sleep',
+          'messages',
+        ]);
+        assert.deepEqual(await page.$$eval('#messages li', lis => lis.map(li => li.dataset.conversation)), ['C1']);
+        assert.ok((await text(page, '#messages li')).includes('Mas des Oliviers'));
+        assert.ok((await text(page, '#messages li')).includes(t.unread));
+        const budget = await text(page, '#budget');
+        assert.ok(budget.includes(t.total) && budget.includes(t.commission), budget);
+        assert.ok((await text(page, '#passport')).includes(t.stamps));
+        // The page is the traveller's first entry, marked as the page.
+        assert.equal(await page.getAttribute('.nav a[aria-current="page"]', 'href'), '../today/');
+        assert.deepEqual(await axe(page), []);
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  test(`today (${lang}): « Ajouter au voyage » searches what Akoste found, sends to the search for a stay, keeps a link`, async () => {
+    const { page, context, errors, w } = await open(`${prefix}/today/`);
+    try {
+      await page.waitForSelector('#add #finder-results .tt-thing');
+      await page.fill('#finder-q', 'maison');
+      assert.deepEqual(await page.$$eval('#finder-results .tt-thing', lis => lis.map(li => li.dataset.thing)), ['M1']);
+      await page.fill('#finder-q', '');
+      await page.click('[data-scope="meals"]');
+      assert.deepEqual(await page.$$eval('#finder-results .tt-thing', lis => lis.map(li => li.dataset.thing)), ['R1']);
+      await page.click('[data-scope="stays"]');
+      assert.equal(await page.textContent('#finder-stays a'), `${t.stays} →`);
+      assert.equal(
+        await page.getAttribute('#finder-stays a', 'href'),
+        '../search/?city=N%C3%AEmes&checkIn=2027-07-10&checkOut=2027-07-13',
+      );
+      // Another stage: what Akoste found around it.
+      await page.click('[data-scope="all"]');
+      await page.selectOption('#finder-stage', 'S2');
+      await page.fill('#finder-q', 'Pique-nique au Pont du Gard');
+      await page.click('[data-action="write-it"]');
+      assert.equal(await page.inputValue('#finder-name'), 'Pique-nique au Pont du Gard');
+      assert.equal(await page.inputValue('#finder-day'), '2027-07-13');
+      await page.fill('#finder-time', '12:30');
+      await page.click('#finder-write button[type="submit"]');
+      await page.waitForSelector('.tt-said:not(:empty)');
+      assert.ok((await page.textContent('.tt-said')).includes(t.added));
+      let sent = w.sent.filter(x => x.path === '/trips/T1/visits').at(-1);
+      assert.deepEqual(sent.body.visits[0], {
+        title: 'Pique-nique au Pont du Gard',
+        kind: 'other',
+        day: '2027-07-13',
+        time: '12:30',
+        place: null,
+        note: null,
+        url: null,
+      });
+      // A link pasted in the field: kept with the name and the day the traveller gives it, never opened.
+      await page.fill('#finder-q', 'https://www.restaurant.example/la-table');
+      await page.waitForSelector('#finder-write');
+      assert.ok((await text(page, '#finder-write')).includes(t.linkHint));
+      assert.equal(await page.inputValue('#finder-url'), 'https://www.restaurant.example/la-table');
+      await page.fill('#finder-name', 'La Table');
+      await page.click('#finder-write button[type="submit"]');
+      await page.waitForSelector('#finder-results');
+      sent = w.sent.filter(x => x.path === '/trips/T1/visits').at(-1);
+      assert.equal(sent.body.visits[0].url, 'https://www.restaurant.example/la-table');
+      assert.equal(sent.body.visits[0].title, 'La Table');
+      assert.equal(sent.body.visits[0].time, null);
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}, phone): four tabs, each short; the magnifier opens the finder in a sheet`, async () => {
+    const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
+    try {
+      await page.waitForSelector('#panel-today #outings .tt-thing');
+      assert.deepEqual(await page.$$eval('[role="tab"]', tabs => tabs.map(b => b.textContent)), t.tabs);
+      assert.equal(await page.$('#add'), null, 'no open finder on a phone');
+      // How far down the part shown ends, the page's header, title and tabs counted (the site's footer is the site's).
+      const height = async () =>
+        page.evaluate(() =>
+          Math.round(document.querySelector('.tt-panel:not([hidden])').getBoundingClientRect().bottom + scrollY),
+        );
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(width <= 375, `nothing wider than the phone (${width}px)`);
+      // Each part a screen or two (812px each): the first holds what is due, the arrival and the things to do.
+      assert.ok((await height()) <= 812 * 2, `today: ${await height()}px`);
+      for (const [tab, panel] of [
+        ['trip', '#panel-trip #hero .tt-stage'],
+        ['todo', '#panel-todo #todo li'],
+        ['messages', '#panel-messages #messages li'],
+      ]) {
+        await page.click(`[data-tab="${tab}"]`);
+        await page.waitForSelector(panel);
+        assert.equal(await page.getAttribute(`[data-tab="${tab}"]`, 'aria-selected'), 'true');
+        assert.ok((await height()) <= 812 * 2, `${tab}: ${await height()}px`);
+      }
+      // ← → move between the tabs.
+      await page.focus('[data-tab="messages"]');
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.getAttribute('[data-tab="today"]', 'aria-selected'), 'true');
+      // The magnifier, above the shortcuts, opens the sheet.
+      const fab = await page.locator('.tt-fab').boundingBox();
+      const bar = await page.locator('.tabbar').boundingBox();
+      assert.ok(fab.y + fab.height <= bar.y, 'the magnifier is above the shortcuts');
+      assert.ok(fab.width >= 44 && fab.height >= 44);
+      await page.click('.tt-fab');
+      await page.waitForSelector('#finder-sheet[open] #finder-results .tt-thing');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'finder-q');
+      assert.deepEqual(await axe(page), []);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#finder-sheet:not([open])', { state: 'attached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): with no trip, a new one, which the page then shows`, async () => {
+    const { page, context, errors, w } = await open(`${prefix}/today/`, { w: world({ trips: false }) });
+    try {
+      await page.waitForSelector('#no-trip');
+      assert.ok((await text(page, '#no-trip')).includes(t.noTrip));
+      assert.equal(await page.getAttribute('#no-trip a.pill-btn.primary', 'href'), '../search/');
+      await page.fill('#trip-name', 'Provence en famille');
+      await page.fill('#trip-from', '2027-07-10');
+      await page.fill('#trip-to', '2027-07-17');
+      await page.click('#new-trip button[type="submit"]');
+      await page.waitForSelector('#hero .tt-stage');
+      assert.equal(w.sent.find(x => x.path === '/trips').body.name, 'Provence en famille');
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): signed out, the login, and back here`, async () => {
+    const { page, context } = await open(`${prefix}/today/`, { signedIn: false });
+    try {
+      await page.waitForURL(/\/login\//);
+      assert.ok(decodeURIComponent(page.url()).includes('/today/'), page.url());
+    } finally {
+      await context.close();
+    }
+  });
+}

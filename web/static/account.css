@@ -4507,7 +4507,7 @@ html :where(.fold, .subfold) p {
 }
 
 /* « Ajouter au voyage »: one field, for which stage, what to look for; the results, each with its day. */
-.tt-add {
+.tt-adder {
   margin-top: 16px;
   background: color-mix(in srgb, var(--teal-soft) 55%, var(--surface));
 }
@@ -4520,6 +4520,7 @@ html :where(.fold, .subfold) p {
 .tt-finder {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 12px;
 }
 .tt-finder-form {
@@ -4959,6 +4960,10 @@ html :where(.fold, .subfold) p {
   scroll-snap-type: x mandatory;
   scroll-padding: 0 20px;
 }
+.tt-thing {
+  /* Holds the button's words for a screen reader (.sr-only), which would otherwise widen the page from the sideways list. */
+  position: relative;
+}
 .tt-thing.card {
   flex: none;
   width: 210px;
@@ -5167,4 +5172,75 @@ html :where(.fold, .subfold) p {
 .tt-field-icon svg {
   width: 20px;
   height: 20px;
+}
+
+#today .tt-panel > section,
+#today .today-main > section,
+#today .today-side > section,
+#today .tt-adder {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+#today .tt-adder {
+  margin-top: 16px;
+}
+.tt-rules,
+.tt-tips {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+}
+.tt-rules summary,
+.tt-tips summary {
+  font: 600 0.95rem var(--body);
+  padding: 0;
+}
+@media (max-width: 760px) {
+  .tt-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tt-facts div:first-child {
+    grid-column: 1 / -1;
+  }
+  .tt-facts div {
+    padding: 8px 10px;
+  }
+  .tt-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: none;
+  }
+  .tt-switch label {
+    flex: none;
+    margin: 0;
+  }
+  .tt-switch select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+#today .tt-panel {
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 760px) {
+  .tt-finder .tt-search {
+    display: none;
+  }
+  .tt-for {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tt-for label {
+    flex: none;
+    margin: 0;
+  }
+  .tt-for select {
+    flex: 1;
+    min-width: 0;
+  }
 }

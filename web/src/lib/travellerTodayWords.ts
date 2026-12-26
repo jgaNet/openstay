@@ -21,7 +21,7 @@ const FR = {
   switchTrip: 'Voyage affiché',
   noTrip: {
     title: 'Aucun voyage en cours ni à venir',
-    text: 'Préparez le prochain : ses étapes, où dormir, ce qu’il y a à faire, avec votre groupe.',
+    text: 'Préparez le prochain : ses étapes, où dormir, ce qu’il y a à faire, avec votre groupe.',
     search: 'Chercher un logement',
     past: 'Mes voyages passés',
     form: { title: 'Nouveau voyage', name: 'Nom du voyage', from: 'Du', to: 'Au', submit: 'Créer le voyage' },
@@ -39,11 +39,11 @@ const FR = {
   nights: (count: number) => n(count, 'nuit', 'nuits'),
   stages: (count: number) => n(count, 'étape', 'étapes'),
   travellers: (count: number) => n(count, 'voyageur', 'voyageurs'),
-  groupOf: (names: string) => `Le groupe : ${names}`,
+  groupOf: (names: string) => `Le groupe : ${names}`,
   someone: 'Quelqu’un',
   invite: 'Inviter',
-  inviteCopied: 'Lien d’invitation copié : envoyez-le à qui vient avec vous.',
-  inviteFailed: 'Le lien n’a pas pu être copié : ouvrez le voyage pour le partager.',
+  inviteCopied: 'Lien d’invitation copié : envoyez-le à qui vient avec vous.',
+  inviteFailed: 'Le lien n’a pas pu être copié : ouvrez le voyage pour le partager.',
   inviteText: (trip: string) => `Rejoignez le voyage « ${trip} » sur Akoste`,
   stageLabel: 'Les étapes',
   state: {
@@ -59,7 +59,7 @@ const FR = {
     none: 'Pas encore de logement',
   },
   findStay: 'Trouver un logement',
-  leg: (from: string, to: string, day: string) => `Prochain trajet, ${day} : ${from} → ${to}`,
+  leg: (from: string, to: string, day: string) => `Prochain trajet, ${day} : ${from} → ${to}`,
   legFacts: (km: number | null, minutes: number | null, mode: string, estimated: boolean) =>
     [
       km !== null ? `${Math.round(km)} km` : null,
@@ -79,8 +79,8 @@ const FR = {
   payTitle: (place: string) => `Payer ${place}`,
   payDetail: (amount: string, due: string | null) =>
     due
-      ? `${amount} avant le ${due} : sans paiement, la réservation tombe et les nuits se libèrent.`
-      : `${amount} : sans paiement, la réservation tombe et les nuits se libèrent.`,
+      ? `${amount} avant le ${due} : sans paiement, la réservation tombe et les nuits se libèrent.`
+      : `${amount} : sans paiement, la réservation tombe et les nuits se libèrent.`,
   payAction: (place: string) => `Votre banque demande de confirmer le paiement de ${place}.`,
   pay: (amount: string) => `Payer ${amount}`,
   continuePay: 'Continuer le paiement',
@@ -112,26 +112,26 @@ const FR = {
     noEvents: 'Pas d’événements',
     times: (from: string, to: string) => `Arrivée dès ${from}, départ avant ${to}`,
   },
-  problem: 'Un problème sur place ?',
+  problem: 'Un problème sur place ?',
   confirm: 'Confirmer mon arrivée',
   seeBooking: 'Voir la réservation',
   elsewhereTitle: (place: string) => `Votre logement à ${place}`,
-  elsewhereNote: 'Réservé ailleurs : ce que vous en avez noté dans le voyage.',
+  elsewhereNote: 'Réservé ailleurs : ce que vous en avez noté dans le voyage.',
   reference: 'Référence',
   outingsTitle: (place: string) => `À faire à ${place}`,
   outingsLoading: (place: string) => `Les sorties et les lieux autour de ${place} se chargent…`,
   outingsEmpty: (place: string) => `Aucune proposition autour de ${place} pour l’instant.`,
   addYourself: 'Ajouter vous-même',
   seeAll: 'Tout voir',
-  addToTrip: '+ Ajouter au voyage',
+  addToTrip: '+ Ajouter',
   addOf: (title: string, day: string) => `Ajouter ${title} au voyage, le ${day}`,
   addOn: (day: string) => `+ ${day}`,
   kept: (day: string) => `Dans le voyage · ${day}`,
-  added: 'Ajouté au voyage : vos compagnons le voient aussi.',
+  added: 'Ajouté au voyage : vos compagnons le voient aussi.',
   km: (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace('.', ',')} km`),
   hours: (opens: string | null, closes: string | null) =>
     opens && closes ? `${opens} – ${closes}` : opens ? `dès ${opens}` : closes ? `jusqu’à ${closes}` : null,
-  source: (name: string, licence: string) => `Source : ${name}${licence ? `, ${licence}` : ''}`,
+  source: (name: string, licence: string) => `Source : ${name}${licence ? `, ${licence}` : ''}`,
   kinds: {
     meal: 'Repas',
     walk: 'Balade',
@@ -145,7 +145,7 @@ const FR = {
   finder: {
     title: 'Ajouter au voyage',
     lede: 'Cherchez sur Akoste, ou collez un lien trouvé ailleurs',
-    field: 'Que voulez-vous ajouter ?',
+    field: 'Que voulez-vous ajouter ?',
     placeholder: 'Un logement, une sortie, un lieu, un restaurant… ou un lien',
     for: 'Pour',
     search: 'Chercher',
@@ -164,9 +164,9 @@ const FR = {
     writeIt: (query: string) => `Ajouter « ${query} » vous-même`,
     stays: (place: string, from: string, to: string) => `Les logements libres à ${place}, du ${from} au ${to}.`,
     staysGo: 'Voir les logements',
-    linkTitle: 'Un lien trouvé ailleurs ?',
+    linkTitle: 'Un lien trouvé ailleurs ?',
     linkHint:
-      'Collez-le : il est gardé dans le voyage avec le nom, le jour et l’heure que vous lui donnez. Akoste n’ouvre jamais cette page.',
+      'Collez-le : il est gardé dans le voyage avec le nom, le jour et l’heure que vous lui donnez. Akoste n’ouvre jamais cette page.',
     writeTitle: 'Ajouter vous-même',
     writeHint: 'Un nom suffit ; le lien et l’heure sont facultatifs.',
     url: 'Lien',
@@ -227,8 +227,8 @@ const FR = {
   budgetNote: 'Le prix total de chaque séjour réservé sur Akoste. Akoste ne prend aucune commission.',
   budgetUncounted: (count: number) =>
     count > 1
-      ? `${count} étapes réservées ailleurs ou par un compagnon : leur prix n’est pas compté.`
-      : '1 étape réservée ailleurs ou par un compagnon : son prix n’est pas compté.',
+      ? `${count} étapes réservées ailleurs ou par un compagnon : leur prix n’est pas compté.`
+      : '1 étape réservée ailleurs ou par un compagnon : son prix n’est pas compté.',
   budgetEmpty: 'Aucun séjour de ce voyage n’est encore réservé sur Akoste.',
   passportTitle: 'Votre passeport',
   stamps: (count: number) => (count ? n(count, 'tampon', 'tampons') : 'Aucun tampon pour l’instant'),
@@ -353,7 +353,7 @@ const EN: TodayWords = {
   outingsEmpty: (place: string) => `Nothing proposed around ${place} for now.`,
   addYourself: 'Add your own',
   seeAll: 'See all',
-  addToTrip: '+ Add to the trip',
+  addToTrip: '+ Add',
   addOf: (title: string, day: string) => `Add ${title} to the trip, on ${day}`,
   addOn: (day: string) => `+ ${day}`,
   kept: (day: string) => `In the trip · ${day}`,
