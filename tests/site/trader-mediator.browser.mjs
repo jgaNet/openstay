@@ -135,8 +135,8 @@ function answer(w, method, url, body) {
 }
 
 /** A page of a new context, signed in, with every outside request answered by the fake API or mocked. */
-async function open(path, { w = world(), wait } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+async function open(path, { w = world(), wait, device = { viewport: { width: 1280, height: 900 } } } = {}) {
+  const context = await browser.newContext(device);
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const request = route.request();
     const url = request.url();
@@ -206,6 +206,60 @@ for (const { prefix, lang, label } of [
       assert.equal(await link.getAttribute('rel'), 'noopener');
       assert.deepEqual(await axe(page, '#trust'), []);
       await shot(page, `mediator-listing-${lang}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const { prefix, lang, short, tags, how, full } of [
+  {
+    prefix: '',
+    lang: 'fr',
+    short: ['Paiement gardé par le prestataire jusqu’au début du séjour', 'Coordonnées masquées tant que rien n’est payé', 'Un souci sur place : réclamation jusqu’à 14 jours après le départ'], // prettier-ignore
+    tags: [['Pas encore vérifiée', 'no'], ['Pas encore d’avis', 'no'], ['Hôte sans avis', 'no'], ['Hôte particulier', 'no']], // prettier-ignore
+    how: 'Comment Akoste vous protège',
+    full: /n'est versé à l'hôte qu'au début du séjour/,
+  },
+  {
+    prefix: '/en',
+    lang: 'en',
+    short: ['Payment held by the provider until the stay begins', 'Contact details hidden until something is paid', 'A problem on site: a claim up to 14 days after check-out'], // prettier-ignore
+    tags: [['Not verified yet', 'no'], ['No reviews yet', 'no'], ['Host without reviews', 'no'], ['Private host', 'no']], // prettier-ignore
+    how: 'How Akoste protects you',
+    full: /the start of the stay|stay begins|beginning of the stay/,
+  },
+]) {
+  test(`${lang}: why one can book in confidence fits a phone: three short guarantees, the listing's signals as tags, the rest folded`, async () => {
+    const { page, context, errors } = await open(`${prefix}/listing/#l1`, {
+      w: world({ trader: false, mediator: null }),
+      wait: '#trust .trust-signals',
+      device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
+    });
+    try {
+      const texts = sel => page.$$eval(sel, els => els.map(e => e.textContent.trim()));
+      assert.deepEqual(await texts('#trust > .trust-list > li'), short);
+      assert.deepEqual(
+        await page.$$eval('#trust .trust-signals li', els => els.map(e => [e.textContent.trim(), e.className])),
+        tags,
+      );
+      // The whole sentences are kept, folded under one line.
+      assert.equal((await page.textContent('#trust .trust-how summary')).trim(), how);
+      assert.equal(await page.isVisible('#trust .trust-how .trust-list'), false);
+      await page.click('#trust .trust-how summary');
+      assert.match(await page.textContent('#trust .trust-how .trust-list'), full);
+      await page.click('#trust .trust-how summary');
+      // Its rule against paying elsewhere stays in sight.
+      assert.equal(await page.isVisible('#trust .trust-rule'), true);
+      // From the title to the rule, under a screen on a phone (it took two with nine long lines).
+      const [top, bottom] = await page.$eval('#trust', el => [
+        el.querySelector('h3').getBoundingClientRect().top,
+        el.querySelector('.trust-rule').getBoundingClientRect().bottom,
+      ]);
+      assert.ok(bottom - top < 700, `${Math.round(bottom - top)}px`);
+      assert.deepEqual(await axe(page, '#trust'), []);
+      if (SHOTS) await page.locator('#trust').screenshot({ path: join(SHOTS, `trust-phone-${lang}.png`) });
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

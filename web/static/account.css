@@ -744,6 +744,46 @@ select:not([multiple]):not([size]) {
 .trust-rule {
   margin: 0 0 12px;
 }
+/* What the listing itself shows (verified, reviews, the host, registered): tags in a row, the missing ones muted. */
+.trust-signals {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.trust-signals li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.trust-signals li.ok {
+  background: var(--teal-soft);
+  border-color: transparent;
+  color: var(--ink);
+}
+.trust-signals li.ok::before {
+  content: '✓ ';
+  font-weight: 800;
+  color: var(--teal-ink, var(--teal));
+}
+.trust-signals li.no {
+  color: var(--muted);
+}
+.trust-how {
+  margin: 0 0 12px;
+}
+.trust-how summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--teal-ink);
+}
+.trust-how .trust-list {
+  margin-top: 10px;
+}
 .report summary {
   cursor: pointer;
   font-weight: 600;
