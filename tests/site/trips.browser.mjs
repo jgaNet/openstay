@@ -378,6 +378,13 @@ const unfold = async (page, visit) => {
   if ((await box.getAttribute('open')) === null) await page.click(`[data-visit="${visit}"] > details > summary`);
 };
 
+/** The visit unfolded, and its « ⋯ » menu open: its route, its link, its move, its removal. */
+const more = async (page, visit) => {
+  await unfold(page, visit);
+  const menu = page.locator(`[data-visit="${visit}"] .trip-visit-more`);
+  if ((await menu.getAttribute('open')) === null) await menu.locator('> summary').click();
+};
+
 async function open(path, { device = DESKTOP, colorScheme = 'light', w = world(), wait, signedIn = true } = {}) {
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
@@ -699,7 +706,7 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     assert.equal(await page.getAttribute('[data-visit="VN0"]', 'data-kind'), 'shopping');
     assert.equal(await page.getAttribute('[data-visit="VN0"] .trip-visit-kind', 'aria-label'), 'Marché et boutiques');
     await tab(page, 'days');
-    await unfold(page, 'VN0');
+    await more(page, 'VN0');
     await page.click('[data-visit="VN0"] [data-action="remove-visit"]');
     await page.waitForSelector('[data-visit="VN0"]', { state: 'detached' });
     assert.equal(w.sent.at(-1).method, 'DELETE');
@@ -781,6 +788,7 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
     // A visit kept with when it can be done moves within it: its days in the trip, a time within its hours that day (the storm
     // fresh-proposals); one written by hand moves to any day of the trip.
     const move = lake.locator('.move-visit');
+    await more(page, 'V2');
     await move.locator('summary').click();
     const days = move.locator('select[name="day"] option');
     assert.deepEqual(await days.evaluateAll(list => list.map(o => o.value)), ['2027-07-08', '2027-07-09']);
@@ -797,7 +805,11 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
       body: { day: '2027-07-09', time: '11:15' },
     });
     const free = page.locator('[data-visit="V1"] .move-visit');
-    await unfold(page, 'V1');
+    await more(page, 'V1');
+    // Escape closes the menu; it opens again from « ⋯ ».
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-visit="V1"] .trip-visit-more').getAttribute('open'), null);
+    await more(page, 'V1');
     await free.locator('summary').click();
     assert.equal(await free.locator('select[name="day"] option').count(), 5);
     assert.equal(await free.locator('[data-time-choice] input').getAttribute('min'), null);

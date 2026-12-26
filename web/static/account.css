@@ -4466,3 +4466,156 @@ html :where(.fold, .subfold) p {
   gap: 40px;
   padding-top: 14px;
 }
+
+/*
+ * A visit of the day, kept clean on a phone: its title has the line to itself, whether it is booked is said once under it, and
+ * once unfolded its actions are one row of small buttons, its removal apart at the end.
+ */
+.trip-visit-fold > summary {
+  align-items: flex-start;
+}
+.trip-visit-fold > summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 8px 4px 0 auto;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+.trip-visit-fold[open] > summary::after {
+  margin-top: 12px;
+  transform: rotate(-135deg);
+}
+.trip-visit-fold .trip-visit-time {
+  padding-top: 4px;
+}
+.trip-visit-text strong {
+  line-height: 1.3;
+}
+.trip-visit-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+}
+.trip-visit-sub .trip-resa {
+  margin: 0;
+}
+.trip-visit-sub .pill {
+  padding: 1px 8px;
+  font-size: 0.7rem;
+}
+.trip-visit-body {
+  gap: 10px;
+  margin: 0 10px;
+  padding: 10px 2px 12px;
+  border-top: 1px solid var(--line);
+}
+.trip-visit-body .link-btn.more {
+  justify-self: start;
+  text-align: left;
+}
+.trip-visit-actions {
+  align-items: center;
+  gap: 8px;
+}
+.trip-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: 600 0.85rem var(--body);
+  text-decoration: none;
+  cursor: pointer;
+}
+/* The less frequent actions, behind « ⋯ » at the end of the row: a small menu that opens over the page. */
+.trip-visit-more {
+  position: relative;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.trip-visit-more > summary {
+  list-style: none;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.trip-visit-more > summary::-webkit-details-marker,
+.trip-visit-menu .move-visit > summary::-webkit-details-marker {
+  display: none;
+}
+.trip-visit-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 6;
+  display: grid;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(300px, calc(100vw - 48px));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 10px 24px rgb(11 36 51 / 0.25);
+}
+.trip-menu-item,
+.trip-visit-menu .move-visit > summary {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: 500 0.95rem var(--body);
+  text-align: left;
+  text-decoration: none;
+  list-style: none;
+  cursor: pointer;
+}
+.trip-menu-item:hover,
+.trip-visit-menu .move-visit > summary:hover {
+  background: var(--line);
+}
+.trip-visit-menu .move-visit {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.trip-visit-menu .move-visit-form {
+  padding: 4px 12px 10px;
+}
+.trip-menu-item.danger {
+  color: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .trip-menu-item.danger {
+    color: #fca5a5;
+  }
+}
+:root[data-theme='dark'] .trip-menu-item.danger {
+  color: #fca5a5;
+}
+/* The « + Ajouter » button floats above the bottom bar: the last visit scrolls clear of it. */
+@media (max-width: 760px) {
+  html.signed-in .trip-page {
+    padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  }
+}
