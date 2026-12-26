@@ -2,7 +2,7 @@ import { useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { DeckCard } from '@web/components/molecules/DeckCard';
-import { chosenTime } from '@web/components/molecules/TimeChoice';
+import { chosenTime, windowOf } from '@web/components/molecules/TimeChoice';
 import { httpLink, longDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { isKind, located, type Stage, type Trip } from '@web/lib/trip';
@@ -50,6 +50,7 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
           place: card.place && located(card.place) ? card.place : null,
           note: card.summary ? card.summary.slice(0, 2000) : null,
           url: httpLink(card.url),
+          window: windowOf(card),
         };
         done = await command!(`${base}/visits`, { body: { visits: [visit] }, auth });
       } else {

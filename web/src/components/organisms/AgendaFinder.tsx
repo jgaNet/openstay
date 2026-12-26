@@ -4,7 +4,7 @@ import { BusyButton } from '@web/components/atoms/BusyButton';
 import { Button } from '@web/components/atoms/Button';
 import { LongText } from '@web/components/molecules/LongText';
 import { ProposalSky } from '@web/components/molecules/ProposalSky';
-import { TimeChoice, timeIsChosen } from '@web/components/molecules/TimeChoice';
+import { TimeChoice, timeIsChosen, windowOf } from '@web/components/molecules/TimeChoice';
 import { useBusy } from '@web/hooks/useBusy';
 import { useCommand } from '@web/hooks/useCommand';
 import { httpLink, isAgendaKind, longDay } from '@web/lib/agenda';
@@ -21,6 +21,7 @@ type Activity = {
   day: string;
   time?: string | null;
   endTime?: string | null;
+  days?: string[];
   summary?: string | null;
   url?: string | null;
   distanceKm?: number | null;
@@ -104,6 +105,7 @@ function ActivityItem({ item }: { item: Activity }) {
       note: item.summary ? item.summary.slice(0, 2000) : null,
       url: httpLink(item.url),
       source: { provider: 'DATAtourisme', externalId: String(item.id) },
+      window: windowOf(item),
     };
     if (!(await command('/agenda/entries', { body: entry, auth: useAgenda.getState().auth }))) return;
     setState('added');

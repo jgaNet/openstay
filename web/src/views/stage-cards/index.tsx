@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageCard, type StageCardWords } from '@web/components/molecules/StageCard';
-import { chosenTime, daysOfEvent } from '@web/components/molecules/TimeChoice';
+import { chosenTime, daysOfEvent, windowOf } from '@web/components/molecules/TimeChoice';
 import { httpLink, longDay } from '@web/lib/agenda';
 import { daysOf, isKind, located, type Place, type Suggestion, type Trip } from '@web/lib/trip';
 import type { DeckCardData } from '@web/stores/trip';
@@ -275,6 +275,7 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
             place: located(item.place as Place | null) ? item.place : null,
             note: item.summary ? item.summary.slice(0, 2000) : null,
             url: httpLink(item.url),
+            window: windowOf(item),
           },
         ],
       });

@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageCard, type StageCardWords } from '@web/components/molecules/StageCard';
-import { chosenTime, daysOfEvent } from '@web/components/molecules/TimeChoice';
+import { chosenTime, daysOfEvent, windowOf } from '@web/components/molecules/TimeChoice';
 import { httpLink, isAgendaKind, longDay, type AgendaTrip } from '@web/lib/agenda';
 import type { DeckCardData } from '@web/stores/trip';
 import { akosteView, type ViewProps, type ViewTexts } from '@web/view/bridge';
@@ -282,6 +282,7 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
         provider: answer.source ? answer.source.name : 'DATAtourisme',
         externalId: String(item.id).slice(0, 200),
       },
+      window: windowOf(item),
     };
   }
 

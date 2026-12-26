@@ -38,6 +38,20 @@ hotSpots:
     seven, as a trip's now reads it). An outing
     out of doors (a walk, nature) on a day of rain, showers, freezing rain or storm is marked as such and put after the others of its
     day; it is never hidden. A forecast not configured or failing refuses nothing: the proposals are answered without the weather.
+- question: When an outing spans several days or hours, when is it kept?
+  decision: >-
+    Asked on 26 December 2026 (« choisir le moment où faire l'activité si elle est sur une plage de temps (jour heure) quand on
+    décide de l'ajouter », « si c'est pour aujourd'hui, juste choisir l'heure »): each outing proposed gives the days it can still
+    be done on among those looked at; kept, it is put on the day chosen among them, at a time chosen within its hours that day. On
+    one day only, today among them, only the time is chosen; at a set time with no end, nothing is. A visit a member or the
+    assistant proposed keeps its own time.
+- question: Can an outing already kept be moved?
+  decision: >-
+    Asked on 26 December 2026 (« déplacer à un autre jour ou heure si c'est possible pour les événements déjà choisis »): an
+    outing or a place kept from a proposal keeps the days and hours its source gave, as given, and a member (on a trip) or the
+    owner (in an agenda) moves it to another of those days, at another time within its hours, through the change of a visit or of
+    an entry; anywhere else is refused VisitOutsideItsHours, and the days and hours are never changed. A visit written by hand, or
+    kept before this was known, moves to any day of the trip.
 contexts:
 - id: Trips
   commands:

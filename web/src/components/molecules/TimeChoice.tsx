@@ -28,6 +28,37 @@ export function daysOfEvent(event: {
   return days.map(day => ({ day, opens: event.time ?? null, closes: event.endTime ?? null }));
 }
 
+type Hourly = { day: string; opens: string | null; closes: string | null };
+
+/**
+ * When a thing to do found can be done, as it is kept with it (the storm fresh-proposals): the days it is open with their hours (a
+ * place), or the days it is on at its own hours (an outing), else its one day; it is then moved only within them. None for a visit
+ * proposed by a member or the assistant, or with no day.
+ */
+export function windowOf(item: {
+  day?: string | null;
+  time?: string | null;
+  endTime?: string | null;
+  days?: unknown;
+  openDays?: unknown;
+  suggestion?: unknown;
+}): Hourly[] | null {
+  if (item.suggestion) return null;
+  const hourly = (list: unknown): Hourly[] =>
+    Array.isArray(list)
+      ? list.flatMap(each =>
+          typeof each === 'string'
+            ? [{ day: each, opens: item.time ?? null, closes: item.endTime ?? null }]
+            : each && typeof each.day === 'string'
+              ? [{ day: each.day, opens: each.opens ?? null, closes: each.closes ?? null }]
+              : [],
+        )
+      : [];
+  const days = hourly(item.openDays).length ? hourly(item.openDays) : hourly(item.days);
+  if (days.length) return days.slice(0, 62);
+  return item.day ? [{ day: item.day, opens: item.time ?? null, closes: item.endTime ?? null }] : null;
+}
+
 const COPY = { fr: { time: 'À quelle heure ?' }, en: { time: 'At what time?' } };
 
 /**

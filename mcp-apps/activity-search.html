@@ -613,6 +613,15 @@
     if (days.length < 2) return void 0;
     return days.map((day) => ({ day, opens: event.time ?? null, closes: event.endTime ?? null }));
   }
+  function windowOf(item) {
+    if (item.suggestion) return null;
+    const hourly = (list) => Array.isArray(list) ? list.flatMap(
+      (each) => typeof each === "string" ? [{ day: each, opens: item.time ?? null, closes: item.endTime ?? null }] : each && typeof each.day === "string" ? [{ day: each.day, opens: each.opens ?? null, closes: each.closes ?? null }] : []
+    ) : [];
+    const days = hourly(item.openDays).length ? hourly(item.openDays) : hourly(item.days);
+    if (days.length) return days.slice(0, 62);
+    return item.day ? [{ day: item.day, opens: item.time ?? null, closes: item.endTime ?? null }] : null;
+  }
   const COPY = { fr: { time: "À quelle heure ?" }, en: { time: "At what time?" } };
   function timeIsChosen(hours, fixed) {
     if (hours.opens && hours.closes) return hours.opens < hours.closes;
@@ -1508,7 +1517,8 @@
         source: {
           provider: answer.source ? answer.source.name : "DATAtourisme",
           externalId: String(item2.id).slice(0, 200)
-        }
+        },
+        window: windowOf(item2)
       };
     }
     async function leave(keep) {

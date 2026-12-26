@@ -3055,6 +3055,10 @@ test('the places to visit of a stage: the visit proposed first, named for the as
           place: { name: 'Lyon', lat: 45.733, lng: 4.818 },
           note: 'Sciences et sociétés.',
           url: 'https://museedesconfluences.example/',
+          window: [
+            { day: '2027-07-06', opens: '10:30', closes: '18:30' },
+            { day: '2027-07-07', opens: '10:30', closes: '18:30' },
+          ],
         },
       ],
     },
@@ -3503,6 +3507,7 @@ test('activities without a trip, one card at a time: added to the calendar, atta
     note: 'Concerts sur l’esplanade.',
     url: 'https://francofolies.example/',
     source: { provider: 'DATAtourisme', externalId: 'EV1' },
+    window: [{ day: '2027-07-03', opens: '20:30', closes: null }],
   });
   assert.equal((await calls()).filter(call => call.name === 'create_trip').length, 0);
   assert.match(await frame.locator('[data-added]').textContent(), /Les Francofolies/);

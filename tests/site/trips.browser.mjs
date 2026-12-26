@@ -126,6 +126,11 @@ function world() {
           place: { name: 'Annecy', lat: 45.9, lng: 6.13 },
           note: 'Pique-nique <i>au bord</i>',
           url: 'javascript:alert(1)',
+          window: [
+            { day: '2027-07-08', opens: '09:00', closes: '18:00' },
+            { day: '2027-07-09', opens: '09:00', closes: '12:00' },
+            { day: '2027-07-12', opens: null, closes: null },
+          ],
           addedBy: 'p2',
         },
         {
@@ -670,6 +675,29 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
       method: 'PATCH',
       body: { reservation: 'booked', reservationRef: 'LAC-9' },
     });
+
+    // A visit kept with when it can be done moves within it: its days in the trip, a time within its hours that day (the storm
+    // fresh-proposals); one written by hand moves to any day of the trip.
+    const move = lake.locator('.move-visit');
+    await move.locator('summary').click();
+    const days = move.locator('select[name="day"] option');
+    assert.deepEqual(await days.evaluateAll(list => list.map(o => o.value)), ['2027-07-08', '2027-07-09']);
+    await move.locator('select[name="day"]').selectOption('2027-07-09');
+    const time = move.locator('[data-time-choice] input');
+    assert.deepEqual([await time.getAttribute('min'), await time.getAttribute('max')], ['09:00', '12:00']);
+    await time.fill('11:15');
+    await move.locator('[data-action="move-visit"]').click();
+    await page.waitForSelector('.trip-day[data-day="2027-07-09"] [data-visit="V2"]');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1/visits/V2',
+      method: 'PATCH',
+      body: { day: '2027-07-09', time: '11:15' },
+    });
+    const free = page.locator('[data-visit="V1"] .move-visit');
+    await free.locator('summary').click();
+    assert.equal(await free.locator('select[name="day"] option').count(), 5);
+    assert.equal(await free.locator('[data-time-choice] input').getAttribute('min'), null);
+    assert.deepEqual(await axe(page), []);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -996,6 +1024,7 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
           place: { name: 'Lyon', lat: 45.762, lng: 4.822 },
           note: 'Un quatuor sous les étoiles.',
           url: 'https://nuits.example/concert',
+          window: [{ day: '2027-07-06', opens: '21:00', closes: '23:00' }],
         },
       ],
     });
@@ -1114,6 +1143,7 @@ test('the places to visit and the visits proposed: who proposed them and why, on
       place: { name: 'Lyon', lat: 45.733, lng: 4.818 },
       note: 'Sciences et sociétés.',
       url: 'https://museedesconfluences.example/',
+      window: [{ day: '2027-07-06', opens: '10:30', closes: '18:30' }],
     });
 
     // A place whose hours are not known says so; passed, it is passed for the person alone on this stage (the storm

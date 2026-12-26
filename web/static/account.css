@@ -3455,3 +3455,31 @@ html :where(.fold, .subfold) p {
   background: var(--surface);
   color: inherit;
 }
+
+/* A kept thing to do moved to another day or time it can be done (the storm fresh-proposals). */
+.move-visit summary {
+  cursor: pointer;
+  color: var(--accent, inherit);
+  font-weight: 600;
+}
+.move-visit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.move-visit-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.move-visit-form select,
+.move-visit-form input {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}

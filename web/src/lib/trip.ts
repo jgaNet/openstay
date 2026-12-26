@@ -29,6 +29,8 @@ export type Visit = {
   url: string | null;
   reservation?: string;
   reservationRef?: string | null;
+  /** The days and hours it can be moved within, as its source gave them; none: any day of the trip. */
+  window?: { day: string; opens: string | null; closes: string | null }[] | null;
 };
 export type Suggestion = {
   id: string;
