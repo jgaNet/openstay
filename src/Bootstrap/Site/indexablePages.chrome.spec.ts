@@ -12,7 +12,7 @@ describe('The navigation of the indexable pages (ADR 180)', () => {
     const page = dressed(citiesPage([{ city: 'Marseille', count: 2 }], 'fr'), fr, '/villes/');
     expect(page).not.toContain('class="small"');
     expect(page.match(/<header class="bar"/g)).toHaveLength(1);
-    expect(page).toContain('<script src="../nav.js"></script>');
+    expect(page).toContain('<script src="../nav.js" data-space="traveller"></script>');
     expect(page).toContain('<header class="bar" data-root="../">');
     expect(page.indexOf('</main>')).toBeLessThan(page.indexOf('<footer class="site-foot">'));
     expect(page).toContain('href="../nav.css"');

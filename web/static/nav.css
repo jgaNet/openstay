@@ -241,6 +241,89 @@ html:not(.is-host) [data-when='host'],
 html:not(.is-admin) [data-when='admin'] {
   display: none !important;
 }
+
+/* The two spaces (ADR 235): an account that lets homes is either in a traveller's space (finding a place, its bookings,
+   its trips) or a host's (its bookings received, its listings, its payouts). nav.js sets space-host on <html>; the bar,
+   the menu and the shortcuts then show that space's links, and the switch the other. */
+html.space-host [data-space='traveller'],
+html:not(.space-host) [data-space='host'] {
+  display: none !important;
+}
+.space-switch {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.space-switch a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+}
+.space-switch a:hover {
+  color: var(--ink);
+}
+.bar .space-switch a[aria-current='true'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.space-switch a:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+.space-switch.in-panel {
+  display: flex;
+  margin: 4px 0 10px;
+}
+.bar .nav-panel .space-switch.in-panel a {
+  color: var(--muted);
+}
+.bar .nav-panel .space-switch.in-panel a[aria-current='true'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.bar .space-switch.in-panel a {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  padding: 10px 12px;
+}
+/* In a host's space, the bar says so: a line of the sun's colour under the bar and, once the switch has left the bar for the
+   menu, a badge beside the logo. */
+.space-badge {
+  display: none;
+  margin-right: auto;
+  align-self: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+html.space-host .bar {
+  box-shadow: inset 0 -3px 0 var(--sun);
+}
+/* The account menu's headings: the traveller's entries, then the host's. */
+.menu-group {
+  margin: 8px 12px 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.account-shortcuts .menu-group {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+}
 .bar .wrap {
   gap: 12px;
 }
@@ -449,8 +532,12 @@ html:not(.is-admin) [data-when='admin'] {
   .bar .nav,
   .bar-actions > .lang-link,
   .bar-actions > .become-host,
+  .bar-actions > .space-switch,
   .bar-actions > .account {
     display: none !important;
+  }
+  .space-badge {
+    display: inline-block;
   }
   .menu-btn {
     display: inline-flex;
