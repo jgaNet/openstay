@@ -1964,44 +1964,6 @@ select:not([multiple]):not([size]) {
   max-width: 1100px;
 }
 
-/* My bookings, for a host: two tabs, the stays they booked and the bookings received on their listings. */
-.sub-tabs {
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  margin: 0 0 18px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  max-width: 100%;
-}
-.sub-tabs a {
-  text-align: center;
-  padding: 8px 16px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 0.95rem;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.sub-tabs a[aria-current='page'] {
-  background: var(--teal);
-  color: var(--on-teal, #fff);
-}
-.sub-tabs a:not([aria-current]):hover {
-  color: var(--ink);
-}
-@media (max-width: 480px) {
-  .sub-tabs {
-    display: grid;
-  }
-  .sub-tabs a {
-    padding: 8px 10px;
-  }
-}
-
 /* A listing's page (host/#<listing id>): that listing alone, open; the list's title and the host's other tools wait on the list. */
 .one-listing .account-col > h1,
 .one-listing .account-col > .lede,

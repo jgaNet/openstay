@@ -181,21 +181,19 @@ test('an account that lets homes switches between the traveller’s space and th
     assert.ok(await switcher.isVisible());
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Voyageur');
     assert.deepEqual(await visible(page, '.nav > a'), ['Rechercher', 'Mes réservations', 'Mes voyages', 'Messages']);
-    assert.equal(await page.locator('header .space-badge').isVisible(), false);
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
     await switcher.getByText('Hôte').click();
     await page.waitForURL(/\/host-bookings\/$/);
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
-    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations reçues', 'Mes annonces', 'Mes reversements', 'Messages']); // prettier-ignore
-    assert.ok(await page.locator('header .space-badge').isVisible(), 'the bar says it is the host’s space');
+    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations', 'Annonces', 'Reversements', 'Messages']); // prettier-ignore
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
     // A page of both spaces keeps the one the person was in.
     await page.goto(origin + '/messages/');
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
-    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations reçues', 'Mes annonces', 'Mes reversements', 'Messages']); // prettier-ignore
+    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations', 'Annonces', 'Reversements', 'Messages']); // prettier-ignore
     await page.goto(origin + '/search/');
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('space-host')), false);
   } finally {
@@ -209,6 +207,7 @@ test('on a phone, the host’s space has its own four shortcuts, and the menu it
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
     assert.deepEqual(await visible(page, '.tabbar a'), ['Réservations', 'Annonces', 'Messages', 'Compte']);
     assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../host/');
+    assert.ok(await page.locator('header .space-badge').isVisible(), 'the bar says it is the host’s space');
     await page.locator('.menu-btn').click();
     const switcher = page.locator('#nav-panel .space-switch');
     assert.ok(await switcher.isVisible());

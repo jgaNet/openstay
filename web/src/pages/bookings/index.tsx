@@ -11,17 +11,11 @@ import { useMyBookings } from '@web/stores/myBookings';
 
 const COPY = {
   fr: {
-    tabs: 'Mes réservations',
-    traveller: 'En voyageur',
-    host: 'En hôte',
     title: 'Mes réservations',
     lede: "Chaque séjour, ce qu'il coûte ligne par ligne, et où en est son paiement.",
     back: '← Toutes mes réservations',
   },
   en: {
-    tabs: 'My bookings',
-    traveller: 'As a traveller',
-    host: 'As a host',
     title: 'My bookings',
     lede: 'Each stay, what it costs line by line, and where its payment stands.',
     back: '← All my bookings',
@@ -88,14 +82,6 @@ export default function BookingsPage() {
     <div class="account-col">
       <Alert />
       <section id="list" hidden={one} class={!one && signedIn ? offline : undefined}>
-        <nav class="sub-tabs" data-when="host" aria-label={copy.tabs}>
-          <a href="../bookings/" aria-current="page">
-            {copy.traveller}
-          </a>
-          <a href={'../host-bookings/' + S().keep} data-nav-keep>
-            {copy.host}
-          </a>
-        </nav>
         <h1>{copy.title}</h1>
         <p class="lede">{copy.lede}</p>
         {signedIn && !one ? <MyBookingsList key={reads} auth={signedIn.auth} /> : <div id="list-body" />}

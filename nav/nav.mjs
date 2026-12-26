@@ -191,6 +191,8 @@ const WORDS = {
       account: 'Compte',
     },
     space: { label: 'Espace', traveller: 'Voyageur', host: 'Hôte' },
+    // The host's links in the bar, short: the badge "Hôte" beside the logo says whose they are.
+    bar: { hostBookings: 'Réservations', host: 'Annonces', payouts: 'Reversements' },
     entries: {
       account: 'Mon compte',
       hostBookings: 'Réservations reçues',
@@ -237,6 +239,7 @@ const WORDS = {
       account: 'Account',
     },
     space: { label: 'Space', traveller: 'Traveller', host: 'Host' },
+    bar: { hostBookings: 'Bookings', host: 'Listings', payouts: 'Payouts' },
     entries: {
       account: 'My account',
       hostBookings: 'Bookings received',
@@ -418,7 +421,7 @@ function header(where, { lockup, install }) {
     ['messages', ''],
   ].map(([key, space]) => {
     const e = entry(key);
-    return `<a href="${where.up}${e.path}" data-nav-keep data-when="${e.when}"${space ? ` data-space="${space}"` : ''}${current(where, e.current)}${e.unread ? ' data-unread' : ''}>${w.entries[key]}</a>`;
+    return `<a href="${where.up}${e.path}" data-nav-keep data-when="${e.when}"${space ? ` data-space="${space}"` : ''}${current(where, e.current)}${e.unread ? ' data-unread' : ''}>${w.bar[key] ?? w.entries[key]}</a>`;
   });
   const why = w.whyLinks.map(([label, hash]) => `<a href="${escape(where.anchor(hash))}">${label}</a>`);
   const otherLang = `href="${where.other}" lang="${w.other.lang}" hreflang="${w.other.lang}"`;

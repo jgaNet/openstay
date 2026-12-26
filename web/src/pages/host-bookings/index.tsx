@@ -10,9 +10,6 @@ import { useSession } from '@web/stores/session';
 
 const COPY = {
   fr: {
-    tabs: 'Mes réservations',
-    traveller: 'En voyageur',
-    host: 'En hôte',
     title: 'Réservations reçues',
     lede: 'Toutes les réservations de vos annonces sur une période : celles faites sur Akoste et les séjours pris ailleurs (Airbnb, Booking.com, à la main).',
     from: 'Du',
@@ -23,9 +20,6 @@ const COPY = {
     show: 'Afficher',
   },
   en: {
-    tabs: 'My bookings',
-    traveller: 'As a traveller',
-    host: 'As a host',
     title: 'Bookings received',
     lede: 'Every booking of your listings in a period: those made on Akoste and the stays taken elsewhere (Airbnb, Booking.com, by hand).',
     from: 'From',
@@ -137,14 +131,6 @@ export default function HostBookingsPage() {
     <div class="account-col wide">
       <Alert />
       <section id="list">
-        <nav class="sub-tabs" data-when="host" aria-label={copy.tabs}>
-          <a href={'../bookings/' + S().keep} data-nav-keep>
-            {copy.traveller}
-          </a>
-          <a href="../host-bookings/" aria-current="page">
-            {copy.host}
-          </a>
-        </nav>
         <h1>{copy.title}</h1>
         <p class="lede">{copy.lede}</p>
         <RangeForm copy={copy} />

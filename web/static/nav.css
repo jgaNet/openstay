@@ -268,7 +268,7 @@ html:not(.space-host) [data-space='host'] {
 .space-switch a:hover {
   color: var(--ink);
 }
-.space-switch a[aria-current='true'] {
+.bar .space-switch a[aria-current='true'] {
   background: var(--ink);
   color: var(--surface);
 }
@@ -280,13 +280,24 @@ html:not(.space-host) [data-space='host'] {
   display: flex;
   margin: 4px 0 10px;
 }
-.space-switch.in-panel a {
+.bar .nav-panel .space-switch.in-panel a {
+  color: var(--muted);
+}
+.bar .nav-panel .space-switch.in-panel a[aria-current='true'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.bar .space-switch.in-panel a {
   flex: 1;
+  justify-content: center;
   text-align: center;
   padding: 10px 12px;
 }
-/* In a host's space, the bar says so: a badge beside the logo, a line of the sun's colour under the bar. */
+/* In a host's space, the bar says so: a line of the sun's colour under the bar and, once the switch has left the bar for the
+   menu, a badge beside the logo. */
 .space-badge {
+  display: none;
+  margin-right: auto;
   align-self: center;
   padding: 3px 9px;
   border-radius: 999px;
@@ -524,6 +535,9 @@ html.space-host .bar {
   .bar-actions > .space-switch,
   .bar-actions > .account {
     display: none !important;
+  }
+  .space-badge {
+    display: inline-block;
   }
   .menu-btn {
     display: inline-flex;
