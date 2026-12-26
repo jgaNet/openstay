@@ -97,8 +97,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
-  en: ['My account', 'Messages', 'Notifications', 'My bookings', 'My trips', 'My calendar', 'My passport', 'My donations', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Aujourd’hui', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
+  en: ['My account', 'Messages', 'Notifications', 'My bookings', 'My trips', 'My calendar', 'My passport', 'My donations', 'Today', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -184,16 +184,16 @@ test('an account that lets homes switches between the traveller’s space and th
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
     await switcher.getByText('Hôte').click();
-    await page.waitForURL(/\/host-bookings\/$/);
+    await page.waitForURL(/\/host\/today\/$/);
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
-    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations', 'Annonces', 'Reversements', 'Messages']); // prettier-ignore
+    assert.deepEqual(await visible(page, '.nav > a'), ['Aujourd’hui', 'Réservations', 'Annonces', 'Messages']); // prettier-ignore
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
     // A page of both spaces keeps the one the person was in.
     await page.goto(origin + '/messages/');
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
-    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations', 'Annonces', 'Reversements', 'Messages']); // prettier-ignore
+    assert.deepEqual(await visible(page, '.nav > a'), ['Aujourd’hui', 'Réservations', 'Annonces', 'Messages']); // prettier-ignore
     await page.goto(origin + '/search/');
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('space-host')), false);
   } finally {
@@ -205,7 +205,7 @@ test('on a phone, the host’s space has its own four shortcuts, and the menu it
   const { page, context, errors } = await open('/host/', { device: PHONE, roles: ['host'] });
   try {
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
-    assert.deepEqual(await visible(page, '.tabbar a'), ['Réservations', 'Annonces', 'Messages', 'Compte']);
+    assert.deepEqual(await visible(page, '.tabbar a'), ['Aujourd’hui', 'Annonces', 'Messages', 'Compte']);
     assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../host/');
     assert.ok(await page.locator('header .space-badge').isVisible(), 'the bar says it is the host’s space');
     await page.locator('.menu-btn').click();

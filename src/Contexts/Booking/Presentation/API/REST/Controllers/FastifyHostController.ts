@@ -5,6 +5,7 @@ import { IResult } from '@Architecture/Domain';
 
 import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
+import { GetHostDayQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostDay/GetHostDayQueryHandler';
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
 import { GetBookingSourcesQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingSources/GetBookingSourcesQueryHandler';
 
@@ -25,6 +26,14 @@ export class FastifyHostController {
     const result = await this.#module
       .getQuery(GetHostBookingsQueryHandler)
       .handle({ from: req.query.from, to: req.query.to }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  /** The host's day, on Akoste's clock (the host-today storm): arrivals, departures, stays under way, requests to answer. */
+  async day(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(GetHostDayQueryHandler).handle({}, req.executionContext);
     return this.#answer(result, reply);
   }
 
