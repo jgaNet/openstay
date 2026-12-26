@@ -4649,72 +4649,15 @@ html :where(.fold, .subfold) p {
   }
 }
 
-/*
- * Free days in a row, folded: a break in the column of days, a dashed line between two dotted stretches, that says how many days
- * pass and when, so that two days far apart look far apart. Opened, each day as usual.
- */
-.trip-quiet > details {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
+/* Free days in a row: a dotted line down the column of days, the time that passes between two dates far apart (the trip's
+   days, the calendar). */
+.days-gap {
+  height: 44px;
+  margin: -4px 0;
+  background: radial-gradient(circle, var(--muted) 1.8px, transparent 2.2px) 22px 0 / 8px 9px repeat-y;
+  opacity: 0.7;
 }
-.trip-quiet > details > summary {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  margin: 4px 0;
-  padding: 10px 14px 10px 30px;
-  border: 1.5px dashed var(--line);
-  border-radius: 12px;
-  list-style: none;
-  cursor: pointer;
-}
-.trip-quiet > details > summary::-webkit-details-marker {
-  display: none;
-}
-/* Three dots down the left: the time that passes. */
-.trip-quiet > details > summary::before {
-  content: '';
-  position: absolute;
-  left: 13px;
-  top: 50%;
-  width: 4px;
-  height: 20px;
-  transform: translateY(-50%);
-  background: radial-gradient(circle, var(--muted) 1.6px, transparent 2px) 0 0 / 4px 8px repeat-y;
-}
-.trip-quiet > details > summary::after {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 7px;
-  margin: -3px 4px 0 auto;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: rotate(45deg);
-}
-.trip-quiet > details[open] > summary::after {
-  margin-top: 3px;
-  transform: rotate(-135deg);
-}
-.trip-quiet-text {
-  display: grid;
-  gap: 2px;
-}
-.trip-quiet-text b {
-  font: 600 0.95rem var(--body);
-  color: var(--ink);
-}
-.trip-quiet-text .muted {
-  font: 400 0.85rem var(--body);
-}
-.trip-quiet > details > .trip-days {
-  margin: 10px 0 0;
-  padding: 0 0 0 12px;
-  border-left: 2px dashed var(--line);
-  list-style: none;
+.agenda-gap {
+  margin: -8px 0 8px;
+  background-position-x: 4px;
 }

@@ -1008,7 +1008,7 @@ test('the homes of a stage with nowhere to sleep are proposed in the trip: free 
   }
 });
 
-test('free days in a row fold into one dashed line, so two days far apart look far apart', async () => {
+test('free days in a row are a dotted line, so two days far apart look far apart', async () => {
   const w = world();
   // Annecy kept four days longer: from the 8th to the 13th, nothing planned but on the 8th.
   w.trip.to = '2027-07-13';
@@ -1016,13 +1016,14 @@ test('free days in a row fold into one dashed line, so two days far apart look f
   const { page, context } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-stage' });
   try {
     await tab(page, 'days');
+    // The four free days are one dotted line, said to a screen reader; the day it ends on stands alone, with its departure.
     const quiet = page.locator('.trip-quiet[data-quiet="2027-07-09"]');
     assert.match(
-      (await quiet.locator('summary').textContent()).replace(/\s+/gu, ' '),
+      (await quiet.textContent()).replace(/\s+/gu, ' '),
       /4 jours libres du ven\. 9 juil\. au lun\. 12 juil\. · Annecy/,
     );
-    // Folded, its days are out of the column; the day it ends on stands alone, with its departure.
-    assert.equal(await page.locator('.trip-day[data-day="2027-07-10"]').isVisible(), false);
+    for (const d of ['2027-07-09', '2027-07-10', '2027-07-11', '2027-07-12'])
+      assert.equal(await page.locator(`.trip-day[data-day="${d}"]`).count(), 0);
     assert.equal(await page.locator('.trip-days > .trip-day[data-day="2027-07-13"]').count(), 1);
     // Two free days in a row are not folded: Lyon's 5th and 6th stand as they are.
     assert.equal(await page.locator('.trip-days > .trip-day[data-day="2027-07-05"]').count(), 1);
@@ -1031,13 +1032,6 @@ test('free days in a row fold into one dashed line, so two days far apart look f
         .locator('.trip-days')
         .first()
         .screenshot({ path: `${SHOTS}/trip-quiet-days.png` });
-    // Opened, each day as usual, to add to it.
-    await quiet.locator('summary').click();
-    if (SHOTS) await quiet.screenshot({ path: `${SHOTS}/trip-quiet-days-open.png` });
-    await page.click('[data-day="2027-07-10"] [data-action="day-add"]');
-    await page.waitForSelector('.trip-sheet[open]');
-    assert.equal(await page.textContent('#sheet-title'), 'Ajouter au samedi 10 juillet');
-    await page.keyboard.press('Escape');
     assert.deepEqual(await axe(page), []);
   } finally {
     await context.close();

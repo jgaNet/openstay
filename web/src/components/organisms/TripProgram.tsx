@@ -87,7 +87,7 @@ const QUIET_RUN = 3;
 
 /**
  * The trip's days in runs: a day with something in it (a visit, an arrival, a departure) stands alone; several free days in a row
- * at one stage are one run, folded, so that two days far apart show the time between them instead of a column of empty days.
+ * at one stage are one run, drawn as a dotted line, so that two days far apart show the time between them instead of a column of empty days.
  */
 function runsOf(trip: Trip): string[][] {
   const quiet = (d: string) =>
@@ -102,35 +102,27 @@ function runsOf(trip: Trip): string[][] {
   return runs.flatMap(run => (run.length >= QUIET_RUN ? [run] : run.map(d => [d])));
 }
 
-/** Free days in a row, folded into one dashed line that says how many and when; opened, each day as usual, to add to it. */
+/**
+ * Free days in a row: a dotted line in the column of days, nothing more, so that two days far apart look far apart; a screen
+ * reader hears how many days pass. They are added to from « + Ajouter », which asks the day.
+ */
 function TripQuietDays({ trip, days }: { trip: Trip; days: string[] }) {
   const T = words();
   const q = QUIET[lang()];
   const short = (d: string) => formatDay(d, T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
   const place = stageOn(trip, days[0]!)?.place.name;
   return (
-    <li class="trip-quiet" data-quiet={days[0]}>
-      <details>
-        <summary>
-          <span class="trip-quiet-text">
-            <b>{q.free.replace('{n}', String(days.length))}</b>{' '}
-            <span class="muted">
-              {q.range.replace('{from}', short(days[0]!)).replace('{to}', short(days.at(-1)!))}
-              {place ? ` · ${place}` : ''}
-            </span>
-          </span>
-        </summary>
-        <ol class="trip-days">
-          {days.map(d => (
-            <TripDay key={d} trip={trip} day={d} />
-          ))}
-        </ol>
-      </details>
+    <li class="days-gap trip-quiet" data-quiet={days[0]}>
+      <span class="sr-only">
+        {q.free.replace('{n}', String(days.length))}{' '}
+        {q.range.replace('{from}', short(days[0]!)).replace('{to}', short(days.at(-1)!))}
+        {place ? ` · ${place}` : ''}
+      </span>
     </li>
   );
 }
 
-/** The trip's days, one after the other, each short; several free days in a row one folded line. */
+/** The trip's days, one after the other, each short; several free days in a row a dotted line. */
 export function TripDaysTab({ trip }: { trip: Trip }) {
   const T = words();
   return (
