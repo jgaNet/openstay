@@ -73,12 +73,14 @@ function ReservationLine({ visit }: { visit: Visit }) {
   return null;
 }
 
-/** A place to visit on its day: its kind, its time, its place, its note, whether it is booked, its link and its route. */
+/**
+ * A place to visit on its day, one line: its time, its kind, its title, its place; touched, its note, whether it is booked, its
+ * link, its move to another day, its route and its removal.
+ */
 export function TripVisitItem({ visit }: { visit: Visit }) {
   const T = words();
   const url = httpLink(visit.url);
   const kind = kindOf(visit);
-  const when = [visit.time, visit.duration ? minutes(visit.duration) : null].filter(Boolean).join(' · ');
   const point = pointOf(visit.place);
   const remove = async () => {
     useAlert.getState().hide();
@@ -88,19 +90,27 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
   };
   return (
     <li class={`trip-visit k-${kind}`} data-visit={visit.id} data-kind={kind}>
-      <div class="trip-visit-main">
-        <span class="trip-visit-kind" role="img" aria-label={T.kinds[kind]}>
-          <IconSvg path={KIND_ICONS[kind]} />
-        </span>{' '}
-        <div class="trip-visit-text">
-          <strong>{visit.title}</strong>
-          {when && (
-            <>
-              {' '}
-              <span class="muted">{when}</span>
-            </>
-          )}{' '}
-          {visit.place && visit.place.name && <div class="muted">{visit.place.name}</div>}{' '}
+      <details class="trip-visit-fold">
+        <summary>
+          <span class="trip-visit-time">{visit.time || ''}</span>{' '}
+          <span class="trip-visit-kind" role="img" aria-label={T.kinds[kind]}>
+            <IconSvg path={KIND_ICONS[kind]} />
+          </span>{' '}
+          <span class="trip-visit-text">
+            <strong>{visit.title}</strong>
+            <span class="muted">
+              {[visit.duration ? minutes(visit.duration) : null, visit.place?.name || T.kinds[kind]]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </span>
+          {visit.reservation === 'needed' && (
+            <span class="pill warn" data-resa-badge>
+              {T.resaNeeded}
+            </span>
+          )}
+        </summary>
+        <div class="trip-visit-body">
           {visit.note && <LongText tag="div" text={visit.note} />} <ReservationLine visit={visit} />{' '}
           {url && (
             <div>
@@ -124,26 +134,26 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
               if (await command!(path, { method: 'PATCH', body: { day, time }, auth })) await reread(T.visitMoved);
             }}
           />{' '}
-          {point && (
-            <div>
+          <div class="trip-visit-actions">
+            {point && (
               <RouteLink
                 href={directions(null, point)}
                 text={T.route}
                 aria-label={T.routeTo.replace('{place}', visit.place!.name)}
               />
-            </div>
-          )}
+            )}{' '}
+            <BusyButton
+              class="link-btn danger"
+              data-action="remove-visit"
+              data-id={visit.id}
+              aria-label={T.removeVisit.replace('{title}', visit.title)}
+              work={remove}
+            >
+              {T.remove}
+            </BusyButton>
+          </div>
         </div>
-      </div>{' '}
-      <BusyButton
-        class="link-btn"
-        data-action="remove-visit"
-        data-id={visit.id}
-        aria-label={T.removeVisit.replace('{title}', visit.title)}
-        work={remove}
-      >
-        {T.remove}
-      </BusyButton>
+      </details>
     </li>
   );
 }

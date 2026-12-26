@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { fill, S, words } from '@web/lib/akoste';
-import { located, plural, stayUrl, type Stage, type Trip } from '@web/lib/trip';
+import { located, stayUrl, type Stage, type Trip } from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
 
 const HOUSE = 'M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-5h4v5';
@@ -94,10 +94,7 @@ export function TripStayOptions({ trip, stage }: { trip: Trip; stage: Stage }) {
   const nights = Math.max(1, stage.nights);
   return (
     <div class="trip-stays" data-stays={stage.id} aria-live="polite">
-      <h3>{fill(T.staysTitle, { place: stage.place.name })}</h3>
-      <p class="muted">
-        {fill(T.staysFor, { guests: plural(guests, T.guestsCount), nights: plural(nights, T.nightsCount) })}
-      </p>{' '}
+      <h3 class="sr-only">{fill(T.staysTitle, { place: stage.place.name })}</h3>
       {found.kind === 'loading' && <p class="muted">{T.staysLoading}</p>}
       {found.kind === 'error' && <p class="alert error">{T.network}</p>}
       {found.kind === 'read' && !found.homes.length && (
