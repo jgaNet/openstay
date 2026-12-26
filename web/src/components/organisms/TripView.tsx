@@ -4,6 +4,7 @@ import { TripCalendarLink } from '@web/components/organisms/TripCalendarLink';
 import { TripGroup } from '@web/components/organisms/TripGroup';
 import { TripProgram } from '@web/components/organisms/TripProgram';
 import { TripStages } from '@web/components/organisms/TripStages';
+import { TripSteps } from '@web/components/organisms/TripSteps';
 import { fill, S, words } from '@web/lib/akoste';
 import { daysOf, plural, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
@@ -33,7 +34,10 @@ function TripEnd({ trip, owner }: { trip: Trip; owner: boolean }) {
   );
 }
 
-/** One trip, day by day (#<id>): its plan, a visit to add, its stages, its group, the member's calendar, its end. */
+/**
+ * One trip (#<id>), in the order it is prepared: where it stands step by step, its stages (each with its stay and what to do
+ * there), its plan day by day with a visit to add by hand, its group, the member's calendar, its end.
+ */
 export function TripView({ trip, me }: { trip: Trip; me: string | null }) {
   const T = words();
   const days = daysOf(trip.from, trip.to);
@@ -44,7 +48,7 @@ export function TripView({ trip, me }: { trip: Trip; me: string | null }) {
         {fill(T.dates, { from: S().day(trip.from, T.locale), to: S().day(trip.to, T.locale) })} ·{' '}
         {plural(days.length, T.daysCount)}
       </p>{' '}
-      <TripProgram trip={trip} /> <TripAddVisitForm trip={trip} /> <TripStages trip={trip} />{' '}
+      <TripSteps trip={trip} /> <TripStages trip={trip} /> <TripProgram trip={trip} /> <TripAddVisitForm trip={trip} />{' '}
       <TripGroup trip={trip} me={me} /> <TripCalendarLink trip={trip} />{' '}
       <TripEnd trip={trip} owner={trip.ownerId === me} />
     </>

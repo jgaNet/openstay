@@ -29,7 +29,7 @@ export function TripGroup({ trip, me }: { trip: Trip; me: string | null }) {
     if (await command!(path, { auth })) await reread(message);
   };
   return (
-    <section class="trip-section" aria-labelledby="group-title">
+    <section class="trip-section" id="group" aria-labelledby="group-title">
       <h2 id="group-title">{T.group}</h2>{' '}
       <ul class="trip-members">
         {trip.members.map(m => (

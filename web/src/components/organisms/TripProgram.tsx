@@ -1,3 +1,4 @@
+import { BusyButton } from '@web/components/atoms/BusyButton';
 import { MapBox } from '@web/components/atoms/MapBox';
 import { RouteLink } from '@web/components/atoms/RouteLink';
 import { TripBookingLine } from '@web/components/molecules/TripBookingLine';
@@ -5,9 +6,13 @@ import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
 import { longDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { akosteMap } from '@web/lib/akosteMap';
-import { arrivals, dayPlan, daysOf, departures, stagesOn, type Trip } from '@web/lib/trip';
+import { arrivals, dayPlan, daysOf, departures, located, stagesOn, type Trip } from '@web/lib/trip';
+import { useTrip } from '@web/stores/trip';
 
-/** One day of the trip: who arrives and leaves where, its map and its route when its visits are placed, its visits by time. */
+/**
+ * One day of the trip: who arrives and leaves where, its map and its route when its visits are placed, its visits by time; a day
+ * with nothing planned offers what to do around the stage it is spent at.
+ */
 function TripDay({ trip, day: d }: { trip: Trip; day: string }) {
   const T = words();
   const staying = stagesOn(trip, d);
@@ -34,6 +39,7 @@ function TripDay({ trip, day: d }: { trip: Trip; day: string }) {
         ))),
   ];
   const plan = dayPlan(trip, d);
+  const around = visits.length ? null : [...staying, ...leaving].find(s => located(s.place));
   return (
     <li class="trip-day" data-day={d}>
       <h3>{longDay(d, T.locale)}</h3>{' '}
@@ -61,6 +67,18 @@ function TripDay({ trip, day: d }: { trip: Trip; day: string }) {
             <TripVisitItem key={visit.id} visit={visit} />
           ))}
         </ul>
+      )}{' '}
+      {around && (
+        <p class="trip-day-find">
+          <BusyButton
+            class="link-btn"
+            data-action="day-find"
+            data-day={d}
+            work={() => useTrip.getState().showDeck(around.id, 'events')}
+          >
+            {T.dayFind.replace('{place}', around.place.name)}
+          </BusyButton>
+        </p>
       )}
     </li>
   );

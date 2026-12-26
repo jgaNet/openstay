@@ -3302,3 +3302,105 @@ html :where(.fold, .subfold) p {
 .link-btn.more {
   min-height: 24px;
 }
+
+/* Preparing a trip, step by step: the stages, a stay at each, what to do there, the group; the step to do now stands out. */
+.trip-prepare {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 16px !important;
+}
+.trip-steps-count {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.trip-steps-ready {
+  font-weight: 600;
+  color: var(--teal-ink);
+}
+.trip-steps {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.trip-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 8px;
+  border-radius: 12px;
+}
+.trip-step.now {
+  background: var(--teal-soft);
+}
+.trip-step-mark {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 2px solid var(--line);
+  color: var(--muted);
+}
+.trip-step.now .trip-step-mark {
+  border-color: var(--teal);
+  color: var(--teal-ink);
+}
+.trip-step.done .trip-step-mark {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+}
+.trip-step-mark svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trip-step-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trip-step.now .trip-step-body .muted {
+  color: var(--ink);
+}
+.trip-step-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.trip-step.later .trip-step-go .pill-btn {
+  font-size: 0.9rem;
+}
+.trip-day-find {
+  margin: 4px 0 0;
+}
+.trip-more {
+  margin-block: 16px 24px;
+}
+.trip-more > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 1.05rem;
+  min-height: 24px;
+}
+.trip-more > .trip-form {
+  margin-top: 12px;
+}
+/* The step to do now: its gesture is the page's first. */
+.trip-step.now .trip-step-go .pill-btn {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--on-teal);
+}
