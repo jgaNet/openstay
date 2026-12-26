@@ -841,6 +841,32 @@ test('a trip that is not the member’s says so, and the list makes a new trip a
   }
 });
 
+test('a French date field puts its slashes in by itself as the day is typed, and doubles none', async () => {
+  const { page, context, errors } = await open('/trips/', { wait: '.trip-card' });
+  try {
+    const typeIn = async (keys, field = '#trip-from') => {
+      await page.fill(field, '');
+      await page.click(field);
+      await page.keyboard.type(keys);
+      return page.inputValue(field);
+    };
+    assert.equal(await typeIn('12'), '12/');
+    assert.equal(await typeIn('1208'), '12/08/');
+    assert.equal(await typeIn('12082027'), '12/08/2027');
+    assert.equal(await page.locator('#trip-from').evaluate(input => input.value), '2027-08-12');
+    // A slash typed where one was put is not doubled; a day written with its own slashes stays as written.
+    assert.equal(await typeIn('12/08/2027'), '12/08/2027');
+    assert.equal(await typeIn('1/8/2027'), '1/8/2027');
+    // Deleting takes the slash away and puts none back.
+    await typeIn('12');
+    await page.keyboard.press('Backspace');
+    assert.equal(await page.inputValue('#trip-from'), '12');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a trip said on the home page comes filled in, its button focused, and is created on a gesture (ADR 236)', async () => {
   const w = world();
   const { page, context } = await open('/trips/?name=Tour%20de%20Bretagne&from=2027-08-01&to=2027-08-08', {

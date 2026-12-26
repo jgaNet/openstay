@@ -520,7 +520,22 @@ window.Akoste = (() => {
       if (day) NATIVE_VALUE.set.call(input, inFrench(day));
       check();
     };
-    input.addEventListener('input', () => (/^\d{4}-\d{2}-\d{2}$/.test(typed().trim()) ? settle() : check()));
+    // Typed in figures, the slashes come by themselves: « 12 » becomes « 12/ », « 120 » « 12/0 », a slash typed after one is
+    // not doubled. A day pasted, or a change in the middle of the field, is left as written.
+    const slashes = event => {
+      const text = typed();
+      if (event.inputType !== 'insertText' || input.selectionStart !== text.length || !/^[\d/]*$/.test(text)) return;
+      let next = text
+        .replace(/\/\/$/, '/')
+        .replace(/^(\d{2})(\d)/, '$1/$2')
+        .replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
+      if (event.data !== '/' && /^(\d{2}|\d{2}\/\d{2})$/.test(next)) next += '/';
+      if (next !== text) NATIVE_VALUE.set.call(input, next.slice(0, 10));
+    };
+    input.addEventListener('input', event => {
+      slashes(event);
+      return /^\d{4}-\d{2}-\d{2}$/.test(typed().trim()) ? settle() : check();
+    });
     input.addEventListener('change', settle);
     input.addEventListener('blur', settle);
     input.form?.addEventListener('formdata', event => {
