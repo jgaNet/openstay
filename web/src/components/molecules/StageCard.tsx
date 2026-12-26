@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
+import { ProposalSky } from '@web/components/molecules/ProposalSky';
 import { useSwipe } from '@web/hooks/useSwipe';
 import { formatDay, httpLink, longDay } from '@web/lib/agenda';
 import { isKind, KIND_ICONS, PIN_ICON } from '@web/lib/trip';
@@ -134,6 +135,7 @@ export function StageCard({
       <div class="body">
         {item.reason ? <p class="reason">{item.reason}</p> : null}
         <When item={item} locale={locale} t={t} />
+        <ProposalSky item={item} locale={locale} />
         {item.hoursKnown === false ? <p class="note">{t.hoursUnknown}</p> : null}
         {item.summary ? <p class="summary">{item.summary}</p> : null}
         {url ? (

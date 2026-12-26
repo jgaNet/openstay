@@ -15,7 +15,8 @@ const KEEP_ICON =
 /**
  * What to do around a stage, one card at a time (ADR 189): a card kept (swiped right, the → key or the button) becomes a visit —
  * a visit proposed is kept (POST /trips/{id}/suggestions/{sid}/keep), anything else is added (POST /trips/{id}/visits); passed
- * (left), a visit proposed is passed for the whole group (…/pass), any other card is only skipped.
+ * (left), a visit proposed is passed for the whole group (…/pass), an event or a place for the person alone, on this stage
+ * (POST /trips/{id}/stages/{stageId}/proposals/{pid}/pass, the storm fresh-proposals): it is not proposed to them again.
  */
 export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
   const T = words();
@@ -49,6 +50,9 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
           url: httpLink(card.url),
         };
         done = await command!(`${base}/visits`, { body: { visits: [visit] }, auth });
+      } else {
+        const path = `${base}/stages/${encodeURIComponent(stage.id)}/proposals/${encodeURIComponent(card.id)}/pass`;
+        done = await command!(path, { auth });
       }
     } catch {
       done = null;

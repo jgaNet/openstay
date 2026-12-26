@@ -15,8 +15,8 @@ import { Toolbar } from '@web/view/Toolbar';
  * named for who proposed it and why; then the outings or the places DATAtourisme knows around it. A card kept (swiped right, the →
  * key or the button) becomes a visit: a visit proposed is kept (keep_trip_suggestion), anything else is added (add_trip_visits), on
  * the day the card shows or the one chosen among the days it is open. Passed (left), a visit proposed is passed for the whole group
- * (pass_trip_suggestion); any other card is only skipped. Each action is a tool of the server run through the host on the person's
- * gesture: the same caller, scopes and rules as the model's call.
+ * (pass_trip_suggestion), an event or a place for the person alone, on this stage (pass_stage_proposal). Each action is a tool of
+ * the server run through the host on the person's gesture: the same caller, scopes and rules as the model's call.
  */
 interface Words extends ViewTexts, StageCardWords {
   outings: (place: string) => string;
@@ -252,7 +252,7 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
     if (!tripId) return void status(t.noTrip);
     deck.busy = true;
     let outcome: { data?: unknown; refusal?: { error: string } } = { data: {} };
-    if (item.suggestion || keep) status(t.working);
+    status(t.working);
     if (item.suggestion)
       outcome = await kit.command(keep ? 'keep_trip_suggestion' : 'pass_trip_suggestion', {
         tripId,
@@ -274,6 +274,7 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
           },
         ],
       });
+    else outcome = await kit.command('pass_stage_proposal', { tripId, stageId: stage.id, proposalId: item.id });
     if (outcome.refusal) {
       deck.busy = false;
       if (node) {

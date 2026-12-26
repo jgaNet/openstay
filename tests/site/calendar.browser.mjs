@@ -201,6 +201,10 @@ function answer(w, method, url, body) {
       w.items = w.items.map(i => (i.id === m[1] ? { ...i, ...body, booked: body.reservation === 'booked' } : i));
     return accept({ id: m[1] });
   }
+  if (method === 'POST' && (m = path.match(/^\/agenda\/activities\/([^/]+)\/pass$/))) {
+    w.sent.push({ path, body });
+    return accept({ id: decodeURIComponent(m[1]) });
+  }
   if (method === 'POST' && (m = path.match(/^\/agenda\/entries\/([^/]+)\/attach$/))) {
     w.sent.push({ path, body });
     w.items = w.items.map(i => (i.id === m[1] ? { ...i, origin: 'visit', tripId: 'T1', tripName: 'Atlantique' } : i));
@@ -483,7 +487,9 @@ test('things to do found around a place on a day, added to the calendar without 
     );
     assert.equal(await page.locator('#found a[href^="javascript"]').count(), 0);
     await page.click('[data-activity="SI1"] [data-pass]');
-    assert.equal(await page.locator('[data-activity="SI1"]').count(), 0);
+    await page.waitForSelector('[data-activity="SI1"]', { state: 'detached' });
+    // Passed, it is kept passed: the person's searches no longer propose it (the storm fresh-proposals).
+    assert.deepEqual(sent(w, '/agenda/activities/SI1/pass')[0], { path: '/agenda/activities/SI1/pass', body: undefined });
     await page.click('[data-activity="EV1"] [data-keep]');
     await page.waitForSelector('[data-activity="EV1"] [data-added]');
     assert.deepEqual(sent(w, '/agenda/entries')[0].body, {

@@ -10,10 +10,10 @@ import { Toolbar } from '@web/view/Toolbar';
 /**
  * Akoste's things to do around a place, an MCP Apps view (ADR 135, ADR 193, ADR 232): what show_activity_search answers, with no
  * trip needed, one card at a time as the cards of a stage are (StageCard). Swiped right, the → key or « Ajouter », a card is added
- * to the person's own calendar (add_calendar_entry); left, the ← key or « Passer », it is skipped and nothing is kept. When the
- * person has a trip on its day (read with get_my_calendar), « Associer au voyage » adds it and attaches it to that trip
- * (attach_calendar_entry_to_trip). The deck moves on only once Akoste answered. Each action is a tool of the server run through the
- * host on the person's gesture: the same caller, scopes and rules as the model's call.
+ * to the person's own calendar (add_calendar_entry); left, the ← key or « Passer », it is passed (pass_activity) and no longer
+ * proposed to the person. When the person has a trip on its day (read with get_my_calendar), « Associer au voyage » adds it and
+ * attaches it to that trip (attach_calendar_entry_to_trip). The deck moves on only once Akoste answered. Each action is a tool of
+ * the server run through the host on the person's gesture: the same caller, scopes and rules as the model's call.
  */
 interface Words extends ViewTexts, StageCardWords {
   title: (place?: string | null) => string;
@@ -324,7 +324,16 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
       const said = attachedTo ? t.attached(item.title, attachedTo) : t.added(item.title, long(item.day));
       state.added.push({ title: item.title, said });
       if (!trip || attachedTo) status(said);
-    } else status(t.passed);
+    } else {
+      // Passed: the person's searches no longer propose it (the storm fresh-proposals).
+      const passed = await kit.command('pass_activity', { activityId: String(item.id) });
+      if (passed.refusal) {
+        state.busy = false;
+        back();
+        return void status(`${t.refused}${t.colon}${passed.refusal.error}`);
+      }
+      status(t.passed);
+    }
     await leave(keep);
     state.decided.add(item.id);
     state.busy = false;

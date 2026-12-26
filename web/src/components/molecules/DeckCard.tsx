@@ -1,6 +1,7 @@
 import { useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
+import { ProposalSky } from '@web/components/molecules/ProposalSky';
 import { useSwipe } from '@web/hooks/useSwipe';
 import { formatDay, httpLink, longDay } from '@web/lib/agenda';
 import { fill, S, words } from '@web/lib/akoste';
@@ -135,6 +136,7 @@ export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (ke
       </div>{' '}
       <div class="deck-card-body">
         {card.reason && <p class="deck-card-reason">{card.reason}</p>} <When card={card} />{' '}
+        <ProposalSky item={card} locale={T.locale} />{' '}
         {card.hoursKnown === false && <p class="deck-note">{T.hoursUnknown}</p>}{' '}
         {card.summary && <p class="deck-card-summary">{card.summary}</p>}{' '}
         {url && (

@@ -230,6 +230,9 @@ function answer(w, method, url, body) {
           imageUrl: 'javascript:alert(1)',
           url: 'javascript:alert(2)',
           publisher: null,
+          underway: true,
+          weather: { sky: 'clear', minC: 18.4, maxC: 27.2, rainChance: 5 },
+          wet: false,
         },
         {
           id: 'E2',
@@ -251,6 +254,9 @@ function answer(w, method, url, body) {
           },
           url: 'https://nuits.example/concert',
           publisher: 'Office de tourisme',
+          underway: false,
+          weather: { sky: 'thunderstorm', minC: 14, maxC: 21, rainChance: 80 },
+          wet: true,
         },
       ],
     });
@@ -298,6 +304,10 @@ function answer(w, method, url, body) {
         },
       ],
     });
+  }
+  if (method === 'POST' && (m = path.match(/^\/trips\/T1\/stages\/([^/]+)\/proposals\/([^/]+)\/pass$/))) {
+    w.sent.push({ path, body });
+    return accept({ id: decodeURIComponent(m[2]) });
   }
   if (method === 'POST' && (m = path.match(/^\/trips\/T1\/suggestions\/(.+)\/(keep|pass)$/))) {
     w.sent.push({ path, body });
@@ -944,13 +954,19 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     assert.deepEqual(await axe(page), []);
     if (SHOTS) await deck.screenshot({ path: join(SHOTS, 'trip-deck-fr-phone.png') });
 
-    // ← passes: nothing is sent.
-    const before = w.sent.length;
+    // Under way, and the day's weather where the stage is (the storm fresh-proposals).
+    assert.equal(await deck.locator('.proposal-underway').textContent(), 'En cours');
+    assert.match(await deck.locator('.proposal-weather').textContent(), /^Ciel dégagé · 18–27\s°C · pluie 5\s%$/);
+    assert.equal(await deck.locator('.proposal-wet').count(), 0);
+
+    // ← passes it for the person alone, on this stage: it is not proposed to them again.
     await deck.locator('.deck').focus();
     await page.keyboard.press('ArrowLeft');
     await page.waitForFunction(() => /2 sur 2/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
-    assert.equal(w.sent.length, before);
+    assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/stages/S1/proposals/E1/pass', body: undefined });
     const card = deck.locator('.deck-card');
+    assert.match(await card.locator('.proposal-weather').textContent(), /^Orage · 14–21\s°C · pluie 80\s%$/);
+    assert.match(await card.locator('.proposal-wet').textContent(), /sous la pluie/);
     assert.match(await card.textContent(), /Concert aux Nuits de Fourvière/);
     assert.match(await card.textContent(), /21:00 – 23:00/);
     assert.match(await card.textContent(), /Proposé par Office de tourisme/);
@@ -1094,13 +1110,13 @@ test('the places to visit and the visits proposed: who proposed them and why, on
       url: 'https://museedesconfluences.example/',
     });
 
-    // A place whose hours are not known says so; passed, nothing is sent; the plan is read again.
+    // A place whose hours are not known says so; passed, it is passed for the person alone on this stage (the storm
+    // fresh-proposals); the plan is read again.
     card = deck.locator('.deck-card');
     assert.match(await card.textContent(), /Horaires inconnus/);
-    const before = w.sent.length;
     await page.click('[data-action="deck-pass"]');
     await page.waitForSelector('[data-visit="VKP1"]');
-    assert.equal(w.sent.length, before);
+    assert.ok(w.sent.some(x => x.path === '/trips/T1/stages/S1/proposals/G1/pass'));
     assert.match(await page.textContent('#alert'), /2\svisites gardées au programme/);
     assert.match(await page.locator('.trip-day[data-day="2027-07-07"]').textContent(), /Bouchon/);
     assert.doesNotMatch(await sights.textContent(), /proposée/);

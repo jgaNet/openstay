@@ -3404,3 +3404,36 @@ html :where(.fold, .subfold) p {
   border-color: var(--teal);
   color: var(--on-teal);
 }
+
+/* A proposal's day (the storm fresh-proposals): under way, its weather, out of doors under rain. */
+.proposal-sky {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.proposal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: var(--teal-soft);
+}
+.proposal-chip svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.proposal-underway {
+  font-weight: 700;
+  background: color-mix(in srgb, #2e8b57 22%, var(--surface));
+}
+.proposal-wet {
+  background: color-mix(in srgb, #c99a1e 22%, var(--surface));
+}

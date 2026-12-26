@@ -27,12 +27,16 @@ export type DeckCardData = {
   publisher?: string | null;
   distanceKm?: number | null;
   hoursKnown?: boolean;
+  /** Started today and not over yet; the weather of its day; out of doors under rain (the storm fresh-proposals). */
+  underway?: boolean;
+  weather?: { sky: string; minC: number; maxC: number; rainChance: number | null } | null;
+  wet?: boolean;
 };
 
 export type Pack = 'events' | 'sights';
 export const PACKS: Pack[] = ['events', 'sights'];
 
-/** The deck open on a stage: its cards, the one shown, how many were kept, whether a proposal was passed. */
+/** The deck open on a stage: its cards, the one shown, how many were kept, whether a visit proposed was passed. */
 export type Deck = {
   serial: number;
   stageId: string;
