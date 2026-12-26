@@ -101,7 +101,7 @@ export function TripGroup({ trip, me }: { trip: Trip; me: string | null }) {
         <label for="invite-email">{T.inviteByEmail}</label>{' '}
         <div class="trip-copy">
           <input type="email" id="invite-email" name="email" autocomplete="off" inputMode="email" required />
-          <Button class="pill-btn" type="submit" busy={inviting} data-action="invite">
+          <Button class="pill-btn" type="submit" busy={inviting} data-action="invite-send">
             {T.inviteSend}
           </Button>
         </div>{' '}

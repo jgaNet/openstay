@@ -1,14 +1,20 @@
 import { BusyButton } from '@web/components/atoms/BusyButton';
 import { Button } from '@web/components/atoms/Button';
+import { IconSvg } from '@web/components/atoms/IconSvg';
 import { RouteLink } from '@web/components/atoms/RouteLink';
 import { TripBookingLine } from '@web/components/molecules/TripBookingLine';
 import { TripDeck } from '@web/components/organisms/TripDeck';
 import { TripStayOptions } from '@web/components/organisms/TripStayOptions';
 import { useBusy } from '@web/hooks/useBusy';
-import { fill, S, words } from '@web/lib/akoste';
-import { directions, located, plural, pointOf, type Stage, type Trip } from '@web/lib/trip';
+import { shortDay } from '@web/lib/agenda';
+import { fill, words } from '@web/lib/akoste';
+import { directions, housed, located, plural, pointOf, visitsAt, type Stage, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { PACKS, useTrip } from '@web/stores/trip';
+
+/** A house (the logo's), for where a stage sleeps; a sparkle, for what is done there. */
+const HOUSE = 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6';
+const SPARKLE = 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6';
 
 /** The nights of a stage booked outside Akoste: what the members know of it, each part optional. */
 function ElsewhereForm({ trip, stage: s }: { trip: Trip; stage: Stage }) {
@@ -53,8 +59,9 @@ function ElsewhereForm({ trip, stage: s }: { trip: Trip; stage: Stage }) {
 }
 
 /**
- * A stage of the trip: where, when, where it sleeps; then its gestures in the order a stage is prepared — homes to stay in, proposed
- * here (or the booking to detach), its packs of things to do, its route from the stage before, and its removal.
+ * A stage of the trip, on the trip's thread: where and when; where it sleeps, with the homes proposed when it sleeps nowhere
+ * yet; what is done there, with the one button that adds to it; its deck of things to do when one is open. Its rarer gestures —
+ * the booking detached, the nights booked elsewhere, its route, its removal — wait under « ⋯ ».
  */
 export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage: Stage; index: number }) {
   const T = words();
@@ -68,85 +75,125 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
   };
   const before = i > 0 ? trip.stages[i - 1] : null;
   const stagePath = `${base}/stages/${encodeURIComponent(s.id)}`;
+  const sleeps = housed(s);
+  const visits = visitsAt(trip, s);
+  const waiting = PACKS.reduce((n, pack) => n + waitingFor(s.id, pack).length, 0);
+  const guests = Math.max(1, trip.members.length);
+  const add = () => {
+    hide();
+    useTrip.getState().openSheet({ day: null, stageId: s.id, mode: 'menu' });
+  };
   return (
     <li class="trip-stage" data-stage={s.id}>
-      <div>
+      <div class="trip-stage-head">
         <strong>{s.place.name}</strong>{' '}
-        <div class="muted">
-          {fill(T.dates, { from: S().day(s.checkIn, T.locale), to: S().day(s.checkOut, T.locale) })} ·{' '}
-          {plural(s.nights, T.nightsCount)}
-        </div>{' '}
-        <div>
-          <TripBookingLine stage={s} />
-        </div>
+        <span class="muted">
+          {shortDay(s.checkIn, T.locale)} → {shortDay(s.checkOut, T.locale)} · {plural(s.nights, T.nightsCount)}
+        </span>
       </div>{' '}
-      <span class="trip-stage-actions">
-        {s.booking ? (
-          <BusyButton
-            class="link-btn"
-            data-action="detach"
-            data-id={s.id}
-            ask={hide}
-            work={() => send(`${stagePath}/detach-booking`, {}, null)}
-          >
-            {T.detach}
-          </BusyButton>
-        ) : s.bookedElsewhere ? (
-          <BusyButton
-            class="link-btn"
-            data-action="not-elsewhere"
-            data-id={s.id}
-            ask={hide}
-            work={() => send(stagePath, { method: 'PATCH', body: { bookedElsewhere: null } }, T.elsewhereRemoved)}
-          >
-            {T.notElsewhere}
-          </BusyButton>
-        ) : (
+      <div class={`trip-line ${sleeps ? 'done' : 'todo'}`} data-line="stay">
+        <span class="trip-line-icon" aria-hidden="true">
+          <IconSvg path={HOUSE} />
+        </span>
+        <span class="trip-line-text">
+          {sleeps ? (
+            <TripBookingLine stage={s} />
+          ) : (
+            <>
+              <b>{T.whereToSleep}</b>
+              <span class="muted">
+                {fill(T.staysFor, { guests: plural(guests, T.guestsCount), nights: plural(s.nights, T.nightsCount) })}
+              </span>
+            </>
+          )}
+        </span>
+        {!sleeps && (
           <button
             type="button"
-            class="pill-btn"
+            class="trip-line-btn"
             data-action="stays"
             data-id={s.id}
+            aria-label={fill(staysOpen ? T.staysFoldAt : T.staysShowAt, { place: s.place.name })}
             aria-expanded={staysOpen ? 'true' : 'false'}
             onClick={() => useTrip.getState().toggleStays(s.id)}
           >
-            {staysOpen ? T.staysHide : T.findStay}
+            {staysOpen ? T.staysFold : T.staysShow}
           </button>
-        )}{' '}
-        {PACKS.map(pack => {
-          const waiting = waitingFor(s.id, pack).length;
-          return located(s.place) || waiting ? (
+        )}
+      </div>{' '}
+      {!s.booking && !s.bookedElsewhere && <TripStayOptions trip={trip} stage={s} />}{' '}
+      <div class={`trip-line ${visits.length ? 'done' : 'todo'}`} data-line="visits">
+        <span class="trip-line-icon" aria-hidden="true">
+          <IconSvg path={SPARKLE} />
+        </span>
+        <span class="trip-line-text">
+          <b>{visits.length ? plural(visits.length, T.visitsCount) : T.nothingPlanned}</b>
+          <span class="muted">
+            {visits.length
+              ? visits
+                  .slice(0, 3)
+                  .map(v => v.title)
+                  .join(' · ')
+              : located(s.place)
+                ? T.aroundPlace.replace('{place}', s.place.name)
+                : T.writeYourOwn}
+            {waiting ? ` · ${plural(waiting, T.waitingCount)}` : ''}
+          </span>
+        </span>
+        <button
+          type="button"
+          class={`trip-line-btn${visits.length ? '' : ' fill'}`}
+          data-action="add-to-stage"
+          data-id={s.id}
+          aria-haspopup="dialog"
+          onClick={add}
+        >
+          {visits.length ? `+ ${T.add}` : T.discover}
+          <span class="sr-only"> · {s.place.name}</span>
+        </button>
+      </div>{' '}
+      <TripDeck trip={trip} stage={s} />{' '}
+      <details class="trip-more">
+        <summary aria-label={T.moreFor.replace('{place}', s.place.name)}>⋯</summary>
+        <div class="trip-more-body">
+          {s.booking ? (
             <BusyButton
-              key={pack}
               class="link-btn"
-              data-action="deck"
-              data-pack={pack}
+              data-action="detach"
               data-id={s.id}
               ask={hide}
-              work={() => useTrip.getState().openDeck(s.id, pack)}
+              work={() => send(`${stagePath}/detach-booking`, {}, null)}
             >
-              {T[pack === 'events' ? 'outingsAt' : 'sightsAt'].replace('{place}', s.place.name) +
-                (waiting ? ` · ${plural(waiting, T.waitingCount)}` : '')}
+              {T.detach}
             </BusyButton>
-          ) : null;
-        })}{' '}
-        <RouteLink
-          href={directions(before ? pointOf(before.place) : null, pointOf(s.place) as string)}
-          text={before ? T.routeFrom.replace('{place}', before.place.name) : T.route}
-        />{' '}
-        <BusyButton
-          class="link-btn"
-          data-action="remove-stage"
-          data-id={s.id}
-          aria-label={T.removeStage.replace('{place}', s.place.name)}
-          ask={() => (hide(), confirm(T.confirmRemoveStage))}
-          work={() => send(stagePath, { method: 'DELETE' }, T.stageRemoved)}
-        >
-          {T.remove}
-        </BusyButton>
-      </span>{' '}
-      {!s.booking && !s.bookedElsewhere && <TripStayOptions trip={trip} stage={s} />} <TripDeck trip={trip} stage={s} />{' '}
-      {s.booking && !s.booking.cancelled ? null : <ElsewhereForm trip={trip} stage={s} />}
+          ) : s.bookedElsewhere ? (
+            <BusyButton
+              class="link-btn"
+              data-action="not-elsewhere"
+              data-id={s.id}
+              ask={hide}
+              work={() => send(stagePath, { method: 'PATCH', body: { bookedElsewhere: null } }, T.elsewhereRemoved)}
+            >
+              {T.notElsewhere}
+            </BusyButton>
+          ) : null}{' '}
+          <RouteLink
+            href={directions(before ? pointOf(before.place) : null, pointOf(s.place) as string)}
+            text={before ? T.routeFrom.replace('{place}', before.place.name) : T.route}
+          />{' '}
+          <BusyButton
+            class="link-btn danger"
+            data-action="remove-stage"
+            data-id={s.id}
+            aria-label={T.removeStage.replace('{place}', s.place.name)}
+            ask={() => (hide(), confirm(T.confirmRemoveStage))}
+            work={() => send(stagePath, { method: 'DELETE' }, T.stageRemoved)}
+          >
+            {T.removeStageShort}
+          </BusyButton>{' '}
+          {s.booking && !s.booking.cancelled ? null : <ElsewhereForm trip={trip} stage={s} />}
+        </div>
+      </details>
     </li>
   );
 }

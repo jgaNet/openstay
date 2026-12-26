@@ -204,3 +204,12 @@ export const stepsOf = (trip: Trip): TripStep[] => {
     { key: 'group', done: trip.members.length > 1 },
   ];
 };
+
+/** The stage a day is spent at: the one slept at that night, else the one left that day. */
+export const stageOn = (trip: Trip, d: string): Stage | null => stagesOn(trip, d)[0] || departures(trip, d)[0] || null;
+
+/** The visits during a stage, arrival and departure days included, in the order of the plan. */
+export const visitsAt = (trip: Trip, stage: Stage): Visit[] =>
+  trip.visits
+    .filter(v => stage.checkIn <= v.day && v.day <= stage.checkOut)
+    .sort((a, b) => a.day.localeCompare(b.day) || (a.time || '').localeCompare(b.time || ''));

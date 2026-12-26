@@ -356,6 +356,28 @@ function answer(w, method, url, body) {
 }
 
 /** A page of a new context, signed in, the API answered by the fake; every number given to the app's icon is kept. */
+
+/** One of the trip's three parts shown: its stages (route), its days, its maps. */
+const tab = async (page, name) => {
+  await page.click(`[data-tab="${name}"]`);
+  await page.waitForSelector(`#panel-${name}:not([hidden])`);
+};
+/** The sheet of what to add, opened on a stage (or by the « + Ajouter » that stays at hand), at its choices. */
+const sheetOn = async (page, stage) => {
+  await page.click(stage ? `[data-stage="${stage}"] [data-action="add-to-stage"]` : '[data-action="add"]');
+  await page.waitForSelector('.trip-sheet[open]');
+};
+/** A stage's deck of outings or places to visit, opened from the sheet of what to add. */
+const deckOf = async (page, stage, pack) => {
+  await sheetOn(page, stage);
+  await page.click(`.trip-sheet [data-action="deck"][data-pack="${pack}"]`);
+};
+/** A visit's line opened, for its gestures. */
+const unfold = async (page, visit) => {
+  const box = page.locator(`[data-visit="${visit}"] > details`);
+  if ((await box.getAttribute('open')) === null) await page.click(`[data-visit="${visit}"] > details > summary`);
+};
+
 async function open(path, { device = DESKTOP, colorScheme = 'light', w = world(), wait, signedIn = true } = {}) {
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
@@ -445,21 +467,31 @@ for (const { root, lang, h1, program } of [
             });
           }
           await page.click('.trip-card');
-          await page.waitForSelector('.trip-day');
+          await page.waitForSelector('.trip-stage');
           assert.match(await page.textContent('#one h1'), /Les Alpes <b>en famille<\/b>/);
           assert.equal(await page.locator('#one h1 b').count(), 0);
           assert.equal(await page.textContent('#program-title'), program);
           assert.equal(await page.locator('.trip-day').count(), 5);
-          const overflow = await page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          );
-          assert.ok(overflow <= 0, `the page is ${overflow}px wider than the screen`);
+          // Each of the trip's three parts fits the screen and passes axe, and so does the sheet of what to add.
+          for (const part of ['route', 'days', 'map']) {
+            await tab(page, part);
+            const overflow = await page.evaluate(
+              () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            );
+            assert.ok(overflow <= 0, `the ${part} tab is ${overflow}px wider than the screen`);
+            assert.deepEqual(await axe(page), []);
+            if (SHOTS)
+              await page.screenshot({
+                path: join(SHOTS, `trip-${part}-${lang}-${deviceName}-${colorScheme}.png`),
+                fullPage: true,
+              });
+          }
+          await sheetOn(page);
           assert.deepEqual(await axe(page), []);
           if (SHOTS)
-            await page.screenshot({
-              path: join(SHOTS, `trip-${lang}-${deviceName}-${colorScheme}.png`),
-              fullPage: true,
-            });
+            await page.screenshot({ path: join(SHOTS, `trip-sheet-${lang}-${deviceName}-${colorScheme}.png`) });
+          await page.keyboard.press('Escape');
+          await page.waitForSelector('.trip-sheet:not([open])', { state: 'attached' });
           assert.deepEqual(errors, []);
         } finally {
           await context.close();
@@ -470,7 +502,7 @@ for (const { root, lang, h1, program } of [
 }
 
 test('a map scrolled under the bottom navigation stays under it, whatever the z-index of its layers (Leaflet’s go up to 1000)', async () => {
-  const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-day', device: PHONE });
+  const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-stage', device: PHONE });
   try {
     const hidden = await page.evaluate(() => {
       // A map as Leaflet draws one: its container, and inside it a pane and a control with Leaflet's own z-indexes.
@@ -483,7 +515,7 @@ test('a map scrolled under the bottom navigation stays under it, whatever the z-
         layer.style.cssText = `position:absolute;inset:0;z-index:${z};background:#0a0`;
         map.append(layer);
       }
-      document.querySelector('.trip-day').append(map);
+      document.querySelector('.trip-stage').append(map);
       const bar = document.querySelector('.tabbar').getBoundingClientRect();
       window.scrollBy(0, map.getBoundingClientRect().top - bar.top + 400);
       const at = document.elementFromPoint(bar.left + bar.width / 2, bar.top + bar.height / 2);
@@ -497,7 +529,7 @@ test('a map scrolled under the bottom navigation stays under it, whatever the z-
 });
 
 test('one trip: each visit on its day, a link only when it is http(s), the booking of a stage, the invitation link of the page’s language', async () => {
-  const { page, context, errors } = await open('/en/trips/#T1', { wait: '.trip-day' });
+  const { page, context, errors } = await open('/en/trips/#T1', { wait: '.trip-stage' });
   try {
     // The whole trip's route (ADR 191): through every stage in order, by its point where it is known, else by its name.
     const journey = page.locator('[data-journey-route]');
@@ -512,11 +544,13 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
     assert.equal(await first.locator('a[href="../bookings/#B1"]').count(), 1);
     assert.match(await first.locator('[data-visit="V1"]').textContent(), /Fourvière/);
     assert.equal(await first.locator('[data-visit="V1"] a').getAttribute('href'), 'https://fourviere.example/');
+    // A visit is one line: its time, its title, its length and its place; touched, its note, its link, its route.
     const lake = page.locator('[data-visit="V2"]');
     assert.match(
-      (await lake.textContent()).replace(/\s+/g, ' '),
-      /Le lac 10:00 · 1 h 30 Annecy Pique-nique <i>au bord<\/i>/,
+      (await lake.locator('> details > summary').textContent()).replace(/\s+/g, ' '),
+      /10:00 Le lac ?1 h 30 · Annecy/,
     );
+    assert.match(await lake.textContent(), /Pique-nique <i>au bord<\/i>/);
     // A link that is not http(s) is not one; the route to the visit's place is.
     assert.equal(await lake.locator('a:not(.trip-route)').count(), 0);
     assert.equal(
@@ -524,16 +558,17 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
       'https://www.google.com/maps/dir/?api=1&destination=45.9%2C6.13',
     );
     assert.equal(await lake.locator('a.trip-route').getAttribute('aria-label'), 'Route to Annecy');
-    // Each day with visits in places its route (from the stage, through the visits in order, back) and its map; the others neither.
-    const lakeDay = page.locator('.trip-day[data-day="2027-07-08"]');
+    // The maps have a tab of their own: each day with visits in places, its route (from the stage, through the visits in
+    // order, back) and its map; the others neither.
+    await tab(page, 'map');
+    const lakeDay = page.locator('[data-day-maps="2027-07-08"]');
     assert.equal(
       await lakeDay.locator('[data-day-route]').getAttribute('href'),
       'https://www.google.com/maps/dir/?api=1&origin=Annecy&destination=Annecy&waypoints=45.9%2C6.13',
     );
     assert.equal(await lakeDay.locator('[data-day-route]').textContent(), 'The day’s route');
     assert.equal(await lakeDay.locator('[data-day-map]').getAttribute('aria-label'), 'The day’s map: 1. Le lac');
-    assert.equal(await first.locator('[data-day-map]').count(), 0);
-    assert.equal(await first.locator('[data-day-route]').count(), 0);
+    assert.equal(await page.locator('[data-day-maps="2027-07-05"]').count(), 0);
     await page.waitForFunction(() => (window.__maps || []).some(m => m.el === '2027-07-08' && m.markers.length));
     const drawn = await page.evaluate(() => window.__maps.find(m => m.el === '2027-07-08'));
     assert.deepEqual(
@@ -554,7 +589,7 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
     );
     assert.equal(await page.locator('[data-stage="S2"] a.trip-route').getAttribute('target'), '_blank');
     assert.equal(await lake.locator('i').count(), 0);
-    assert.match(await page.locator('[data-stage="S2"]').textContent(), /No accommodation booked yet/);
+    assert.match(await page.locator('[data-stage="S2"]').textContent(), /Where to sleep\?/);
     assert.match(
       await page.locator('[data-stage="S2"] [data-stays-all]').getAttribute('href'),
       /search\/\?city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09/,
@@ -570,8 +605,10 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
 });
 
 test('a member invites a companion by email from the group; the eleventh of a day is said in the page’s words (ADR 237)', async () => {
-  const { page, context, errors, w } = await open('/trips/#T1', { wait: '.trip-day' });
+  const { page, context, errors, w } = await open('/trips/#T1', { wait: '.trip-stage' });
   try {
+    // The group opens from the faces of the header.
+    await page.click('button[data-action="invite"]');
     const form = page.locator('form.trip-invite');
     assert.match(await form.textContent(), /Inviter par e-mail/);
     await page.fill('#invite-email', 'ami@example.com');
@@ -594,12 +631,16 @@ test('a member invites a companion by email from the group; the eleventh of a da
 
 test('a visit is added in one call, shown on its day, and removed; a refused stage says the rule in the page’s words', async () => {
   const w = world();
-  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-stage' });
   try {
-    // The form is folded under the plan: the decks of the stages come first.
+    // A visit written by hand is one of the choices of the sheet of what to add: its title first, focused, the rest folded.
     assert.equal(await page.isVisible('#visit-title'), false);
-    await page.click('#add-visit-box summary');
+    await sheetOn(page);
+    await page.click('.trip-sheet [data-action="write"]');
+    await page.waitForFunction(() => document.activeElement?.id === 'visit-title');
+    assert.equal(await page.isVisible('#visit-kind'), false);
     await page.fill('#visit-title', 'Marché couvert');
+    await page.click('.trip-form-more summary');
     assert.equal(await page.inputValue('#visit-kind'), 'other');
     await page.selectOption('#visit-kind', 'shopping');
     await page.selectOption('#visit-day', '2027-07-06');
@@ -608,7 +649,9 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     await page.fill('#visit-url', 'https://marche.example/');
     await page.fill('#visit-place', 'Halles de Lyon');
     await page.click('#add-visit button[type=submit]');
-    await page.waitForSelector('.trip-day[data-day="2027-07-06"] [data-visit="VN0"]');
+    await page.waitForSelector('.trip-day[data-day="2027-07-06"] [data-visit="VN0"]', { state: 'attached' });
+    // Added, the sheet closes.
+    await page.waitForSelector('.trip-sheet:not([open])', { state: 'attached' });
     assert.deepEqual(w.sent.at(-1), {
       path: '/trips/T1/visits',
       body: {
@@ -631,7 +674,8 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     });
     assert.match(await page.textContent('#alert'), /Visite ajoutée au programme/);
     // Its day now has a route, from Lyon (the stage, at its point) through the market and back, and a map: the house, then 1.
-    const day = page.locator('.trip-day[data-day="2027-07-06"]');
+    await tab(page, 'map');
+    const day = page.locator('[data-day-maps="2027-07-06"]');
     assert.equal(
       await day.locator('[data-day-route]').getAttribute('href'),
       'https://www.google.com/maps/dir/?api=1&origin=45.76%2C4.84&destination=45.76%2C4.84&waypoints=45.7631%2C4.8506',
@@ -654,10 +698,16 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     // The visit shows its kind, as an icon and a colour, named for a screen reader.
     assert.equal(await page.getAttribute('[data-visit="VN0"]', 'data-kind'), 'shopping');
     assert.equal(await page.getAttribute('[data-visit="VN0"] .trip-visit-kind', 'aria-label'), 'Marché et boutiques');
+    await tab(page, 'days');
+    await unfold(page, 'VN0');
     await page.click('[data-visit="VN0"] [data-action="remove-visit"]');
     await page.waitForSelector('[data-visit="VN0"]', { state: 'detached' });
     assert.equal(w.sent.at(-1).method, 'DELETE');
 
+    // A stage, from the same sheet: its place focused.
+    await sheetOn(page);
+    await page.click('.trip-sheet [data-action="new-stage"]');
+    await page.waitForFunction(() => document.activeElement?.id === 'stage-place');
     await page.fill('#stage-place', 'Chamonix');
     await page.click('#add-stage button[type=submit]');
     await page.waitForSelector('#alert:not([hidden])');
@@ -673,11 +723,14 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
   const w = world();
   w.trip.visits[0] = { ...w.trip.visits[0], reservation: 'needed', reservationRef: null };
   w.trip.visits[1] = { ...w.trip.visits[1], reservation: 'booked', reservationRef: 'F-<1>' };
-  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-stage' });
   try {
     // A stage with an Akoste booking is not offered it; the one without is.
     assert.equal(await page.locator('[data-stage="S1"] .trip-elsewhere').count(), 0);
     const annecy = page.locator('[data-stage="S2"]');
+    // The nights booked elsewhere wait under the stage's « ⋯ », with its other rare gestures.
+    assert.equal(await annecy.locator('.trip-elsewhere').isVisible(), false);
+    await annecy.locator('.trip-more > summary').click();
     await annecy.locator('.trip-elsewhere summary').click();
     await annecy.locator('input[name=name]').fill('Camping des Dunes');
     await annecy.locator('input[name=reference]').fill('CD-3');
@@ -697,10 +750,12 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
     assert.match(await annecy.textContent(), /CD-3/);
     // Its arrival in the programme says so too, and it no longer offers to find a place to stay.
     assert.match(
-      await page.locator('.trip-day[data-day="2027-07-07"] .trip-move').first().textContent(),
+      await page.locator('.trip-day[data-day="2027-07-07"] .trip-move', { hasText: 'Arrivée' }).textContent(),
       /Réservé ailleurs/,
     );
-    assert.equal(await annecy.getByText('Trouver un hébergement').count(), 0);
+    assert.equal(await annecy.locator('[data-action="stays"]').count(), 0);
+    if ((await annecy.locator('.trip-more').getAttribute('open')) === null)
+      await annecy.locator('.trip-more > summary').click();
     await annecy.locator('[data-action="not-elsewhere"]').click();
     await page.waitForSelector('[data-stage="S2"] [data-elsewhere]', { state: 'detached' });
     assert.deepEqual(w.sent.at(-1).body, { bookedElsewhere: null });
@@ -710,9 +765,13 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
     assert.equal(await lake.locator('[data-resa="needed"]').textContent(), 'À réserver');
     assert.equal(await page.locator('[data-visit="V1"] [data-resa="booked"]').textContent(), 'Réservé');
     assert.match(await page.locator('[data-visit="V1"] .trip-resa').textContent(), /F-<1>/);
+    // On its line, a visit to book says so before it is touched.
+    assert.equal(await lake.locator('summary [data-resa-badge]').textContent(), 'À réserver');
+    await tab(page, 'days');
+    await unfold(page, 'V2');
     page.once('dialog', dialog => dialog.accept(' LAC-9 '));
     await lake.locator('[data-action="visit-booked"]').click();
-    await page.waitForSelector('[data-visit="V2"] [data-resa="booked"]');
+    await page.waitForSelector('[data-visit="V2"] [data-resa="booked"]', { state: 'attached' });
     assert.deepEqual(w.sent.at(-1), {
       path: '/trips/T1/visits/V2',
       method: 'PATCH',
@@ -730,13 +789,15 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
     assert.deepEqual([await time.getAttribute('min'), await time.getAttribute('max')], ['09:00', '12:00']);
     await time.fill('11:15');
     await move.locator('[data-action="move-visit"]').click();
-    await page.waitForSelector('.trip-day[data-day="2027-07-09"] [data-visit="V2"]');
+    await page.waitForSelector('.trip-day[data-day="2027-07-09"] [data-visit="V2"]', { state: 'attached' });
+    await unfold(page, 'V2');
     assert.deepEqual(w.sent.at(-1), {
       path: '/trips/T1/visits/V2',
       method: 'PATCH',
       body: { day: '2027-07-09', time: '11:15' },
     });
     const free = page.locator('[data-visit="V1"] .move-visit');
+    await unfold(page, 'V1');
     await free.locator('summary').click();
     assert.equal(await free.locator('select[name="day"] option').count(), 5);
     assert.equal(await free.locator('[data-time-choice] input').getAttribute('min'), null);
@@ -748,8 +809,10 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
 });
 
 test('the calendar link is the member’s own, absolute, with a webcal subscription', async () => {
-  const { page, context } = await open('/trips/#T1', { wait: '.trip-day' });
+  const { page, context } = await open('/trips/#T1', { wait: '.trip-stage' });
   try {
+    // The member's calendar waits with the group, under the faces of the trip's header.
+    await page.click('[data-action="group"]');
     await page.click('[data-action="calendar"]');
     await page.waitForSelector('#calendar-url');
     assert.equal(
@@ -778,8 +841,10 @@ test('on Android, Google Calendar comes first: its calendar opens no webcal link
     userAgent:
       'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
   };
-  const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-day', device: android });
+  const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-stage', device: android });
   try {
+    // The member's calendar waits with the group, under the faces of the trip's header.
+    await page.click('[data-action="group"]');
     await page.click('[data-action="calendar"]');
     await page.waitForSelector('#calendar-url');
     assert.deepEqual(
@@ -797,28 +862,22 @@ test('on Android, Google Calendar comes first: its calendar opens no webcal link
   }
 });
 
-test('a trip is prepared in order: its stages, a stay at each, what to do there, the group; each step offers its next gesture', async () => {
+test('a trip says how ready it is and its next gesture: a stage, a stay at each, what to do there, the group', async () => {
   const w = world();
   // A trip just made: no stage, no visit, the organiser alone.
   w.trip.stages = [];
   w.trip.visits = [];
   w.trip.members = w.trip.members.slice(0, 1);
-  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-step' });
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-first' });
   try {
-    const state = async () =>
-      page.$$eval('.trip-step', steps => steps.map(step => `${step.dataset.step}:${step.dataset.state}`));
-    assert.deepEqual(await state(), ['stages:now', 'stays:later', 'activities:later', 'group:later']);
-    assert.match(await page.textContent('[data-step="stays"]'), /Ajoutez d’abord une étape/);
-    assert.equal(await page.locator('[data-step="stays"] [data-go]').count(), 0);
-    assert.match(await page.textContent('#steps-title'), /0 sur 4/);
-    // The steps come before the stages, and the stages before the plan.
-    const order = await page.$$eval('#one-body h2', titles => titles.map(t => t.id));
-    assert.deepEqual(order.slice(0, 3), ['steps-title', 'stages-title', 'program-title']);
-    // The first step's gesture brings the stage's form, its place focused.
-    await page.click('[data-go="stages"]');
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'stage-place');
+    // A trip with no stage asks for its first one at once, its dates already said.
+    assert.match(await page.textContent('#stages-title'), /Par où commence le voyage/);
+    assert.equal(await page.locator('.trip-progress').count(), 0);
     assert.equal(await page.inputValue('#stage-in'), '05/07/2027');
     assert.equal(await page.inputValue('#stage-out'), '09/07/2027');
+    // The « + Ajouter » at hand opens the sheet at the stage too.
+    await sheetOn(page);
+    assert.equal(await page.textContent('#sheet-title'), 'Ajouter l’étape');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -830,36 +889,49 @@ test('a trip is prepared in order: its stages, a stay at each, what to do there,
   v.trip.stages[1] = { ...v.trip.stages[1], checkIn: '2027-07-08', checkOut: '2027-07-09', nights: 1 };
   v.trip.visits = [v.trip.visits[0]]; // on 2027-07-08, at Annecy: Lyon has nothing planned
   v.trip.members = v.trip.members.slice(0, 1);
-  const second = await open('/trips/#T1', { w: v, wait: '.trip-step' });
+  const second = await open('/trips/#T1', { w: v, wait: '.trip-progress' });
   try {
     const { page } = second;
-    assert.deepEqual(
-      await page.$$eval('.trip-step', steps => steps.map(step => `${step.dataset.step}:${step.dataset.state}`)),
-      ['stages:now', 'stays:later', 'activities:later', 'group:later'],
-    );
-    assert.match(await page.textContent('[data-step="stages"]'), /2 nuits n’ont pas encore d’étape/);
+    assert.equal(await page.getAttribute('.trip-progress', 'data-progress'), '0');
+    assert.equal(await page.textContent('.trip-progress [data-go]'), 'Ajouter une étape');
+    // The night no stage covers is said at the end of the thread, and its stage comes with those nights.
+    assert.match(await page.textContent('[data-action="add-stage"]'), /2 nuits n’ont pas encore d’étape/);
+    await page.click('.trip-progress [data-go="stages"]');
+    await page.waitForFunction(() => document.activeElement?.id === 'stage-place');
     assert.equal(await page.inputValue('#stage-in'), '06/07/2027');
     assert.equal(await page.inputValue('#stage-out'), '08/07/2027');
-    // Annecy has no stay: its homes are proposed in the trip, at once.
+    await page.click('[data-action="close-sheet"]');
+    // Annecy has no stay: its homes are proposed on its card, at once; what is missing is said in yellow.
     await page.waitForSelector('[data-stays="S2"] [data-home]');
-    assert.match(await page.textContent('[data-go="stays"]'), /Trouver un hébergement à Annecy/);
-    assert.match(await page.textContent('[data-step="activities"]'), /Rien n’est encore prévu à Lyon/);
-    // The group's gesture brings the invitation link.
-    await page.click('[data-go="group"]');
+    assert.equal(await page.getAttribute('[data-stage="S2"] [data-line="stay"]', 'class'), 'trip-line todo');
+    assert.equal(await page.getAttribute('[data-stage="S1"] [data-line="stay"]', 'class'), 'trip-line done');
+    assert.match(await page.textContent('[data-stage="S1"] [data-line="visits"]'), /Rien de prévu/);
+    assert.match(await page.textContent('[data-stage="S2"] [data-line="visits"]'), /1 visite.*Le lac/);
+    // The group, from the faces of the header: the invitation link, focused.
+    await page.click('[data-action="invite"]');
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'invitation');
-    // What to do at Lyon, from the steps: its deck opens on the stage.
-    await page.click('[data-go="activities"][data-pack="events"]');
+    // What to do at Lyon, from its card: the sheet, then its deck opens on the stage.
+    await deckOf(page, 'S1', 'events');
     await page.waitForSelector('[data-deck="S1"] .deck-card');
     assert.ok(second.w.sent.some(x => x.path === '/trips/T1/stages/S1/events'));
-    // A day with nothing planned offers what to do around its stage, and one with a visit does not.
-    assert.equal(await page.locator('[data-day="2027-07-05"] [data-action="day-find"]').count(), 1);
-    assert.equal(await page.locator('[data-day="2027-07-08"] [data-action="day-find"]').count(), 0);
-    assert.match(
-      await page.textContent('[data-day="2027-07-05"] [data-action="day-find"]'),
-      /Que faire ce jour-là à Lyon/,
-    );
+    await page.click('[data-action="deck-close"]');
+    // A day with nothing planned offers to add to it, on its stage; the sheet says which day.
+    await tab(page, 'days');
+    assert.match(await page.textContent('[data-day="2027-07-05"] [data-action="day-add"]'), /Rien de prévu à Lyon/);
+    assert.doesNotMatch(await page.textContent('[data-day="2027-07-08"] [data-action="day-add"]'), /Rien de prévu/);
+    await page.click('[data-day="2027-07-05"] [data-action="day-add"]');
+    await page.waitForSelector('.trip-sheet[open]');
+    assert.equal(await page.textContent('#sheet-title'), 'Ajouter au lundi 5 juillet');
+    await page.click('.trip-sheet [data-action="write"]');
+    assert.equal(await page.inputValue('#visit-day'), '2027-07-05');
     assert.deepEqual(await axe(page), []);
-    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'trips-steps.png'), fullPage: true });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.trip-sheet:not([open])', { state: 'attached' });
+    // ← and → move between the tabs, as tabs do.
+    await page.focus('[data-tab="days"]');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.getAttribute('[data-tab="map"]', 'aria-selected'), 'true');
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.tab), 'map');
     assert.deepEqual(second.errors, []);
   } finally {
     await second.context.close();
@@ -891,7 +963,7 @@ test('the homes of a stage with nowhere to sleep are proposed in the trip: free 
       await page.getAttribute('[data-stays="S2"] [data-stays-all]', 'href'),
       '../search/?city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09',
     );
-    assert.match(await page.textContent('[data-stays="S2"]'), /pour 2 voyageurs · 2 nuits/);
+    assert.match(await page.textContent('[data-stage="S2"] [data-line="stay"]'), /pour 2 voyageurs · 2 nuits/);
     assert.deepEqual(await axe(page), []);
     if (SHOTS) await page.locator('[data-stage="S2"]').screenshot({ path: join(SHOTS, 'trips-stays.png') });
     // Hidden, and shown again from the stage.
@@ -927,16 +999,11 @@ test('a trip ready says so, and a new trip opens on its first stage', async () =
     ...w.trip.stages[1],
     bookedElsewhere: { name: 'Camping du lac', address: null, reference: null },
   };
-  const { page, context } = await open('/en/trips/#T1', { w, wait: '.trip-step' });
+  const { page, context } = await open('/en/trips/#T1', { w, wait: '.trip-progress' });
   try {
-    assert.deepEqual(await page.$$eval('.trip-step', steps => steps.map(step => step.dataset.state)), [
-      'done',
-      'done',
-      'done',
-      'done',
-    ]);
-    assert.match(await page.textContent('.trip-steps-ready'), /Everything is ready/);
-    assert.match(await page.textContent('#steps-title'), /4 of 4/);
+    assert.equal(await page.getAttribute('.trip-progress', 'data-progress'), '100');
+    assert.match(await page.textContent('.trip-ready'), /All set/);
+    assert.equal(await page.locator('.trip-progress [data-go]').count(), 0);
   } finally {
     await context.close();
   }
@@ -967,7 +1034,7 @@ test('a trip that is not the member’s says so, and the list makes a new trip a
     await page.fill('#trip-from', '2027-08-01');
     await page.fill('#trip-to', '2027-08-10');
     await page.click('#new-trip button[type=submit]');
-    await page.waitForSelector('.trip-day');
+    await page.waitForSelector('.trip-tabs');
     assert.deepEqual(w.sent.at(-1), { path: '/trips', body: { name: 'Été', from: '2027-08-01', to: '2027-08-10' } });
     assert.ok(page.url().endsWith('#T1'));
   } finally {
@@ -1018,7 +1085,7 @@ test('a trip said on the home page comes filled in, its button focused, and is c
     );
     assert.equal(new URL(page.url()).search, '', 'the address no longer carries the trip');
     await page.click('#new-trip button[type=submit]');
-    await page.waitForSelector('.trip-day');
+    await page.waitForSelector('.trip-tabs');
     assert.deepEqual(w.sent.at(-1), {
       path: '/trips',
       body: { name: 'Tour de Bretagne', from: '2027-08-01', to: '2027-08-08' },
@@ -1052,7 +1119,7 @@ for (const colorScheme of ['light', 'dark']) {
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `trip-join-${colorScheme}.png`), fullPage: true });
       await page.click('#join');
       await page.waitForURL(/\/trips\/#T1$/);
-      await page.waitForSelector('.trip-day');
+      await page.waitForSelector('.trip-tabs');
       assert.deepEqual(w.sent.at(-1), { path: '/trip-invitations/inv-secret/join' });
       assert.deepEqual(errors, []);
     } finally {
@@ -1081,11 +1148,14 @@ test('the join page signed out sends to sign in and back; a link that no longer 
 
 test('the outings around a stage, one card at a time: passed with ←, kept with a swipe, added to the plan on their day', async () => {
   const w = world();
-  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day', device: PHONE });
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-stage', device: PHONE });
   try {
-    // Only a stage whose place is on the map, or with visits proposed, has its packs.
-    assert.equal(await page.locator('[data-stage="S2"] [data-action="deck"]').count(), 0);
-    await page.click('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
+    // Only a stage whose place is on the map, or with visits proposed, has its packs in the sheet of what to add.
+    await sheetOn(page, 'S2');
+    assert.equal(await page.locator('.trip-sheet [data-action="deck"]').count(), 0);
+    assert.equal(await page.locator('.trip-sheet [data-action="write"]').count(), 1);
+    await page.click('[data-action="close-sheet"]');
+    await deckOf(page, 'S1', 'events');
     await page.waitForSelector('.deck-card');
     assert.match(w.sent.at(-1).query, /lang=fr/);
     const deck = page.locator('[data-deck="S1"]');
@@ -1134,7 +1204,7 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     assert.equal(await card.getAttribute('data-lean'), 'keep');
     await page.mouse.move(box.x + box.width / 2 + 200, y, { steps: 4 });
     await page.mouse.up();
-    await page.waitForSelector('[data-visit="VN0"]');
+    await page.waitForSelector('[data-visit="VN0"]', { state: 'attached' });
     const sent = w.sent.find(x => x.path === '/trips/T1/visits');
     assert.deepEqual(sent.body, {
       visits: [
@@ -1164,9 +1234,9 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
 
 test('the outings, in English: kept with the button; a server with no source of events says so in the page’s words', async () => {
   const w = world();
-  const { page, context, errors } = await open('/en/trips/#T1', { w, wait: '.trip-day' });
+  const { page, context, errors } = await open('/en/trips/#T1', { w, wait: '.trip-stage' });
   try {
-    await page.click('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
+    await deckOf(page, 'S1', 'events');
     await page.waitForSelector('.deck-card');
     assert.match(w.sent.at(-1).query, /lang=en/);
     assert.equal(
@@ -1177,11 +1247,11 @@ test('the outings, in English: kept with the button; a server with no source of 
     await page.waitForFunction(() => /2 of 2/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
     assert.equal(w.sent.find(x => x.path === '/trips/T1/visits').body.visits[0].url, null);
     await page.click('[data-action="deck-pass"]');
-    await page.waitForSelector('[data-visit="VN0"]');
+    await page.waitForSelector('[data-visit="VN0"]', { state: 'attached' });
     assert.match(await page.textContent('#alert'), /1 visit kept in the plan/);
 
     w.eventsRefused = 'TourismNotConfigured';
-    await page.click('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
+    await deckOf(page, 'S1', 'events');
     await page.waitForSelector('[data-deck="S1"] .alert');
     assert.equal(
       await page.textContent('[data-deck="S1"] .alert'),
@@ -1220,12 +1290,15 @@ test('the places to visit and the visits proposed: who proposed them and why, on
       assistant: null,
     },
   ];
-  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-day' });
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-stage' });
   try {
-    const outings = page.locator('[data-stage="S1"] [data-action="deck"][data-pack="events"]');
-    const sights = page.locator('[data-stage="S1"] [data-action="deck"][data-pack="sights"]');
-    assert.match(await outings.textContent(), /Sorties à Lyon · 1\sproposée/);
-    assert.match(await sights.textContent(), /À visiter à Lyon · 1\sproposée/);
+    const outings = page.locator('.trip-sheet [data-action="deck"][data-pack="events"]');
+    const sights = page.locator('.trip-sheet [data-action="deck"][data-pack="sights"]');
+    // The stage's card says that visits are proposed; its sheet, in which pack.
+    assert.match(await page.textContent('[data-stage="S1"] [data-line="visits"]'), /2\sproposées/);
+    await sheetOn(page, 'S1');
+    assert.match(await outings.textContent(), /Sorties à Lyon.*1\sproposée/);
+    assert.match(await sights.textContent(), /À visiter à Lyon.*1\sproposée/);
 
     // The places to visit: the visit proposed first, named for the assistant, on the first day with nothing planned.
     await sights.click();
@@ -1273,10 +1346,11 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     card = deck.locator('.deck-card');
     assert.match(await card.textContent(), /Horaires inconnus/);
     await page.click('[data-action="deck-pass"]');
-    await page.waitForSelector('[data-visit="VKP1"]');
+    await page.waitForSelector('[data-visit="VKP1"]', { state: 'attached' });
     assert.ok(w.sent.some(x => x.path === '/trips/T1/stages/S1/proposals/G1/pass'));
     assert.match(await page.textContent('#alert'), /2\svisites gardées au programme/);
     assert.match(await page.locator('.trip-day[data-day="2027-07-07"]').textContent(), /Bouchon/);
+    await sheetOn(page, 'S1');
     assert.doesNotMatch(await sights.textContent(), /proposée/);
 
     // The outings: the visit proposed by a member first; passed, it is passed for the whole group.
@@ -1291,7 +1365,8 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/suggestions/P2/pass', body: undefined });
     await page.click('[data-action="deck-close"]');
     await page.waitForFunction(
-      () => !/proposée/.test(document.querySelector('[data-pack="events"]')?.textContent || 'x'),
+      () =>
+        !/proposée/.test(document.querySelector('[data-stage="S1"] [data-line="visits"]')?.textContent || 'proposée'),
     );
     assert.deepEqual(errors, []);
   } finally {

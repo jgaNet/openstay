@@ -13,6 +13,14 @@ export const formatDay = (iso: string, locale: string, options: Intl.DateTimeFor
 export const longDay = (iso: string, locale: string): string =>
   formatDay(iso, locale, { weekday: 'long', day: 'numeric', month: 'long' });
 
+/** A day in a few letters, for a line that has little room: « lun. 5 juil. », or « 5 juil. » without its weekday. */
+export const shortDay = (iso: string, locale: string, weekday = true): string =>
+  formatDay(
+    iso,
+    locale,
+    weekday ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' },
+  );
+
 /** A link that may be followed: http(s) only. */
 export const httpLink = (url: unknown): string | null => (/^https?:\/\//i.test(String(url || '')) ? String(url) : null);
 
