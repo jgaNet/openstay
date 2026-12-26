@@ -151,6 +151,8 @@ export interface StageEventView {
   imageCredit: ImageCredit | null;
   url: string | null;
   publisher: string | null;
+  /** The days it can still be done on, among those looked at, the day it is proposed on first among them; chosen when it is kept. */
+  days: string[];
   /** Started on today, at the place's own time, and not over yet. */
   underway: boolean;
   /** The forecast of its day, for the days a forecast covers; null beyond them or without a forecast. */

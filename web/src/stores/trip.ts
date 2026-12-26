@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { useCommand } from '@web/hooks/useCommand';
 import { S, words } from '@web/lib/akoste';
 import { daysOf, located, type Place, type Stage, type Suggestion, type Trip } from '@web/lib/trip';
+import { daysOfEvent } from '@web/components/molecules/TimeChoice';
 import { useAlert } from '@web/stores/alert';
 
 /** A card of a stage's pack (ADR 189): an event, a place to visit, or a visit a member or an assistant proposed. */
@@ -182,7 +183,7 @@ export const useTrip = create<TripState>((set, get) => ({
     const found: DeckCardData[] = failure
       ? []
       : pack === 'events'
-        ? data.events
+        ? data.events.map((event: any) => ({ ...event, days: daysOfEvent(event) }))
         : data.sights.map((sight: any) => ({ ...sight, days: sight.openDays }));
     set(state => {
       const boxes = { ...state.boxes };

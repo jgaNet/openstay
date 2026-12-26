@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageCard, type StageCardWords } from '@web/components/molecules/StageCard';
+import { chosenTime, daysOfEvent } from '@web/components/molecules/TimeChoice';
 import { httpLink, longDay } from '@web/lib/agenda';
 import { daysOf, isKind, located, type Place, type Suggestion, type Trip } from '@web/lib/trip';
 import type { DeckCardData } from '@web/stores/trip';
@@ -203,7 +204,9 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
   const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
   const long = (iso: string) => longDay(iso, locale);
   const found: DeckCardData[] =
-    pack === 'events' ? answer.events! : answer.sights!.map(sight => ({ ...sight, days: sight.openDays }));
+    pack === 'events'
+      ? answer.events!.map(event => ({ ...event, days: daysOfEvent(event) }))
+      : answer.sights!.map(sight => ({ ...sight, days: sight.openDays }));
   // Each answer, and each trip it is read for, deals the deck afresh.
   const dealt = useRef<{ answer: Answer | null; tripId: string | null; deck: Deck; serial: number }>({
     answer: null,
@@ -249,6 +252,7 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
     const node = document.querySelector<HTMLElement>('.card');
     const chosen = node && node.querySelector<HTMLInputElement>('.days input:checked');
     const day = chosen ? chosen.value : (item.day as string);
+    const time = chosenTime(node, item);
     if (!tripId) return void status(t.noTrip);
     deck.busy = true;
     let outcome: { data?: unknown; refusal?: { error: string } } = { data: {} };
@@ -267,7 +271,7 @@ function StageCards({ data: answer, kit, refreshed }: ViewProps<Answer, Words>) 
             title: item.title.slice(0, 120),
             kind: isKind(item.kind) ? item.kind : 'activity',
             day,
-            time: item.time || null,
+            time,
             place: located(item.place as Place | null) ? item.place : null,
             note: item.summary ? item.summary.slice(0, 2000) : null,
             url: httpLink(item.url),

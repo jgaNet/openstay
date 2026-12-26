@@ -1096,8 +1096,14 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     // A place open on one day of the stay, with its hours; kept on that day.
     card = deck.locator('.deck-card');
     assert.match(await card.textContent(), /Musée des Confluences/);
-    assert.equal(await card.locator('.deck-days label').count(), 1);
-    assert.match(await card.locator('.deck-days label').textContent(), /10:30–18:30/);
+    // One day it is open: no day to choose, only the time, within its hours (the storm fresh-proposals).
+    assert.equal(await card.locator('.deck-days').count(), 0);
+    assert.match(await card.locator('.deck-card-when').textContent(), /10:30–18:30/);
+    const time = card.locator('[data-time-choice] input');
+    assert.deepEqual(
+      [await time.getAttribute('min'), await time.getAttribute('max'), await time.inputValue()],
+      ['10:30', '18:30', ''],
+    );
     await page.click('[data-action="deck-keep"]');
     await page.waitForFunction(() => /3 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
     assert.deepEqual(w.sent.at(-1).body.visits[0], {

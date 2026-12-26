@@ -97,6 +97,14 @@ describe('Proposals (the storm fresh-proposals)', () => {
       'ended@2027-07-11',
     ]);
     expect(proposed.filter(p => p.underway).map(p => p.id)).toEqual(['under-way']);
+    // Over today, the outing can still be done on its next day only; chosen when it is kept.
+    expect(proposed.find(p => p.id === 'ended')!.days).toEqual(['2027-07-11']);
+  });
+
+  it('gives an outing over several days the days it can still be done on, among those asked', () => {
+    const found = [event('festival', { firstDay: '2027-07-01', lastDay: '2027-08-31' })];
+    const [festival] = proposeEvents(found, AT, '2027-07-10', '2027-07-12', [], checksOf([], NOW, null));
+    expect([festival.day, festival.days]).toEqual(['2027-07-10', ['2027-07-10', '2027-07-11', '2027-07-12']]);
   });
 
   it('reads the hour at the place: an outing ended at 16:00 local is over at 14:30 UTC in UTC+2', () => {

@@ -1,7 +1,8 @@
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { ProposalSky } from '@web/components/molecules/ProposalSky';
+import { hoursOn, TimeChoice, timeIsChosen } from '@web/components/molecules/TimeChoice';
 import { useSwipe } from '@web/hooks/useSwipe';
 import { formatDay, httpLink, longDay } from '@web/lib/agenda';
 import { fill, S, words } from '@web/lib/akoste';
@@ -11,10 +12,22 @@ import type { DeckCardData } from '@web/stores/trip';
 const hoursOf = (d: { opens: string | null; closes: string | null } | undefined): string =>
   d && d.opens ? `${d.opens}${d.closes ? `–${d.closes}` : ''}` : '';
 
-/** When a card happens: a day to choose among those it is open, its dates and hours, or its day. */
-function When({ card }: { card: DeckCardData }) {
+/**
+ * When a card happens: a day to choose among those it can be done on, when there are several (the storm fresh-proposals); else its
+ * dates and hours, or its day.
+ */
+function When({ card, onDay }: { card: DeckCardData; onDay: (day: string) => void }) {
   const T = words();
   const short = (iso: string) => longDay(iso, T.locale);
+  if (card.days && card.days.length === 1) {
+    const hours = hoursOf(card.days[0]);
+    return (
+      <p class="deck-card-when">
+        {short(card.days[0].day)}
+        {hours ? ` · ${hours}` : ''}
+      </p>
+    );
+  }
   if (card.days && card.days.length)
     return (
       <fieldset class="deck-days">
@@ -29,6 +42,7 @@ function When({ card }: { card: DeckCardData }) {
                   name="deck-day"
                   value={d.day}
                   defaultChecked={d.day === card.day}
+                  onChange={() => onDay(d.day)}
                   aria-label={short(d.day) + (hours ? `, ${hours}` : '')}
                 />
                 <small>{formatDay(d.day, T.locale, { weekday: 'short' })}</small>
@@ -71,6 +85,8 @@ export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (ke
   const T = words();
   const element = useRef<HTMLElement>(null);
   useSwipe(element, onDecide);
+  const [day, setDay] = useState(card.day ?? card.days?.[0]?.day ?? null);
+  const hours = hoursOn(card, day);
 
   const kind = isKind(card.kind) ? card.kind : 'activity';
   const image = httpLink(card.imageUrl);
@@ -135,7 +151,10 @@ export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (ke
         </span>
       </div>{' '}
       <div class="deck-card-body">
-        {card.reason && <p class="deck-card-reason">{card.reason}</p>} <When card={card} />{' '}
+        {card.reason && <p class="deck-card-reason">{card.reason}</p>} <When card={card} onDay={setDay} />{' '}
+        {!card.suggestion && timeIsChosen(hours, card.time) && (
+          <TimeChoice key={day} hours={hours} value={card.time} locale={T.locale} class="deck-time" />
+        )}{' '}
         <ProposalSky item={card} locale={T.locale} />{' '}
         {card.hoursKnown === false && <p class="deck-note">{T.hoursUnknown}</p>}{' '}
         {card.summary && <p class="deck-card-summary">{card.summary}</p>}{' '}

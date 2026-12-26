@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageCard, type StageCardWords } from '@web/components/molecules/StageCard';
+import { chosenTime, daysOfEvent } from '@web/components/molecules/TimeChoice';
 import { httpLink, isAgendaKind, longDay, type AgendaTrip } from '@web/lib/agenda';
 import type { DeckCardData } from '@web/stores/trip';
 import { akosteView, type ViewProps, type ViewTexts } from '@web/view/bridge';
@@ -232,7 +233,7 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
   const long = (iso: string) => longDay(iso, locale);
   // A place to visit is shown on the day asked, with its hours that day.
   const cards: Card[] = [
-    ...answer.events.map(e => ({ ...e, pack: 'events' as const })),
+    ...answer.events.map(e => ({ ...e, days: daysOfEvent(e), pack: 'events' as const })),
     ...answer.sights.map(s => {
       const hours = (s.openDays || []).find(d => d.day === s.day);
       return {
@@ -264,11 +265,13 @@ function ActivitySearch({ data: answer, kit, refreshed }: ViewProps<Answer, Word
   }, [answer]);
 
   function entryOf(item: Card) {
+    const node = document.querySelector<HTMLElement>('.card');
+    const chosen = node && node.querySelector<HTMLInputElement>('.days input:checked');
     return {
       title: item.title.slice(0, 120),
       kind: kindOf(item),
-      day: item.day,
-      time: item.time || null,
+      day: chosen ? chosen.value : item.day,
+      time: chosenTime(node, item),
       place:
         item.place && Number.isFinite(item.place.lat) && Number.isFinite(item.place.lng)
           ? { name: item.place.name, lat: item.place.lat, lng: item.place.lng }

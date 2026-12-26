@@ -71,8 +71,8 @@ function overAt(event: Pick<TripEvent, 'startTime' | 'endTime'>, time: string): 
  * The events to propose around a point from a day to another (ADR 189, ADR 193, the storm fresh-proposals): those on one of the days,
  * not already kept (the same page, or the same title, whatever its day) nor passed by the caller, and not over — on today, at the
  * place's own time, one whose end has passed (or, with no end, whose start has) is proposed on its next day, if it has one among the
- * days, else not at all. Each has the kind of visit, the day it would be kept on, whether it is under way, and the forecast of that
- * day; soonest first, an outing out of doors under rain after the others of its day.
+ * days, else not at all. Each has the kind of visit, the day it would be kept on and the days it can still be done on, whether it is
+ * under way, and the forecast of that day; soonest first, an outing out of doors under rain after the others of its day.
  */
 export function proposeEvents(
   found: TripEvent[],
@@ -100,6 +100,9 @@ export function proposeEvents(
         day = next;
       }
       const underway = day === now.day && !!event.startTime && event.startTime <= now.time;
+      const last = event.lastDay < to ? event.lastDay : to;
+      const days: string[] = [];
+      for (let each = day; each <= last && days.length < 62; each = addDays(each, 1)) days.push(each);
       const kind = visitKindOf(event.classes);
       return [
         {
@@ -110,6 +113,7 @@ export function proposeEvents(
           firstDay: event.firstDay,
           lastDay: event.lastDay,
           day,
+          days,
           time: event.startTime,
           endTime: event.endTime,
           place: event.place,

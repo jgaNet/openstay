@@ -2,6 +2,7 @@ import { useRef } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { DeckCard } from '@web/components/molecules/DeckCard';
+import { chosenTime } from '@web/components/molecules/TimeChoice';
 import { httpLink, longDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { isKind, located, type Stage, type Trip } from '@web/lib/trip';
@@ -32,6 +33,7 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
     const element = root.current?.querySelector<HTMLElement>('.deck-card') ?? null;
     const chosen = element?.querySelector<HTMLInputElement>('.deck-days input:checked');
     const onDay = chosen ? chosen.value : card.day;
+    const atTime = chosenTime(element, card);
     const base = `/trips/${encodeURIComponent(trip.id)}`;
     patchDeck(current.serial, { busy: true });
     let done: unknown = true;
@@ -44,7 +46,7 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
           title: card.title.slice(0, 120),
           kind: isKind(card.kind) ? card.kind : 'activity',
           day: onDay,
-          time: card.time || null,
+          time: atTime,
           place: card.place && located(card.place) ? card.place : null,
           note: card.summary ? card.summary.slice(0, 2000) : null,
           url: httpLink(card.url),

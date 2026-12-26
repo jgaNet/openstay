@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { ProposalSky } from '@web/components/molecules/ProposalSky';
+import { hoursOn, TimeChoice, timeIsChosen } from '@web/components/molecules/TimeChoice';
 import { useSwipe } from '@web/hooks/useSwipe';
 import { formatDay, httpLink, longDay } from '@web/lib/agenda';
 import { isKind, KIND_ICONS, PIN_ICON } from '@web/lib/trip';
@@ -24,8 +25,27 @@ export interface StageCardWords {
 }
 
 /** When a card happens: a day to choose among those it is open (with its hours), or its dates and hours. */
-function When({ item, locale, t }: { item: DeckCardData; locale: string; t: StageCardWords }) {
+function When({
+  item,
+  locale,
+  t,
+  onDay,
+}: {
+  item: DeckCardData;
+  locale: string;
+  t: StageCardWords;
+  onDay: (day: string) => void;
+}) {
   const long = (iso: string) => longDay(iso, locale);
+  if (item.days && item.days.length === 1) {
+    const d = item.days[0];
+    return (
+      <p class="when">
+        <IconSvg path={CALENDAR_ICON} />
+        {`${long(d.day)}${d.opens ? ` · ${d.opens}–${d.closes || ''}` : ''}`}
+      </p>
+    );
+  }
   if (item.days && item.days.length)
     return (
       <fieldset class="days">
@@ -38,6 +58,7 @@ function When({ item, locale, t }: { item: DeckCardData; locale: string; t: Stag
                 name="day"
                 value={d.day}
                 defaultChecked={d.day === item.day}
+                onChange={() => onDay(d.day)}
                 aria-label={`${long(d.day)}${d.opens ? `, ${d.opens}–${d.closes || ''}` : ''}`}
               />
               <small>{formatDay(d.day, locale, { weekday: 'short' })}</small>
@@ -83,6 +104,8 @@ export function StageCard({
 }) {
   const element = useRef<HTMLElement>(null);
   useSwipe(element, onDecide);
+  const [day, setDay] = useState(item.day ?? item.days?.[0]?.day ?? null);
+  const hours = hoursOn(item, day);
   const kind = isKind(item.kind) ? item.kind : 'activity';
   // A picture the frame may not load gives way to the kind's art, never to a broken image.
   const [failed, setFailed] = useState<string | null>(null);
@@ -134,7 +157,10 @@ export function StageCard({
       </div>
       <div class="body">
         {item.reason ? <p class="reason">{item.reason}</p> : null}
-        <When item={item} locale={locale} t={t} />
+        <When item={item} locale={locale} t={t} onDay={setDay} />
+        {!item.suggestion && timeIsChosen(hours, item.time) ? (
+          <TimeChoice key={day} hours={hours} value={item.time} locale={locale} class="time" />
+        ) : null}
         <ProposalSky item={item} locale={locale} />
         {item.hoursKnown === false ? <p class="note">{t.hoursUnknown}</p> : null}
         {item.summary ? <p class="summary">{item.summary}</p> : null}

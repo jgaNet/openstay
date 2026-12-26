@@ -3437,3 +3437,21 @@ html :where(.fold, .subfold) p {
 .proposal-wet {
   background: color-mix(in srgb, #c99a1e 22%, var(--surface));
 }
+
+/* The time to keep a thing to do at, chosen within its hours (the storm fresh-proposals). */
+.deck-time,
+.time-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.deck-time input,
+.time-choice input {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--line, #c9c2b3);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}

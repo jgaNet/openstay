@@ -620,7 +620,7 @@ const ImageCreditSchema = {
 
 const StageEventSchema = {
   type: 'object',
-  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'imageCredit', 'url', 'publisher', 'underway', 'weather', 'wet'],
+  required: ['id', 'title', 'summary', 'kind', 'firstDay', 'lastDay', 'day', 'time', 'endTime', 'place', 'distanceKm', 'imageUrl', 'imageCredit', 'url', 'publisher', 'days', 'underway', 'weather', 'wet'],
   properties: {
     id: { type: 'string' },
     title: { type: 'string' },
@@ -641,6 +641,11 @@ const StageEventSchema = {
     imageCredit: ImageCreditSchema,
     url: { type: ['string', 'null'] },
     publisher: { type: ['string', 'null'], description: 'Who published it in DATAtourisme, to be credited with it' },
+    days: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'The days it can still be done on, among those asked, `day` first: the one to keep it on is chosen among them',
+    },
     underway: { type: 'boolean', description: 'Started today, at the place’s own time, and not over yet' },
     weather: {
       type: ['object', 'null'],

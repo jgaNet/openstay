@@ -27660,6 +27660,7 @@
                 "imageCredit",
                 "url",
                 "publisher",
+                "days",
                 "underway",
                 "weather",
                 "wet"
@@ -27776,6 +27777,13 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The days it can still be done on, among those asked, `day` first: the one to keep it on is chosen among them"
                 },
                 "underway": {
                   "type": "boolean",
@@ -43194,6 +43202,7 @@
                 "imageCredit",
                 "url",
                 "publisher",
+                "days",
                 "underway",
                 "weather",
                 "wet"
@@ -43310,6 +43319,13 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The days it can still be done on, among those asked, `day` first: the one to keep it on is chosen among them"
                 },
                 "underway": {
                   "type": "boolean",
@@ -57336,6 +57352,7 @@
                 "imageCredit",
                 "url",
                 "publisher",
+                "days",
                 "underway",
                 "weather",
                 "wet"
@@ -57452,6 +57469,13 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The days it can still be done on, among those asked, `day` first: the one to keep it on is chosen among them"
                 },
                 "underway": {
                   "type": "boolean",
@@ -60791,6 +60815,7 @@
                 "imageCredit",
                 "url",
                 "publisher",
+                "days",
                 "underway",
                 "weather",
                 "wet"
@@ -60907,6 +60932,13 @@
                     "null"
                   ],
                   "description": "Who published it in DATAtourisme, to be credited with it"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The days it can still be done on, among those asked, `day` first: the one to keep it on is chosen among them"
                 },
                 "underway": {
                   "type": "boolean",
