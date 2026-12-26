@@ -1,0 +1,49 @@
+# The host's « Aujourd'hui », as the session decided it on 2026-12-26 (the maintainer; the mockup of the UX review, ADR 235).
+schemaVersion: 1
+feature: host-today
+intent: >-
+  A host opens their space on what happens today: the travellers who arrive, who leave and who are staying, the requests
+  waiting for an answer, the conversations not yet read and what the month has earned.
+done: false
+hotSpots:
+- question: Where is the host's day worked out — arrivals, departures, stays in progress, requests to answer?
+  decision: >-
+    A read of Booking, GetHostDay (decided on 26 December 2026, « Lecture Booking »): the host's listings through
+    ListingTerms as GetHostBookings reads them, the bookings and the stays taken elsewhere from Booking's own stores. The day
+    is decided on the server, never in the browser, which does not have OpenStay's clock. The page adds the conversations
+    not read and the month's earnings from the reads that already answer them (GetUnreadMessages, GetMyEarnings); nothing
+    crosses two contexts in one read.
+- question: Which day is today for a host whose listings are in several time zones?
+  decision: >-
+    OpenStay's day, from its one clock (decided on 26 December 2026, « Horloge d'Akoste »), as every deadline and reminder
+    already reads it; a listing's own time zone does not move it.
+- question: What does the day show?
+  decision: >-
+    Decided on 26 December 2026: the arrivals and the departures of the day and the stays in progress, each with its
+    listing and its traveller's name; the requests waiting for the host's answer, with when they lapse; the conversations not
+    read; the month's earnings, per currency. The occupancy of the coming days and the host's other things to do are not on
+    it.
+- question: Do the stays taken elsewhere count in the day?
+  decision: >-
+    Yes, kept from outside-stays (confirmed on 26 December 2026, « Oui, marqués »): the host's figures include the stays taken elsewhere, each marked as such. An arrival or a
+    departure booked on another site is one of the day's, with its source; its amount is never added to what OpenStay moved,
+    and the month's earnings stay OpenStay's, the earnings elsewhere beside them.
+- question: Which bookings are in the day?
+  decision: >-
+    Decided on 26 December 2026 (« Confirmées et demandes »): a booking confirmed or paid whose check-in, check-out or nights cover the day; a request waits until its host answers or
+    it lapses, whatever its dates. A booking cancelled or lapsed is not in it. Each list is in the order a host meets it: the
+    arrivals and departures by listing, the stays by their check-out, the requests by when they lapse.
+- question: Where does the host's space open?
+  decision: >-
+    On « Aujourd'hui » (decided on 26 December 2026, « Oui »): the host's side of the header's switch opens it, and it is the
+    first link of the host's bar; the bookings received stay beside it.
+contexts:
+- id: Booking
+  commands: []
+  queries:
+  - name: GetHostDay
+    actor: a signed-in account
+    route: GET /hosts/me/day
+  events: []
+  policies: []
+links: []
