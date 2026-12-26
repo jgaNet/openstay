@@ -71,6 +71,14 @@ const FAKE_LEAFLET = `window.L = (() => {
   };
 })();`;
 
+/** The homes GET /listings answers: four, one free, one with a photo and its rating (a title is text, never markup). */
+const HOMES = [
+  { id: 'L7', title: 'Chalet <b>du lac</b>', city: 'Annecy', capacity: 4, nightlyPrice: 9000, currency: 'EUR', photos: [{ url: 'https://photos.example/chalet.png' }], rating: { overall: 4.8, count: 12 } },
+  { id: 'L8', title: 'Studio du port', city: 'Annecy', capacity: 2, nightlyPrice: 6000, currency: 'EUR', photos: [], rating: null },
+  { id: 'L9', title: 'Chambre chez Lise', city: 'Annecy', capacity: 2, nightlyPrice: 0, free: true, currency: 'EUR', photos: [] },
+  { id: 'L10', title: 'Un quatrième', city: 'Annecy', capacity: 2, nightlyPrice: 5000, currency: 'EUR', photos: [] },
+]; // prettier-ignore
+
 /** The fake API's state: one trip of two stages, the first booked, two visits; what the page sent. */
 function world() {
   return {
@@ -177,6 +185,11 @@ function answer(w, method, url, body) {
     return accept({ id: 'T1' });
   }
   if (method === 'GET' && path === '/trips/T1') return json(200, w.trip);
+  if (method === 'GET' && path === '/listings') {
+    // Kept apart from what the page sent: a search reads, and the homes of a stage are looked for as soon as it is shown.
+    (w.searched ??= []).push(url.split('?')[1] || '');
+    return json(200, w.listings ?? HOMES);
+  }
   if (method === 'GET' && path === '/trips/T9') return json(403, { error: 'NotATripMember', message: 'no' });
   if (method === 'POST' && path === '/trips/T1/visits') {
     w.sent.push({ path, body });
@@ -521,7 +534,7 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
     assert.equal(await lake.locator('i').count(), 0);
     assert.match(await page.locator('[data-stage="S2"]').textContent(), /No accommodation booked yet/);
     assert.match(
-      await page.locator('[data-stage="S2"] a[data-nav-keep]').getAttribute('href'),
+      await page.locator('[data-stage="S2"] [data-stays-all]').getAttribute('href'),
       /search\/\?city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09/,
     );
     assert.match(await page.inputValue('#invitation'), /\/en\/trips\/join\/#inv-secret$/);
@@ -759,11 +772,9 @@ test('a trip is prepared in order: its stages, a stay at each, what to do there,
     assert.match(await page.textContent('[data-step="stages"]'), /2 nuits n’ont pas encore d’étape/);
     assert.equal(await page.inputValue('#stage-in'), '06/07/2027');
     assert.equal(await page.inputValue('#stage-out'), '08/07/2027');
-    // Annecy has no stay: its search, on its place and its nights.
-    assert.equal(
-      await page.getAttribute('[data-go="stays"]', 'href'),
-      '../search/?city=Annecy&checkIn=2027-07-08&checkOut=2027-07-09',
-    );
+    // Annecy has no stay: its homes are proposed in the trip, at once.
+    await page.waitForSelector('[data-stays="S2"] [data-home]');
+    assert.match(await page.textContent('[data-go="stays"]'), /Trouver un hébergement à Annecy/);
     assert.match(await page.textContent('[data-step="activities"]'), /Rien n’est encore prévu à Lyon/);
     // The group's gesture brings the invitation link.
     await page.click('[data-go="group"]');
@@ -782,6 +793,61 @@ test('a trip is prepared in order: its stages, a stay at each, what to do there,
     assert.deepEqual(await axe(page), []);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'trips-steps.png'), fullPage: true });
     assert.deepEqual(second.errors, []);
+  } finally {
+    await second.context.close();
+  }
+});
+
+test('the homes of a stage with nowhere to sleep are proposed in the trip: free on its nights, for the group, each to book', async () => {
+  const w = world();
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '[data-stays="S2"] [data-home]' });
+  try {
+    // The first stage with nowhere to sleep shows its homes at once; the stage booked shows none.
+    assert.equal(await page.locator('[data-stays="S1"]').count(), 0);
+    assert.equal(w.searched[0], 'city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09&guests=2');
+    // Three homes, not four; a title is text; the price is the stay's, with the night's beside it.
+    const homes = page.locator('[data-stays="S2"] [data-home]');
+    assert.equal(await homes.count(), 3);
+    assert.match(await homes.first().textContent(), /Chalet <b>du lac<\/b>/);
+    assert.equal(await page.locator('[data-stays="S2"] b b').count(), 0);
+    assert.match(await homes.first().textContent(), /180,00\s€.*90,00\s€ la nuit/);
+    assert.match(await homes.first().textContent(), /★ 4,8 \(12\)/);
+    assert.match(await homes.nth(2).textContent(), /Hébergé gratuitement/);
+    // A photo that does not load leaves the house drawn in its place.
+    await page.waitForSelector('[data-home="L7"] .trip-stay-cover svg');
+    assert.equal(
+      await homes.first().getAttribute('href'),
+      '../listing/?checkIn=2027-07-07&checkOut=2027-07-09&guests=2#L7',
+    );
+    assert.equal(
+      await page.getAttribute('[data-stays="S2"] [data-stays-all]', 'href'),
+      '../search/?city=Annecy&checkIn=2027-07-07&checkOut=2027-07-09',
+    );
+    assert.match(await page.textContent('[data-stays="S2"]'), /pour 2 voyageurs · 2 nuits/);
+    assert.deepEqual(await axe(page), []);
+    if (SHOTS) await page.locator('[data-stage="S2"]').screenshot({ path: join(SHOTS, 'trips-stays.png') });
+    // Hidden, and shown again from the stage.
+    await page.click('[data-stage="S2"] [data-action="stays"]');
+    assert.equal(await page.locator('[data-stays="S2"]').count(), 0);
+    assert.equal(await page.getAttribute('[data-stage="S2"] [data-action="stays"]', 'aria-expanded'), 'false');
+    await page.click('[data-stage="S2"] [data-action="stays"]');
+    await page.waitForSelector('[data-stays="S2"] [data-home]');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+
+  // A stage on the map is searched around its point; none free says so.
+  const v = world();
+  v.listings = [];
+  v.trip.stages[1] = { ...v.trip.stages[1], place: { name: 'Annecy', lat: 45.9, lng: 6.13 } };
+  const second = await open('/en/trips/#T1', { w: v, wait: '[data-stays="S2"] [data-stays-none]' });
+  try {
+    const query = new URLSearchParams(v.searched[0]);
+    assert.equal(query.get('city'), null);
+    assert.ok(Number(query.get('south')) < 45.9 && Number(query.get('north')) > 45.9);
+    assert.ok(Number(query.get('west')) < 6.13 && Number(query.get('east')) > 6.13);
+    assert.match(await second.page.textContent('[data-stays="S2"]'), /No home free in Annecy those nights/);
   } finally {
     await second.context.close();
   }
