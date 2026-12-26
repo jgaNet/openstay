@@ -5,7 +5,7 @@ import { TripBookingLine } from '@web/components/molecules/TripBookingLine';
 import { TripDeck } from '@web/components/organisms/TripDeck';
 import { useBusy } from '@web/hooks/useBusy';
 import { fill, S, words } from '@web/lib/akoste';
-import { directions, located, plural, pointOf, type Stage, type Trip } from '@web/lib/trip';
+import { directions, located, plural, pointOf, stayUrl, type Stage, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { PACKS, useTrip } from '@web/stores/trip';
 
@@ -51,7 +51,10 @@ function ElsewhereForm({ trip, stage: s }: { trip: Trip; stage: Stage }) {
   );
 }
 
-/** A stage of the trip: where, when, where it sleeps, its route from the stage before, its packs of things to do. */
+/**
+ * A stage of the trip: where, when, where it sleeps; then its gestures in the order a stage is prepared — a stay to find (or the
+ * booking to detach), its packs of things to do, its route from the stage before, and its removal.
+ */
 export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage: Stage; index: number }) {
   const T = words();
   const waitingFor = useTrip(state => state.waitingFor);
@@ -76,10 +79,6 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
         </div>
       </div>{' '}
       <span class="trip-stage-actions">
-        <RouteLink
-          href={directions(before ? pointOf(before.place) : null, pointOf(s.place) as string)}
-          text={before ? T.routeFrom.replace('{place}', before.place.name) : T.route}
-        />{' '}
         {s.booking ? (
           <BusyButton
             class="link-btn"
@@ -101,11 +100,7 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
             {T.notElsewhere}
           </BusyButton>
         ) : (
-          <a
-            class="link-btn"
-            href={`../search/?city=${encodeURIComponent(s.place.name)}&checkIn=${s.checkIn}&checkOut=${s.checkOut}`}
-            data-nav-keep
-          >
+          <a class="pill-btn" href={stayUrl(s)} data-nav-keep>
             {T.findStay}
           </a>
         )}{' '}
@@ -126,6 +121,10 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
             </BusyButton>
           ) : null;
         })}{' '}
+        <RouteLink
+          href={directions(before ? pointOf(before.place) : null, pointOf(s.place) as string)}
+          text={before ? T.routeFrom.replace('{place}', before.place.name) : T.route}
+        />{' '}
         <BusyButton
           class="link-btn"
           data-action="remove-stage"

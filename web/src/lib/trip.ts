@@ -157,3 +157,48 @@ export const dayPlan = (trip: Trip, d: string): { route: string | null; points: 
   ];
   return { route, points };
 };
+
+/** A stage has where to sleep: an Akoste booking that holds, or nights said booked elsewhere. */
+export const housed = (stage: Stage): boolean =>
+  (!!stage.booking && !stage.booking.cancelled) || !!stage.bookedElsewhere;
+
+/** The search for a stay at a stage: its place and its nights, for the search page to open on. */
+export const stayUrl = (stage: Stage): string =>
+  `../search/?city=${encodeURIComponent(stage.place.name)}&checkIn=${stage.checkIn}&checkOut=${stage.checkOut}`;
+
+/** The nights of the trip no stage covers, in order (a night is the day it starts). */
+export const uncoveredNights = (trip: Trip): string[] =>
+  daysOf(trip.from, trip.to)
+    .slice(0, -1)
+    .filter(d => !stagesOn(trip, d).length);
+
+/** The stage to add next: from the first night no stage covers to the next stage's arrival (or the trip's end). */
+export const nextStageDates = (trip: Trip): { checkIn: string; checkOut: string } => {
+  const first = uncoveredNights(trip)[0];
+  if (!first) return { checkIn: trip.from, checkOut: trip.to };
+  const after = trip.stages
+    .map(s => s.checkIn)
+    .filter(d => d > first)
+    .sort()[0];
+  return { checkIn: first, checkOut: after || trip.to };
+};
+
+/** The stages with nothing planned yet on their days, arrival and departure included, in the trip's order. */
+export const idleStages = (trip: Trip): Stage[] =>
+  trip.stages.filter(s => !trip.visits.some(v => s.checkIn <= v.day && v.day <= s.checkOut));
+
+/**
+ * Where the trip stands, step by step, in the order a trip is prepared: the stages (every night has one), where each one sleeps,
+ * what to do at each, and the group invited. Each step is done, the one to do now (the first not done), or to come.
+ */
+export type StepKey = 'stages' | 'stays' | 'activities' | 'group';
+export type TripStep = { key: StepKey; done: boolean };
+export const stepsOf = (trip: Trip): TripStep[] => {
+  const some = trip.stages.length > 0;
+  return [
+    { key: 'stages', done: some && !uncoveredNights(trip).length },
+    { key: 'stays', done: some && trip.stages.every(housed) },
+    { key: 'activities', done: some && !idleStages(trip).length },
+    { key: 'group', done: trip.members.length > 1 },
+  ];
+};
