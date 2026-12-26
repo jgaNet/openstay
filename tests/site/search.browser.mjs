@@ -96,6 +96,9 @@ function answer(w, method, url) {
     return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : HOMES };
   }
   if (path === '/room-types' && u.searchParams.get('south')) return { status: 200, data: [] };
+  // As the API: a hotel's rooms are searched for nights, and a search without them is refused.
+  if (path === '/room-types' && !(u.searchParams.get('from') && u.searchParams.get('to')))
+    return { status: 400, data: { error: 'InvalidNights', message: 'The nights run from a day to a later one' } };
   if (path === '/room-types') return { status: 200, data: u.searchParams.get('city') === 'Empty' ? [] : ROOMS };
   // The nights of a period: every night free, but the second home's second night taken.
   const calendar = /^\/listings\/([^/]+)\/calendar$/.exec(path);
@@ -537,11 +540,31 @@ for (const t of FLEX) {
 }
 
 for (const t of [
+  { path: '/search/', addDates: /les chambres d'hôtel/ },
+  { path: '/en/search/', addDates: /the hotel rooms/ },
+]) {
+  test(`${t.path} asks for no hotel rooms without dates, and says to add them`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?city=Lisbon&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'no nights, no search of rooms');
+      assert.match(await page.locator('#search-status').textContent(), t.addDates);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const t of [
   { path: '/search/', title: '4 résultats à Lisbonne, Porto', notFound: /Nous n'avons pas trouvé « Atlantis »/ },
   { path: '/en/search/', title: '4 results in Lisbon, Porto', notFound: /We could not find “Atlantis”/ },
 ]) {
   test(`${t.path} searches several towns at once, one result from each in turn, each once`, async () => {
-    const { page, context, w, errors } = await open(`${t.path}?city=Lisbon,%20Porto&guests=2`);
+    // The rooms of a hotel are searched for nights (GET /room-types requires them): the stay has its dates.
+    const { page, context, w, errors } = await open(
+      `${t.path}?city=Lisbon,%20Porto&checkIn=2027-03-12&checkOut=2027-03-14&guests=2`,
+    );
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results li').length === 4);
       assert.equal((await page.locator('#results-title').textContent()).trim(), t.title);

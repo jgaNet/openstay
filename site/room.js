@@ -134,7 +134,7 @@
   const rooms = () => Math.max(1, Math.min(MAX_ROOMS, Number(F.rooms.value || 1)));
   const guestsPerRoom = () => Math.ceil(Number(F.guests.value || 1) / rooms());
   const ledger = (p, cur) =>
-    `<table class="ledger-table tabular"><tbody>${(p.lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(l.label)}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(p.total, cur)}</td></tr></tbody></table>`;
+    `<table class="ledger-table tabular"><tbody>${(p.lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(S.lineLabel(l.label, T.locale))}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(p.total, cur)}</td></tr></tbody></table>`;
 
   async function price() {
     // On the examples, the notice that this is one stays.

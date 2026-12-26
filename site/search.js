@@ -469,11 +469,12 @@
   async function rooms(q) {
     // A hotel's address has no postal code yet: its rooms are not in a region's search.
     if (codeOf(q) && !q.around) return { status: 200, data: [] };
+    // A hotel's rooms are searched for nights (GET /room-types requires from and to): without dates, none is asked for, and the
+    // page says to add them.
+    if (!q.checkIn || !q.checkOut) return { status: 200, data: [] };
     const p = new URLSearchParams({ ...(q.around || place(q)), guests: String(q.guests) });
-    if (q.checkIn || q.checkOut) {
-      p.set('from', q.checkIn);
-      p.set('to', q.checkOut);
-    }
+    p.set('from', q.checkIn);
+    p.set('to', q.checkOut);
     return get(`/room-types?${p}`);
   }
 
@@ -810,7 +811,18 @@
           : '';
     if (!shown.length) {
       title.textContent = fill(T.noneTitle, { where });
-      say([unknown, widened, source, q.flexible ? T.noneFlexible : T.noneBody].filter(Boolean).join(' '), 'info');
+      say(
+        [
+          unknown,
+          widened,
+          source,
+          q.flexible ? T.noneFlexible : T.noneBody,
+          !q.flexible && !(q.checkIn && q.checkOut) ? T.addDates : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        'info',
+      );
     } else {
       title.textContent = fill(T.found, { found: plural(shown.length, T.places), where });
       const notes = [

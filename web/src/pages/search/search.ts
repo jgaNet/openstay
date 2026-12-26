@@ -249,7 +249,18 @@ export async function search(q: Query): Promise<void> {
         : '';
   if (!shown.length) {
     set({ title: fill(W.noneTitle, { where }) });
-    say([unknown, widened, source, q.flexible ? W.noneFlexible : W.noneBody].filter(Boolean).join(' '), 'info');
+    say(
+      [
+        unknown,
+        widened,
+        source,
+        q.flexible ? W.noneFlexible : W.noneBody,
+        !q.flexible && !(q.checkIn && q.checkOut) ? W.addDates : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      'info',
+    );
   } else {
     set({ title: fill(W.found, { found: plural(shown.length, W.places), where }) });
     const notes = [
