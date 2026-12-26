@@ -106,7 +106,7 @@ async function whoAmI() {
 }
 async function listing(id: string): Promise<Listing> {
   if (!listings.has(id)) {
-    const r = await S().call<Listing>('/listings/' + encodeURIComponent(id));
+    const r = await S().call<Listing>('/listings/' + encodeURIComponent(id), { auth: auth() });
     listings.set(id, r.status === 200 && r.data ? r.data : null);
   }
   return listings.get(id) ?? null;

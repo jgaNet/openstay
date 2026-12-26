@@ -330,11 +330,12 @@ export function homes(q: Query) {
 export function rooms(q: Query) {
   // A hotel's address has no postal code yet: its rooms are not in a region's search.
   if (codeOf(q) && !q.around) return Promise.resolve({ status: 200, data: [] as any[] });
+  // A hotel's rooms are searched for nights (GET /room-types requires from and to): without dates, none is asked for, and the
+  // page says to add them.
+  if (!q.checkIn || !q.checkOut) return Promise.resolve({ status: 200, data: [] as any[] });
   const p = new URLSearchParams({ ...(q.around || place(q)), guests: String(q.guests) });
-  if (q.checkIn || q.checkOut) {
-    p.set('from', q.checkIn);
-    p.set('to', q.checkOut);
-  }
+  p.set('from', q.checkIn);
+  p.set('to', q.checkOut);
   return get(`/room-types?${p}`);
 }
 

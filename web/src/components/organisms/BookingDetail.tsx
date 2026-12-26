@@ -132,7 +132,8 @@ export function BookingDetail({ id, auth }: { id: string; auth: string }) {
           </tbody>
         </table>
         <p class="muted small">
-          {T.policy}: {b.cancellationPolicy}
+          {(T.policies && b.cancellationPolicy && T.policies[b.cancellationPolicy]) ||
+            `${T.policy}: ${b.cancellationPolicy}`}
         </p>
       </section>
       {b.introduction && (
