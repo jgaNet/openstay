@@ -193,11 +193,11 @@ for (const { prefix, lang, label } of [
 ]) {
   test(`${lang}: a traveller reads the host's consumer mediator on the listing, as a link opened in a new tab`, async () => {
     const { page, context, errors } = await open(`${prefix}/listing/#l1`, {
-      wait: '#trust .trust-more summary',
+      wait: '#trust-more-btn',
     });
     try {
-      // The mediator is with the whole guarantees, behind « Plus ».
-      await page.click('#trust .trust-more summary');
+      // The mediator is with the whole guarantees, behind « En savoir plus ».
+      await page.click('#trust-more-btn');
       const item = page.locator('#trust li', { hasText: label });
       assert.equal(await item.count(), 1);
       assert.equal(await item.textContent(), `${label}${MEDIATOR.name} (${MEDIATOR.website}).`);
@@ -222,7 +222,7 @@ for (const { prefix, lang, short, tags, never, more, full } of [
     short: ['Paiement gardé jusqu’au séjour', 'Coordonnées masquées', 'Réclamation 14 jours'],
     tags: [['Pas encore vérifiée', 'no'], ['Pas encore d’avis', 'no'], ['Hôte sans avis', 'no'], ['Hôte particulier', 'no']], // prettier-ignore
     never: 'Ne payez jamais hors d’Akoste.',
-    more: 'Plus',
+    more: 'En savoir plus',
     full: /n'est versé à l'hôte qu'au début du séjour/,
   },
   {
@@ -231,11 +231,11 @@ for (const { prefix, lang, short, tags, never, more, full } of [
     short: ['Payment held until the stay', 'Contact details hidden', '14-day claims'],
     tags: [['Not verified yet', 'no'], ['No reviews yet', 'no'], ['Host without reviews', 'no'], ['Private host', 'no']], // prettier-ignore
     never: 'Never pay outside Akoste.',
-    more: 'More',
+    more: 'Learn more',
     full: /paid to the host only when the stay begins/,
   },
 ]) {
-  test(`${lang}: why one can book in confidence fits a phone in a few lines, the rest behind a « Plus »`, async () => {
+  test(`${lang}: why one can book in confidence fits a phone in a few lines, the rest behind « En savoir plus »`, async () => {
     const { page, context, errors } = await open(`${prefix}/listing/#l1`, {
       w: world({ trader: false, mediator: null }),
       wait: '#trust .trust-signals',
@@ -244,6 +244,8 @@ for (const { prefix, lang, short, tags, never, more, full } of [
     try {
       const texts = sel => page.$$eval(sel, els => els.map(e => e.textContent.trim()));
       assert.deepEqual(await texts('#trust .trust-short li'), short);
+      // Their pictures are drawn, never read aloud.
+      assert.equal(await page.locator('#trust svg.trust-icon:not([aria-hidden="true"])').count(), 0);
       assert.deepEqual(
         await page.$$eval('#trust .trust-signals li', els => els.map(e => [e.textContent.trim(), e.className])),
         tags,
@@ -251,18 +253,22 @@ for (const { prefix, lang, short, tags, never, more, full } of [
       // The rule against paying elsewhere stays in sight, in a sentence; the way to write to the host too.
       assert.equal((await page.textContent('#trust .trust-never')).trim(), never);
       assert.equal(await page.isVisible('#contact-host'), true);
-      // From the title to the button that writes to the host: under 360px (two screens with nine long sentences).
+      // From the title to the button that writes to the host: under 420px (two screens with nine long sentences).
       const [top, bottom] = await page.$eval('#trust', el => [
         el.querySelector('h3').getBoundingClientRect().top,
         el.querySelector('#contact-host').getBoundingClientRect().bottom,
       ]);
-      assert.ok(bottom - top < 360, `${Math.round(bottom - top)}px`);
-      // The whole sentences, the full rule and the report, behind « Plus ».
-      assert.equal((await page.textContent('#trust .trust-more summary')).trim(), more);
+      assert.ok(bottom - top < 420, `${Math.round(bottom - top)}px`);
+      // The whole sentences, the full rule and the report, behind « En savoir plus ».
+      assert.equal((await page.textContent('#trust-more-btn')).trim(), more);
+      assert.equal(await page.getAttribute('#trust-more-btn', 'aria-expanded'), 'false');
       assert.equal(await page.isVisible('#trust .trust-rule'), false);
       assert.equal(await page.isVisible('#trust .report summary'), false);
+      // The shortcuts at the bottom of the screen are left out of the picture of the block.
+      if (SHOTS) await page.addStyleTag({ content: '.tabbar { display: none }' });
       if (SHOTS) await page.locator('#trust').screenshot({ path: join(SHOTS, `trust-phone-${lang}.png`) });
-      await page.click('#trust .trust-more summary');
+      await page.click('#trust-more-btn');
+      assert.equal(await page.getAttribute('#trust-more-btn', 'aria-expanded'), 'true');
       assert.match(await page.textContent('#trust .trust-more .trust-list'), full);
       assert.equal(await page.isVisible('#trust .trust-rule'), true);
       assert.equal(await page.isVisible('#trust .report summary'), true);

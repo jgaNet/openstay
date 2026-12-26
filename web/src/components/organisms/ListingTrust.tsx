@@ -13,7 +13,7 @@ export function toLoginBack() {
   location.href = '../login/' + (S().keep ? S().keep + '&' : '?') + 'next=' + encodeURIComponent(next);
 }
 
-/** The block in a few lines: its guarantees in a few words, the listing's signals as tags, everything else behind « Plus ». */
+/** The block in a few lines: its guarantees in a few words, the listing's signals as tags, everything else behind « En savoir plus ». */
 const SHORT = {
   fr: {
     held: 'Paiement gardé jusqu’au séjour',
@@ -29,7 +29,7 @@ const SHORT = {
     hostNew: 'Hôte sans avis',
     privateHost: 'Hôte particulier',
     registered: 'Enregistrée : {number}',
-    more: 'Plus',
+    more: 'En savoir plus',
   },
   en: {
     held: 'Payment held until the stay',
@@ -45,7 +45,7 @@ const SHORT = {
     hostNew: 'Host without reviews',
     privateHost: 'Private host',
     registered: 'Registered: {number}',
-    more: 'More',
+    more: 'Learn more',
   },
 };
 
@@ -53,12 +53,13 @@ const SHORT = {
  * Why one can book in confidence (`#trust`, the site's former listing.js): the signals the API has — the payment held, the contact details
  * hidden, the verification, the reviews, the host's rating, the trader and its mediator, the town's registration — and what Akoste
  * never does; a way to write to the host, and to report the listing. Short on a phone: the three guarantees in a few words on one
- * line, the listing's signals as tags, the rule in a sentence; the whole sentences, the mediator and the report behind « Plus ».
+ * line, the listing's signals as tags, the rule in a sentence; the whole sentences, the mediator and the report behind « En savoir plus ».
  */
 export function ListingTrust({ listing: l, id }: { listing: any; id: string }) {
   const T = words();
   const C = SHORT[lang()];
   const [host, setHost] = useState<{ status: number; data: any } | null>(null);
+  const [more, setMore] = useState(false);
   useEffect(() => {
     S()
       .call<any>('/hosts/' + encodeURIComponent(l.hostId) + '/rating')
@@ -101,11 +102,23 @@ export function ListingTrust({ listing: l, id }: { listing: any; id: string }) {
   const contact = `../messages/?listing=${encodeURIComponent(l.id || id)}${S().keep ? '&' + S().keep.slice(1) : ''}`;
   return (
     <section class="auth-card trust" id="trust">
-      <h3>{T.trust.title}</h3>
+      <h3 class="trust-title">
+        <Icon name="shield" />
+        {T.trust.title}
+      </h3>
       <ul class="trust-short">
-        <li>{C.held}</li>
-        <li>{C.hidden}</li>
-        <li>{C.claim}</li>
+        <li>
+          <Icon name="lock" />
+          <span>{C.held}</span>
+        </li>
+        <li>
+          <Icon name="hidden" />
+          <span>{C.hidden}</span>
+        </li>
+        <li>
+          <Icon name="claim" />
+          <span>{C.claim}</span>
+        </li>
       </ul>
       <ul class="trust-signals" aria-label={C.signals}>
         {signals.map((i, n) => (
@@ -114,9 +127,28 @@ export function ListingTrust({ listing: l, id }: { listing: any; id: string }) {
           </li>
         ))}
       </ul>
-      <p class="trust-never">{C.never}</p>
-      <details class="trust-more">
-        <summary>{C.more}</summary>
+      <p class="trust-never">
+        <Icon name="warn" />
+        <span>{C.never}</span>
+      </p>
+      <div class="trust-actions">
+        {S().demo ? null : (
+          <a class="pill-btn trust-contact" id="contact-host" href={contact}>
+            {T.contact}
+          </a>
+        )}
+        <button
+          type="button"
+          class="linkbtn trust-more-btn"
+          id="trust-more-btn"
+          aria-expanded={more ? 'true' : 'false'}
+          aria-controls="trust-more"
+          onClick={() => setMore(!more)}
+        >
+          {C.more}
+        </button>
+      </div>
+      <div class="trust-more" id="trust-more" hidden={!more}>
         <ul class="trust-list">
           <li class="ok">{T.trust.held}</li>
           <li class="ok">{T.trust.hidden}</li>
@@ -141,13 +173,25 @@ export function ListingTrust({ listing: l, id }: { listing: any; id: string }) {
         <p class="alert notice trust-rule">{T.trust.never}</p>
         {S().demo ? null : <p class="muted small">{T.contactHint}</p>}
         <ReportForm id={id} />
-      </details>
-      {S().demo ? null : (
-        <a class="pill-btn trust-contact" id="contact-host" href={contact}>
-          {T.contact}
-        </a>
-      )}
+      </div>
     </section>
+  );
+}
+
+/** The block's small pictures, drawn as lines in the text's colour, never read aloud. */
+function Icon({ name }: { name: 'shield' | 'lock' | 'hidden' | 'claim' | 'warn' }) {
+  const paths = {
+    shield: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zm-3.5 9l2.5 2.5 4.5-5',
+    lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z M12 15v2',
+    hidden:
+      'M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c5 0 9 6 9 6a17 17 0 01-2.6 3.2M6.6 6.6C4.4 8.1 3 12 3 12s4 6 9 6c1.5 0 2.9-.4 4.1-1',
+    claim: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
+    warn: 'M12 4l9 16H3l9-16zM12 10v4M12 17h.01',
+  };
+  return (
+    <svg class="trust-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={paths[name]} />
+    </svg>
   );
 }
 
