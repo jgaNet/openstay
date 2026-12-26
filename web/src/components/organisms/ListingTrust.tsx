@@ -13,12 +13,13 @@ export function toLoginBack() {
   location.href = '../login/' + (S().keep ? S().keep + '&' : '?') + 'next=' + encodeURIComponent(next);
 }
 
-/** The block in a few lines: its guarantees said briefly, the listing's signals as tags, the details folded. */
+/** The block in a few lines: its guarantees in a few words, the listing's signals as tags, everything else behind « Plus ». */
 const SHORT = {
   fr: {
-    held: 'Paiement gardé par le prestataire jusqu’au début du séjour',
-    hidden: 'Coordonnées masquées tant que rien n’est payé',
-    claim: 'Un souci sur place : réclamation jusqu’à 14 jours après le départ',
+    held: 'Paiement gardé jusqu’au séjour',
+    hidden: 'Coordonnées masquées',
+    claim: 'Réclamation 14 jours',
+    never: 'Ne payez jamais hors d’Akoste.',
     signals: 'Cette annonce',
     verified: 'Vérifiée le {when}',
     notVerified: 'Pas encore vérifiée',
@@ -28,12 +29,13 @@ const SHORT = {
     hostNew: 'Hôte sans avis',
     privateHost: 'Hôte particulier',
     registered: 'Enregistrée : {number}',
-    how: 'Comment Akoste vous protège',
+    more: 'Plus',
   },
   en: {
-    held: 'Payment held by the provider until the stay begins',
-    hidden: 'Contact details hidden until something is paid',
-    claim: 'A problem on site: a claim up to 14 days after check-out',
+    held: 'Payment held until the stay',
+    hidden: 'Contact details hidden',
+    claim: '14-day claims',
+    never: 'Never pay outside Akoste.',
     signals: 'This listing',
     verified: 'Verified on {when}',
     notVerified: 'Not verified yet',
@@ -43,15 +45,15 @@ const SHORT = {
     hostNew: 'Host without reviews',
     privateHost: 'Private host',
     registered: 'Registered: {number}',
-    how: 'How Akoste protects you',
+    more: 'More',
   },
 };
 
 /**
  * Why one can book in confidence (`#trust`, the site's former listing.js): the signals the API has — the payment held, the contact details
  * hidden, the verification, the reviews, the host's rating, the trader and its mediator, the town's registration — and what Akoste
- * never does; a way to write to the host, and to report the listing. Short on a phone: the three guarantees in a line each, the
- * listing's signals as tags, the whole sentences folded under « Comment Akoste vous protège ».
+ * never does; a way to write to the host, and to report the listing. Short on a phone: the three guarantees in a few words on one
+ * line, the listing's signals as tags, the rule in a sentence; the whole sentences, the mediator and the report behind « Plus ».
  */
 export function ListingTrust({ listing: l, id }: { listing: any; id: string }) {
   const T = words();
@@ -100,26 +102,10 @@ export function ListingTrust({ listing: l, id }: { listing: any; id: string }) {
   return (
     <section class="auth-card trust" id="trust">
       <h3>{T.trust.title}</h3>
-      <ul class="trust-list">
-        <li class="ok">{C.held}</li>
-        <li class="ok">{C.hidden}</li>
-        <li class="ok">{C.claim}</li>
-        {/* The consumer mediator a professional host names (terms, article 6.9): a link to its own site, in a new tab. */}
-        {mediator && (
-          <li class="ok">
-            <LinkedWords
-              text={T.trust.mediator}
-              values={{
-                name: mediator.name,
-                website: (
-                  <a href={mediator.website} target="_blank" rel="noopener">
-                    {mediator.website}
-                  </a>
-                ),
-              }}
-            />
-          </li>
-        )}
+      <ul class="trust-short">
+        <li>{C.held}</li>
+        <li>{C.hidden}</li>
+        <li>{C.claim}</li>
       </ul>
       <ul class="trust-signals" aria-label={C.signals}>
         {signals.map((i, n) => (
@@ -128,24 +114,39 @@ export function ListingTrust({ listing: l, id }: { listing: any; id: string }) {
           </li>
         ))}
       </ul>
-      <p class="alert notice trust-rule">{T.trust.never}</p>
-      <details class="trust-how">
-        <summary>{C.how}</summary>
+      <p class="trust-never">{C.never}</p>
+      <details class="trust-more">
+        <summary>{C.more}</summary>
         <ul class="trust-list">
           <li class="ok">{T.trust.held}</li>
           <li class="ok">{T.trust.hidden}</li>
           <li class="ok">{T.trust.claim}</li>
+          {/* The consumer mediator a professional host names (terms, article 6.9): a link to its own site, in a new tab. */}
+          {mediator && (
+            <li class="ok">
+              <LinkedWords
+                text={T.trust.mediator}
+                values={{
+                  name: mediator.name,
+                  website: (
+                    <a href={mediator.website} target="_blank" rel="noopener">
+                      {mediator.website}
+                    </a>
+                  ),
+                }}
+              />
+            </li>
+          )}
         </ul>
+        <p class="alert notice trust-rule">{T.trust.never}</p>
+        {S().demo ? null : <p class="muted small">{T.contactHint}</p>}
+        <ReportForm id={id} />
       </details>
       {S().demo ? null : (
-        <div class="contact-host">
-          <p class="muted small">{T.contactHint}</p>
-          <a class="pill-btn" id="contact-host" href={contact}>
-            {T.contact}
-          </a>
-        </div>
+        <a class="pill-btn trust-contact" id="contact-host" href={contact}>
+          {T.contact}
+        </a>
       )}
-      <ReportForm id={id} />
     </section>
   );
 }

@@ -773,15 +773,59 @@ select:not([multiple]):not([size]) {
 .trust-signals li.no {
   color: var(--muted);
 }
-.trust-how {
-  margin: 0 0 12px;
+/* The guarantees in a few words on one line, the rule in a sentence, the rest behind « Plus ». */
+.trust-short {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 0.92rem;
 }
-.trust-how summary {
+.trust-short li::before {
+  content: '✓ ';
+  font-weight: 800;
+  color: var(--teal-ink, var(--teal));
+}
+.trust-never {
+  margin: 0 0 10px;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.trust-more {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.trust-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
   cursor: pointer;
   font-weight: 600;
   color: var(--teal-ink);
+  list-style: none;
 }
-.trust-how .trust-list {
+.trust-more > summary::-webkit-details-marker {
+  display: none;
+}
+.trust-more > summary::before {
+  content: '+';
+  margin-right: 6px;
+  font-weight: 800;
+}
+.trust-more[open] > summary::before {
+  content: '−';
+}
+.trust-more .trust-list {
+  margin-top: 12px;
+}
+.trust .trust-contact {
   margin-top: 10px;
 }
 .report summary {

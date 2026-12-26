@@ -193,9 +193,11 @@ for (const { prefix, lang, label } of [
 ]) {
   test(`${lang}: a traveller reads the host's consumer mediator on the listing, as a link opened in a new tab`, async () => {
     const { page, context, errors } = await open(`${prefix}/listing/#l1`, {
-      wait: '#trust .trust-list a[rel=noopener]',
+      wait: '#trust .trust-more summary',
     });
     try {
+      // The mediator is with the whole guarantees, behind « Plus ».
+      await page.click('#trust .trust-more summary');
       const item = page.locator('#trust li', { hasText: label });
       assert.equal(await item.count(), 1);
       assert.equal(await item.textContent(), `${label}${MEDIATOR.name} (${MEDIATOR.website}).`);
@@ -213,25 +215,27 @@ for (const { prefix, lang, label } of [
   });
 }
 
-for (const { prefix, lang, short, tags, how, full } of [
+for (const { prefix, lang, short, tags, never, more, full } of [
   {
     prefix: '',
     lang: 'fr',
-    short: ['Paiement gardé par le prestataire jusqu’au début du séjour', 'Coordonnées masquées tant que rien n’est payé', 'Un souci sur place : réclamation jusqu’à 14 jours après le départ'], // prettier-ignore
+    short: ['Paiement gardé jusqu’au séjour', 'Coordonnées masquées', 'Réclamation 14 jours'],
     tags: [['Pas encore vérifiée', 'no'], ['Pas encore d’avis', 'no'], ['Hôte sans avis', 'no'], ['Hôte particulier', 'no']], // prettier-ignore
-    how: 'Comment Akoste vous protège',
+    never: 'Ne payez jamais hors d’Akoste.',
+    more: 'Plus',
     full: /n'est versé à l'hôte qu'au début du séjour/,
   },
   {
     prefix: '/en',
     lang: 'en',
-    short: ['Payment held by the provider until the stay begins', 'Contact details hidden until something is paid', 'A problem on site: a claim up to 14 days after check-out'], // prettier-ignore
+    short: ['Payment held until the stay', 'Contact details hidden', '14-day claims'],
     tags: [['Not verified yet', 'no'], ['No reviews yet', 'no'], ['Host without reviews', 'no'], ['Private host', 'no']], // prettier-ignore
-    how: 'How Akoste protects you',
-    full: /the start of the stay|stay begins|beginning of the stay/,
+    never: 'Never pay outside Akoste.',
+    more: 'More',
+    full: /paid to the host only when the stay begins/,
   },
 ]) {
-  test(`${lang}: why one can book in confidence fits a phone: three short guarantees, the listing's signals as tags, the rest folded`, async () => {
+  test(`${lang}: why one can book in confidence fits a phone in a few lines, the rest behind a « Plus »`, async () => {
     const { page, context, errors } = await open(`${prefix}/listing/#l1`, {
       w: world({ trader: false, mediator: null }),
       wait: '#trust .trust-signals',
@@ -239,27 +243,31 @@ for (const { prefix, lang, short, tags, how, full } of [
     });
     try {
       const texts = sel => page.$$eval(sel, els => els.map(e => e.textContent.trim()));
-      assert.deepEqual(await texts('#trust > .trust-list > li'), short);
+      assert.deepEqual(await texts('#trust .trust-short li'), short);
       assert.deepEqual(
         await page.$$eval('#trust .trust-signals li', els => els.map(e => [e.textContent.trim(), e.className])),
         tags,
       );
-      // The whole sentences are kept, folded under one line.
-      assert.equal((await page.textContent('#trust .trust-how summary')).trim(), how);
-      assert.equal(await page.isVisible('#trust .trust-how .trust-list'), false);
-      await page.click('#trust .trust-how summary');
-      assert.match(await page.textContent('#trust .trust-how .trust-list'), full);
-      await page.click('#trust .trust-how summary');
-      // Its rule against paying elsewhere stays in sight.
-      assert.equal(await page.isVisible('#trust .trust-rule'), true);
-      // From the title to the rule, under a screen on a phone (it took two with nine long lines).
+      // The rule against paying elsewhere stays in sight, in a sentence; the way to write to the host too.
+      assert.equal((await page.textContent('#trust .trust-never')).trim(), never);
+      assert.equal(await page.isVisible('#contact-host'), true);
+      // From the title to the button that writes to the host: under 360px (two screens with nine long sentences).
       const [top, bottom] = await page.$eval('#trust', el => [
         el.querySelector('h3').getBoundingClientRect().top,
-        el.querySelector('.trust-rule').getBoundingClientRect().bottom,
+        el.querySelector('#contact-host').getBoundingClientRect().bottom,
       ]);
-      assert.ok(bottom - top < 700, `${Math.round(bottom - top)}px`);
-      assert.deepEqual(await axe(page, '#trust'), []);
+      assert.ok(bottom - top < 360, `${Math.round(bottom - top)}px`);
+      // The whole sentences, the full rule and the report, behind « Plus ».
+      assert.equal((await page.textContent('#trust .trust-more summary')).trim(), more);
+      assert.equal(await page.isVisible('#trust .trust-rule'), false);
+      assert.equal(await page.isVisible('#trust .report summary'), false);
       if (SHOTS) await page.locator('#trust').screenshot({ path: join(SHOTS, `trust-phone-${lang}.png`) });
+      await page.click('#trust .trust-more summary');
+      assert.match(await page.textContent('#trust .trust-more .trust-list'), full);
+      assert.equal(await page.isVisible('#trust .trust-rule'), true);
+      assert.equal(await page.isVisible('#trust .report summary'), true);
+      assert.deepEqual(await axe(page, '#trust'), []);
+      if (SHOTS) await page.locator('#trust').screenshot({ path: join(SHOTS, `trust-phone-open-${lang}.png`) });
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -270,7 +278,7 @@ for (const { prefix, lang, short, tags, how, full } of [
 test('a listing whose host named no mediator shows none', async () => {
   const { page, context, errors } = await open('/listing/#l1', {
     w: world({ mediator: null }),
-    wait: '#trust .trust-list',
+    wait: '#trust .trust-signals',
   });
   try {
     assert.equal(await page.locator('#trust li', { hasText: 'Médiateur' }).count(), 0);
