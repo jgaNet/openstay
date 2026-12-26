@@ -9,7 +9,7 @@ const context = (id?: string) =>
 const booking = (id: string, listingId: string, checkIn: string, checkOut: string, status = 'confirmed', expiresAt?: string) => ({ id, listingId, checkIn, checkOut, status, expiresAt }); // prettier-ignore
 const elsewhere = (id: string, listingId: string, checkIn: string, checkOut: string, stayed = true) => ({ id, listingId, checkIn, checkOut, stayed, source: 'imported' }); // prettier-ignore
 
-/** A host's bookings and stays elsewhere around 10 July 2027, OpenStay's day in these tests. */
+/** A host's bookings and stays elsewhere around 10 July 2027, Akoste's day in these tests. */
 function handler() {
   const asked: { from: string; to: string }[] = [];
   const instance = new GetHostDayQueryHandler(
@@ -58,7 +58,7 @@ function handler() {
 }
 
 describe('GetHostDayQueryHandler (the host-today storm)', () => {
-  it('tells who arrives, who leaves, who stays and which requests wait, on OpenStay’s day', async () => {
+  it('tells who arrives, who leaves, who stays and which requests wait, on Akoste’s day', async () => {
     const { instance, asked } = handler();
     const read = await instance.execute({}, context('host-1'));
     if (!read.isSuccess()) throw new Error('refused');

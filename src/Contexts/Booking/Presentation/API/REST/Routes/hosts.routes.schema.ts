@@ -63,7 +63,7 @@ export const GetHostDayResSchema = {
     type: 'object',
     required: ['day', 'arrivals', 'departures', 'staying', 'requests', 'coming'],
     properties: {
-      day: { type: 'string', description: 'OpenStay’s day, YYYY-MM-DD' },
+      day: { type: 'string', description: 'Akoste’s day, YYYY-MM-DD' },
       arrivals: {
         type: 'array',
         description: 'The stays that arrive today, by listing, then id',

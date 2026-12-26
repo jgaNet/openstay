@@ -211,7 +211,7 @@ async function accountWithId(email: string, roles: string[]): Promise<{ id: stri
 describe('Accounts → Booking', () => {
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-  it('the host’s day (the host-today storm) is the day of the host Accounts made, by its id: who arrives today and which requests wait, on OpenStay’s day; only to a host', async () => {
+  it('the host’s day (the host-today storm) is the day of the host Accounts made, by its id: who arrives today and which requests wait, on Akoste’s day; only to a host', async () => {
     const { id: hostId, token: host } = await accountWithId('host-day-1@example.com', ['host']);
     const traveller = await account('traveller-day-1@example.com', ['traveller']);
     const instant = await publishedListing(host);

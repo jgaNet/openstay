@@ -16,7 +16,7 @@ export type GetHostDayQuery = Record<string, never>;
 
 /** A host's day (the host-today storm): who arrives, who leaves, who is staying, and the requests waiting for an answer. */
 export interface HostDayView {
-  /** OpenStay's day, from its one clock: `YYYY-MM-DD`. */
+  /** Akoste's day, from its one clock: `YYYY-MM-DD`. */
   day: string;
   /** The stays whose check-in is today, by listing, then id. */
   arrivals: HostBookingEntry[];
@@ -58,7 +58,7 @@ const shifted = (day: string, days: number) => {
 };
 
 /**
- * The host's day, on OpenStay's one clock (the host-today storm): the bookings confirmed — paid or not — and the stays taken
+ * The host's day, on Akoste's one clock (the host-today storm): the bookings confirmed — paid or not — and the stays taken
  * elsewhere, each marked as such, that arrive today, leave today or are under way; and the requests that wait for the host's
  * answer, whatever their dates, until it is given or they lapse. A booking cancelled, declined or lapsed is not in it, nor a
  * stay taken elsewhere that was cancelled or left its calendar before its first night. Only a host reads it: any other account is

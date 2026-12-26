@@ -29,7 +29,7 @@ export class FastifyHostController {
     return this.#answer(result, reply);
   }
 
-  /** The host's day, on OpenStay's clock (the host-today storm): arrivals, departures, stays under way, requests to answer. */
+  /** The host's day, on Akoste's clock (the host-today storm): arrivals, departures, stays under way, requests to answer. */
   async day(req: FastifyRequest, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 
