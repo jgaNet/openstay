@@ -56,6 +56,9 @@ export type DeckBox = { kind: 'loading' | 'error'; text: string };
 
 type Command = ReturnType<typeof useCommand>;
 
+export type TripTab = 'route' | 'days' | 'map';
+export type AddSheet = { day: string | null; stageId: string | null; mode: 'menu' | 'write' | 'stage' };
+
 type TripState = {
   auth: string | null;
   command: Command | null;
@@ -68,6 +71,17 @@ type TripState = {
   fresh: string | null;
   /** The stages whose homes are shown in the trip; on a trip opened, the first stage with nowhere to sleep. */
   staysOpen: Record<string, boolean>;
+  /** The part of the trip shown: its stages, its days, its map. */
+  tab: TripTab;
+  /** The sheet of what to add, open on a day (or the whole trip), at its first choices or at one of them. */
+  sheet: AddSheet | null;
+  /** The group and the settings, shown under the trip's title. */
+  groupOpen: boolean;
+  /** The invitation link asked for: focused once the group is shown. */
+  inviteAsked: boolean;
+  setTab(tab: TripTab): void;
+  openSheet(sheet: AddSheet): void;
+  closeSheet(): void;
   setup(auth: string, command: Command): void;
   whoAmI(): Promise<string | null>;
   open(id: string): Promise<void>;
@@ -75,7 +89,7 @@ type TripState = {
   reread(message?: string | null): Promise<void>;
   waitingFor(stageId: string, pack: Pack): Suggestion[];
   openDeck(stageId: string, pack: Pack): Promise<void>;
-  /** A deck opened from elsewhere on the page (the steps, a day of the plan): opened, and its stage brought into view. */
+  /** A deck opened from elsewhere on the page (the sheet, a stage): the stages shown, the deck opened, its stage in view. */
   showDeck(stageId: string, pack: Pack): Promise<void>;
   closeDeck(reload: boolean): void;
   /** A stage's homes shown or hidden; shown from elsewhere on the page, its stage brought into view. */
@@ -104,6 +118,14 @@ export const useTrip = create<TripState>((set, get) => ({
   deck: null,
   fresh: null,
   staysOpen: {},
+  tab: 'route',
+  sheet: null,
+  groupOpen: false,
+  inviteAsked: false,
+
+  setTab: tab => set({ tab }),
+  openSheet: sheet => set({ sheet }),
+  closeSheet: () => set({ sheet: null }),
 
   setup: (auth, command) => set({ auth, command }),
 
@@ -119,7 +141,9 @@ export const useTrip = create<TripState>((set, get) => ({
 
   async open(id) {
     const T = words();
-    set({ one: { kind: 'loading' }, boxes: {}, deck: null });
+    // The trip read again stays on the page while it is read: what is open in it (a visit, a stage's « ⋯ ») stays open.
+    const again = get().trip?.id === id && get().one?.kind === 'read';
+    set({ ...(again ? {} : { one: { kind: 'loading' as const } }), boxes: {}, deck: null });
     const [{ status, data }] = await Promise.all([
       S()
         .call<Trip>('/trips/' + encodeURIComponent(id), { auth: get().auth })
@@ -137,6 +161,7 @@ export const useTrip = create<TripState>((set, get) => ({
       trip: data,
       one: { kind: 'read' },
       staysOpen: state.trip?.id === data.id ? state.staysOpen : first ? { [first.id]: true } : {},
+      ...(state.trip?.id === data.id ? {} : { tab: 'route' as TripTab, sheet: null, groupOpen: false }),
     }));
   },
 
@@ -223,7 +248,7 @@ export const useTrip = create<TripState>((set, get) => ({
   },
 
   showStays(stageId) {
-    set(state => ({ staysOpen: { ...state.staysOpen, [stageId]: true } }));
+    set(state => ({ tab: 'route', sheet: null, staysOpen: { ...state.staysOpen, [stageId]: true } }));
     setTimeout(() =>
       document
         .querySelector(`[data-stage="${CSS.escape(stageId)}"]`)
@@ -232,6 +257,8 @@ export const useTrip = create<TripState>((set, get) => ({
   },
 
   async showDeck(stageId, pack) {
+    // A deck opens on its stage, among the trip's stages: from a day or the sheet, the page turns to them first.
+    set({ tab: 'route', sheet: null });
     await get().openDeck(stageId, pack);
     document
       .querySelector(`[data-deck="${CSS.escape(stageId)}"]`)
