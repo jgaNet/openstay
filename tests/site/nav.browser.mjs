@@ -3,7 +3,7 @@
 // the bar of shortcuts at the bottom; an account that lets homes, or an administrator, sees what is theirs, learnt from the
 // API; the mobile menu holds every link; signing out forgets the session; the page in the other language keeps the
 // address's query; the account page's shortcuts are the account menu's entries; and axe's WCAG 2.2 AA rules. The site is
-// served from site/ by a static server in this process, and the API is answered here. `yarn test:web`.
+// served from web/dist by a static server in this process, and the API is answered here. `yarn test:web`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -97,8 +97,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
-  en: ['My account', 'My bookings', 'My trips', 'My calendar', 'Messages', 'Notifications', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
+  en: ['My account', 'Messages', 'Notifications', 'My bookings', 'My trips', 'My calendar', 'My passport', 'My donations', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -138,6 +138,10 @@ for (const lang of ['fr', 'en']) {
       await button.click();
       assert.equal(await button.getAttribute('aria-expanded'), 'true');
       assert.deepEqual(await visible(page, '#account-menu > a'), MENU[lang]);
+      assert.deepEqual(
+        await visible(page, '#account-menu .menu-group'),
+        lang === 'fr' ? ['Voyageur', 'Hôte'] : ['Traveller', 'Host'],
+      );
       assert.equal(await page.locator('#account-menu > a[aria-current="page"]').count(), 1);
       assert.deepEqual(await axe(page, ['header.bar']), []);
       await page.keyboard.press('Escape');
@@ -155,12 +159,62 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Messages', 'Notifications', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu .menu-group'), [], 'one space: no headings');
+    assert.equal(await page.locator('header .bar-actions .space-switch').isVisible(), false, 'and no switch');
     // What was learnt is kept for the next page, which draws its header in its final state at once.
     const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('akoste.nav')));
     assert.equal(kept.host, false);
     assert.equal(kept.admin, false);
     assert.ok(!JSON.stringify(kept).includes(TOKEN), 'the token itself is not kept again');
+  } finally {
+    await context.close();
+  }
+});
+
+test('an account that lets homes switches between the traveller’s space and the host’s, each with its own links (ADR 235)', async () => {
+  // The pages' own reads are answered with nothing here: only the header is held.
+  const { page, context } = await open('/bookings/', { roles: ['traveller', 'host'] });
+  try {
+    await page.waitForFunction(() => document.documentElement.classList.contains('is-host'));
+    const switcher = page.locator('header .bar-actions .space-switch');
+    assert.ok(await switcher.isVisible());
+    assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Voyageur');
+    assert.deepEqual(await visible(page, '.nav > a'), ['Rechercher', 'Mes réservations', 'Mes voyages', 'Messages']);
+    assert.equal(await page.locator('header .space-badge').isVisible(), false);
+    assert.deepEqual(await axe(page, ['header.bar']), []);
+
+    await switcher.getByText('Hôte').click();
+    await page.waitForURL(/\/host-bookings\/$/);
+    await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
+    assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
+    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations reçues', 'Mes annonces', 'Mes reversements', 'Messages']); // prettier-ignore
+    assert.ok(await page.locator('header .space-badge').isVisible(), 'the bar says it is the host’s space');
+    assert.deepEqual(await axe(page, ['header.bar']), []);
+
+    // A page of both spaces keeps the one the person was in.
+    await page.goto(origin + '/messages/');
+    await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
+    assert.deepEqual(await visible(page, '.nav > a'), ['Réservations reçues', 'Mes annonces', 'Mes reversements', 'Messages']); // prettier-ignore
+    await page.goto(origin + '/search/');
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('space-host')), false);
+  } finally {
+    await context.close();
+  }
+});
+
+test('on a phone, the host’s space has its own four shortcuts, and the menu its switch', async () => {
+  const { page, context, errors } = await open('/host/', { device: PHONE, roles: ['host'] });
+  try {
+    await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
+    assert.deepEqual(await visible(page, '.tabbar a'), ['Réservations', 'Annonces', 'Messages', 'Compte']);
+    assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../host/');
+    await page.locator('.menu-btn').click();
+    const switcher = page.locator('#nav-panel .space-switch');
+    assert.ok(await switcher.isVisible());
+    assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
+    assert.deepEqual(await axe(page, ['header.bar', '.tabbar']), []);
+    assert.deepEqual(errors, []);
   } finally {
     await context.close();
   }

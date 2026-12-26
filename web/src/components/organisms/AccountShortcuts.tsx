@@ -8,48 +8,16 @@ type Shortcut = {
   when: 'in' | 'host' | 'admin';
   count?: 'unread' | 'notices';
   icon: ComponentChildren;
+  /** The space it belongs to (ADR 235), under whose heading it stands for an account that lets homes. */
+  group?: 'traveller' | 'host';
   fr: string;
   en: string;
 };
 
+const GROUPS = { traveller: { fr: 'Voyageur', en: 'Traveller' }, host: { fr: 'Hôte', en: 'Host' } };
+
 /** The shortcuts of the account page, as nav/nav.mjs writes them in the site's page: the account menu, less the page itself. */
 const SHORTCUTS: Shortcut[] = [
-  {
-    href: '../bookings/',
-    when: 'in',
-    icon: (
-      <>
-        <rect x="4" y="5" width="16" height="15" rx="2.5" />
-        <path d="M8 3v4M16 3v4M4 10h16" />
-      </>
-    ),
-    fr: 'Mes réservations',
-    en: 'My bookings',
-  },
-  {
-    href: '../trips/',
-    when: 'in',
-    icon: (
-      <>
-        <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z" />
-        <path d="M9 4v14M15 6v14" />
-      </>
-    ),
-    fr: 'Mes voyages',
-    en: 'My trips',
-  },
-  {
-    href: '../calendar/',
-    when: 'in',
-    icon: (
-      <>
-        <rect x="4" y="5" width="16" height="15" rx="2.5" />
-        <path d="M8 3v4M16 3v4M4 10h16M8 14h2M12 14h2M8 17h2" />
-      </>
-    ),
-    fr: 'Mon calendrier',
-    en: 'My calendar',
-  },
   {
     href: '../messages/',
     when: 'in',
@@ -74,7 +42,47 @@ const SHORTCUTS: Shortcut[] = [
     en: 'Notifications',
   },
   {
+    href: '../bookings/',
+    group: 'traveller',
+    when: 'in',
+    icon: (
+      <>
+        <rect x="4" y="5" width="16" height="15" rx="2.5" />
+        <path d="M8 3v4M16 3v4M4 10h16" />
+      </>
+    ),
+    fr: 'Mes réservations',
+    en: 'My bookings',
+  },
+  {
+    href: '../trips/',
+    group: 'traveller',
+    when: 'in',
+    icon: (
+      <>
+        <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z" />
+        <path d="M9 4v14M15 6v14" />
+      </>
+    ),
+    fr: 'Mes voyages',
+    en: 'My trips',
+  },
+  {
+    href: '../calendar/',
+    group: 'traveller',
+    when: 'in',
+    icon: (
+      <>
+        <rect x="4" y="5" width="16" height="15" rx="2.5" />
+        <path d="M8 3v4M16 3v4M4 10h16M8 14h2M12 14h2M8 17h2" />
+      </>
+    ),
+    fr: 'Mon calendrier',
+    en: 'My calendar',
+  },
+  {
     href: '../passport/',
+    group: 'traveller',
     when: 'in',
     icon: (
       <>
@@ -87,7 +95,30 @@ const SHORTCUTS: Shortcut[] = [
     en: 'My passport',
   },
   {
+    href: '../donate/',
+    group: 'traveller',
+    when: 'in',
+    icon: <path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z" />,
+    fr: 'Mes dons',
+    en: 'My donations',
+  },
+  {
+    href: '../host-bookings/',
+    when: 'host',
+    group: 'host',
+    icon: (
+      <>
+        <rect x="4" y="5" width="16" height="15" rx="2.5" />
+        <path d="M8 3v4M16 3v4M4 10h16" />
+        <path d="m9 15 2 2 4-4" />
+      </>
+    ),
+    fr: 'Réservations reçues',
+    en: 'Bookings received',
+  },
+  {
     href: '../host/',
+    group: 'host',
     when: 'host',
     icon: (
       <>
@@ -100,6 +131,7 @@ const SHORTCUTS: Shortcut[] = [
   },
   {
     href: '../hotels/',
+    group: 'host',
     when: 'host',
     icon: (
       <>
@@ -112,6 +144,7 @@ const SHORTCUTS: Shortcut[] = [
   },
   {
     href: '../host/payouts/',
+    group: 'host',
     when: 'host',
     icon: (
       <>
@@ -122,13 +155,6 @@ const SHORTCUTS: Shortcut[] = [
     ),
     fr: 'Mes reversements',
     en: 'My payouts',
-  },
-  {
-    href: '../donate/',
-    when: 'in',
-    icon: <path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z" />,
-    fr: 'Mes dons',
-    en: 'My donations',
   },
   {
     href: '../admin/verifications/',
@@ -186,7 +212,12 @@ export function AccountShortcuts() {
   };
   return (
     <nav class="account-shortcuts" aria-label={en ? 'My account' : 'Mon compte'}>
-      {SHORTCUTS.map(s => (
+      {SHORTCUTS.map((s, n) => [
+        s.group && SHORTCUTS[n - 1]?.group !== s.group ? (
+          <p key={s.group} class="menu-group" data-when="host">
+            {en ? GROUPS[s.group].en : GROUPS[s.group].fr}
+          </p>
+        ) : null,
         <a
           key={s.href}
           href={kept(s.href)}
@@ -197,8 +228,8 @@ export function AccountShortcuts() {
         >
           <Icon>{s.icon}</Icon>
           <span>{en ? s.en : s.fr}</span>
-        </a>
-      ))}
+        </a>,
+      ])}
       <button type="button" data-signout="" onClick={signOut}>
         <Icon>
           <path d="M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h10" />

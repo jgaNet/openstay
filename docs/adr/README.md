@@ -240,6 +240,7 @@ why, what it costs, and when to revisit it.
 | [232](0232-the-assistant-s-views-are-drawn-with-the-client-s-components.md) | The assistant's views are drawn with the web client's components, and built into the one document each |
 | [233](0233-what-to-do-today-looks-where-the-person-is.md) | « Que faire aujourd'hui ? » looks where the person is |
 | [234](0234-the-site-is-removed-and-the-web-client-is-the-only-one.md) | The site is removed and the web client is the only one |
+| [235](0235-the-app-has-a-traveller-s-space-and-a-host-s.md) | The app has a traveller's space and a host's |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

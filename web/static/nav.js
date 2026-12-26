@@ -23,6 +23,10 @@
   const root = document.documentElement;
   const TOKEN = 'akoste.token';
   const SEEN = 'akoste.nav';
+  const SPACE = 'akoste.space';
+  // The space the page is in (ADR 235): a traveller's or a host's, written on this script by nav/nav.mjs; none on a page
+  // of both (the account, the messages), which shows the space the person was last in.
+  const own = document.currentScript?.dataset.space || '';
   const store = {
     get: key => {
       try {
@@ -56,12 +60,16 @@
     seen = null;
   }
   if (seen && seen.of !== mark) seen = null;
+  if (own) store.set(SPACE, own);
+  const space = own || store.get(SPACE) || 'traveller';
   // The avatar: the passport's photo, made small, or else the first letter of the account's email; set as properties of
   // <html> that the bar's .avatar draws, so that it is there when the header is.
   const show = state => {
     root.classList.toggle('signed-in', !!state.in);
     root.classList.toggle('is-host', !!state.host);
     root.classList.toggle('is-admin', !!state.admin);
+    // Only an account that lets homes has a host's space: anyone else is always in a traveller's.
+    root.classList.toggle('space-host', !!state.host && space === 'host');
     root.classList.toggle('has-avatar-photo', !!state.photo);
     root.classList.toggle('has-avatar-initial', !!state.initial);
     if (state.photo) root.style.setProperty('--avatar-photo', `url("${state.photo}")`);
@@ -182,6 +190,10 @@
   function wire() {
     const header = document.querySelector('header.bar[data-root]');
     if (!header) return;
+    for (const link of document.querySelectorAll('[data-space-link]')) {
+      if (link.dataset.spaceLink === space) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
     const closers = [];
     for (const button of header.querySelectorAll('.nav-more-btn, .account-btn, .menu-btn')) {
       const set = disclosure(button, () => closers);

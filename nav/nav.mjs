@@ -182,9 +182,18 @@ const WORDS = {
     myAccount: 'Mon compte',
     bell: 'Notifications',
     other: { lang: 'en', label: 'English' },
-    tabs: { search: 'Rechercher', bookings: 'Réservations', messages: 'Messages', account: 'Compte' },
+    tabs: {
+      search: 'Rechercher',
+      bookings: 'Réservations',
+      hostBookings: 'Réservations',
+      host: 'Annonces',
+      messages: 'Messages',
+      account: 'Compte',
+    },
+    space: { label: 'Espace', traveller: 'Voyageur', host: 'Hôte' },
     entries: {
       account: 'Mon compte',
+      hostBookings: 'Réservations reçues',
       bookings: 'Mes réservations',
       trips: 'Mes voyages',
       calendar: 'Mon calendrier',
@@ -219,9 +228,18 @@ const WORDS = {
     myAccount: 'My account',
     bell: 'Notifications',
     other: { lang: 'fr', label: 'Français' },
-    tabs: { search: 'Search', bookings: 'Bookings', messages: 'Messages', account: 'Account' },
+    tabs: {
+      search: 'Search',
+      bookings: 'Bookings',
+      hostBookings: 'Bookings',
+      host: 'Listings',
+      messages: 'Messages',
+      account: 'Account',
+    },
+    space: { label: 'Space', traveller: 'Traveller', host: 'Host' },
     entries: {
       account: 'My account',
+      hostBookings: 'Bookings received',
       bookings: 'My bookings',
       trips: 'My trips',
       calendar: 'My calendar',
@@ -249,6 +267,8 @@ const ICONS = {
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/>',
   passport: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/>',
   host: '<path d="M4 11.5 12 4.5l8 7V20H4z"/><path d="M10 20v-5h4v5"/>',
+  hostBookings:
+    '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
   hotels:
     '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 7.5h2M13 7.5h2M9 11.5h2M13 11.5h2M10.5 20.5v-4h3v4"/>',
   payouts:
@@ -265,26 +285,39 @@ const CHEVRON =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /**
+ * The two spaces of the app (ADR 235): a traveller's (finding a place, their bookings, their trips) and a host's (the bookings
+ * received, the listings, the payouts). A page belongs to one of them, or to both (the account, the messages, the notices, the
+ * administration): there, the header shows the space the person was last in. Only an account that lets homes has the host's.
+ */
+const HOST_PAGES = ['host/', 'host-bookings/', 'host/payouts/', 'hotels/', 'photos/', 'listing-history/'];
+const SHARED_PAGES = ['account/', 'messages/', 'notifications/', 'approvals/'];
+const spaceOf = page =>
+  HOST_PAGES.includes(page) ? 'host' : SHARED_PAGES.includes(page) || page.startsWith('admin/') ? '' : 'traveller';
+
+/**
  * The account menu, in its order: the account page's shortcuts are the same list. `when` says who sees an entry (in: any
  * signed-in account; host: an account that lets homes; admin: an administrator). `current` lists the pages the entry is.
+ * `group` puts it under the traveller's or the host's heading, which an account that lets homes sees.
  */
 const ACCOUNT = [
   { key: 'account', path: 'account/', when: 'in', current: ['account/'] },
+  { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
+  { key: 'notifications', path: 'notifications/', when: 'in', current: ['notifications/'], notices: true },
   {
     key: 'bookings',
     path: 'bookings/',
     when: 'in',
-    current: ['bookings/', 'invoice/', 'request/', 'review/', 'host-bookings/'],
+    group: 'traveller',
+    current: ['bookings/', 'invoice/', 'request/', 'review/'],
   },
-  { key: 'trips', path: 'trips/', when: 'in', current: ['trips/', 'trips/join/'] },
-  { key: 'calendar', path: 'calendar/', when: 'in', current: ['calendar/'] },
-  { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
-  { key: 'notifications', path: 'notifications/', when: 'in', current: ['notifications/'], notices: true },
-  { key: 'passport', path: 'passport/', when: 'in', current: ['passport/', 'passport-photo/'] },
-  { key: 'host', path: 'host/', when: 'host', current: ['host/', 'photos/'] },
-  { key: 'hotels', path: 'hotels/', when: 'host', current: ['hotels/'] },
-  { key: 'payouts', path: 'host/payouts/', when: 'host', current: ['host/payouts/'] },
-  { key: 'donate', path: 'donate/', when: 'in', current: ['donate/'] },
+  { key: 'trips', path: 'trips/', when: 'in', group: 'traveller', current: ['trips/', 'trips/join/'] },
+  { key: 'calendar', path: 'calendar/', when: 'in', group: 'traveller', current: ['calendar/'] },
+  { key: 'passport', path: 'passport/', when: 'in', group: 'traveller', current: ['passport/', 'passport-photo/'] },
+  { key: 'donate', path: 'donate/', when: 'in', group: 'traveller', current: ['donate/'] },
+  { key: 'hostBookings', path: 'host-bookings/', when: 'host', group: 'host', current: ['host-bookings/'] },
+  { key: 'host', path: 'host/', when: 'host', group: 'host', current: ['host/', 'photos/', 'listing-history/'] },
+  { key: 'hotels', path: 'hotels/', when: 'host', group: 'host', current: ['hotels/'] },
+  { key: 'payouts', path: 'host/payouts/', when: 'host', group: 'host', current: ['host/payouts/'] },
   {
     key: 'admin',
     path: 'admin/verifications/',
@@ -302,15 +335,21 @@ const ACCOUNT = [
   },
 ];
 const entry = key => ACCOUNT.find(e => e.key === key);
+const SEARCH_PAGES = ['search/', 'listing/', 'room/', 'h/'];
+const ACCOUNT_TAB = (...others) => ({
+  key: 'account',
+  path: 'account/',
+  current: ACCOUNT.filter(e => !others.includes(e.key)).flatMap(e => e.current),
+});
+/** The four shortcuts at the bottom of a phone, in each space. */
 const TABS = [
-  { key: 'search', path: 'search/', current: ['search/', 'listing/', 'room/', 'h/'] },
-  { key: 'bookings', ...pick(entry('bookings')) },
+  { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
+  { ...pick(entry('bookings')), key: 'bookings', space: 'traveller' },
+  { ...pick(entry('hostBookings')), key: 'hostBookings', space: 'host' },
+  { ...pick(entry('host')), key: 'host', space: 'host' },
   { key: 'messages', ...pick(entry('messages')) },
-  {
-    key: 'account',
-    path: 'account/',
-    current: ACCOUNT.filter(e => !['bookings', 'messages'].includes(e.key)).flatMap(e => e.current),
-  },
+  { ...ACCOUNT_TAB('bookings', 'messages'), space: 'traveller' },
+  { ...ACCOUNT_TAB('hostBookings', 'host', 'messages'), space: 'host' },
 ];
 function pick({ path, current, unread }) {
   return { path, current, unread };
@@ -345,24 +384,53 @@ function accountLink(where, e, { id } = {}) {
   return `<a href="${where.up}${e.path}" data-nav-keep data-when="${e.when}"${current(where, e.current)}${extra}>${icon(e.key)}<span>${w.entries[e.key]}</span></a>`;
 }
 
+/** The account menu's entries, each group under its heading (which only an account that lets homes sees). */
+function accountLinks(where, entries) {
+  const w = WORDS[where.lang];
+  return entries.flatMap((e, n) =>
+    e.group && entries[n - 1]?.group !== e.group
+      ? [`<p class="menu-group" data-when="host">${w.space[e.group]}</p>`, accountLink(where, e)]
+      : [accountLink(where, e)],
+  );
+}
+
+/** The switch between the two spaces, for an account that lets homes: each side opens its space's first page. */
+function spaceSwitch(where, extra = '') {
+  const w = WORDS[where.lang];
+  const space = spaceOf(where.page);
+  const side = (key, path) =>
+    `<a href="${where.up}${path}" data-nav-keep data-space-link="${key}"${space === key ? ' aria-current="true"' : ''}>${w.space[key]}</a>`;
+  return `<div class="space-switch${extra}" data-when="host" role="group" aria-label="${w.space.label}">${side('traveller', 'search/')}${side('host', 'host-bookings/')}</div>`;
+}
+
 function header(where, { lockup, install }) {
   const w = WORDS[where.lang];
   const i = '  ';
-  const search = `<a href="${where.up}search/" data-nav-keep${current(where, TABS[0].current)}>${w.search}</a>`;
-  const signedNav = ['bookings', 'messages', 'host'].map(key => {
+  const search = `<a href="${where.up}search/" data-nav-keep data-space="traveller"${current(where, SEARCH_PAGES)}>${w.search}</a>`;
+  // Signed in, the links of the space the page is in: a traveller's bookings and trips, or a host's bookings received,
+  // listings and payouts; the messages are both's.
+  const signedNav = [
+    ['bookings', 'traveller'],
+    ['trips', 'traveller'],
+    ['hostBookings', 'host'],
+    ['host', 'host'],
+    ['payouts', 'host'],
+    ['messages', ''],
+  ].map(([key, space]) => {
     const e = entry(key);
-    return `<a href="${where.up}${e.path}" data-nav-keep data-when="${e.when}"${current(where, e.current)}${e.unread ? ' data-unread' : ''}>${w.entries[key]}</a>`;
+    return `<a href="${where.up}${e.path}" data-nav-keep data-when="${e.when}"${space ? ` data-space="${space}"` : ''}${current(where, e.current)}${e.unread ? ' data-unread' : ''}>${w.entries[key]}</a>`;
   });
   const why = w.whyLinks.map(([label, hash]) => `<a href="${escape(where.anchor(hash))}">${label}</a>`);
   const otherLang = `href="${where.other}" lang="${w.other.lang}" hreflang="${w.other.lang}"`;
   const lines = [
     `<!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->`,
-    `<script src="${where.site}nav.js"></script>`,
+    `<script src="${where.site}nav.js" data-space="${spaceOf(where.page)}"></script>`,
     `<header class="bar" data-root="${where.up || './'}">`,
     `${i}<div class="wrap">`,
     `${i}${i}<a class="brand" href="${where.homeHref}" aria-label="${w.home}">`,
     `${i}${i}${i}${lockup}`,
     `${i}${i}</a>`,
+    `${i}${i}<span class="space-badge" data-when="host" data-space="host">${w.space.host}</span>`,
     `${i}${i}<nav class="nav" aria-label="${w.main}">`,
     `${i}${i}${i}${search}`,
     ...signedNav.map(link => `${i}${i}${i}${link}`),
@@ -381,6 +449,7 @@ function header(where, { lockup, install }) {
           `${i}${i}${i}<button type="button" class="pill-btn install-btn" data-install aria-label="${escape(w.install)}">${icon('install', 18)}<span>${w.install}</span></button>`,
         ]
       : []),
+    `${i}${i}${i}${spaceSwitch(where)}`,
     `${i}${i}${i}<a class="lang-link" id="other-lang" ${otherLang}>${w.other.label}</a>`,
     `${i}${i}${i}<a class="pill-btn become-host" href="${where.up}signup/?role=host" data-when="out">${w.becomeHost}</a>`,
     `${i}${i}${i}<a class="pill-btn primary" href="${where.up}login/" data-nav-keep data-when="out">${w.signIn}</a>`,
@@ -388,7 +457,7 @@ function header(where, { lockup, install }) {
     `${i}${i}${i}<div class="account" data-when="in">`,
     `${i}${i}${i}${i}<button type="button" class="account-btn" aria-expanded="false" aria-controls="account-menu"><span class="avatar">${icon('account', 18)}</span><span>${w.myAccount}</span> ${CHEVRON}</button>`,
     `${i}${i}${i}${i}<div class="nav-menu account-menu" id="account-menu" hidden>`,
-    ...ACCOUNT.map(e => `${i}${i}${i}${i}${i}${accountLink(where, e)}`),
+    ...accountLinks(where, ACCOUNT).map(line => `${i}${i}${i}${i}${i}${line}`),
     `${i}${i}${i}${i}${i}<button type="button" id="signout" data-signout>${icon('signout')}<span>${w.signOut}</span></button>`,
     `${i}${i}${i}${i}</div>`,
     `${i}${i}${i}</div>`,
@@ -397,8 +466,9 @@ function header(where, { lockup, install }) {
     `${i}</div>`,
     `${i}<nav class="nav-panel" id="nav-panel" aria-label="${w.menu}" hidden>`,
     `${i}${i}<div class="wrap">`,
+    `${i}${i}${i}${spaceSwitch(where, ' in-panel')}`,
     `${i}${i}${i}<div class="panel-group">`,
-    `${i}${i}${i}${i}<a href="${where.up}search/" data-nav-keep${current(where, TABS[0].current)}>${icon('search')}<span>${w.search}</span></a>`,
+    `${i}${i}${i}${i}<a href="${where.up}search/" data-nav-keep data-space="traveller"${current(where, SEARCH_PAGES)}>${icon('search')}<span>${w.search}</span></a>`,
     `${i}${i}${i}${i}<a href="${escape(where.anchor(w.hostSection[1]))}" data-when="out">${icon('host')}<span>${w.hostSection[0]}</span></a>`,
     `${i}${i}${i}${i}<a href="${where.up}connect/" data-when="out">${icon('messages')}<span>${w.assistants}</span></a>`,
     `${i}${i}${i}</div>`,
@@ -408,7 +478,7 @@ function header(where, { lockup, install }) {
     `${i}${i}${i}</div>`,
     `${i}${i}${i}<div class="panel-group" data-when="in">`,
     `${i}${i}${i}${i}<p class="panel-title">${w.myAccount}</p>`,
-    ...ACCOUNT.map(e => `${i}${i}${i}${i}${accountLink(where, e)}`),
+    ...accountLinks(where, ACCOUNT).map(line => `${i}${i}${i}${i}${line}`),
     `${i}${i}${i}</div>`,
     `${i}${i}${i}<div class="panel-foot">`,
     `${i}${i}${i}${i}<a class="lang-link" data-other-lang ${otherLang}>${w.other.label}</a>`,
@@ -422,7 +492,7 @@ function header(where, { lockup, install }) {
     `<nav class="tabbar" aria-label="${w.shortcuts}" data-when="in">`,
     ...TABS.map(
       t =>
-        `${i}<a href="${where.up}${t.path}" data-nav-keep${current(where, t.current)}${t.unread ? ' data-unread' : ''}>${t.key === 'account' ? `<span class="avatar">${icon('account', 18)}</span>` : icon(t.key, 22)}<span>${w.tabs[t.key]}</span></a>`,
+        `${i}<a href="${where.up}${t.path}" data-nav-keep${t.space ? ` data-space="${t.space}"` : ''}${current(where, t.current)}${t.unread ? ' data-unread' : ''}>${t.key === 'account' ? `<span class="avatar">${icon('account', 18)}</span>` : icon(t.key, 22)}<span>${w.tabs[t.key]}</span></a>`,
     ),
     `</nav>`,
     `<!-- nav:end -->`,
@@ -469,7 +539,10 @@ function shortcuts(where) {
   return [
     `<!-- nav:account:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->`,
     `<nav class="account-shortcuts" aria-label="${w.myAccount}">`,
-    ...ACCOUNT.filter(e => e.key !== 'account').map(e => `  ${accountLink(where, e)}`),
+    ...accountLinks(
+      where,
+      ACCOUNT.filter(e => e.key !== 'account'),
+    ).map(line => `  ${line}`),
     `  <button type="button" data-signout>${icon('signout')}<span>${w.signOut}</span></button>`,
     `</nav>`,
     `<!-- nav:account:end -->`,
