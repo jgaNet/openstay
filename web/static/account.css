@@ -4515,9 +4515,38 @@ html :where(.fold, .subfold) p {
   padding: 10px 2px 12px;
   border-top: 1px solid var(--line);
 }
-.trip-visit-body .link-btn.more {
+.soft-text.clamp {
+  position: relative;
+  cursor: pointer;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+.soft-more {
   justify-self: start;
-  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-top: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 600 0.85rem var(--body);
+  cursor: pointer;
+}
+.soft-more::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.soft-more[aria-expanded='true']::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
 }
 .trip-visit-actions {
   align-items: center;
@@ -4618,4 +4647,74 @@ html :where(.fold, .subfold) p {
   html.signed-in .trip-page {
     padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/*
+ * Free days in a row, folded: a break in the column of days, a dashed line between two dotted stretches, that says how many days
+ * pass and when, so that two days far apart look far apart. Opened, each day as usual.
+ */
+.trip-quiet > details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.trip-quiet > details > summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin: 4px 0;
+  padding: 10px 14px 10px 30px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.trip-quiet > details > summary::-webkit-details-marker {
+  display: none;
+}
+/* Three dots down the left: the time that passes. */
+.trip-quiet > details > summary::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  width: 4px;
+  height: 20px;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, var(--muted) 1.6px, transparent 2px) 0 0 / 4px 8px repeat-y;
+}
+.trip-quiet > details > summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -3px 4px 0 auto;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+}
+.trip-quiet > details[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+.trip-quiet-text {
+  display: grid;
+  gap: 2px;
+}
+.trip-quiet-text b {
+  font: 600 0.95rem var(--body);
+  color: var(--ink);
+}
+.trip-quiet-text .muted {
+  font: 400 0.85rem var(--body);
+}
+.trip-quiet > details > .trip-days {
+  margin: 10px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 2px dashed var(--line);
+  list-style: none;
 }

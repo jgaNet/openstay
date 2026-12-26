@@ -1008,6 +1008,42 @@ test('the homes of a stage with nowhere to sleep are proposed in the trip: free 
   }
 });
 
+test('free days in a row fold into one dashed line, so two days far apart look far apart', async () => {
+  const w = world();
+  // Annecy kept four days longer: from the 8th to the 13th, nothing planned but on the 8th.
+  w.trip.to = '2027-07-13';
+  w.trip.stages[1] = { ...w.trip.stages[1], checkOut: '2027-07-13', nights: 6 };
+  const { page, context } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-stage' });
+  try {
+    await tab(page, 'days');
+    const quiet = page.locator('.trip-quiet[data-quiet="2027-07-09"]');
+    assert.match(
+      (await quiet.locator('summary').textContent()).replace(/\s+/gu, ' '),
+      /4 jours libres du ven\. 9 juil\. au lun\. 12 juil\. · Annecy/,
+    );
+    // Folded, its days are out of the column; the day it ends on stands alone, with its departure.
+    assert.equal(await page.locator('.trip-day[data-day="2027-07-10"]').isVisible(), false);
+    assert.equal(await page.locator('.trip-days > .trip-day[data-day="2027-07-13"]').count(), 1);
+    // Two free days in a row are not folded: Lyon's 5th and 6th stand as they are.
+    assert.equal(await page.locator('.trip-days > .trip-day[data-day="2027-07-05"]').count(), 1);
+    if (SHOTS)
+      await page
+        .locator('.trip-days')
+        .first()
+        .screenshot({ path: `${SHOTS}/trip-quiet-days.png` });
+    // Opened, each day as usual, to add to it.
+    await quiet.locator('summary').click();
+    if (SHOTS) await quiet.screenshot({ path: `${SHOTS}/trip-quiet-days-open.png` });
+    await page.click('[data-day="2027-07-10"] [data-action="day-add"]');
+    await page.waitForSelector('.trip-sheet[open]');
+    assert.equal(await page.textContent('#sheet-title'), 'Ajouter au samedi 10 juillet');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await axe(page), []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a trip ready says so, and a new trip opens on its first stage', async () => {
   const w = world();
   w.trip.stages[1] = {

@@ -138,7 +138,7 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
           </span>
         </summary>
         <div class="trip-visit-body">
-          {visit.note && <LongText tag="div" text={visit.note} />}{' '}
+          {visit.note && <LongText tag="div" text={visit.note} soft />}{' '}
           <div class="trip-visit-actions">
             {visit.reservation === 'needed' && <MarkBooked visit={visit} />}{' '}
             <details class="trip-visit-more" ref={menu}>
