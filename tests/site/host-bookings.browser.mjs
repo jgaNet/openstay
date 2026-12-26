@@ -206,14 +206,11 @@ for (const { prefix, lang, words } of [
         await page.waitForSelector('table.host-bookings');
         assert.deepEqual(w.asked[0], { from: '2027-03-01', to: '2027-04-01' });
         assert.deepEqual(await rows(page), ['b1', 's1', 'b2', 's2']);
-        // The page is the first of the host's space (ADR 235): the bar's switch says so, and the shortcuts mark the bookings
-        // received.
+        // The page is in the host's space (ADR 235), whose switch opens its day (the host-today storm), and the bar marks the
+        // bookings received.
         await page.waitForSelector('header .bar-actions .space-switch', { state: 'visible' });
-        assert.equal(
-          await page.getAttribute('header .space-switch [aria-current="true"]', 'href'),
-          '../host-bookings/',
-        );
-        assert.equal(await page.getAttribute('.tabbar a[href$="/host-bookings/"]', 'aria-current'), 'page');
+        assert.equal(await page.getAttribute('header .space-switch [aria-current="true"]', 'href'), '../host/today/');
+        assert.equal(await page.getAttribute('.nav a[href$="/host-bookings/"]', 'aria-current'), 'page');
         assert.equal(await page.textContent('#period'), words.period);
         // A legend says what each origin's colour means.
         assert.deepEqual(await page.$$eval('.origin-legend .origin-badge', bs => bs.map(b => b.className)), [
