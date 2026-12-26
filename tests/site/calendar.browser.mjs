@@ -489,7 +489,10 @@ test('things to do found around a place on a day, added to the calendar without 
     await page.click('[data-activity="SI1"] [data-pass]');
     await page.waitForSelector('[data-activity="SI1"]', { state: 'detached' });
     // Passed, it is kept passed: the person's searches no longer propose it (the storm fresh-proposals).
-    assert.deepEqual(sent(w, '/agenda/activities/SI1/pass')[0], { path: '/agenda/activities/SI1/pass', body: undefined });
+    assert.deepEqual(sent(w, '/agenda/activities/SI1/pass')[0], {
+      path: '/agenda/activities/SI1/pass',
+      body: undefined,
+    });
     await page.click('[data-activity="EV1"] [data-keep]');
     await page.waitForSelector('[data-activity="EV1"] [data-added]');
     assert.deepEqual(sent(w, '/agenda/entries')[0].body, {

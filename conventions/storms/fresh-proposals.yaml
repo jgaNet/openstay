@@ -6,7 +6,7 @@ intent: >-
   The outings and the places to visit Akoste proposes, on a trip's cards and in the search for things to do, never come back once
   kept or passed, never offer what is over, and say what the weather will be on their day: a traveller sees what is still to choose,
   on a day it really takes place, with the sky it will have.
-done: false
+done: true
 hotSpots:
 - question: Where does this hold?
   decision: >-
@@ -17,7 +17,8 @@ hotSpots:
     Changed on 26 December 2026 (« Celui qui l'a passée »): a pass is kept. On a trip, a member passes a proposal of a stage
     (PassProposal, ProposalPassed) and no longer sees it there, for the rest of the trip; the other members still do. In the search,
     an account passes an activity (PassActivity, ActivityPassed) and its own searches no longer propose it. A proposal or an activity
-    is named by its source's identity.
+    is named by its source's identity; an id no source gives is refused InvalidProposal. A trip keeps its last 1000 passes, an
+    agenda its last 1000, so that neither grows without end; a stage removed takes its passes with it.
 - question: What counts as already done?
   decision: >-
     Decided on 26 December 2026: what the trip already keeps as a visit, whatever its day, is not proposed again on its cards, and
@@ -28,11 +29,13 @@ hotSpots:
     Decided on 26 December 2026 (« Déjà terminées »): a past day is never proposed. On today, at the place's own time, an outing whose
     end has passed is over and is proposed on its next day, if it has one among the days looked at, else not at all; one without an
     end is over once it has started; one that has started and is not over is proposed today, marked as under way. The place's time
-    comes from the forecast, as a trip's now reads it; without one, Akoste's day and time.
+    comes from the forecast, as a trip's now reads it; without one, Akoste's day and time. Written the same day: a place to visit
+    whose closing hour has passed is not proposed today either, only on its next open day.
 - question: What does the weather do?
   decision: >-
     Decided on 26 December 2026 (« Afficher et prévenir »): each proposal carries the forecast of its day where the stage or the
-    searched point is — its sky, its lowest and highest temperatures, its chance of rain — for the days a forecast covers. An outing
+    searched point is — its sky, its lowest and highest temperatures, its chance of rain — for the days a forecast covers (the next
+    seven, as a trip's now reads it). An outing
     out of doors (a walk, nature) on a day of rain, showers, freezing rain or storm is marked as such and put after the others of its
     day; it is never hidden. A forecast not configured or failing refuses nothing: the proposals are answered without the weather.
 contexts:
