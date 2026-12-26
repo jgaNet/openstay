@@ -44,6 +44,8 @@ export class DurableCommandBus implements EventBus {
    * command to its handler during `publish()`, before the operation it answers can carry it.
    */
   readonly #storing = new Map<string, Promise<void>>();
+  /** The forgetting of each command decided and still stored: the bus is idle only once its commands are forgotten too. */
+  readonly #forgetting = new Set<Promise<void>>();
 
   constructor(
     private readonly bus: EventBus,
@@ -62,8 +64,10 @@ export class DurableCommandBus implements EventBus {
     return this.bus.connect();
   }
 
-  idle(): Promise<void> {
-    return this.bus.idle?.() ?? Promise.resolve();
+  /** Idle once the bus it wraps is, and every command it decided is forgotten. */
+  async idle(): Promise<void> {
+    await (this.bus.idle?.() ?? Promise.resolve());
+    while (this.#forgetting.size) await Promise.all([...this.#forgetting]);
   }
 
   /** The bus it wraps records the operations: a 202 waits for the first record through it (ADR 220). */
@@ -96,7 +100,7 @@ export class DurableCommandBus implements EventBus {
       this.#storing.delete(id);
     }
     operation.stored = stored;
-    void (async () => {
+    const forgotten: Promise<void> = (async () => {
       try {
         await stored;
       } catch {
@@ -104,9 +108,12 @@ export class DurableCommandBus implements EventBus {
       }
       await operation.settled;
       await this.store.done(id);
-    })().catch(error =>
-      context.logger?.error(`The command ${id} (${event.name}) stays stored`, error, { traceId: context.traceId }),
-    );
+    })()
+      .catch(error =>
+        context.logger?.error(`The command ${id} (${event.name}) stays stored`, error, { traceId: context.traceId }),
+      )
+      .finally(() => this.#forgetting.delete(forgotten));
+    this.#forgetting.add(forgotten);
     return operation;
   }
 

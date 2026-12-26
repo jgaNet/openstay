@@ -34,6 +34,8 @@ class FakeStore implements CommandStore {
   lapsedOnes: StoredCommand[] = [];
   failing = false;
   gate: (() => void) | null = null;
+  /** Set, a command is forgotten only once the test lets it: a database slow to answer. */
+  doneGate: Promise<void> | null = null;
   held = 0;
 
   async store(command: StoredCommand) {
@@ -46,6 +48,7 @@ class FakeStore implements CommandStore {
     return this.lapsedOnes;
   }
   async done(id: string) {
+    if (this.doneGate) await this.doneGate;
     this.kept.delete(id);
     this.events.push(`done ${id}`);
   }
@@ -133,6 +136,21 @@ describe('DurableCommandBus', () => {
     await bus.idle();
     await new Promise(resolve => setImmediate(resolve));
     expect(store.events).toEqual(['stored Greet', 'ran bob', `done ${operation.id}`]);
+    expect(store.kept.size).toBe(0);
+  });
+
+  it('is idle only once every command it decided is forgotten, however slowly the store answers', async () => {
+    let letGo: () => void = () => undefined;
+    store.doneGate = new Promise<void>(resolve => (letGo = resolve));
+    const operation = bus.publish(Greet.set({ name: 'dan' }), context());
+    await awaitOperation(operation);
+    let idle = false;
+    const waiting = bus.idle().then(() => (idle = true));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(idle).toBe(false);
+    expect(store.kept.has(operation.id)).toBe(true);
+    letGo();
+    await waiting;
     expect(store.kept.size).toBe(0);
   });
 
