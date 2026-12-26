@@ -110,7 +110,7 @@ describe('the indexable pages (ADR 136)', () => {
     expect(INDEXABLE_POLICY).toContain("script-src 'self'");
     expect(INDEXABLE_POLICY).toContain("connect-src 'none'");
     // The site's header and footer, as its listing page carries them, with addresses that reach the site from here (ADR 180).
-    expect(fr).toContain('<script src="../../nav.js"></script>');
+    expect(fr).toContain('<script src="../../nav.js" data-space="traveller"></script>');
     expect(fr).toContain('<header class="bar" data-root="../../">');
     expect(fr).toContain('<footer class="site-foot">');
     expect(fr).toContain('href="../../search/"');
