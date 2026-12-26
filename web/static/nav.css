@@ -590,7 +590,9 @@ html.space-host .bar {
     bottom: 0;
     z-index: 9;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    /* One column per shortcut the space shows: four for a host, five for a traveller. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     background: var(--surface);
     border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom, 0px);

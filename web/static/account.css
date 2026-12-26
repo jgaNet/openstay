@@ -4466,3 +4466,705 @@ html :where(.fold, .subfold) p {
   gap: 40px;
   padding-top: 14px;
 }
+
+/* The traveller's dashboard, « Mon voyage » (today/): « Ajouter au voyage » at the top and two columns on a computer — the trip,
+   what is due, the arrival, the things to do; then what is left to do, the messages, the budget, the passport. On a phone, four
+   parts in tabs, each a screen or two, and the finder in a sheet behind a round magnifier above the shortcuts. */
+.tt-page .pill-btn,
+.tt-page .link-btn,
+.tt-page select,
+.tt-page input:not([type='checkbox']) {
+  min-height: 44px;
+}
+.tt-page .link-btn {
+  display: inline-flex;
+  align-items: center;
+}
+.tt-head {
+  margin-bottom: 4px;
+}
+.tt-switch {
+  max-width: 360px;
+  margin: 10px 0 0;
+}
+.tt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.tt-said:empty {
+  display: none;
+}
+.tt-said {
+  margin: 0;
+  color: var(--teal-ink);
+  font-weight: 600;
+}
+.tt-pre {
+  white-space: pre-line;
+  margin: 0;
+}
+
+/* « Ajouter au voyage »: one field, for which stage, what to look for; the results, each with its day. */
+.tt-add {
+  margin-top: 16px;
+  background: color-mix(in srgb, var(--teal-soft) 55%, var(--surface));
+}
+.tt-add-head h2 {
+  margin: 0;
+}
+.tt-add-head p {
+  margin: 2px 0 0;
+}
+.tt-finder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tt-finder-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 240px) auto;
+  gap: 10px;
+  align-items: end;
+}
+.tt-field {
+  position: relative;
+}
+.tt-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px 12px 44px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+}
+.tt-field-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--muted);
+  pointer-events: none;
+}
+.tt-for {
+  margin: 0;
+}
+.tt-for label {
+  font-size: 0.85rem;
+}
+.tt-search {
+  justify-content: center;
+}
+@media (max-width: 760px) {
+  .tt-finder-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tt-search {
+    display: none;
+  }
+}
+.tt-scopes {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.tt-scope {
+  flex: none;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.9rem var(--body);
+  cursor: pointer;
+}
+.tt-scope[aria-pressed='true'] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--on-teal);
+}
+.tt-scope.link {
+  border-style: dashed;
+}
+.tt-scope:focus-visible,
+.tt-chip:focus-visible,
+.tt-fab:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 2px;
+}
+.tt-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-thing.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.tt-thing-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tt-thing-text .muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.tt-kept {
+  justify-self: start;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--teal-ink);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+}
+.tt-credit {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.tt-credit a {
+  color: inherit;
+}
+.tt-link-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.tt-write {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.tt-write h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.tt-write > p {
+  margin: 0 0 6px;
+}
+.tt-stays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.tt-stays p {
+  margin: 0;
+}
+
+/* The trip at a glance. */
+.tt-hero {
+  border-radius: var(--r);
+  padding: 20px 22px;
+  background: #0b2433;
+  color: #f3efe6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tt-hero a {
+  color: inherit;
+}
+.tt-hero h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+.tt-eyebrow {
+  margin: 0;
+  color: #f5b800;
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tt-meta {
+  margin: 0;
+  color: #cfdde1;
+}
+.tt-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.tt-faces {
+  display: inline-flex;
+}
+.tt-face {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  border: 2px solid #0b2433;
+  border-radius: 50%;
+  background: #ddebec;
+  color: #0b2433;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.tt-face.more {
+  background: #f5b800;
+}
+.tt-hero .pill-btn {
+  background: transparent;
+  border-color: #3f6578;
+  color: #f3efe6;
+}
+.tt-hero .pill-btn.primary {
+  background: #f3efe6;
+  border-color: #f3efe6;
+  color: #0b2433;
+}
+.tt-hero .tt-said {
+  color: #f5b800;
+}
+.tt-stages,
+.tt-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tt-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.tt-stage,
+.tt-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #24495d;
+  border-radius: 12px;
+  background: #123447;
+}
+.tt-stage.focus,
+.tt-chip.focus {
+  border-color: #f5b800;
+}
+.tt-stage-dates,
+.tt-stage-where {
+  color: #cfdde1;
+  font-size: 0.85rem;
+}
+.tt-stage-place {
+  font-size: 1.02rem;
+}
+.tt-state {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #9cc5cc;
+}
+.tt-state[data-state='toPay'],
+.tt-state[data-state='none'],
+.tt-state[data-state='cancelled'],
+.tt-state[data-state='requested'] {
+  color: #f5b800;
+}
+.tt-stage-find {
+  margin-top: 4px;
+  font-weight: 600;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+.tt-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tt-chip {
+  flex: none;
+  min-width: 120px;
+}
+.tt-leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #123447;
+}
+.tt-leg > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tt-leg > span > span {
+  color: #cfdde1;
+  font-size: 0.88rem;
+}
+.tt-route {
+  font-weight: 600;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.tt-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.tt-calendar-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tt-open {
+  font-weight: 600;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* What is due first: the one thing that would cost something, in the sun's colour. */
+.tt-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 16px 20px;
+  border-radius: var(--r);
+  border: 1px solid color-mix(in srgb, var(--sun) 60%, var(--line));
+  background: var(--sun-soft);
+}
+.tt-due-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.tt-due h2 {
+  margin: 2px 0 4px;
+  font-size: 1.15rem;
+}
+.tt-due p {
+  margin: 0;
+}
+.tt-due-kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The arrival. */
+.today-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.today-card-head .muted {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.tt-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.tt-facts div {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.tt-facts dt {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tt-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.tt-facts .muted {
+  color: var(--muted);
+  font-weight: 500;
+}
+.tt-instructions h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.tt-instructions .muted,
+.tt-arrival > .muted {
+  color: var(--muted);
+  margin: 0;
+}
+.tt-rules summary,
+.tt-tips summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.tt-rules ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.tt-problem {
+  font-weight: 600;
+  color: var(--teal-ink);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The things to do, a list that scrolls sideways. */
+.tt-things {
+  list-style: none;
+  margin: 0 -20px;
+  padding: 0 20px 4px;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 20px;
+}
+.tt-thing.card {
+  flex: none;
+  width: 210px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.tt-thing.card .tt-add {
+  align-self: flex-start;
+}
+.tt-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.tt-empty p {
+  margin: 0;
+}
+
+/* The side: what is left to do, the messages, the budget, the passport. */
+.tt-tasks,
+.tt-conversations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-tasks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.tt-tasks li[data-todo='pay'] {
+  border-color: color-mix(in srgb, var(--sun) 60%, var(--line));
+  background: var(--sun-soft);
+}
+.tt-task-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tt-task-text > span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.tt-conversations a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.tt-conversations .muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.tt-messages > a,
+.tt-passport > a {
+  font-weight: 600;
+  color: var(--teal-ink);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.tt-budget-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+}
+.tt-budget-total strong {
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+.tt-bar {
+  height: 8px;
+  margin: 8px 0;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.tt-bar i {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+}
+.tt-budget-split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.tt-passport h2 span {
+  color: var(--teal-ink);
+}
+.tt-none {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-none .tt-actions {
+  justify-content: center;
+}
+
+/* On a phone: four parts in tabs at the top, the magnifier above the shortcuts. */
+.tt-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.tt-tabs [role='tab'] {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.tt-tabs [role='tab']:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 1px;
+}
+.tt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tt-panel[hidden] {
+  display: none;
+}
+.tt-panel .today-card {
+  padding: 14px 16px;
+}
+.tt-panel .tt-things {
+  margin: 0 -16px;
+  padding: 0 16px 4px;
+}
+.tt-hero.compact {
+  padding: 16px 18px;
+  gap: 8px;
+}
+.tt-hero.compact h2 {
+  font-size: 1.45rem;
+}
+.tt-fab {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 8;
+  display: inline-grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--on-teal);
+  box-shadow: 0 6px 16px rgb(11 36 51 / 0.3);
+  cursor: pointer;
+}
+.tt-fab svg {
+  width: 26px;
+  height: 26px;
+}
+@media (max-width: 760px) {
+  html.signed-in .tt-fab {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .tt-page {
+    padding-bottom: 72px;
+  }
+}
+.tt-sheet .tt-finder {
+  gap: 10px;
+}
+.tt-sheet .tt-results {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.tt-fab svg,
+.tt-field-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tt-field-icon svg {
+  width: 20px;
+  height: 20px;
+}

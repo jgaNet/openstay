@@ -1,0 +1,256 @@
+import { useState } from 'preact/hooks';
+
+import { BusyButton } from '@web/components/atoms/BusyButton';
+import { longDay, shortDay } from '@web/lib/agenda';
+import { S, words } from '@web/lib/akoste';
+import { copyText } from '@web/lib/clipboard';
+import { directions, pointOf, stayUrl } from '@web/lib/trip';
+import {
+  countdown,
+  daysBetween,
+  focusStage,
+  initial,
+  inOrder,
+  stageState,
+  type Stage,
+  type StageState,
+  type Trip,
+  type TripNow,
+} from '@web/lib/travellerToday';
+import { todayWords } from '@web/lib/travellerTodayWords';
+import { pageLink, useTravellerToday } from '@web/stores/travellerToday';
+
+/** A stage's state in a few words: paid, to pay before its deadline, booked elsewhere, nowhere to sleep yet. */
+export function stateWords(state: StageState): string {
+  const W = todayWords();
+  const locale = words().locale;
+  switch (state.kind) {
+    case 'paid':
+      return W.state.paid;
+    case 'toPay':
+      return state.action ? W.state.action : W.state.toPay(state.dueBy ? S().when(state.dueBy, locale) : null);
+    case 'paying':
+      return W.state.paying;
+    case 'requested':
+      return W.state.requested;
+    case 'booked':
+      return state.mine ? W.state.booked : W.state.bookedByCompanion;
+    case 'elsewhere':
+      return W.state.elsewhere;
+    case 'cancelled':
+      return W.state.cancelled;
+    default:
+      return W.state.none;
+  }
+}
+
+/** The member's own calendar link for the trip (GET /trips/{id}/calendar-link), asked for once, then its two ways to follow it. */
+function CalendarLink({ trip }: { trip: Trip }) {
+  const W = todayWords();
+  const [url, setUrl] = useState<string | null>(null);
+  if (!url)
+    return (
+      <BusyButton
+        class="pill-btn tt-calendar"
+        data-action="calendar"
+        work={async () => {
+          const { auth } = useTravellerToday.getState();
+          const r = await S().call<{ url: string }>(`/trips/${encodeURIComponent(trip.id)}/calendar-link`, { auth });
+          if (r.status === 200 && r.data) setUrl(new URL(r.data.url, new URL(String(S().api)).origin).href);
+          else throw new Error('calendar');
+        }}
+      >
+        {W.calendar}
+      </BusyButton>
+    );
+  const webcal = url.replace(/^https?:/, 'webcal:');
+  return (
+    <span class="tt-calendar-links" data-calendar-links="">
+      <a class="pill-btn primary" data-calendar="webcal" href={webcal}>
+        {W.subscribe}
+      </a>{' '}
+      <a
+        class="pill-btn"
+        data-calendar="google"
+        href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`}
+        target="_blank"
+        rel="noopener"
+      >
+        {W.google}
+      </a>
+    </span>
+  );
+}
+
+/** The group's faces, and the invitation link shared (or copied) to bring someone along. */
+function Group({ trip }: { trip: Trip }) {
+  const W = todayWords();
+  const [said, setSaid] = useState<string | null>(null);
+  const names = trip.members.map(m => m.name || W.someone).join(', ');
+  const invite = async () => {
+    if (!trip.invitation) return;
+    const link = new URL('../trips/join/#' + trip.invitation, location.href.split('#')[0]).href;
+    const share = (navigator as Navigator & { share?: (data: ShareData) => Promise<void> }).share;
+    if (share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        await share.call(navigator, { title: trip.name, text: W.inviteText(trip.name), url: link });
+        return;
+      } catch {
+        /* dismissed or refused: the link is copied instead */
+      }
+    }
+    setSaid((await copyText(link)) ? W.inviteCopied : W.inviteFailed);
+  };
+  return (
+    <div class="tt-group">
+      <span class="tt-faces">
+        <span class="sr-only">{W.groupOf(names)}</span>
+        {trip.members.slice(0, 4).map(m => (
+          <span key={m.accountId} class="tt-face" aria-hidden="true">
+            {initial(m.name)}
+          </span>
+        ))}
+        {trip.members.length > 4 && (
+          <span class="tt-face more" aria-hidden="true">
+            +{trip.members.length - 4}
+          </span>
+        )}
+      </span>
+      {trip.invitation && (
+        <button type="button" class="pill-btn tt-invite" data-action="invite" onClick={() => void invite()}>
+          {W.invite}
+        </button>
+      )}
+      <span class="tt-said" role="status">
+        {said}
+      </span>
+    </div>
+  );
+}
+
+/** One stage of the trip, its dates and where it sleeps; with nowhere yet, the search of a place on its dates. */
+function StageItem({ stage, state, focus }: { stage: Stage; state: StageState; focus: boolean }) {
+  const W = todayWords();
+  const locale = words().locale;
+  const where =
+    state.kind === 'elsewhere'
+      ? state.elsewhere.name
+      : stage.booking && state.kind !== 'cancelled'
+        ? stage.booking.listingTitle
+        : null;
+  return (
+    <li class={`tt-stage${focus ? ' focus' : ''}`} data-stage={stage.id} data-state={state.kind}>
+      <span class="tt-stage-dates">
+        {shortDay(stage.checkIn, locale, false)} → {shortDay(stage.checkOut, locale, false)} · {W.nights(stage.nights)}
+      </span>
+      <strong class="tt-stage-place">{stage.place.name}</strong>
+      {where && <span class="tt-stage-where">{where}</span>}
+      <span class="tt-state" data-state={state.kind}>
+        {stateWords(state)}
+      </span>
+      {(state.kind === 'none' || state.kind === 'cancelled') && (
+        <a class="tt-stage-find" href={stayUrl(stage)} data-nav-keep>
+          {W.findStay} →
+        </a>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The trip at a glance: how far it is (« Départ demain », « Jour 2 sur 8 »), its name, its dates, its nights, its group and the
+ * invitation, each stage with where it sleeps, the next journey when it is known, and the trip in the traveller's calendar. On a
+ * phone's first part (`compact`), only the countdown, the name and the stages in a row.
+ */
+export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: TripNow; compact?: boolean }) {
+  const W = todayWords();
+  const locale = words().locale;
+  const bookings = useTravellerToday(state => state.bookings);
+  const leg = useTravellerToday(state => state.leg);
+  const focus = focusStage(trip, now);
+  const stages = inOrder(trip);
+  const nights = Math.max(0, daysBetween(trip.from, trip.to));
+  const clock = countdown(trip, now.today);
+  // Before the trip, the day it starts beside how far it is (« Départ demain · samedi 27 décembre »).
+  const eyebrow = ['today', 'tomorrow', 'in'].includes(clock.kind)
+    ? `${W.countdown(clock)} · ${longDay(trip.from, locale)}`
+    : W.countdown(clock);
+  if (compact)
+    return (
+      <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
+        <p class="tt-eyebrow" data-countdown={clock.kind}>
+          {eyebrow}
+        </p>
+        <h2 id="trip-name-short">{trip.name}</h2>
+        {stages.length > 0 && (
+          <ol class="tt-chips" aria-label={W.stageLabel}>
+            {stages.map(stage => {
+              const state = stageState(stage, bookings);
+              return (
+                <li
+                  key={stage.id}
+                  class={`tt-chip${focus?.id === stage.id ? ' focus' : ''}`}
+                  data-stage={stage.id}
+                  data-state={state.kind}
+                >
+                  <strong>{stage.place.name}</strong>
+                  <span class="tt-state" data-state={state.kind}>
+                    {state.kind === 'paid' || state.kind === 'booked' || state.kind === 'elsewhere'
+                      ? W.nights(stage.nights)
+                      : stateWords(state)}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+    );
+  return (
+    <section class="tt-hero" id="hero" aria-labelledby="trip-name">
+      <p class="tt-eyebrow" data-countdown={clock.kind}>
+        {eyebrow}
+      </p>
+      <h2 id="trip-name">{trip.name}</h2>
+      <p class="tt-meta">
+        {shortDay(trip.from, locale, false)} → {shortDay(trip.to, locale, false)} · {W.nights(nights)} ·{' '}
+        {W.stages(trip.stages.length)} · {W.travellers(trip.members.length)}
+      </p>
+      <Group trip={trip} />
+      {stages.length > 0 && (
+        <ol class="tt-stages" aria-label={W.stageLabel}>
+          {stages.map(stage => (
+            <StageItem
+              key={stage.id}
+              stage={stage}
+              state={stageState(stage, bookings)}
+              focus={focus?.id === stage.id}
+            />
+          ))}
+        </ol>
+      )}
+      {leg && (
+        <p class="tt-leg" data-leg="">
+          <span>
+            <strong>{W.leg(leg.from.place.name, leg.to.place.name, shortDay(leg.to.checkIn, locale))}</strong>
+            <span>{W.legFacts(leg.km, leg.minutes, leg.mode, leg.estimated)}</span>
+          </span>
+          <a
+            class="tt-route"
+            href={directions(pointOf(leg.from.place), String(pointOf(leg.to.place)))}
+            target="_blank"
+            rel="noopener"
+          >
+            {W.route}
+          </a>
+        </p>
+      )}
+      <div class="tt-hero-actions">
+        <CalendarLink trip={trip} />
+        <a class="tt-open" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
+          {W.openTrip} →
+        </a>
+      </div>
+    </section>
+  );
+}

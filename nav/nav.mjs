@@ -32,6 +32,7 @@ const PAGES = [
   'request/',
   'review/',
   'bookings/',
+  'today/',
   'trips/',
   'trips/join/',
   'calendar/',
@@ -185,6 +186,7 @@ const WORDS = {
     other: { lang: 'en', label: 'English' },
     tabs: {
       search: 'Rechercher',
+      myTrip: 'Voyage',
       bookings: 'Réservations',
       today: 'Aujourd’hui',
       hostBookings: 'Réservations',
@@ -197,6 +199,7 @@ const WORDS = {
     bar: { today: 'Aujourd’hui', hostBookings: 'Réservations', host: 'Annonces', payouts: 'Reversements' },
     entries: {
       account: 'Mon compte',
+      myTrip: 'Mon voyage',
       today: 'Aujourd’hui',
       hostBookings: 'Réservations reçues',
       bookings: 'Mes réservations',
@@ -235,6 +238,7 @@ const WORDS = {
     other: { lang: 'fr', label: 'Français' },
     tabs: {
       search: 'Search',
+      myTrip: 'Trip',
       bookings: 'Bookings',
       today: 'Today',
       hostBookings: 'Bookings',
@@ -246,6 +250,7 @@ const WORDS = {
     bar: { today: 'Today', hostBookings: 'Bookings', host: 'Listings', payouts: 'Payouts' },
     entries: {
       account: 'My account',
+      myTrip: 'My trip',
       today: 'Today',
       hostBookings: 'Bookings received',
       bookings: 'My bookings',
@@ -266,6 +271,8 @@ const WORDS = {
 const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   bookings: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  myTrip:
+    '<rect x="4" y="7" width="16" height="12.5" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 12.5h16"/>',
   trips: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
   calendar:
     '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M8 14h2M12 14h2M8 17h2"/>',
@@ -321,6 +328,7 @@ const ACCOUNT = [
   { key: 'account', path: 'account/', when: 'in', current: ['account/'] },
   { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
   { key: 'notifications', path: 'notifications/', when: 'in', current: ['notifications/'], notices: true },
+  { key: 'myTrip', path: 'today/', when: 'in', group: 'traveller', current: ['today/'] },
   {
     key: 'bookings',
     path: 'bookings/',
@@ -360,15 +368,16 @@ const ACCOUNT_TAB = (...others) => ({
   path: 'account/',
   current: ACCOUNT.filter(e => !others.includes(e.key)).flatMap(e => e.current),
 });
-/** The four shortcuts at the bottom of a phone, in each space. */
+/** The shortcuts at the bottom of a phone, in each space: five for a traveller (their trip among them), four for a host. */
 const TABS = [
   { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
+  { ...pick(entry('myTrip')), key: 'myTrip', space: 'traveller' },
   { ...pick(entry('bookings')), key: 'bookings', space: 'traveller' },
   { ...pick(entry('today')), key: 'today', space: 'host' },
   { ...pick(entry('host')), key: 'host', space: 'host' },
   { key: 'messages', ...pick(entry('messages')) },
-  { ...ACCOUNT_TAB('bookings', 'messages'), space: 'traveller' },
-  { ...ACCOUNT_TAB('today', 'host', 'messages'), space: 'host' },
+  { ...ACCOUNT_TAB('myTrip', 'bookings', 'messages'), space: 'traveller' },
+  { ...ACCOUNT_TAB('myTrip', 'today', 'host', 'messages'), space: 'host' },
 ];
 function pick({ path, current, unread }) {
   return { path, current, unread };
@@ -426,9 +435,10 @@ function header(where, { lockup, install }) {
   const w = WORDS[where.lang];
   const i = '  ';
   const search = `<a href="${where.up}search/" data-nav-keep data-space="traveller"${current(where, SEARCH_PAGES)}>${w.search}</a>`;
-  // Signed in, the links of the space the page is in: a traveller's bookings and trips, or a host's day, bookings received
+  // Signed in, the links of the space the page is in: a traveller's trip under way (today/), bookings and trips, or a host's day, bookings received
   // listings and payouts; the messages are both's.
   const signedNav = [
+    ['myTrip', 'traveller'],
     ['bookings', 'traveller'],
     ['trips', 'traveller'],
     ['today', 'host'],
