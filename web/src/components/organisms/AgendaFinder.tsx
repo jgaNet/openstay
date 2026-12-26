@@ -205,8 +205,7 @@ export function AgendaFinder({ copy }: { copy: AgendaFinderCopy }) {
     });
   };
   return (
-    <form id="find-activities" ref={form} class="auth-card trip-form" aria-labelledby="find-title" onSubmit={submit}>
-      <h2 id="find-title">{copy.title}</h2>{' '}
+    <form id="find-activities" ref={form} class="trip-form" aria-labelledby="find-title" onSubmit={submit}>
       <div class="trip-row">
         <div class="field">
           <label for="find-place">{copy.where}</label>

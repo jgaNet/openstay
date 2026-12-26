@@ -3858,3 +3858,35 @@ html :where(.fold, .subfold) p {
   box-sizing: border-box;
   min-width: 0;
 }
+
+/* A page cut into parts shown one at a time (PageTabs): a row of pills, on two lines on a narrow phone, every part in sight. */
+.page-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 4px 0 14px;
+}
+.page-tabs button {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.95rem var(--body);
+  min-height: 40px;
+  padding: 6px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.page-tabs button[aria-selected='true'] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--on-teal);
+}
+.page-tabs button:focus-visible {
+  outline: 3px solid var(--focus, var(--teal));
+  outline-offset: 2px;
+}
+.page-panel > :first-child {
+  margin-top: 0;
+}
