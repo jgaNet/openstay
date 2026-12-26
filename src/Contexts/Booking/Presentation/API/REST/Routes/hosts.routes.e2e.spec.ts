@@ -255,3 +255,19 @@ describe('Accounts → Booking', () => {
     expect((await dashboard('/hosts/me/day')).status).toBe(401);
   });
 });
+
+describe('Listings → Booking', () => {
+  it('the host’s coming days (the host-today storm) show the listing Listings made, by the id its operation answered, with its title; an archived one is left out', async () => {
+    const host = await account('host-day-listings@example.com', ['host']);
+    const made = await command('POST', '/listings', { ...listingBody, title: 'The coming days' }, host);
+    const listingId = made.result!.id;
+    const archived = (await command('POST', '/listings', listingBody, host)).result!.id;
+    expect((await command('POST', `/listings/${archived}/archive`, undefined, host)).status).toBe('SUCCESS');
+
+    const body = (await dashboard('/hosts/me/day', host)).body as {
+      coming: { listings: { listingId: string; title: string; nights: string[] }[] };
+    };
+    expect(body.coming.listings.map(each => [each.listingId, each.title])).toEqual([[listingId, 'The coming days']]);
+    expect(body.coming.listings[0].nights).toEqual(Array(14).fill('free'));
+  });
+});
