@@ -201,8 +201,6 @@ async function axe(page) {
   });
 }
 
-const items = (page, id) => page.$$eval(`#${id} li`, lis => lis.map(li => li.textContent.replace(/\s+/g, ' ').trim()));
-
 for (const { prefix, lang, words } of [
   {
     prefix: '',
