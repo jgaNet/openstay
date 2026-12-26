@@ -89,9 +89,11 @@ type TripState = {
   reread(message?: string | null): Promise<void>;
   waitingFor(stageId: string, pack: Pack): Suggestion[];
   openDeck(stageId: string, pack: Pack): Promise<void>;
-  /** A deck opened from elsewhere on the page (the sheet, a stage): the stages shown, the deck opened, its stage in view. */
+  /** A deck opened from the sheet of what to add: the sheet closed, the deck opened in its window. */
   showDeck(stageId: string, pack: Pack): Promise<void>;
   closeDeck(reload: boolean): void;
+  /** The deck's window closed, whatever it showed: the deck, still loading, or why it could not be read. */
+  dismissDeck(): void;
   /** A stage's homes shown or hidden; shown from elsewhere on the page, its stage brought into view. */
   toggleStays(stageId: string): void;
   showStays(stageId: string): void;
@@ -257,12 +259,14 @@ export const useTrip = create<TripState>((set, get) => ({
   },
 
   async showDeck(stageId, pack) {
-    // A deck opens on its stage, among the trip's stages: from a day or the sheet, the page turns to them first.
-    set({ tab: 'route', sheet: null });
+    // A deck opens in a window of its own, over the page: the sheet of what to add closes first.
+    set({ sheet: null });
     await get().openDeck(stageId, pack);
-    document
-      .querySelector(`[data-deck="${CSS.escape(stageId)}"]`)
-      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
+
+  dismissDeck() {
+    get().closeDeck(true);
+    set({ boxes: {} });
   },
 
   closeDeck(reload) {
