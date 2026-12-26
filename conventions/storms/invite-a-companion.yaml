@@ -1,0 +1,96 @@
+# Akoste: a member of a trip invites a companion by email, who gets a temporary password with the trip's link, as the
+# maintainer's storm of 26 December 2026 decided it (ADR 237).
+schemaVersion: 1
+feature: invite-a-companion
+intent: >-
+  A member of a trip brings a companion in without asking them to sign up first: they give the companion's email, and the
+  companion receives a temporary password and the trip's link; they choose their own password at their first sign-in, then join.
+done: false
+hotSpots:
+- question: Who invites, and into what?
+  decision: >-
+    Decided on 26 December 2026 (« Un membre d'un voyage »): a member of a trip invites a companion, by email, into that trip.
+- question: How does the companion receive the temporary password?
+  decision: >-
+    Decided on 26 December 2026 (« Email avec lien »): Akoste makes it and sends it by email, with the trip's invitation link; the
+    member who invites never sees it. It is kept only as its hash.
+- question: What happens at the first sign-in with it?
+  decision: >-
+    Decided on 26 December 2026 (« Changement obligatoire »): the temporary password signs in to nothing: a sign-in with it is
+    refused PasswordChangeRequired, and the person replaces it with their own (ReplaceTemporaryPassword), which also verifies the
+    email; then they sign in and join the trip by its link, as anyone does.
+- question: How long does it work?
+  decision: >-
+    Decided on 26 December 2026 (« 7 jours »): seven days from Akoste's clock; past them a sign-in with it is refused
+    TemporaryPasswordExpired.
+- question: What keeps it from sending mail to strangers?
+  decision: >-
+    Decided on 26 December 2026 (« 10 par voyage et par jour »): a trip sends ten invitations a day at most, the eleventh is refused
+    TooManyInvitations; a full trip (20 members) invites nobody, TripFull. The email names the member who invites.
+- question: An invitee whose temporary password expired?
+  decision: >-
+    Decided on 26 December 2026 (« Réinvité, ou mot de passe oublié »): a new invitation gives an account still waiting a new
+    temporary password, and the old one stops working; « mot de passe oublié » replaces it too. An account that has its own
+    password is given none: the email carries only the trip's link.
+- question: Which relationship carries it?
+  decision: >-
+    Decided on 26 December 2026 (ADR 237): Trips → Accounts by integration event (CompanionInvited), declared in the context map;
+    Accounts → Notifications by the integration event it already uses for its notices (AccountInvited). Nothing comes back to
+    Trips: joining stays the invitation link (ADR 179).
+contexts:
+- id: Trips
+  commands:
+  - name: InviteCompanion
+    actor: a signed-in account
+    route: POST /trips/{param}/invitation/send
+    aggregate: Trip
+    events:
+    - CompanionInvited
+  events:
+  - CompanionInvited
+  policies:
+  - 'on': CompanionInvited
+    kind: domain-event
+    publishes:
+    - CompanionInvited
+    events: []
+- id: Accounts
+  commands:
+  - name: ReplaceTemporaryPassword
+    actor: anyone
+    route: POST /accounts/password/replace-temporary
+    aggregate: Account
+    events:
+    - TemporaryPasswordReplaced
+  events:
+  - AccountInvited
+  - TemporaryPasswordReplaced
+  policies:
+  - 'on': CompanionInvited
+    kind: integration-event
+    publishes: []
+    events:
+    - AccountRegistered
+    - AccountInvited
+  - 'on': AccountInvited
+    kind: domain-event
+    publishes:
+    - AccountInvited
+    events: []
+- id: Notifications
+  policies:
+  - 'on': AccountInvited
+    kind: integration-event
+    publishes: []
+    events: []
+links:
+- mechanism: integration-event
+  upstream: Trips
+  downstream: Accounts
+  contracts:
+  - CompanionInvited
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Notifications
+  contracts:
+  - AccountInvited

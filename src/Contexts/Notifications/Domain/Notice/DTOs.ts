@@ -268,6 +268,23 @@ export interface PasswordResetNoticeBody {
 }
 
 /**
+ * An account invited to a trip by a member (ADR 237): who invited (`invitedByName`, as the trip shows them), the trip's name and
+ * the link that joins it, and, for an account that has no password of its own, the temporary one it signs in with once
+ * (`temporaryPassword`) and when that stops working (`expiresAt`, an ISO instant), both null otherwise. Its id is the
+ * invitation's. It is sent whatever the account's preferences say: it is the only way the person learns of it.
+ */
+export interface TripInvitationNoticeBody {
+  kind: 'trip-invitation';
+  accountId: string;
+  invitedByName: string;
+  tripName: string;
+  invitationUrl: string;
+  temporaryPassword: string | null;
+  expiresAt: string | null;
+  lang: string;
+}
+
+/**
  * The account's password changed through a reset link, at `at`, an ISO instant, and every session before was signed out (ADR 128).
  * Its id is the change's, which Accounts announced. It cannot be turned off: it is how an account sees a change it did not make.
  */
@@ -494,6 +511,7 @@ export type NoticeBody =
   | AdministratorActingNoticeBody
   | SettingProposalNoticeBody
   | PasswordResetNoticeBody
+  | TripInvitationNoticeBody
   | PasswordChangedNoticeBody
   | EmailChangedNoticeBody
   | MonthlyDonationInterruptedNoticeBody

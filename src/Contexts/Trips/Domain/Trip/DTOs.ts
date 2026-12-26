@@ -145,6 +145,8 @@ export interface TripSnapshot {
   fromAgendas?: AgendaOrigin[];
   /** The proposals its members passed; none in a trip saved before a pass was kept. */
   passed?: PassedProposal[];
+  /** When its last invitations by email were sent, ISO instants, the last ten at most (ADR 237); none before they were kept. */
+  invitationsSent?: string[];
   deleted: boolean;
   createdAt: string;
 }
@@ -209,4 +211,5 @@ export const TRIP_LIMITS = {
   suggestions: 60,
   passed: 1000,
   window: 62,
+  invitationsPerDay: 10,
 } as const;

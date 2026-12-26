@@ -1,0 +1,17 @@
+operation: InviteCompanion
+context: Trips
+mcp:
+  name: invite_trip_companion
+  description: >-
+    A member invites a companion to the trip by email, once the person has given the address and asked for it: Akoste
+    emails it the trip's invitation link, with a temporary password for an address that has no account yet (it signs in once
+    with it and chooses its own). Answers the trip. Ten a day per trip at most. Refused InvalidEmailFormat, NotATripMember,
+    TripFull or TooManyInvitations.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

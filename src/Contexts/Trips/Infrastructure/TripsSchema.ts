@@ -21,6 +21,7 @@ export const TRIPS_SCHEMA = `
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS suggestions JSONB NOT NULL DEFAULT '[]'::jsonb;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS from_agendas JSONB NOT NULL DEFAULT '[]'::jsonb;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS passed JSONB NOT NULL DEFAULT '[]'::jsonb;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS invitations_sent JSONB NOT NULL DEFAULT '[]'::jsonb;
   CREATE INDEX IF NOT EXISTS trips_members ON trips USING GIN (members jsonb_path_ops);
   CREATE INDEX IF NOT EXISTS trips_stages ON trips USING GIN (stages jsonb_path_ops);
 `;

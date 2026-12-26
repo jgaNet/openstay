@@ -61,6 +61,9 @@ import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Command
 import { RenewInvitationCommandHandler } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandHandler';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { RenewTripCalendarLinkCommandHandler } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandHandler';
+import { CompanionInvitedHandler } from '@Contexts/Trips/Application/Events/CompanionInvitedHandler';
+import { InviteCompanionCommandEvent } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandEvent';
+import { InviteCompanionCommandHandler } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandHandler';
 import { BookingRequestedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingRequestedIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingCancelledIntegrationEventHandler';
@@ -99,7 +102,7 @@ import { GetMyAgendaQueryHandler } from '@Contexts/Trips/Application/Queries/Get
 import { SearchActivitiesQueryHandler } from '@Contexts/Trips/Application/Queries/SearchActivities/SearchActivitiesQueryHandler';
 import { GetAgendaCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetAgendaCalendarLink/GetAgendaCalendarLinkQueryHandler';
 import { ExportAgendaCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportAgendaCalendar/ExportAgendaCalendarQueryHandler';
-import { TripDeletedEvent } from '@Contexts/Trips/Domain/Trip/TripEvents';
+import { CompanionInvitedEvent, TripDeletedEvent } from '@Contexts/Trips/Domain/Trip/TripEvents';
 import { PostgresAgendas } from '@Contexts/Trips/Infrastructure/PostgresAgendas';
 import { PostgresAgendaQueries } from '@Contexts/Trips/Infrastructure/PostgresAgendaQueries';
 import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
@@ -153,6 +156,7 @@ export function tripsWiring(
       { event: JoinTripCommandEvent, handlers: [new JoinTripCommandHandler(trips, secrets, clock)] },
       { event: LeaveTripCommandEvent, handlers: [new LeaveTripCommandHandler(trips, clock)] },
       { event: RemoveTripMemberCommandEvent, handlers: [new RemoveTripMemberCommandHandler(trips, clock)] },
+      { event: InviteCompanionCommandEvent, handlers: [new InviteCompanionCommandHandler(trips, clock)] },
       { event: RenewInvitationCommandEvent, handlers: [new RenewInvitationCommandHandler(trips, secrets, clock)] },
       {
         event: RenewTripCalendarLinkCommandEvent,
@@ -189,6 +193,7 @@ export function tripsWiring(
       new ExportAgendaCalendarQueryHandler(agendaQueries, clock),
     ],
     domainEvents: [
+      { event: CompanionInvitedEvent, handlers: [new CompanionInvitedHandler(site, members)] },
       {
         event: TripDeletedEvent,
         handlers: [new ReturnAgendaVisitsOnTripDeletedHandler(trips, agendas, secrets, clock)],

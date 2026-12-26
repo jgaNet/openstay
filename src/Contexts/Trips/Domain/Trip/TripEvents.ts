@@ -73,6 +73,14 @@ export class MemberLeftEvent extends DomainEvent<{ tripId: string; accountId: st
 export class TripMemberRemovedEvent extends DomainEvent<TripFact & { accountId: string }> {}
 /** The owner renewed a trip's invitation: the old link answers no more. */
 export class InvitationRenewedEvent extends DomainEvent<TripFact> {}
+
+/**
+ * A member invited a companion by email (ADR 237): the invitation's id, the address, and the trip's name and invitation as they
+ * were then, for Trips to announce. The trip keeps when it was sent, not the address.
+ */
+export class CompanionInvitedEvent extends DomainEvent<
+  TripFact & { id: string; email: string; tripName: string; invitation: string }
+> {}
 /** A member renewed their own calendar link of a trip: the old one answers no more. */
 export class TripCalendarLinkRenewedEvent extends DomainEvent<TripFact> {}
 /** A member detached a visit from the trip (ADR 193): it went back to their own agenda, with the same id. */

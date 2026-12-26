@@ -41,6 +41,7 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS demo INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS tester INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS password_reset_json TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS temporary_password_until TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS welcomed_on TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS proof_attempts_json TEXT;
 `;
@@ -57,7 +58,7 @@ export const ACCOUNTS_MIGRATIONS: [id: string, sql: string][] = [
 ];
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, tester, password_reset_json, welcomed_on, proof_attempts_json, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, tester, password_reset_json, welcomed_on, proof_attempts_json, temporary_password_until, version';
 
 type Row = {
   id: string;
@@ -85,6 +86,7 @@ type Row = {
   language: string;
   terms_accepted: string | null;
   password_reset_json: string | null;
+  temporary_password_until: string | null;
   welcomed_on: string | null;
   proof_attempts_json: string | null;
   version: number;
@@ -123,7 +125,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, tester, password_reset_json, welcomed_on, proof_attempts_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, tester, password_reset_json, welcomed_on, proof_attempts_json, temporary_password_until, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -141,13 +143,14 @@ export class PostgresAccounts implements IAccounts {
         resetColumn(snapshot),
         snapshot.welcomedOn ?? null,
         proofAttemptsColumn(snapshot),
+        snapshot.temporaryPasswordUntil ?? null,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, trader_mediator_name = ?, trader_mediator_website = ?, language = ?, terms_accepted = ?, demo = ?, tester = ?, password_reset_json = ?, welcomed_on = ?, proof_attempts_json = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, trader_mediator_name = ?, trader_mediator_website = ?, language = ?, terms_accepted = ?, demo = ?, tester = ?, password_reset_json = ?, welcomed_on = ?, proof_attempts_json = ?, temporary_password_until = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -164,6 +167,7 @@ export class PostgresAccounts implements IAccounts {
       resetColumn(snapshot),
       snapshot.welcomedOn ?? null,
       proofAttemptsColumn(snapshot),
+      snapshot.temporaryPasswordUntil ?? null,
       account.version + 1,
       snapshot.id,
       account.version,
@@ -264,6 +268,7 @@ function toSnapshot(row: Row): AccountSnapshot {
     tester: row.tester === 1,
     passwordReset: storedReset(row.password_reset_json),
     welcomedOn: row.welcomed_on,
+    temporaryPasswordUntil: row.temporary_password_until ?? null,
     ...proofAttempts(row.proof_attempts_json),
     sessionEpoch: row.session_epoch,
     emailVerified: row.email_verified === 1,
