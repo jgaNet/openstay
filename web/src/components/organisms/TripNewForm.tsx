@@ -4,13 +4,14 @@ import { Button } from '@web/components/atoms/Button';
 import { useBusy } from '@web/hooks/useBusy';
 import { useCommand } from '@web/hooks/useCommand';
 import { useAlert } from '@web/stores/alert';
+import { useTrip } from '@web/stores/trip';
 
 export type TripNewFormCopy = { title: string; name: string; from: string; to: string; submit: string };
 export type TripDraft = { name: string; from: string; to: string };
 
 /**
  * A new trip (POST /trips): a name and its dates; made, it opens (#<id>). A trip said on the home page comes filled in (`draft`):
- * the form is shown and its button focused, and the person creates it.
+ * the form is shown and its button focused, and the person creates it. The trip made opens on its first step, its first stage.
  */
 export function TripNewForm({
   auth,
@@ -44,7 +45,9 @@ export function TripNewForm({
       });
       if (!outcome) return;
       form.reset();
-      location.hash = (outcome.result as { id: string }).id;
+      const id = (outcome.result as { id: string }).id;
+      useTrip.setState({ fresh: id });
+      location.hash = id;
     });
   };
   return (

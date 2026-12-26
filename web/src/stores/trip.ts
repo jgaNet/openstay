@@ -59,6 +59,8 @@ type TripState = {
   trip: Trip | null;
   boxes: Record<string, DeckBox>;
   deck: Deck | null;
+  /** The trip just made on this page: its first stage is asked for at once. */
+  fresh: string | null;
   setup(auth: string, command: Command): void;
   whoAmI(): Promise<string | null>;
   open(id: string): Promise<void>;
@@ -66,6 +68,8 @@ type TripState = {
   reread(message?: string | null): Promise<void>;
   waitingFor(stageId: string, pack: Pack): Suggestion[];
   openDeck(stageId: string, pack: Pack): Promise<void>;
+  /** A deck opened from elsewhere on the page (the steps, a day of the plan): opened, and its stage brought into view. */
+  showDeck(stageId: string, pack: Pack): Promise<void>;
   closeDeck(reload: boolean): void;
   patchDeck(serial: number, patch: Partial<Deck>): void;
 };
@@ -88,6 +92,7 @@ export const useTrip = create<TripState>((set, get) => ({
   trip: null,
   boxes: {},
   deck: null,
+  fresh: null,
 
   setup: (auth, command) => set({ auth, command }),
 
@@ -194,6 +199,13 @@ export const useTrip = create<TripState>((set, get) => ({
         },
       };
     });
+  },
+
+  async showDeck(stageId, pack) {
+    await get().openDeck(stageId, pack);
+    document
+      .querySelector(`[data-deck="${CSS.escape(stageId)}"]`)
+      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
 
   closeDeck(reload) {
