@@ -523,6 +523,48 @@ test('things to do found around a place on a day, added to the calendar without 
   }
 });
 
+test('things to do asked on the home page: the finder filled in looks at once, its cards shimmering until they come (ADR 236)', async () => {
+  const w = world();
+  let release;
+  const held = new Promise(r => (release = r));
+  const { page, context, errors } = await open('/calendar/?place=La%20Rochelle&day=2027-07-10', { w });
+  try {
+    await context.route(/\/activities\?/, async route => {
+      await held;
+      await route.fallback();
+    });
+    await page.reload();
+    await page.waitForSelector('.activities-loading');
+    assert.equal(await page.inputValue('#find-place'), 'La Rochelle');
+    assert.equal(await page.getAttribute('#found', 'aria-busy'), 'true');
+    assert.equal(await page.locator('.activities-loading .skeleton-card').count(), 3);
+    assert.match(
+      await page.textContent('.activities-loading [role="status"], .activities-loading'),
+      /Recherche des activités/,
+    );
+    release();
+    await page.waitForSelector('[data-activity="EV1"]');
+    assert.equal(await page.locator('.activities-loading').count(), 0);
+    assert.equal(
+      sent(w, '/activities').at(-1).query,
+      'lat=46.16&lng=-1.15&place=La+Rochelle&from=2027-07-10&to=2027-07-10&lang=fr',
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('things to do asked on the home page, signed out: sent to sign in, and back to the same search', async () => {
+  const { page, context } = await open('/calendar/?place=Arles&day=2027-07-10', { signedIn: false });
+  try {
+    await page.waitForURL(/\/login\//);
+    assert.equal(new URL(page.url()).searchParams.get('next'), '/calendar/?place=Arles&day=2027-07-10');
+  } finally {
+    await context.close();
+  }
+});
+
 test('one calendar link for a calendar application, made on the first gesture, gathers the entries and every trip; renewed', async () => {
   const { page, context, w } = await open('/en/calendar/', { wait: '[data-item="E1"]' });
   try {

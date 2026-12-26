@@ -732,6 +732,46 @@ test('a trip that is not the member’s says so, and the list makes a new trip a
   }
 });
 
+test('a trip said on the home page comes filled in, its button focused, and is created on a gesture (ADR 236)', async () => {
+  const w = world();
+  const { page, context } = await open('/trips/?name=Tour%20de%20Bretagne&from=2027-08-01&to=2027-08-08', {
+    w,
+    wait: '.trip-card',
+  });
+  try {
+    assert.equal(await page.inputValue('#trip-name'), 'Tour de Bretagne');
+    // A French date field is written in figures (api.js).
+    assert.equal(await page.inputValue('#trip-from'), '01/08/2027');
+    assert.equal(await page.inputValue('#trip-to'), '08/08/2027');
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.closest('#new-trip') && document.activeElement.type),
+      'submit',
+    );
+    assert.equal(new URL(page.url()).search, '', 'the address no longer carries the trip');
+    await page.click('#new-trip button[type=submit]');
+    await page.waitForSelector('.trip-day');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips',
+      body: { name: 'Tour de Bretagne', from: '2027-08-01', to: '2027-08-08' },
+    });
+  } finally {
+    await context.close();
+  }
+});
+
+test('a trip said on the home page, signed out: sent to sign in, and back with the trip', async () => {
+  const { page, context } = await open('/trips/?name=Été&from=2027-08-01&to=2027-08-08', { signedIn: false });
+  try {
+    await page.waitForURL(/\/login\//);
+    assert.equal(
+      new URL(page.url()).searchParams.get('next'),
+      '/trips/?name=%C3%89t%C3%A9&from=2027-08-01&to=2027-08-08',
+    );
+  } finally {
+    await context.close();
+  }
+});
+
 for (const colorScheme of ['light', 'dark']) {
   test(`the join page, ${colorScheme}: what the trip is, then joined and opened`, async () => {
     const w = world();

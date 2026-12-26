@@ -25,7 +25,29 @@ type Activity = {
   openDays?: { day: string; opens: string | null; closes: string | null }[];
 };
 
-export type AgendaFinderCopy = { title: string; where: string; day: string; search: string };
+export type AgendaFinderCopy = { title: string; where: string; day: string; search: string; searching: string };
+
+/** What the finder shows while it looks: cards drawn like the things to do it will find, shimmering, and its words for a reader. */
+export function ActivitiesLoading({ label }: { label: string }) {
+  return (
+    <div class="activities-loading" role="status">
+      <span class="sr-only">{label}</span>
+      <ul class="agenda-items" aria-hidden="true">
+        {[0, 1, 2].map(i => (
+          <li key={i} class="agenda-item skeleton-card">
+            <span class="skeleton skeleton-line" style={{ width: '38%' }} />
+            <span class="skeleton skeleton-line big" style={{ width: ['72%', '58%', '66%'][i] }} />
+            <span class="skeleton skeleton-line" style={{ width: '88%' }} />
+            <span class="skeleton-actions">
+              <span class="skeleton skeleton-pill" />
+              <span class="skeleton skeleton-pill short" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** A thing to do found: its kind, when, how far; added to the calendar (POST /agenda/entries), or passed. */
 function ActivityItem({ item }: { item: Activity }) {
@@ -99,14 +121,30 @@ function ActivityItem({ item }: { item: Activity }) {
 
 type Found = { search: number; activities: Activity[]; source: { name: string; licence: string } };
 
-/** Things to do around a place, on a day (GET /activities), the place found on the map by its name. */
+/**
+ * Things to do around a place, on a day (GET /activities), the place found on the map by its name. Asked from the home page
+ * (`?place=…&day=…`), the finder is filled in and looks at once, as soon as the page knows who is asking.
+ */
 export function AgendaFinder({ copy }: { copy: AgendaFinderCopy }) {
   const T = words();
   const [busy, run] = useBusy();
   const [found, setFound] = useState<Found | null>(null);
   const day = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (day.current) day.current.value = today();
+    const asked = new URLSearchParams(location.search);
+    const place = (asked.get('place') || '').trim();
+    if (!place || !form.current) return;
+    (form.current.elements.namedItem('place') as HTMLInputElement).value = place;
+    const when = asked.get('day') || '';
+    if (day.current && /^\d{4}-\d{2}-\d{2}$/.test(when)) day.current.value = when;
+    form.current.scrollIntoView({ block: 'start' });
+    const go = () => form.current?.requestSubmit();
+    if (useAgenda.getState().auth) return void go();
+    return useAgenda.subscribe((state, was) => {
+      if (state.auth && !was.auth) go();
+    });
   }, []);
   const submit = (e: Event) => {
     e.preventDefault();
@@ -117,6 +155,7 @@ export function AgendaFinder({ copy }: { copy: AgendaFinderCopy }) {
     const f = new FormData(e.currentTarget as HTMLFormElement);
     const place = String(f.get('place') || '').trim();
     const d = String(f.get('day') || '') || today();
+    setFound(null);
     void run(async () => {
       const point = await akosteMap()!.locate(place);
       if (!point) return void show('error', T.placeNotFound.replace('{place}', place));
@@ -140,7 +179,7 @@ export function AgendaFinder({ copy }: { copy: AgendaFinderCopy }) {
     });
   };
   return (
-    <form id="find-activities" class="auth-card trip-form" aria-labelledby="find-title" onSubmit={submit}>
+    <form id="find-activities" ref={form} class="auth-card trip-form" aria-labelledby="find-title" onSubmit={submit}>
       <h2 id="find-title">{copy.title}</h2>{' '}
       <div class="trip-row">
         <div class="field">
@@ -163,8 +202,10 @@ export function AgendaFinder({ copy }: { copy: AgendaFinderCopy }) {
       <Button type="submit" class="pill-btn primary" busy={busy}>
         {copy.search}
       </Button>{' '}
-      <div id="found" aria-live="polite">
-        {found &&
+      <div id="found" aria-live="polite" aria-busy={busy ? 'true' : 'false'}>
+        {busy && <ActivitiesLoading label={copy.searching} />}
+        {!busy &&
+          found &&
           (found.activities.length ? (
             <>
               <ul class="agenda-items">

@@ -159,6 +159,59 @@ for (const [path, empty, town, filled, search] of [
     { city: 'Lisbon', checkIn: '2027-07-10', checkOut: '2027-07-17', guests: '3', maxPrice: '150' },
   ],
 ]) {
+  test(`${path} asks three questions in tabs: where to sleep, a trip to prepare, what to do (ADR 236)`, async () => {
+    const en = path === '/en/';
+    const { page, close } = await open(path, { width: 1280, height: 800 });
+    try {
+      await page.waitForSelector('#ask-trip', { state: 'attached' });
+      const names = await page.locator('[role="tab"]').allInnerTexts();
+      assert.deepEqual(names, en ? ['Stay', 'Travel', 'Things to do'] : ['Dormir', 'Voyager', 'Que faire']);
+      assert.ok(await page.locator('#ask').isVisible(), 'the first question is asked first');
+      assert.ok(await page.locator('.hero .wrap > .chips').isVisible());
+
+      // The arrows move along the tabs, as ARIA's tabs do.
+      await page.focus('#tab-sleep');
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'tab-trip');
+      assert.equal(await page.getAttribute('#tab-trip', 'aria-selected'), 'true');
+      assert.equal(await page.getAttribute('#tab-sleep', 'tabindex'), '-1');
+      assert.ok(await page.locator('#ask-trip').isVisible());
+      assert.equal(await page.locator('#ask').isVisible(), false);
+      assert.equal(
+        await page.locator('.hero .wrap > .chips').isVisible(),
+        false,
+        'the stay’s examples are the first tab’s',
+      );
+
+      // A trip said: opens the trips with it filled in.
+      await page.fill('#ask-trip input[name="name"]', 'Été');
+      await page.fill('#ask-trip input[name="from"]', '2027-08-01');
+      await page.fill('#ask-trip input[name="to"]', '2027-08-08');
+      // Where the person is sent is what is read: signed out, that page sends on to sign in.
+      const toTrips = page.waitForRequest(r => /\/trips\/\?/.test(r.url()));
+      await page.click('#ask-trip button[type="submit"]');
+      const trip = new URL((await toTrips).url());
+      assert.equal(trip.pathname, `${path}trips/`);
+      assert.deepEqual(Object.fromEntries(trip.searchParams), { name: 'Été', from: '2027-08-01', to: '2027-08-08' });
+
+      // What to do: an example fills the place and the coming Saturday, and opens the calendar's finder with them.
+      await page.goto(origin + path);
+      await page.click('#tab-do');
+      await page.locator('#panel-do .tab-chip').first().click();
+      assert.equal(await page.inputValue('#ask-do input[name="place"]'), 'Arles');
+      // The day as the form sends it (a French field shows it in figures, api.js).
+      const day = await page.$eval('#ask-do input[name="day"]', input => input.value);
+      assert.equal(new Date(`${day}T12:00:00Z`).getUTCDay(), 6, `${day} is a Saturday`);
+      const toCalendar = page.waitForRequest(r => /\/calendar\/\?/.test(r.url()));
+      await page.keyboard.press('Enter');
+      const outing = new URL((await toCalendar).url());
+      assert.equal(outing.pathname, `${path}calendar/`);
+      assert.deepEqual(Object.fromEntries(outing.searchParams), { place: 'Arles', day });
+    } finally {
+      await close();
+    }
+  });
+
   test(`${path} asks with a sentence whose blanks the person fills, then opens the search with them`, async () => {
     const { page, close } = await open(path, { width: 1280, height: 860 });
     try {

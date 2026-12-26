@@ -292,22 +292,31 @@
   <section class="hero horizon">
     <div class="wrap">
       <p class="kicker">Set off. Arrive. Set off again.</p>
-      <h1>Stays in people's homes. <span>0% commission.</span></h1>
-      <p class="lede">Fill in the sentence. Akoste answers with the total price.</p>
-      <form class="ask" id="ask" aria-label="Describe your stay">
-        <p class="ask-sentence" id="ask-sentence" aria-label="Your request" aria-live="polite">I'm looking for a place to stay where? when? for 2 guests, at any price.</p>
-        <datalist id="ask-places"></datalist>
-        <div class="ask-send">
-          <button type="button" id="ask-go" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Ask</span><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <div class="ask-menu" id="ask-menu" role="menu" aria-label="Where to ask" hidden>
-            <button type="button" role="menuitemradio" aria-checked="true" data-dest="akoste">On Akoste <small>· search</small></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-dest="chatgpt">In ChatGPT <span aria-hidden="true">↗</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-dest="claude">In Claude <span aria-hidden="true">↗</span></button>
-            <div class="ask-menu-help"><a id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Add Akoste to ChatGPT</a><a href="connect/">Connect Akoste to your assistant</a></div>
-          </div>
+      <h1>A bed, a road, a thousand things to live. <span>And zero commission.</span></h1>
+      <p class="lede">Choose your question, fill in the sentence: Akoste answers with the total price, the trip or the agenda.</p>
+      <div class="home-ask" id="home-ask">
+        <div class="ask-tabs" role="tablist" aria-label="What are you looking for?">
+          <button type="button" role="tab" id="tab-sleep" aria-controls="panel-sleep" aria-selected="true">Stay</button>
+          <button type="button" role="tab" id="tab-trip" aria-controls="panel-trip" aria-selected="false" tabindex="-1">Travel</button>
+          <button type="button" role="tab" id="tab-do" aria-controls="panel-do" aria-selected="false" tabindex="-1">Things to do</button>
         </div>
-        <div class="ask-edit" id="ask-edit" role="dialog" hidden></div>
-      </form>
+        <div class="ask-panel" role="tabpanel" id="panel-sleep" aria-labelledby="tab-sleep">
+          <form class="ask" id="ask" aria-label="Describe your stay">
+            <p class="ask-sentence" id="ask-sentence" aria-label="Your request" aria-live="polite">I'm looking for a place to stay where? when? for 2 guests, at any price.</p>
+            <datalist id="ask-places"></datalist>
+            <div class="ask-send">
+              <button type="button" id="ask-go" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Ask</span><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <div class="ask-menu" id="ask-menu" role="menu" aria-label="Where to ask" hidden>
+                <button type="button" role="menuitemradio" aria-checked="true" data-dest="akoste">On Akoste <small>· search</small></button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-dest="chatgpt">In ChatGPT <span aria-hidden="true">↗</span></button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-dest="claude">In Claude <span aria-hidden="true">↗</span></button>
+                <div class="ask-menu-help"><a id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Add Akoste to ChatGPT</a><a href="connect/">Connect Akoste to your assistant</a></div>
+              </div>
+            </div>
+            <div class="ask-edit" id="ask-edit" role="dialog" hidden></div>
+          </form>
+        </div>
+      </div>
       <a class="announce" href="assistant/hosts/"><b>Hosts</b><span>Let and manage your place with your&nbsp;AI</span><span class="announce-more">In ChatGPT, Claude…</span><span aria-hidden="true">→</span></a>
       <div class="chips" aria-label="Example requests">
         <button type="button" class="chip" data-ask="A hotel room in Lisbon or Porto this weekend, under €90">Lisbon or Porto this weekend</button>

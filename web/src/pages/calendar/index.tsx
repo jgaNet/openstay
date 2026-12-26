@@ -27,7 +27,13 @@ const COPY = {
     subHint:
       'Un seul lien regroupe vos activités et tous vos voyages, dans Google Agenda, Apple Calendrier ou Outlook, mis à jour tout seul.',
     showLink: 'Afficher mon lien de calendrier',
-    find: { title: 'Trouver des activités', where: 'Où', day: 'Quel jour', search: 'Chercher' },
+    find: {
+      title: 'Trouver des activités',
+      where: 'Où',
+      day: 'Quel jour',
+      search: 'Chercher',
+      searching: 'Recherche des activités…',
+    },
     add: {
       title: 'Ajouter quelque chose',
       what: 'Quoi',
@@ -68,7 +74,13 @@ const COPY = {
     subHint:
       'One link gathers your activities and all your trips, in Google Calendar, Apple Calendar or Outlook, updated by itself.',
     showLink: 'Show my calendar link',
-    find: { title: 'Find things to do', where: 'Where', day: 'Which day', search: 'Search' },
+    find: {
+      title: 'Find things to do',
+      where: 'Where',
+      day: 'Which day',
+      search: 'Search',
+      searching: 'Looking for things to do…',
+    },
     add: {
       title: 'Add something',
       what: 'What',
@@ -105,7 +117,11 @@ export default function CalendarPage() {
   useEffect(() => {
     if (!S().api) return void useAlert.getState().show('notice', words().prelaunch);
     if (!auth) {
-      location.href = '../login/' + (S().keep ? S().keep + '&' : '?') + 'next=' + encodeURIComponent(location.pathname);
+      location.href =
+        '../login/' +
+        (S().keep ? S().keep + '&' : '?') +
+        'next=' +
+        encodeURIComponent(location.pathname + location.search);
       return;
     }
     useAgenda.getState().setup(auth);
