@@ -4315,3 +4315,99 @@ html :where(.fold, .subfold) p {
   border: 0;
   padding-top: 4px;
 }
+
+/* The deck of things to do in a window of its own: the whole screen on a phone, in the middle on a wider one; its two buttons
+   stay at the bottom of the window, the card above them. */
+.trip-deck-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.trip-deck-sheet [data-deck-count] {
+  white-space: nowrap;
+}
+@media (min-width: 761px) {
+  .trip-deck-sheet {
+    width: min(480px, 100% - 32px);
+    height: auto;
+    max-height: calc(100% - 48px);
+    margin: auto;
+    border-radius: 22px;
+  }
+}
+.trip-deck-sheet::backdrop {
+  background: rgb(11 36 51 / 0.55);
+}
+.trip-deck-sheet .trip-deck {
+  margin: 0;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 16px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.trip-deck-sheet .deck-head {
+  align-items: center;
+  margin-bottom: 4px;
+}
+.trip-deck-sheet .deck-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.trip-deck-sheet .deck-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 12px -16px 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.trip-deck-sheet .trip-deck > .hint {
+  margin-bottom: 14px;
+}
+/* How to use the deck, shown only when asked: a small « i » under the count. */
+.deck-mid {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.deck-info {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font:
+    italic 700 0.85rem/1 Georgia,
+    serif;
+  cursor: pointer;
+}
+.deck-info[aria-expanded='true'] {
+  border-color: var(--teal-ink);
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.deck-info::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+.deck-info {
+  position: relative;
+}
+.deck-how {
+  text-align: center;
+}

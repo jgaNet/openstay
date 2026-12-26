@@ -1,4 +1,4 @@
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { DeckCard } from '@web/components/molecules/DeckCard';
@@ -98,19 +98,86 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
     }
   };
 
+  // The cards read, the deck itself has the focus: ← and → decide at once.
+  useEffect(() => {
+    if (deck) root.current?.querySelector<HTMLElement>('.deck')?.focus({ preventScroll: true });
+  }, [deck?.serial]);
+
   return (
     <div class="trip-deck" data-deck={stage.id} hidden={!deck && !box} ref={root} onKeyDown={onKeyDown}>
       {deck ? (
         <DeckView deck={deck} stage={stage} decide={decide} />
       ) : box ? (
-        <p class={box.kind === 'loading' ? 'muted' : 'alert error'}>{box.text}</p>
+        <>
+          <div class="deck-head">
+            <h3 id="deck-title">{stage.place.name}</h3>
+            <CloseDeck />
+          </div>
+          <p class={box.kind === 'loading' ? 'muted' : 'alert error'}>{box.text}</p>
+        </>
       ) : null}
     </div>
   );
 }
 
+/** The deck's window closed: what was kept goes to the plan. */
+function CloseDeck() {
+  const T = words();
+  return (
+    <button
+      type="button"
+      class="link-btn"
+      data-action="deck-close"
+      onClick={() => {
+        useAlert.getState().hide();
+        useTrip.getState().dismissDeck();
+      }}
+    >
+      {T.close}
+    </button>
+  );
+}
+
+/**
+ * The deck in a window of its own, over the page (a modal dialog): the whole screen on a phone, in the middle on a wider one, so
+ * that its card, its day and its time, and its two buttons are seen at once. Escape, the backdrop or « Fermer » closes it.
+ */
+export function TripDeckDialog({ trip }: { trip: Trip }) {
+  const stageId = useTrip(state => state.deck?.stageId ?? Object.keys(state.boxes)[0] ?? null);
+  const stage = trip.stages.find(s => s.id === stageId) ?? null;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const box = dialog.current;
+    if (!box) return;
+    if (stage && !box.open) {
+      if (box.showModal) box.showModal();
+      else box.setAttribute('open', '');
+    }
+    if (!stage && box.open) {
+      if (box.close) box.close();
+      else box.removeAttribute('open');
+    }
+  }, [!!stage]);
+  return (
+    <dialog
+      ref={dialog}
+      class="trip-deck-sheet"
+      aria-labelledby="deck-title"
+      onCancel={e => {
+        e.preventDefault();
+        useTrip.getState().dismissDeck();
+      }}
+      onClick={e => e.target === dialog.current && useTrip.getState().dismissDeck()}
+    >
+      {stage && <TripDeck trip={trip} stage={stage} />}
+    </dialog>
+  );
+}
+
 function DeckView({ deck, stage, decide }: { deck: Deck; stage: Stage; decide: (keep: boolean) => Promise<void> }) {
   const T = words();
+  // How to use the deck and where its cards come from, said only when asked (the « i » under the count).
+  const [how, setHow] = useState(false);
   const { pack, cards, at, kept, source, failure } = deck;
   const place = stage.place.name;
   const credit = source ? (
@@ -126,18 +193,8 @@ function DeckView({ deck, stage, decide }: { deck: Deck; stage: Stage; decide: (
   );
   const head = (
     <div class="deck-head">
-      <h3>{(pack === 'events' ? T.deckTitle : T.sightsTitle).replace('{place}', place)}</h3>
-      <button
-        type="button"
-        class="link-btn"
-        data-action="deck-close"
-        onClick={() => {
-          useAlert.getState().hide();
-          useTrip.getState().closeDeck(true);
-        }}
-      >
-        {T.close}
-      </button>
+      <h3 id="deck-title">{(pack === 'events' ? T.deckTitle : T.sightsTitle).replace('{place}', place)}</h3>
+      <CloseDeck />
     </div>
   );
   if (at >= cards.length) {
@@ -178,8 +235,21 @@ function DeckView({ deck, stage, decide }: { deck: Deck; stage: Stage; decide: (
           </span>
           {T.pass}
         </button>{' '}
-        <span class="muted" data-deck-count>
-          {T.deckCount.replace('{n}', String(at + 1)).replace('{total}', String(cards.length))}
+        <span class="deck-mid">
+          <span class="muted" data-deck-count>
+            {T.deckCount.replace('{n}', String(at + 1)).replace('{total}', String(cards.length))}
+          </span>
+          <button
+            type="button"
+            class="deck-info"
+            data-action="deck-how"
+            aria-label={T.deckHow}
+            aria-expanded={how ? 'true' : 'false'}
+            aria-controls="deck-how"
+            onClick={() => setHow(!how)}
+          >
+            i
+          </button>
         </span>{' '}
         <button
           type="button"
@@ -194,8 +264,11 @@ function DeckView({ deck, stage, decide }: { deck: Deck; stage: Stage; decide: (
           {T.keep}
         </button>
       </div>{' '}
-      <p class="hint">{T.deckHint}</p>
-      {credit}
+      <div class="deck-how" id="deck-how" hidden={!how}>
+        <p class="hint">{T.deckHint}</p>
+        {source && credit}
+      </div>
+      {!source && credit}
     </>
   );
 }

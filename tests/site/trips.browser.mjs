@@ -882,7 +882,10 @@ test('a trip says how ready it is and its next gesture: a stage, a stay at each,
     await deckOf(page, 'S1', 'events');
     await page.waitForSelector('[data-deck="S1"] .deck-card');
     assert.ok(second.w.sent.some(x => x.path === '/trips/T1/stages/S1/events'));
-    await page.click('[data-action="deck-close"]');
+    // Its window closes with Escape, as a dialog does.
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
+    assert.equal(await page.locator('[data-deck="S1"]').count(), 0);
     // A day with nothing planned offers to add to it, on its stage; the sheet says which day.
     await tab(page, 'days');
     assert.match(await page.textContent('[data-day="2027-07-05"] [data-action="day-add"]'), /Rien de prévu à Lyon/);
@@ -1125,6 +1128,8 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     await page.click('[data-action="close-sheet"]');
     await deckOf(page, 'S1', 'events');
     await page.waitForSelector('.deck-card');
+    // The cards read, the deck has the focus: ← and → decide at once.
+    await page.waitForFunction(() => document.activeElement?.classList.contains('deck'));
     assert.match(w.sent.at(-1).query, /lang=fr/);
     const deck = page.locator('[data-deck="S1"]');
     assert.match(await deck.locator('.deck-card h3').textContent(), /Marché <b>de nuit<\/b>/);
@@ -1133,14 +1138,35 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     assert.equal(await deck.locator('img').count(), 0);
     assert.equal(await deck.locator('.deck-card a').count(), 0);
     assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 2');
-    assert.match(await deck.textContent(), /Événements\s:\sDATAtourisme, Licence Ouverte 2\.0/);
+    // How it works and where the cards come from wait behind a small « i », said when it is touched.
+    assert.equal(await page.isVisible('#deck-how'), false);
+    await page.click('[data-action="deck-how"]');
+    assert.equal(await page.getAttribute('[data-action="deck-how"]', 'aria-expanded'), 'true');
+    assert.equal(await page.isVisible('#deck-how'), true);
+    assert.match(await page.textContent('#deck-how'), /Glissez la carte à droite pour la garder/);
+    assert.match(await page.textContent('#deck-how'), /Événements\s:\sDATAtourisme, Licence Ouverte 2\.0/);
+    await page.click('[data-action="deck-how"]');
+    assert.equal(await page.isVisible('#deck-how'), false);
     assert.match(await deck.textContent(), /à\s0,8\skm/);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     assert.ok(overflow <= 0, `the page is ${overflow}px wider than the screen`);
     assert.deepEqual(await axe(page), []);
-    if (SHOTS) await deck.screenshot({ path: join(SHOTS, 'trip-deck-fr-phone.png') });
+    // The deck opens in a window of its own, the whole screen: its two buttons are on it, and nothing covers them.
+    assert.equal(await page.locator('.trip-deck-sheet[open] [data-deck="S1"]').count(), 1);
+    for (const button of ['deck-pass', 'deck-keep']) {
+      const at = await page.locator(`[data-action="${button}"]`).boundingBox();
+      assert.ok(at && at.y >= 0 && at.y + at.height <= 812, `${button} is off the screen`);
+      const covered = await page.evaluate(name => {
+        const b = document.querySelector(`[data-action="${name}"]`).getBoundingClientRect();
+        return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(`[data-action="${name}"]`)
+          ? null
+          : 'covered';
+      }, button);
+      assert.equal(covered, null, `${button} is covered`);
+    }
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'trip-deck-fr-phone.png') });
 
     // Under way, and the day's weather where the stage is (the storm fresh-proposals).
     assert.equal(await deck.locator('.proposal-underway').textContent(), 'En cours');
