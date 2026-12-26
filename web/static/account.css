@@ -3302,3 +3302,146 @@ html :where(.fold, .subfold) p {
 .link-btn.more {
   min-height: 24px;
 }
+
+/* The host's day (the host-today storm): what is to do on the left, who comes and goes and the month on the right; one column
+   on a phone. */
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.today-head h1 {
+  margin-bottom: 0;
+}
+.today-head h1::first-letter {
+  text-transform: uppercase;
+}
+.today-attention {
+  color: var(--muted);
+  margin: 0;
+}
+.today-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+  align-items: start;
+}
+.today-main,
+.today-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (max-width: 860px) {
+  .today-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.today-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 18px 20px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.today-card h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.today-none,
+.today-note {
+  color: var(--muted);
+  margin: 0;
+}
+.today-note {
+  font-size: 0.85rem;
+}
+.today-tasks,
+.today-moves {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.today-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+@media (max-width: 560px) {
+  .today-task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .today-task .pill-btn {
+    justify-self: start;
+  }
+}
+.today-tag {
+  justify-self: start;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--ink);
+}
+.today-tag[data-kind='request'] {
+  background: var(--sun);
+  color: #0b2433;
+}
+.today-task-text,
+.today-move-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.today-task-text > span,
+.today-move-text > span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.today-moves li {
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr);
+  gap: 10px;
+}
+.today-move-kind {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 2px;
+}
+.today-figures {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.today-figures > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+}
+.today-figures dt {
+  color: var(--muted);
+}
+.today-figures dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}

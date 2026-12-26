@@ -196,3 +196,52 @@ describe("A host's dashboard", () => {
     expect(other.map(each => each.listingId)).toEqual([listing]);
   });
 });
+
+/** An account made through the API, with the id its operation answered, and its token. */
+async function accountWithId(email: string, roles: string[]): Promise<{ id: string; token: string }> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  // Signing up answers the account's id as the operation's result.
+  const made = (await settled(((await accepted.json()) as { operationId: string }).operationId)) as unknown as {
+    result: string;
+  };
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  return { id: made.result, token: ((await login.json()) as { token: string }).token };
+}
+
+describe('Accounts → Booking', () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+  it('the host’s day (the host-today storm) is the day of the host Accounts made, by its id: who arrives today and which requests wait, on OpenStay’s day; only to a host', async () => {
+    const { id: hostId, token: host } = await accountWithId('host-day-1@example.com', ['host']);
+    const traveller = await account('traveller-day-1@example.com', ['traveller']);
+    const instant = await publishedListing(host);
+    const requests = await publishedListing(host, 'request');
+
+    const arriving = await stay(traveller, instant, day(0), day(2));
+    const later = await stay(traveller, instant, day(20), day(22));
+    const waiting = await stay(traveller, requests, day(40), day(42));
+
+    const read = await dashboard('/hosts/me/day', host);
+    expect(read.status).toBe(200);
+    const body = read.body as {
+      day: string;
+      arrivals: Booked[];
+      departures: Booked[];
+      staying: Booked[];
+      requests: Booked[];
+    };
+    expect(body.day).toBe(day(0));
+    expect(body.arrivals.map(each => [each.id, each.status])).toEqual([[arriving, 'confirmed']]);
+    expect(body.departures).toEqual([]);
+    expect(body.staying).toEqual([]);
+    expect(body.requests.map(each => [each.id, each.status])).toEqual([[waiting, 'requested']]);
+    expect([...body.arrivals, ...body.requests].map(each => (each as Booked & { hostId: string }).hostId)).toEqual([
+      hostId,
+      hostId,
+    ]);
+    expect([...body.arrivals, ...body.requests].map(each => each.id)).not.toContain(later);
+
+    expect((await dashboard('/hosts/me/day', traveller)).status).toBe(403);
+    expect((await dashboard('/hosts/me/day')).status).toBe(401);
+  });
+});

@@ -4,7 +4,7 @@ feature: host-today
 intent: >-
   A host opens their space on what happens today: the travellers who arrive, who leave and who are staying, the requests
   waiting for an answer, the conversations not yet read and what the month has earned.
-done: false
+done: true
 hotSpots:
 - question: Where is the host's day worked out — arrivals, departures, stays in progress, requests to answer?
   decision: >-
@@ -19,9 +19,9 @@ hotSpots:
     already reads it; a listing's own time zone does not move it.
 - question: What does the day show?
   decision: >-
-    Decided on 26 December 2026: the arrivals and the departures of the day and the stays in progress, each with its
-    listing and its traveller's name; the requests waiting for the host's answer, with when they lapse; the conversations not
-    read; the month's earnings, per currency. The occupancy of the coming days and the host's other things to do are not on
+    Decided on 26 December 2026: the arrivals and the departures of the day and the stays in progress; the requests waiting for the host's answer, with when they lapse; the conversations not
+    read; the month's earnings, per currency. Each stay is named by its listing and its guests; a stay taken elsewhere also by
+    the guest's name the host gave it (Booking keeps no traveller's name: the email of a confirmed stay is read on the booking). The occupancy of the coming days and the host's other things to do are not on
     it.
 - question: Do the stays taken elsewhere count in the day?
   decision: >-

@@ -223,6 +223,15 @@ export class PostgresBookingQueries implements IBookingQueries {
     return rows.map(row => toView(row, this.clock()));
   }
 
+  async findRequestedByHost(hostId: string): Promise<BookingView[]> {
+    const rows = await this.database.all<BookingRow>(
+      `SELECT * FROM bookings WHERE host_id = ? AND status = 'requested'
+       ORDER BY expires_at COLLATE "C" ASC, id COLLATE "C" ASC`,
+      hostId,
+    );
+    return rows.map(row => toView(row, this.clock()));
+  }
+
   /** The most recently made first; two made at one instant, the one stored later first. */
   private async list(column: 'traveller_id' | 'listing_id', value: string): Promise<BookingView[]> {
     const rows = await this.database.all<BookingRow>(

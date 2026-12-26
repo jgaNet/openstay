@@ -1,0 +1,351 @@
+import { useEffect, useState } from 'preact/hooks';
+
+import { Alert } from '@web/components/molecules/Alert';
+import { lang, S, words } from '@web/lib/akoste';
+import { useAlert } from '@web/stores/alert';
+import { useSession } from '@web/stores/session';
+
+type Stay = {
+  id: string;
+  listingId: string;
+  checkIn: string;
+  checkOut: string;
+  elsewhere: boolean;
+  status: string;
+  guests?: number | null;
+  guestName?: string | null;
+  guestErased?: boolean;
+  channel?: string | null;
+  contact?: { email: string };
+  total?: number;
+  currency?: string;
+  expiresAt?: string;
+};
+type Day = { day: string; arrivals: Stay[]; departures: Stay[]; staying: Stay[]; requests: Stay[] };
+type Earned = { month: string; currency: string; charged: number; fees: number; refunded: number; paidOut: number };
+
+type Read =
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'notAHost' }
+  | { kind: 'read'; day: Day; titles: Map<string, string>; unread: number; earned: Earned[] };
+
+const COPY = {
+  fr: {
+    title: 'Aujourd’hui',
+    titleOn: (day: string) => `Aujourd’hui, ${day}`,
+    attention: (n: number) =>
+      n === 0 ? 'Rien ne demande votre attention' : n === 1 ? '1 chose demande votre attention' : `${n} choses demandent votre attention`, // prettier-ignore
+    loading: 'Votre journée se charge…',
+    failed: 'Votre journée n’a pas pu être lue. Réessayez dans un instant.',
+    notAHost: 'Votre compte n’a pas le rôle hôte.',
+    becomeHost: 'Devenir hôte',
+    todo: 'À faire',
+    nothingToDo: 'Rien à faire : aucune demande en attente, aucun message non lu.',
+    request: 'Demande',
+    messages: 'Messages',
+    unread: (n: number) => (n === 1 ? '1 conversation non lue' : `${n} conversations non lues`),
+    unreadHint: 'Les voyageurs attendent votre réponse.',
+    reply: 'Répondre',
+    answer: 'Répondre',
+    lapses: (at: string) => `répondre avant le ${at}`,
+    moves: 'Arrivées et départs',
+    noMoves: 'Personne n’arrive ni ne part aujourd’hui, et aucun séjour n’est en cours.',
+    arrival: 'Arrivée',
+    departure: 'Départ',
+    staying: 'En séjour',
+    until: (day: string) => `jusqu’au ${day}`,
+    guests: (n: number) => (n === 1 ? '1 voyageur' : `${n} voyageurs`),
+    elsewhere: 'réservé ailleurs',
+    erased: 'Nom effacé',
+    aListing: 'Une annonce',
+    all: 'Toutes les réservations',
+    earnings: (month: string) => `Revenus de ${month}`,
+    noEarnings: 'Rien d’encaissé ce mois-ci.',
+    charged: 'Encaissé',
+    paidOut: 'Reversé',
+    noCommission: 'Akoste ne prend aucune commission.',
+    allEarnings: 'Mes reversements',
+  },
+  en: {
+    title: 'Today',
+    titleOn: (day: string) => `Today, ${day}`,
+    attention: (n: number) =>
+      n === 0 ? 'Nothing needs your attention' : n === 1 ? '1 thing needs your attention' : `${n} things need your attention`, // prettier-ignore
+    loading: 'Your day is loading…',
+    failed: 'Your day could not be read. Try again in a moment.',
+    notAHost: 'Your account does not have the host role.',
+    becomeHost: 'Become a host',
+    todo: 'To do',
+    nothingToDo: 'Nothing to do: no request waiting, no unread message.',
+    request: 'Request',
+    messages: 'Messages',
+    unread: (n: number) => (n === 1 ? '1 unread conversation' : `${n} unread conversations`),
+    unreadHint: 'Travellers are waiting for your answer.',
+    reply: 'Reply',
+    answer: 'Answer',
+    lapses: (at: string) => `answer before ${at}`,
+    moves: 'Arrivals and departures',
+    noMoves: 'Nobody arrives or leaves today, and no stay is under way.',
+    arrival: 'Arrival',
+    departure: 'Departure',
+    staying: 'Staying',
+    until: (day: string) => `until ${day}`,
+    guests: (n: number) => (n === 1 ? '1 guest' : `${n} guests`),
+    elsewhere: 'booked elsewhere',
+    erased: 'Name erased',
+    aListing: 'A listing',
+    all: 'All bookings',
+    earnings: (month: string) => `${month} earnings`,
+    noEarnings: 'Nothing charged this month.',
+    charged: 'Charged',
+    paidOut: 'Paid out',
+    noCommission: 'Akoste takes no commission.',
+    allEarnings: 'My payouts',
+  },
+};
+type Copy = (typeof COPY)['fr'];
+
+const CHANNELS: Record<'fr' | 'en', Record<string, string>> = {
+  fr: {
+    airbnb: 'Airbnb',
+    bookingCom: 'Booking.com',
+    vrbo: 'Vrbo',
+    phone: 'Téléphone',
+    direct: 'Direct',
+    other: 'Autre',
+  },
+  en: { airbnb: 'Airbnb', bookingCom: 'Booking.com', vrbo: 'Vrbo', phone: 'Phone', direct: 'Direct', other: 'Other' },
+};
+
+/** A day, `YYYY-MM-DD`, as the page's language writes it, in UTC: the day Akoste answered, never the browser's. */
+const utc = (day: string) => new Date(`${day}T00:00:00Z`);
+const dayLabel = (day: string, locale: string) =>
+  utc(day).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const shortDay = (day: string, locale: string) =>
+  utc(day).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const monthLabel = (day: string, locale: string) =>
+  utc(day).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
+const moment = (at: string, locale: string) =>
+  new Date(at).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Who stays: the guests of a booking made on Akoste (and its contact once confirmed), the name the host gave a stay taken elsewhere. */
+function who(stay: Stay, copy: Copy): string {
+  const guests = stay.guests ? copy.guests(stay.guests) : null;
+  if (!stay.elsewhere) return [guests, stay.contact?.email].filter(Boolean).join(' · ');
+  const name = stay.guestErased ? copy.erased : stay.guestName;
+  const channel = stay.channel ? (CHANNELS[lang()][stay.channel] ?? stay.channel) : null;
+  return [name, guests, channel ? `${copy.elsewhere} (${channel})` : copy.elsewhere].filter(Boolean).join(' · ');
+}
+
+/** What the page shows while it reads the day: its cards, drawn as they will be, shimmering, and their words for a reader. */
+function TodayLoading({ label }: { label: string }) {
+  const card = (lines: string[]) => (
+    <div class="today-card skeleton-card" aria-hidden="true">
+      <span class="skeleton skeleton-line big" style={{ width: '36%' }} />
+      {lines.map((width, i) => (
+        <span key={i} class="skeleton skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+  return (
+    <div class="today-layout" role="status">
+      <span class="sr-only">{label}</span>
+      <div class="today-main">{card(['86%', '72%', '80%', '64%'])}</div>
+      <div class="today-side">
+        {card(['78%', '60%'])}
+        {card(['70%', '54%'])}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The host's day (the host-today storm), the first page of the host's space: what is to do — the requests to answer (GET
+ * /hosts/me/day, on Akoste's day) and the unread conversations (GET /conversations/unread) —, who arrives, leaves or is staying,
+ * and what the month charged and paid out, per currency (GET /hosts/me/earnings), with the listings' titles (GET /listings/mine).
+ */
+export default function HostTodayPage() {
+  const copy = COPY[lang()];
+  const [read, setRead] = useState<Read>({ kind: 'loading' });
+  useEffect(() => {
+    const T = words();
+    const { show } = useAlert.getState();
+    if (!S().api) return void show('notice', T.prelaunch);
+    const auth = S().token.get();
+    const here = location.pathname + location.search + location.hash;
+    const keep = S().keep;
+    const login = '../../login/' + (keep ? keep + '&' : '?') + 'next=' + encodeURIComponent(here);
+    if (!auth) return void (location.href = login);
+    (async () => {
+      const day = await S().call<Day>('/hosts/me/day', { auth });
+      if (day.status === 401) return (useSession.getState().signOut(false), (location.href = login));
+      if (day.status === 403) return setRead({ kind: 'notAHost' });
+      if (day.status !== 200 || !day.data) return setRead({ kind: 'failed' });
+      const year = day.data.day.slice(0, 4);
+      const [listings, unread, earnings] = await Promise.all([
+        S().call<{ id: string; title: string }[]>('/listings/mine', { auth }),
+        S().call<{ total?: number }>('/conversations/unread', { auth }),
+        S().call<Earned[]>('/hosts/me/earnings?year=' + year, { auth }),
+      ]);
+      const month = day.data.day.slice(0, 7);
+      setRead({
+        kind: 'read',
+        day: day.data,
+        titles: new Map(
+          listings.status === 200 && Array.isArray(listings.data) ? listings.data.map(l => [l.id, l.title]) : [],
+        ),
+        unread: unread.status === 200 && unread.data ? unread.data.total || 0 : 0,
+        earned:
+          earnings.status === 200 && Array.isArray(earnings.data)
+            ? earnings.data.filter(e => e.month === month && (e.charged || e.paidOut))
+            : [],
+      });
+    })().catch(() => {
+      setRead({ kind: 'failed' });
+      show('error', T.network);
+    });
+  }, []);
+
+  const T = words();
+  const keep = S().keep;
+  const locale = T.locale;
+  const title = (id: string) => (read.kind === 'read' ? read.titles.get(id) : undefined) ?? copy.aListing;
+  const attention = read.kind === 'read' ? read.day.requests.length + (read.unread > 0 ? 1 : 0) : 0;
+  const moves =
+    read.kind === 'read'
+      ? [
+          ...read.day.arrivals.map(stay => ({ stay, kind: 'arrival' as const })),
+          ...read.day.departures.map(stay => ({ stay, kind: 'departure' as const })),
+          ...read.day.staying.map(stay => ({ stay, kind: 'staying' as const })),
+        ]
+      : [];
+  return (
+    <div class="account-col wide">
+      <Alert />
+      <section id="today" aria-busy={read.kind === 'loading'}>
+        <div class="today-head">
+          <h1>{read.kind === 'read' ? copy.titleOn(dayLabel(read.day.day, locale)) : copy.title}</h1>
+          {read.kind === 'read' && <p class="today-attention">{copy.attention(attention)}</p>}
+        </div>
+        {read.kind === 'loading' && <TodayLoading label={copy.loading} />}
+        {read.kind === 'failed' && <p class="today-none">{copy.failed}</p>}
+        {read.kind === 'notAHost' && (
+          <div class="empty">
+            <p>{copy.notAHost}</p>
+            <a class="pill-btn primary" href={`../../signup/${keep}${keep ? '&' : '?'}role=host`}>
+              {copy.becomeHost}
+            </a>
+          </div>
+        )}
+        {read.kind === 'read' && (
+          <div class="today-layout">
+            <div class="today-main">
+              <section class="today-card" id="todo" aria-labelledby="todo-title">
+                <h2 id="todo-title">{copy.todo}</h2>
+                {attention === 0 ? (
+                  <p class="today-none">{copy.nothingToDo}</p>
+                ) : (
+                  <ul class="today-tasks">
+                    {read.day.requests.map(request => (
+                      <li key={request.id} class="today-task" data-request={request.id}>
+                        <span class="today-tag" data-kind="request">
+                          {copy.request}
+                        </span>
+                        <span class="today-task-text">
+                          <strong>
+                            {title(request.listingId)} · {shortDay(request.checkIn, locale)} →{' '}
+                            {shortDay(request.checkOut, locale)}
+                          </strong>
+                          <span>
+                            {[
+                              request.guests ? copy.guests(request.guests) : null,
+                              request.total !== undefined && request.currency
+                                ? S().money(request.total, request.currency, locale)
+                                : null,
+                              request.expiresAt ? copy.lapses(moment(request.expiresAt, locale)) : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                        <a class="pill-btn primary" href={`../../request/${keep}#${encodeURIComponent(request.id)}`}>
+                          {copy.answer}
+                        </a>
+                      </li>
+                    ))}
+                    {read.unread > 0 && (
+                      <li class="today-task" id="unread">
+                        <span class="today-tag" data-kind="messages">
+                          {copy.messages}
+                        </span>
+                        <span class="today-task-text">
+                          <strong>{copy.unread(read.unread)}</strong>
+                          <span>{copy.unreadHint}</span>
+                        </span>
+                        <a class="pill-btn primary" href={`../../messages/${keep}`} data-nav-keep>
+                          {copy.reply}
+                        </a>
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </section>
+            </div>
+            <div class="today-side">
+              <section class="today-card" id="moves" aria-labelledby="moves-title">
+                <h2 id="moves-title">{copy.moves}</h2>
+                {moves.length === 0 ? (
+                  <p class="today-none">{copy.noMoves}</p>
+                ) : (
+                  <ul class="today-moves">
+                    {moves.map(({ stay, kind }) => (
+                      <li key={kind + stay.id} data-kind={kind}>
+                        <span class="today-move-kind">{copy[kind]}</span>
+                        <span class="today-move-text">
+                          <strong>{title(stay.listingId)}</strong>
+                          <span>
+                            {[
+                              who(stay, copy),
+                              kind === 'departure' ? null : copy.until(shortDay(stay.checkOut, locale)),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <a href={`../../host-bookings/${keep}`} data-nav-keep>
+                  {copy.all} →
+                </a>
+              </section>
+              <section class="today-card" id="earnings" aria-labelledby="earnings-title">
+                <h2 id="earnings-title">{copy.earnings(monthLabel(read.day.day, locale))}</h2>
+                {read.earned.length === 0 ? (
+                  <p class="today-none">{copy.noEarnings}</p>
+                ) : (
+                  <dl class="today-figures">
+                    {read.earned.map(e => (
+                      <div key={e.currency}>
+                        <dt>{copy.charged}</dt>
+                        <dd>{S().money(e.charged, e.currency, locale)}</dd>
+                        <dt>{copy.paidOut}</dt>
+                        <dd>{S().money(e.paidOut, e.currency, locale)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                <p class="today-note">{copy.noCommission}</p>
+                <a href={`../payouts/${keep}`} data-nav-keep>
+                  {copy.allEarnings} →
+                </a>
+              </section>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

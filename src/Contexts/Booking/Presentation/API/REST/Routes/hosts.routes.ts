@@ -8,6 +8,7 @@ import {
   BlockNightsInListingsBodySchema,
   BookingSourcesQuerySchema,
   GetBookingSourcesResSchema,
+  GetHostDayResSchema,
   GetHostOccupancyResSchema,
   HostRangeQuerySchema,
   ListHostBookingsResSchema,
@@ -25,6 +26,12 @@ export const hostRoutes = function (
     '/hosts/me/bookings',
     { schema: { tags: ['hosts'], querystring: HostRangeQuerySchema, response: ListHostBookingsResSchema } },
     controller.bookings.bind(controller),
+  );
+
+  fastify.get(
+    '/hosts/me/day',
+    { schema: { tags: ['hosts'], response: GetHostDayResSchema } },
+    controller.day.bind(controller),
   );
 
   fastify.get(

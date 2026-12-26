@@ -44,6 +44,7 @@ const PAGES = [
   'passport/',
   'donate/',
   'host/',
+  'host/today/',
   'host-bookings/',
   'host/payouts/',
   'hotels/',
@@ -185,6 +186,7 @@ const WORDS = {
     tabs: {
       search: 'Rechercher',
       bookings: 'Réservations',
+      today: 'Aujourd’hui',
       hostBookings: 'Réservations',
       host: 'Annonces',
       messages: 'Messages',
@@ -192,9 +194,10 @@ const WORDS = {
     },
     space: { label: 'Espace', traveller: 'Voyageur', host: 'Hôte' },
     // The host's links in the bar, short: the badge "Hôte" beside the logo says whose they are.
-    bar: { hostBookings: 'Réservations', host: 'Annonces', payouts: 'Reversements' },
+    bar: { today: 'Aujourd’hui', hostBookings: 'Réservations', host: 'Annonces', payouts: 'Reversements' },
     entries: {
       account: 'Mon compte',
+      today: 'Aujourd’hui',
       hostBookings: 'Réservations reçues',
       bookings: 'Mes réservations',
       trips: 'Mes voyages',
@@ -233,15 +236,17 @@ const WORDS = {
     tabs: {
       search: 'Search',
       bookings: 'Bookings',
+      today: 'Today',
       hostBookings: 'Bookings',
       host: 'Listings',
       messages: 'Messages',
       account: 'Account',
     },
     space: { label: 'Space', traveller: 'Traveller', host: 'Host' },
-    bar: { hostBookings: 'Bookings', host: 'Listings', payouts: 'Payouts' },
+    bar: { today: 'Today', hostBookings: 'Bookings', host: 'Listings', payouts: 'Payouts' },
     entries: {
       account: 'My account',
+      today: 'Today',
       hostBookings: 'Bookings received',
       bookings: 'My bookings',
       trips: 'My trips',
@@ -270,6 +275,8 @@ const ICONS = {
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/>',
   passport: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/>',
   host: '<path d="M4 11.5 12 4.5l8 7V20H4z"/><path d="M10 20v-5h4v5"/>',
+  today:
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   hostBookings:
     '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
   hotels:
@@ -292,7 +299,15 @@ const CHEVRON =
  * received, the listings, the payouts). A page belongs to one of them, or to both (the account, the messages, the notices, the
  * administration): there, the header shows the space the person was last in. Only an account that lets homes has the host's.
  */
-const HOST_PAGES = ['host/', 'host-bookings/', 'host/payouts/', 'hotels/', 'photos/', 'listing-history/'];
+const HOST_PAGES = [
+  'host/',
+  'host/today/',
+  'host-bookings/',
+  'host/payouts/',
+  'hotels/',
+  'photos/',
+  'listing-history/',
+];
 const SHARED_PAGES = ['account/', 'messages/', 'notifications/', 'approvals/'];
 const spaceOf = page =>
   HOST_PAGES.includes(page) ? 'host' : SHARED_PAGES.includes(page) || page.startsWith('admin/') ? '' : 'traveller';
@@ -317,6 +332,7 @@ const ACCOUNT = [
   { key: 'calendar', path: 'calendar/', when: 'in', group: 'traveller', current: ['calendar/'] },
   { key: 'passport', path: 'passport/', when: 'in', group: 'traveller', current: ['passport/', 'passport-photo/'] },
   { key: 'donate', path: 'donate/', when: 'in', group: 'traveller', current: ['donate/'] },
+  { key: 'today', path: 'host/today/', when: 'host', group: 'host', current: ['host/today/'] },
   { key: 'hostBookings', path: 'host-bookings/', when: 'host', group: 'host', current: ['host-bookings/'] },
   { key: 'host', path: 'host/', when: 'host', group: 'host', current: ['host/', 'photos/', 'listing-history/'] },
   { key: 'hotels', path: 'hotels/', when: 'host', group: 'host', current: ['hotels/'] },
@@ -348,11 +364,11 @@ const ACCOUNT_TAB = (...others) => ({
 const TABS = [
   { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
   { ...pick(entry('bookings')), key: 'bookings', space: 'traveller' },
-  { ...pick(entry('hostBookings')), key: 'hostBookings', space: 'host' },
+  { ...pick(entry('today')), key: 'today', space: 'host' },
   { ...pick(entry('host')), key: 'host', space: 'host' },
   { key: 'messages', ...pick(entry('messages')) },
   { ...ACCOUNT_TAB('bookings', 'messages'), space: 'traveller' },
-  { ...ACCOUNT_TAB('hostBookings', 'host', 'messages'), space: 'host' },
+  { ...ACCOUNT_TAB('today', 'host', 'messages'), space: 'host' },
 ];
 function pick({ path, current, unread }) {
   return { path, current, unread };
@@ -403,21 +419,21 @@ function spaceSwitch(where, extra = '') {
   const space = spaceOf(where.page);
   const side = (key, path) =>
     `<a href="${where.up}${path}" data-nav-keep data-space-link="${key}"${space === key ? ' aria-current="true"' : ''}>${w.space[key]}</a>`;
-  return `<div class="space-switch${extra}" data-when="host" role="group" aria-label="${w.space.label}">${side('traveller', 'search/')}${side('host', 'host-bookings/')}</div>`;
+  return `<div class="space-switch${extra}" data-when="host" role="group" aria-label="${w.space.label}">${side('traveller', 'search/')}${side('host', 'host/today/')}</div>`;
 }
 
 function header(where, { lockup, install }) {
   const w = WORDS[where.lang];
   const i = '  ';
   const search = `<a href="${where.up}search/" data-nav-keep data-space="traveller"${current(where, SEARCH_PAGES)}>${w.search}</a>`;
-  // Signed in, the links of the space the page is in: a traveller's bookings and trips, or a host's bookings received,
+  // Signed in, the links of the space the page is in: a traveller's bookings and trips, or a host's day, bookings received
   // listings and payouts; the messages are both's.
   const signedNav = [
     ['bookings', 'traveller'],
     ['trips', 'traveller'],
+    ['today', 'host'],
     ['hostBookings', 'host'],
     ['host', 'host'],
-    ['payouts', 'host'],
     ['messages', ''],
   ].map(([key, space]) => {
     const e = entry(key);

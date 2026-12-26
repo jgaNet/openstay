@@ -57,6 +57,40 @@ export const ListHostBookingsResSchema = {
   ...RefusedRangeSchema,
 } as const;
 
+/** The host's day (the host-today storm): each list of stays in the shape of the host's bookings, the requests as bookings. */
+export const GetHostDayResSchema = {
+  200: {
+    type: 'object',
+    required: ['day', 'arrivals', 'departures', 'staying', 'requests'],
+    properties: {
+      day: { type: 'string', description: 'OpenStay’s day, YYYY-MM-DD' },
+      arrivals: {
+        type: 'array',
+        description: 'The stays that arrive today, by listing, then id',
+        items: HostBookingEntrySchema,
+      },
+      departures: {
+        type: 'array',
+        description: 'The stays that leave today, by listing, then id',
+        items: HostBookingEntrySchema,
+      },
+      staying: {
+        type: 'array',
+        description: 'The stays under way, neither arriving nor leaving today, by check-out, then listing, then id',
+        items: HostBookingEntrySchema,
+      },
+      requests: {
+        type: 'array',
+        description:
+          'The requests waiting for the host’s answer, whatever their dates, the one that lapses first first',
+        items: BookingSchema,
+      },
+    },
+  },
+  401: RefusedSchema,
+  403: { ...RefusedSchema, description: 'The account is not a host' },
+} as const;
+
 export const GetHostOccupancyResSchema = {
   200: {
     type: 'array',
