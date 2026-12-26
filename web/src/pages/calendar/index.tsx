@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
 import { Alert } from '@web/components/molecules/Alert';
+import { FoldCard } from '@web/components/molecules/FoldCard';
 import { AgendaAddForm } from '@web/components/organisms/AgendaAddForm';
 import { AgendaBoard } from '@web/components/organisms/AgendaBoard';
 import { AgendaCalendarLink } from '@web/components/organisms/AgendaCalendarLink';
@@ -109,11 +110,13 @@ const COPY = {
 /**
  * My calendar (the site's former calendar.js, ADR 193): the person's own agenda, without any trip — their entries beside, read-only, the
  * stages and visits of the trips they belong to (GET /agenda), by list, week or month; things to do found around a place on a
- * day (GET /activities), added to the calendar; one calendar link for a calendar application gathers it all.
+ * day (GET /activities), added to the calendar; one calendar link for a calendar application gathers it all. Adding by hand,
+ * finding things to do and the link are folded under their titles, the calendar first.
  */
 export default function CalendarPage() {
   const copy = COPY[lang()];
   const [auth] = useState(() => (S().api ? S().token.get() : null));
+  const [asksActivities] = useState(() => Boolean(new URLSearchParams(location.search).get('place')));
   useEffect(() => {
     if (!S().api) return void useAlert.getState().show('notice', words().prelaunch);
     if (!auth) {
@@ -133,11 +136,17 @@ export default function CalendarPage() {
       <section id="agenda">
         <h1>{copy.title}</h1> <p class="lede">{copy.lede}</p> <AgendaBoard copy={copy.board} />
       </section>{' '}
-      <section class="auth-card" aria-labelledby="sub-title">
-        <h2 id="sub-title">{copy.subTitle}</h2> <p class="hint">{copy.subHint}</p>{' '}
-        <AgendaCalendarLink showLabel={copy.showLink} />
-      </section>{' '}
-      <AgendaFinder copy={copy.find} /> <AgendaAddForm copy={copy.add} />
+      {/* What is done now and then is folded under its title, so that a phone scrolls through the calendar and not three forms. */}
+      <FoldCard fold="add" titleId="add-title" title={copy.add.title}>
+        <AgendaAddForm copy={copy.add} />
+      </FoldCard>{' '}
+      {/* Opened when the home page asks for things to do somewhere (?place=…): the finder looks at once. */}
+      <FoldCard fold="find" titleId="find-title" title={copy.find.title} open={asksActivities}>
+        <AgendaFinder copy={copy.find} />
+      </FoldCard>{' '}
+      <FoldCard fold="link" titleId="sub-title" title={copy.subTitle}>
+        <p class="hint">{copy.subHint}</p> <AgendaCalendarLink showLabel={copy.showLink} />
+      </FoldCard>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 
 import { Alert } from '@web/components/molecules/Alert';
+import { PageTabs } from '@web/components/molecules/PageTabs';
 import { PassportCardBody } from '@web/components/organisms/PassportCardBody';
 import {
   PassportCarnet,
@@ -26,6 +27,8 @@ const COPY = {
     seesLede:
       "Seulement l'hôte d'une de vos demandes ou réservations. Rien d'autre n'est montré tant que vous ne le choisissez pas.",
     never: 'Vos préférences de voyage ne sont jamais montrées.',
+    parts: 'Les parties du passeport',
+    tabs: { sees: 'Visibilité', describe: 'Présentation', carnet: 'Tampons', prefs: 'Préférences' },
   },
   en: {
     title: 'My passport',
@@ -36,6 +39,8 @@ const COPY = {
     sees: 'What the host sees',
     seesLede: 'Only the host of one of your requests or bookings. Nothing else is shown until you choose to show it.',
     never: 'Your travel preferences are never shown.',
+    parts: 'The parts of the passport',
+    tabs: { sees: 'Visibility', describe: 'About you', carnet: 'Stamps', prefs: 'Preferences' },
   },
 };
 
@@ -45,7 +50,9 @@ type Setting = { name: string; label: string };
  * The traveller's passport (the site's former passport.js, ADR 145): the card a host the traveller asked sees, beside what makes it — which
  * elements a host sees, the description, the photo, the stamps of the completed stays, and the travel preferences, never shown.
  * Opened with a traveller's id (passport/#<id>), it is that traveller's passport as the host reads it, and nothing else. The page
- * decides nothing: every value is the API's to refuse, and a refusal is shown in the page's words.
+ * decides nothing: every value is the API's to refuse, and a refusal is shown in the page's words. What makes the card is cut into four
+ * parts shown one at a time (visibility, about you and the photo, the stamps, the preferences), so that a phone scrolls through two
+ * screens rather than six.
  */
 export default function PassportPage() {
   const T = words();
@@ -110,17 +117,38 @@ export default function PassportPage() {
           />
         </section>
 
+        {/* One part at a time, so that a phone scrolls through the card and one part only, never all of them. */}
         <div class="passport-side" hidden={reading}>
-          <section class="auth-card" aria-labelledby="sees-title">
-            <h2 id="sees-title">{copy.sees}</h2>
-            <p class="lede">{copy.seesLede}</p>
-            <PassportToggles {...part} />
-            <p class="muted">{copy.never}</p>
-          </section>
-          <PassportDescribe {...part} />
-          <PassportPhoto {...part} />
-          <PassportCarnet own={part.own} />
-          <PassportPreferences {...part} settings={settings} />
+          <PageTabs
+            label={copy.parts}
+            prefix="passport"
+            tabs={[
+              {
+                id: 'sees',
+                name: copy.tabs.sees,
+                panel: (
+                  <section class="auth-card" aria-labelledby="sees-title">
+                    <h2 id="sees-title">{copy.sees}</h2>
+                    <p class="lede">{copy.seesLede}</p>
+                    <PassportToggles {...part} />
+                    <p class="muted">{copy.never}</p>
+                  </section>
+                ),
+              },
+              {
+                id: 'describe',
+                name: copy.tabs.describe,
+                panel: (
+                  <>
+                    <PassportDescribe {...part} />
+                    <PassportPhoto {...part} />
+                  </>
+                ),
+              },
+              { id: 'carnet', name: copy.tabs.carnet, panel: <PassportCarnet own={part.own} /> },
+              { id: 'prefs', name: copy.tabs.prefs, panel: <PassportPreferences {...part} settings={settings} /> },
+            ]}
+          />
         </div>
       </div>
     </>

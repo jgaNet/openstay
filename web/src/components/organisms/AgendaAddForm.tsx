@@ -62,8 +62,7 @@ export function AgendaAddForm({ copy }: { copy: AgendaAddFormCopy }) {
     });
   };
   return (
-    <form id="add-entry" class="auth-card trip-form" aria-labelledby="add-title" onSubmit={submit}>
-      <h2 id="add-title">{copy.title}</h2>{' '}
+    <form id="add-entry" class="trip-form" aria-labelledby="add-title" onSubmit={submit}>
       <div class="field">
         <label for="entry-title">{copy.what}</label>
         <input type="text" id="entry-title" name="title" required maxLength={120} />
