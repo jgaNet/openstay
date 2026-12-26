@@ -1,17 +1,7 @@
 import { BusyButton } from '@web/components/atoms/BusyButton';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { fill, words } from '@web/lib/akoste';
-import {
-  housed,
-  idleStages,
-  located,
-  plural,
-  stayUrl,
-  stepsOf,
-  uncoveredNights,
-  type StepKey,
-  type Trip,
-} from '@web/lib/trip';
+import { housed, idleStages, located, plural, stepsOf, uncoveredNights, type StepKey, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { PACKS, useTrip } from '@web/stores/trip';
 
@@ -57,9 +47,14 @@ export function TripSteps({ trip }: { trip: Trip }) {
       title: T.stepStays,
       line: !some ? T.stepFirst : unhoused.length ? plural(unhoused.length, T.stepStaysTodo) : T.stepStaysDone,
       go: unhoused[0] ? (
-        <a class="pill-btn" href={stayUrl(unhoused[0])} data-go="stays" data-nav-keep>
+        <button
+          type="button"
+          class="pill-btn"
+          data-go="stays"
+          onClick={() => useTrip.getState().showStays(unhoused[0].id)}
+        >
           {T.stepStaysGo.replace('{place}', unhoused[0].place.name)}
-        </a>
+        </button>
       ) : null,
     },
     activities: {

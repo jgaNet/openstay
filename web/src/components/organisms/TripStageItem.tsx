@@ -3,9 +3,10 @@ import { Button } from '@web/components/atoms/Button';
 import { RouteLink } from '@web/components/atoms/RouteLink';
 import { TripBookingLine } from '@web/components/molecules/TripBookingLine';
 import { TripDeck } from '@web/components/organisms/TripDeck';
+import { TripStayOptions } from '@web/components/organisms/TripStayOptions';
 import { useBusy } from '@web/hooks/useBusy';
 import { fill, S, words } from '@web/lib/akoste';
-import { directions, located, plural, pointOf, stayUrl, type Stage, type Trip } from '@web/lib/trip';
+import { directions, located, plural, pointOf, type Stage, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { PACKS, useTrip } from '@web/stores/trip';
 
@@ -52,12 +53,13 @@ function ElsewhereForm({ trip, stage: s }: { trip: Trip; stage: Stage }) {
 }
 
 /**
- * A stage of the trip: where, when, where it sleeps; then its gestures in the order a stage is prepared — a stay to find (or the
- * booking to detach), its packs of things to do, its route from the stage before, and its removal.
+ * A stage of the trip: where, when, where it sleeps; then its gestures in the order a stage is prepared — homes to stay in, proposed
+ * here (or the booking to detach), its packs of things to do, its route from the stage before, and its removal.
  */
 export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage: Stage; index: number }) {
   const T = words();
   const waitingFor = useTrip(state => state.waitingFor);
+  const staysOpen = useTrip(state => !!state.staysOpen[s.id]);
   const base = `/trips/${encodeURIComponent(trip.id)}`;
   const hide = () => useAlert.getState().hide();
   const send = async (path: string, options: Record<string, unknown>, message: string | null) => {
@@ -100,9 +102,16 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
             {T.notElsewhere}
           </BusyButton>
         ) : (
-          <a class="pill-btn" href={stayUrl(s)} data-nav-keep>
-            {T.findStay}
-          </a>
+          <button
+            type="button"
+            class="pill-btn"
+            data-action="stays"
+            data-id={s.id}
+            aria-expanded={staysOpen ? 'true' : 'false'}
+            onClick={() => useTrip.getState().toggleStays(s.id)}
+          >
+            {staysOpen ? T.staysHide : T.findStay}
+          </button>
         )}{' '}
         {PACKS.map(pack => {
           const waiting = waitingFor(s.id, pack).length;
@@ -136,7 +145,7 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
           {T.remove}
         </BusyButton>
       </span>{' '}
-      <TripDeck trip={trip} stage={s} />{' '}
+      {!s.booking && !s.bookedElsewhere && <TripStayOptions trip={trip} stage={s} />} <TripDeck trip={trip} stage={s} />{' '}
       {s.booking && !s.booking.cancelled ? null : <ElsewhereForm trip={trip} stage={s} />}
     </li>
   );
