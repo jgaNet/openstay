@@ -1,5 +1,5 @@
 /**
- * The /connect page's data, as the site keeps it (site/connect-registry.js → window.AkosteConnectRegistry, site/connect-i18n.js →
+ * The /connect page's data, as the site keeps it (web/static/connect-registry.js → window.AkosteConnectRegistry, web/static/connect-i18n.js →
  * window.AkosteConnectI18n): both stay loaded as they are, data the unit tests read in Node too; the page draws whatever they list.
  * And what the page tells the outside: an analytics event (`akoste:analytics`), and its live region (`#connect-announcer`).
  */

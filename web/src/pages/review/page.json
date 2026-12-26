@@ -1,1 +1,1 @@
-{ "route": "review", "replaces": ["review.js"] }
+{ "route": "review" }

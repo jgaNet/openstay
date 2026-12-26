@@ -15,7 +15,7 @@ export type MonthlyDonation = {
   payUrl?: string | null;
 };
 
-/** One monthly donation (site/donate.js): what it is, paid first, stopped, or given a new amount from the next month. */
+/** One monthly donation (the site's former donate.js): what it is, paid first, stopped, or given a new amount from the next month. */
 export function MonthlyDonationCard({
   donation: m,
   onStop,

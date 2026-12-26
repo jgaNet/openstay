@@ -1,1 +1,1 @@
-{ "route": "admin/verifications", "replaces": ["admin.js"] }
+{ "route": "admin/verifications" }

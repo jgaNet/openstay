@@ -20,7 +20,7 @@ type Read =
   | { kind: 'read'; b: MyBooking; name: string; offline: boolean };
 
 /**
- * One of my bookings, at `#<id>` (GET /bookings/{id}, kept for offline; site/bookings.js): its stay, its price line by line, its
+ * One of my bookings, at `#<id>` (GET /bookings/{id}, kept for offline; the site's former bookings.js): its stay, its price line by line, its
  * payment, its deposit, its arrival, its receipts, its invoice and my protections. Offline, what acts waits for the network.
  */
 export function BookingDetail({ id, auth }: { id: string; auth: string }) {

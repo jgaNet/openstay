@@ -75,7 +75,7 @@ const action = (label: string, url: string, sentence?: string): Block => ({ kind
  * site serves French at its root and English under `/en` (`site/`). The text says what happened and where to look; it never
  * carries more than the notice does, so nothing the site would hide (an address, an amount) leaves by email: the arrival
  * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118). The HTML says the same,
- * in the site's colours and type (`site/home.css`), with the site's logo served from the site itself.
+ * in the site's colours and type (`web/static/home.css`), with the site's logo served from the site itself.
  */
 export function noticeEmail(
   notice: NoticeToSend,
@@ -181,7 +181,7 @@ function stayRange(checkIn: string, checkOut: string, lang: string): string {
 }
 
 /**
- * The stamp a notice's email shows, as the passport draws it (`site/ink-stamp.js`): the welcome stamp of a welcome notice, its
+ * The stamp a notice's email shows, as the passport draws it (`web/static/ink-stamp.js`): the welcome stamp of a welcome notice, its
  * words and its day as the passport page writes them in the account's language; null for every other notice.
  */
 export function welcomeStampOf(notice: NoticeToSend): WelcomeStamp | null {
@@ -1328,7 +1328,7 @@ const escape = (text: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-/** The site's colours and type (`site/home.css`), written inline: an email client keeps no stylesheet of its own. */
+/** The site's colours and type (`web/static/home.css`), written inline: an email client keeps no stylesheet of its own. */
 const COLOURS = {
   background: '#f3efe6',
   surface: '#ffffff',

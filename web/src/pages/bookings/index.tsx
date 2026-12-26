@@ -33,7 +33,7 @@ type Start =
   | { kind: 'leaving' }
   | { kind: 'signedIn'; auth: string; goBack: { client: string | null } | null; returned: string };
 
-/** What the page begins with (site/bookings.js), once: the API, a donor sent back here, the token, the assistant to go back to. */
+/** What the page begins with (the site's former bookings.js), once: the API, a donor sent back here, the token, the assistant to go back to. */
 function start(): Start {
   if (!S().api) return { kind: 'prelaunch' };
   // The provider sends a donor back here too, with the donation's reference (ADR 139): their donation is on its own page.
@@ -56,7 +56,7 @@ function start(): Start {
 }
 
 /**
- * My bookings (site/bookings.js): the list (GET /bookings/mine) and one booking with its payment (GET /bookings/{id}), chosen by
+ * My bookings (the site's former bookings.js): the list (GET /bookings/mine) and one booking with its payment (GET /bookings/{id}), chosen by
  * the hash (#<id>). Paying goes to the provider's page; a direct transfer sends its proof. The page decides nothing.
  */
 export default function BookingsPage() {

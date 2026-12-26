@@ -17,7 +17,7 @@ type Props = {
 };
 
 /**
- * A hotel's room type (site/room.js): the establishment and the type, its photos and its trader (its first unit's, an ordinary
+ * A hotel's room type (the site's former room.js): the establishment and the type, its photos and its trader (its first unit's, an ordinary
  * listing's), its facts, where the hotel is, its other types, and why one can book in confidence.
  */
 export function RoomDetails({ establishment, type, unit, establishmentId, unitsFact }: Props) {

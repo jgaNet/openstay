@@ -3,13 +3,13 @@ import { join, dirname, relative, resolve } from 'node:path';
 import { messagePage } from '@Bootstrap/OAuth/interactionPages';
 
 /**
- * The site's typefaces are its own (site/fonts): a visit asks nothing of another host for them. Every page that links a
- * font sheet links site/fonts/fonts.css by a path that resolves from where the page is, every file that sheet names is
+ * The site's typefaces are its own (web/static/fonts): a visit asks nothing of another host for them. Every page that links a
+ * font sheet links web/static/fonts/fonts.css by a path that resolves from where the page is, every file that sheet names is
  * there, and nothing asks Google Fonts; the sign-in pages the API serves take the same sheet from the site.
  */
 
 const ROOT = process.cwd();
-const SITE = join(ROOT, 'site');
+const SITE = join(ROOT, 'web', 'static');
 const SHEET = join(SITE, 'fonts', 'fonts.css');
 
 function pages(dir: string): string[] {

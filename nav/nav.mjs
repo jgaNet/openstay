@@ -10,7 +10,7 @@
  *   yarn nav:check   refuses a page whose header, or shortcuts, are not the ones this file writes.
  *
  * What a visitor and a signed-in account see differs on the page itself: every entry carries `data-when` (out, in, host,
- * admin), and site/nav.js sets the classes of <html> that show them (signed-in, is-host, is-admin) before the header is
+ * admin), and web/static/nav.js sets the classes of <html> that show them (signed-in, is-host, is-admin) before the header is
  * drawn. The lockup inside the brand link is the page's own: brand/brand.mjs keeps it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const SITE = join(ROOT, 'site');
+const SITE = join(ROOT, 'web', 'static');
 const say = text => process.stdout.write(`${text}\n`);
 const complain = text => process.stderr.write(`${text}\n`);
 

@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * The results of a search (site/search/): their title, the type and the order (fields of the search form), the map's own zone,
+ * The results of a search (web/static/search/): their title, the type and the order (fields of the search form), the map's own zone,
  * the status line, the map and the cards, as the store holds them.
  */
 export function SearchResults({ copy: C, onOrder, onClearArea, onArea }: Props) {

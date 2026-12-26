@@ -40,7 +40,7 @@ const COPY = {
 };
 
 /**
- * A forgotten password (site/account.js, ADR 128): without a link, the page asks for one by email; with the link the email carries
+ * A forgotten password (the site's former account.js, ADR 128): without a link, the page asks for one by email; with the link the email carries
  * (#account=…&token=…, in the fragment so that it reaches no server's logs), it sets the new password.
  */
 export default function ResetPage() {

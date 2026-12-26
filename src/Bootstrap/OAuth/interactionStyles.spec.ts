@@ -11,7 +11,7 @@ function rootBlocks(css: string): Record<string, string>[] {
 }
 
 describe("The authorization server's pages look like the site's sign-in (ADR 137)", () => {
-  const site = (path: string) => readFileSync(join(process.cwd(), 'site', path), 'utf8');
+  const site = (path: string) => readFileSync(join(process.cwd(), 'web', 'static', path), 'utf8');
 
   it("uses the site's colours, light and dark", () => {
     const [light, dark] = rootBlocks(site('home.css'));

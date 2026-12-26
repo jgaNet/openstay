@@ -28,7 +28,7 @@ export type HostBookingsBody =
   | { kind: 'read'; entries: HostEntry[] };
 
 /**
- * The page of the bookings a host received (site/host-bookings.js): what the range form asked, what the API answered, the
+ * The page of the bookings a host received (the site's former host-bookings.js): what the range form asked, what the API answered, the
  * listings' titles and the origin the list is filtered on. The form writes it, the list reads it.
  */
 type HostBookingsState = {

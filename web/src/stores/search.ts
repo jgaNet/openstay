@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /**
- * The search page's state (site/search.js), shared by its form, its results and its map: what is asked (the address read, shown
+ * The search page's state (the site's former search.js), shared by its form, its results and its map: what is asked (the address read, shown
  * in the form), whether the dates are flexible, the title and the status line of the results, the cards found and the map's pins.
  * The search itself is the page's (`pages/search/search.ts`): it writes here what it found.
  */

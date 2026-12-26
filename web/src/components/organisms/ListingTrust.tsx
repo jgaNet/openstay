@@ -7,14 +7,14 @@ import { useSaidCommand } from '@web/hooks/useSaidCommand';
 import { S, words } from '@web/lib/akoste';
 import { useAlert } from '@web/stores/alert';
 
-/** The sign-in page, coming back here once signed in (site/listing.js). */
+/** The sign-in page, coming back here once signed in (the site's former listing.js). */
 export function toLoginBack() {
   const next = location.pathname + location.search + location.hash;
   location.href = '../login/' + (S().keep ? S().keep + '&' : '?') + 'next=' + encodeURIComponent(next);
 }
 
 /**
- * Why one can book in confidence (`#trust`, site/listing.js): the signals the API has — the payment held, the contact details
+ * Why one can book in confidence (`#trust`, the site's former listing.js): the signals the API has — the payment held, the contact details
  * hidden, the verification, the reviews, the host's rating, the trader and its mediator, the town's registration — and what Akoste
  * never does; a way to write to the host, and to report the listing.
  */

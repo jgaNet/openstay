@@ -3,7 +3,7 @@
 # image installs the dependencies alone, none of the tooling (tests, linters, browsers): the image is that install and the files
 # the server reads — src, the exposure fragments the MCP catalogue is loaded from (process.cwd()/exposure), and the MCP
 # Apps views it serves (process.cwd()/mcp-apps, read when the server starts: without them it does not start), with the one file of
-# the site a view inlines (site/ink-stamp.js, the passport's stamps), which also draws the welcome stamp of the welcome email,
+# the site a view inlines (web/static/ink-stamp.js, the passport's stamps), which also draws the welcome stamp of the welcome email,
 # in the type the image installs (Inter, and DejaVu Sans for the signs Inter lacks: WelcomeStampImage.ts).
 # Docker Hub's official image, through Google's mirror of it: Docker Hub refuses the runners' anonymous pulls at times.
 FROM mirror.gcr.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
@@ -21,7 +21,7 @@ RUN yarn install --frozen-lockfile --non-interactive --production && yarn cache 
 COPY tsconfig.json ./
 COPY exposure ./exposure
 COPY mcp-apps ./mcp-apps
-COPY site/ink-stamp.js ./site/ink-stamp.js
+COPY web/static/ink-stamp.js ./web/static/ink-stamp.js
 COPY src ./src
 
 ENV HOST=0.0.0.0 \

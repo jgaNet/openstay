@@ -27,7 +27,7 @@ const Back = () => (
 );
 
 /**
- * The conversation the address names (site/messages.js): one with a host or a traveller, the one with the Akoste team, one of
+ * The conversation the address names (the site's former messages.js): one with a host or a traveller, the one with the Akoste team, one of
  * the team's inbox for an administrator, or a first message about a listing; nothing chosen, an invitation to choose.
  */
 export function ConversationPane() {

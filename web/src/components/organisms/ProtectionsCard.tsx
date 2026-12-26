@@ -8,7 +8,7 @@ import type { MyBooking } from '@web/lib/myBookings';
 import { useAlert } from '@web/stores/alert';
 
 /**
- * The traveller's protections on a booking (site/bookings.js), and the claim once the stay took place: from the arrival day on,
+ * The traveller's protections on a booking (the site's former bookings.js), and the claim once the stay took place: from the arrival day on,
  * up to 14 days after the check-out (ADR 118).
  */
 export function ProtectionsCard({ booking: b, auth }: { booking: MyBooking; auth: string }) {

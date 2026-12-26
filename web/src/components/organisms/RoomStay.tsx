@@ -44,7 +44,7 @@ type Props = {
 };
 
 /**
- * The stay card of a room type (site/room.js): the price of one room for anyone (a free unit's), times the rooms; then, signed in,
+ * The stay card of a room type (the site's former room.js): the price of one room for anyone (a free unit's), times the rooms; then, signed in,
  * the rooms allotted, held together and quoted, all or none — a refusal releases the holds taken — and booked one by one.
  */
 export function RoomStay({ copy, type, typeId, hidden, ready, onFree }: Props) {

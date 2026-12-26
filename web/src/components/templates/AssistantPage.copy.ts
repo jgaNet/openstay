@@ -1,5 +1,5 @@
 /**
- * The words of the assistant's pages (site/assistant/hosts/, site/assistant/travellers/ and their English twins), word for word
+ * The words of the assistant's pages (web/static/assistant/hosts/, web/static/assistant/travellers/ and their English twins), word for word
  * from the site's documents: each audience in each language, in the order the page shows them.
  */
 

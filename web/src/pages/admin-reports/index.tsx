@@ -38,7 +38,7 @@ type Queues =
   { kind: 'loading' } | { kind: 'refused'; text: string } | { kind: 'read'; reports: Report[]; appeals: Appeal[] };
 
 /**
- * The administrators' moderation queue (site/admin-reports.js, ADR 117, ADR 154): the open reports, each upheld or dismissed with
+ * The administrators' moderation queue (the site's former admin-reports.js, ADR 117, ADR 154): the open reports, each upheld or dismissed with
  * a note, and the appeals waiting for an answer, each confirmed or reversed with a note by another administrator than the one who
  * decided. The note is sent to the people the decision concerns: the page says so beside every note.
  */

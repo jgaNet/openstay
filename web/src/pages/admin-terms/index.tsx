@@ -11,7 +11,7 @@ import { useAlert } from '@web/stores/alert';
 
 declare global {
   interface Window {
-    /** site/terms-text.js: a terms version's Markdown drawn as elements, from text only. */
+    /** web/static/terms-text.js: a terms version's Markdown drawn as elements, from text only. */
     renderTerms?: (container: HTMLElement, text: string, options: { prefix: string; contents: string }) => void;
   }
 }
@@ -60,7 +60,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(words().locale, { 
 const blanks = (text: string) => [...new Set([...text.matchAll(/\[([^\]\n]{2,120})\](?!\()/g)].map(m => m[0]))];
 
 /**
- * The administrators' page for the terms of use (site/admin-terms.js, request 98): the version in force and the next one
+ * The administrators' page for the terms of use (the site's former admin-terms.js, request 98): the version in force and the next one
  * announced, and a form that publishes a new version — its number, the date it takes effect, its text in Markdown, typed or loaded
  * from a file, previewed as accounts will read it (terms-text.js, still loaded). The page asks before it publishes, and says which
  * passages are still to fill in; the rules are the domain's, its refusals shown by name.

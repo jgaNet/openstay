@@ -31,7 +31,7 @@ type Price =
 const plural = (n: number, word: string) => `${n} ${n > 1 ? word : word.replace(/s$/, '')}`;
 
 /**
- * The stay card of a listing (site/listing.js): the stay asked, its price for anyone (GET /listings/{id}/price) with the nights
+ * The stay card of a listing (the site's former listing.js): the stay asked, its price for anyone (GET /listings/{id}/price) with the nights
  * that are not free, then, signed in, the quote (POST /quotes, read at GET /quotes/{id}) and the booking made from it
  * (POST /bookings), which lands on the booking's page. A listing of a demo host is priced and never quoted.
  */

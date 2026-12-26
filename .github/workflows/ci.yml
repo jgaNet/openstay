@@ -13,8 +13,8 @@ name: ci
 # every one does, so the job "changes" reads the changed files itself. The static checks, the unit tests and the site's tests
 # always run: the unit tests read the site's pages too (the /connect page's registry, the sign-in page's styles). The types
 # and the end-to-end suites are skipped, and a push to main deploys nothing, when every changed file is the product page's
-# (site/, and the workflow that publishes it) and none of them is one the server or its end-to-end tests read: the ink stamp
-# (site/ink-stamp.js, in the image), the listing pages the indexable pages are written from.
+# (web/static/, and the workflow that publishes it) and none of them is one the server or its end-to-end tests read: the ink stamp
+# (web/static/ink-stamp.js, in the image), the listing pages the indexable pages are written from.
 on:
   push:
     branches:
@@ -56,8 +56,8 @@ jobs:
             exit 0
           fi
           # The product page's files, but those the server, its image or its end-to-end tests read.
-          page='^(site/|\.github/workflows/pages\.yml$)'
-          read='^site/(ink-stamp\.js|listing/index\.html|en/listing/index\.html)$'
+          page='^(web/static/|\.github/workflows/pages\.yml$)'
+          read='^web/static/(ink-stamp\.js|listing/index\.html|en/listing/index\.html)$'
           code=$(git diff --name-only "$base" "${{ github.sha }}" | grep -vE "$page" || true)
           code="$code$(git diff --name-only "$base" "${{ github.sha }}" | grep -E "$read" || true)"
           if [ -n "$code" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
@@ -162,7 +162,7 @@ jobs:
       - name: Unit tests
         run: yarn test:units
 
-  # The site's pages and the MCP Apps views, in Chromium, as a person and an assistant's host see them (ADR 192). The browser
+  # The web client's pages and the MCP Apps views, in Chromium, as a person and an assistant's host see them (ADR 192). The browser
   # is the one the pinned Playwright drives, cached by the lockfile.
   site:
     needs: changes
@@ -188,10 +188,10 @@ jobs:
       - name: Browser
         run: yarn playwright install --with-deps chromium
 
-      - name: Site tests
+      # The web client (ADR 231, ADR 234): its build's own tests, its types, then its build and every browser test against it.
+      - name: Web client build tests
         run: yarn test:site
 
-      # The React client beside the site (ADR 231): its types, its build, and the same browser tests against it.
       - name: Web client types
         run: yarn web:typecheck
 

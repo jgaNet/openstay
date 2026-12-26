@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /**
- * The listing page's state (site/listing.js), shared by what it shows of the listing and the stay card beside it: the listing as
+ * The listing page's state (the site's former listing.js), shared by what it shows of the listing and the stay card beside it: the listing as
  * the API answers it, and the labels of the events a venue takes in the reader's language (the event-venues storm).
  */
 type ListingState = {

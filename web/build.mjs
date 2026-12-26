@@ -1,9 +1,8 @@
-// Builds the React client beside the site it replaces (ADR 231), in web/dist: the site as it is, then every page the client has
-// taken over written again from the site's own document — the same head, header, footer, words (window.AKOSTE_UI) and api.js —
-// with its <main> left to the React page (`data-app`) and the page's old script replaced by the client's: each page of
-// web/src/pages/<name>/ says, in its page.json, the route it takes over and the site's scripts it replaces.
-// A page not taken over yet is the site's, unchanged. Every document says noindex: the site is the one indexed while both are
-// served. `node web/build.mjs`; `yarn web:build`.
+// Builds the web client (ADR 231, ADR 234), in web/dist: the client's documents and assets as web/static holds them, then every
+// page of web/src/pages/<name>/ written again from its own document — the same head, header, footer, words (window.AKOSTE_UI) and
+// api.js — with its <main> left to the React page (`data-app`) and the page's script, the client's: its page.json says the route
+// it draws. A document no page draws (a guide, the legal notices) is served as it is. Every document says noindex unless
+// WEB_INDEXED is set, as the publication sets it. `node web/build.mjs`; `yarn web:build`.
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -12,12 +11,13 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
 const WEB = dirname(fileURLToPath(import.meta.url));
-const SITE = join(WEB, '..', 'site');
+// The client's documents (each page's head, header, footer and words), its styles, fonts, pictures and shared scripts.
+const STATIC = join(WEB, 'static');
 // WEB_DIST builds elsewhere, for two builds at once (each test run its own).
 const DIST = process.env.WEB_DIST ? resolve(process.env.WEB_DIST) : join(WEB, 'dist');
 const LANGUAGES = ['', 'en/'];
 
-/** A document of the build, unindexed: the site is the one indexed while both are served. */
+/** A document of the build, unindexed: a build that is not the published one stays out of search engines. */
 export function unindexed(html) {
   if (/<meta name="robots"/.test(html))
     return html.replace(
@@ -39,19 +39,17 @@ async function* documents(directory) {
 }
 
 /**
- * The client's service worker: the site's, with a cache of its own (`akoste-web-<build>`), which keeps the client's scripts for
- * offline too, and which, once installed, deletes only the client's earlier caches — never the site's, which the site's worker
- * still reads while both are served, and whose scope (/) holds the client's (/v2/).
+ * The client's service worker: web/static/sw.js, with a cache of its own (`akoste-web-<build>`), which keeps the client's scripts
+ * for offline too, and which, once installed, deletes only the client's earlier caches.
  */
 export function serviceWorker(source, scripts, release) {
   const replace = (text, from, to) => {
-    if (!text.includes(from)) throw new Error(`sw.js: "${from}" is no longer in the site's worker; read it again`);
+    if (!text.includes(from)) throw new Error(`sw.js: "${from}" is no longer in web/static/sw.js; read it again`);
     return text.replace(from, to);
   };
   let worker = replace(source, "const CACHE = 'akoste-site-v1';", `const CACHE = 'akoste-web-${release}';`);
   // The client's scripts are kept whole or the worker is not installed: a page offline with half its scripts draws nothing, and an
-  // install that fails is tried again at the next visit, the worker before it serving meanwhile (the site's shell, by contrast,
-  // keeps what it can).
+  // install that fails is tried again at the next visit, the worker before it serving meanwhile.
   worker = replace(
     worker,
     'const PATIENCE_MS',
@@ -66,50 +64,48 @@ export function serviceWorker(source, scripts, release) {
 }
 
 /**
- * Once the client is at the root, what was at /v2/ answers where it went: each page a redirect to the same page at the root,
- * with its query and its fragment, and the worker of /v2/ one that unregisters itself.
+ * The addresses the client no longer answers at, each sending where it went: /v2/, where the client was tried beside the site, and
+ * /v1/, where the site was kept once the client was at the root (ADR 231, ADR 234). Each page is a redirect to the same page at
+ * the root, with its query and its fragment, and each prefix's worker one that unregisters itself.
  */
-async function retire(out, prefix) {
-  const at = join(out, prefix);
+async function retire(out, prefixes) {
+  const pages = [];
   for await (const file of documents(out)) {
     const route = relative(out, dirname(file));
-    if (['v1', prefix].includes(route.split(/[\\/]/)[0]) || !file.endsWith('index.html')) continue;
-    const target =
-      '../'.repeat(route.split(/[\\/]/).filter(Boolean).length + 1) +
-      (route ? route.split(/[\\/]/).join('/') + '/' : '');
-    await mkdir(join(at, route), { recursive: true });
+    if (!prefixes.includes(route.split(/[\\/]/)[0]) && file.endsWith('index.html')) pages.push(route);
+  }
+  for (const prefix of prefixes) {
+    const at = join(out, prefix);
+    for (const route of pages) {
+      const target =
+        '../'.repeat(route.split(/[\\/]/).filter(Boolean).length + 1) +
+        (route ? route.split(/[\\/]/).join('/') + '/' : '');
+      await mkdir(join(at, route), { recursive: true });
+      await writeFile(
+        join(at, route, 'index.html'),
+        `<!doctype html>\n<html>\n  <head>\n    <meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />\n` +
+          `    <meta http-equiv="refresh" content="0; url=${target}" />\n` +
+          `    <script>location.replace(new URL(${JSON.stringify(target)}, location.href).href + location.search + location.hash);</script>\n` +
+          `  </head>\n  <body><a href="${target}">Akoste</a></body>\n</html>\n`,
+      );
+    }
     await writeFile(
-      join(at, route, 'index.html'),
-      `<!doctype html>\n<html>\n  <head>\n    <meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />\n` +
-        `    <meta http-equiv="refresh" content="0; url=${target}" />\n` +
-        `    <script>location.replace(new URL(${JSON.stringify(target)}, location.href).href + location.search + location.hash);</script>\n` +
-        `  </head>\n  <body><a href="${target}">Akoste</a></body>\n</html>\n`,
+      join(at, 'sw.js'),
+      `'use strict';\n// The client is at the root (ADR 231): this worker lets go of /${prefix}/.\n` +
+        "self.addEventListener('install', () => self.skipWaiting());\n" +
+        "self.addEventListener('activate', event => event.waitUntil(self.registration.unregister()));\n",
     );
   }
-  await writeFile(
-    join(at, 'sw.js'),
-    "'use strict';\n// The client moved to the root (ADR 231): this worker lets go of /v2/.\n" +
-      "self.addEventListener('install', () => self.skipWaiting());\n" +
-      "self.addEventListener('activate', event => event.waitUntil(self.registration.unregister()));\n",
-  );
 }
 
 /**
- * The document of a page taken over: its old scripts out, its <main> the React page's, the client's script in. A page that takes
- * over only a part of its document (`mount`: the id of an element of it) leaves the rest of its <main> as the site wrote it — what
- * a page says without a script — and the React page is drawn in that element in place of what it held. `inline: true` also
- * removes the page's own inline scripts (its words, `window.AKOSTE_…`, and data, `type="…"`, stay).
+ * The document of a page: its <main> the React page's, the client's script in. A page that draws only a part of its document
+ * (`mount`: the id of an element of it) leaves the rest of its <main> as the document wrote it — what a page says without a
+ * script — and the React page is drawn in that element in place of what it held. `inline: true` also removes the document's own
+ * inline scripts (its words, `window.AKOSTE_…`, and data, `type="…"`, stay).
  */
-export function takeOver(html, { app, replaces, mount, inline }, depth) {
+export function takeOver(html, { app, mount, inline }, depth) {
   let page = html;
-  for (const name of replaces) {
-    const script = new RegExp(
-      `\\s*<script src="(?:\\.\\./)*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"></script>`,
-      'g',
-    );
-    if (!script.test(page)) throw new Error(`${app}: the document loads no ${name}`);
-    page = page.replace(script, '');
-  }
   if (inline) page = page.replace(/\s*<script>(?!\s*window\.AKOSTE_)[\s\S]*?<\/script>/g, '');
   if (mount) {
     const part = new RegExp(`(<[a-z][a-z0-9-]*\\b[^>]*\\bid="${mount}")`);
@@ -127,13 +123,13 @@ export function takeOver(html, { app, replaces, mount, inline }, depth) {
 }
 
 async function main() {
-  // The build writes only into its own directory: never into the site, through a link or a path inside it.
-  const site = await realpath(SITE);
+  // The build writes only into its own directory: never into web/static, through a link or a path inside it.
+  const source = await realpath(STATIC);
   const into = await realpath(DIST).catch(() => DIST);
-  if (into === site || into.startsWith(site + sep) || site.startsWith(into + sep))
-    throw new Error(`web: ${DIST} is the site or holds it; the build writes elsewhere`);
+  if (into === source || into.startsWith(source + sep) || source.startsWith(into + sep))
+    throw new Error(`web: ${DIST} is web/static or holds it; the build writes elsewhere`);
   await rm(DIST, { recursive: true, force: true });
-  await cp(SITE, DIST, { recursive: true, dereference: true });
+  await cp(STATIC, DIST, { recursive: true, dereference: true });
   await build({ configFile: join(WEB, 'vite.config.ts'), logLevel: 'warn', build: { outDir: join(DIST, 'app') } });
   const pages = [];
   for (const name of (await readdir(join(WEB, 'src', 'pages'))).sort()) {
@@ -160,7 +156,7 @@ async function main() {
       release,
     ),
   );
-  // WEB_INDEXED=1 once the client replaces the site at the root (pages.yml): its documents are then the indexed ones.
+  // WEB_INDEXED=1 for the published build (pages.yml): its documents are the indexed ones.
   if (!process.env.WEB_INDEXED)
     for await (const file of documents(DIST)) await writeFile(file, unindexed(await readFile(file, 'utf8')));
   process.stdout.write(
@@ -168,16 +164,9 @@ async function main() {
   );
 }
 
-// `node web/build.mjs --unindex <dir>`: every document of a directory unindexed (the site kept at /v1/ once the client is at /).
-async function unindexAll(directory) {
-  for await (const file of documents(resolve(directory)))
-    await writeFile(file, unindexed(await readFile(file, 'utf8')));
-}
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [, , mode, directory, prefix] = process.argv;
-  if (mode === '--unindex') await unindexAll(directory);
-  // `node web/build.mjs --retire <dir> v2`: the pages of /v2/ answer where they went (pages.yml).
-  else if (mode === '--retire') await retire(resolve(directory), prefix);
+  const [, , mode, directory, ...prefixes] = process.argv;
+  // `node web/build.mjs --retire <dir> v1 v2`: the pages of /v1/ and /v2/ answer where they went (pages.yml).
+  if (mode === '--retire') await retire(resolve(directory), prefixes);
   else await main();
 }

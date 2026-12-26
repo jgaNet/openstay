@@ -82,7 +82,7 @@ const COPY = {
 const pageLang = (): 'fr' | 'en' => (/^fr/i.test(document.documentElement.lang || '') ? 'fr' : 'en');
 
 /**
- * The /connect page (site/connect.js): the assistants of connect-registry.js and the prompts it lists, in the page's language
+ * The /connect page (the site's former connect.js): the assistants of connect-registry.js and the prompts it lists, in the page's language
  * (connect-i18n.js) — both still loaded, as data. It writes text only, never markup from data; what happened is announced as an
  * `akoste:analytics` event and nothing else.
  */

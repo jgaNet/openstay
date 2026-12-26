@@ -36,7 +36,7 @@ function PartyBlock({ title, party, extra }: { title: string; party: Party; extr
   );
 }
 
-/** One printed sheet of a stay's invoice (site/invoice.js, ADR 149): an invoice or a credit note, as the API answers it. */
+/** One printed sheet of a stay's invoice (the site's former invoice.js, ADR 149): an invoice or a credit note, as the API answers it. */
 export function InvoiceSheet({ document: d }: { document: InvoiceDocument }) {
   const T = words();
   const money = (c: number) => S().money(c, d.currency, T.locale);

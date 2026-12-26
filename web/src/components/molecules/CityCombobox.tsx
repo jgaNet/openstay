@@ -5,7 +5,7 @@ import { knownPoint, T, U } from '@web/lib/searchQuery';
 type Town = { name: string; label: string; area?: boolean; latitude?: number; longitude?: number };
 
 /**
- * The destination, which suggests towns as one types (a combobox, site/search.js): the town being typed is the text after the
+ * The destination, which suggests towns as one types (a combobox, the site's former search.js): the town being typed is the text after the
  * last comma; a region or a département of France is proposed first when the destination is one place. A town picked is written
  * in the field, and its point kept for a search around it. The field's value is the form's: the page shows and reads it.
  */

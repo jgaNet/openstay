@@ -56,7 +56,7 @@ function useRefused() {
 }
 
 /**
- * The Akoste team's messages (site/admin-messages.js, ADR 133), for an administrator: writing to chosen accounts, every host,
+ * The Akoste team's messages (the site's former admin-messages.js, ADR 133), for an administrator: writing to chosen accounts, every host,
  * every traveller or everyone, the number reached read before it is sent and confirmed; the conversations of accounts with the
  * team, one at #<id>, marked read for the team as it is opened and answered as a message to that one account.
  */

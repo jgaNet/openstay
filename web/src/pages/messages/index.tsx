@@ -19,7 +19,7 @@ const COPY = {
 };
 
 /**
- * Messages (site/messages.js): the account's conversations (GET /conversations/mine), latest first, and one at #<id>, marked read
+ * Messages (the site's former messages.js): the account's conversations (GET /conversations/mine), latest first, and one at #<id>, marked read
  * as it is opened; the conversation with the Akoste team (ADR 133); for an administrator, the team's inbox (ADR 153).
  */
 export default function MessagesPage() {

@@ -6,7 +6,7 @@ import { useAlert } from '@web/stores/alert';
 import { useSession } from '@web/stores/session';
 
 /**
- * The messages page (site/messages.js): the account's conversations, the one with the Akoste team (ADR 133) and, for an
+ * The messages page (the site's former messages.js): the account's conversations, the one with the Akoste team (ADR 133) and, for an
  * administrator, the team's inbox (ADR 153), and the conversation the address names (`#<id>`, `#team`, `#inbox-<id>`), or a first
  * message about a listing (`?listing=<id>[&booking=<id>]`). The list and the conversation are drawn from here; what is masked,
  * refused or unread is the API's.

@@ -65,7 +65,7 @@ function StampItem({ inked, order }: { inked: Inked; order: number }) {
 }
 
 /**
- * The stamps, inked by site/ink-stamp.js (ADR 146, `window.AkosteInkStamp`): each one's shape, ink and tilt come from its stay; the
+ * The stamps, inked by web/static/ink-stamp.js (ADR 146, `window.AkosteInkStamp`): each one's shape, ink and tilt come from its stay; the
  * host's appreciation on its band, the month in small where the shape has room. The welcome stamp (ADR 145), dated the day it was
  * stamped (`day`, as the page or the view writes a date), comes last, as the oldest: every host sees it. The same list on the site's
  * passport (its card, its carnet) and in the assistant's views of a passport (ADR 232): what it says is given, in the words of

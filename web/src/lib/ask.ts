@@ -1,7 +1,7 @@
 import { U } from '@web/lib/searchQuery';
 
 /**
- * The home page's request (site/index.html's own script): a sentence with blanks whose criteria understand.js reads and says
+ * The home page's request (web/static/index.html's own script): a sentence with blanks whose criteria understand.js reads and says
  * (`window.AkosteUnderstand`), kept for the tab (sessionStorage), and where it is sent — Akoste's search, or the person's
  * assistant with Akoste in it — remembered in this browser only (localStorage).
  */

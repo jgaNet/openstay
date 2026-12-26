@@ -42,7 +42,7 @@ async function sendQuiet(path: string, raw: ArrayBuffer): Promise<Outcome | null
 }
 
 /**
- * The upload page an upload link opens (site/photo-upload.js, ADR 130): whoever holds the link adds photos to one listing from
+ * The upload page an upload link opens (the site's former photo-upload.js, ADR 130): whoever holds the link adds photos to one listing from
  * their device, without signing in. The secret is in the fragment (#…), so it reaches this page and never a server's log; the
  * page reads the link (GET /photo-upload-links/{secret}), then sends each file chosen as its own command
  * (POST /photo-upload-links/{secret}/photos), and says which went in and which did not, and why.

@@ -2,7 +2,7 @@
 // a desktop, in the light and the dark scheme — the card a host sees, built from what the API answers, with only the elements
 // shown; an element shown or hidden; the description, the photo and the preferences sent as the API takes them; a refusal in the
 // page's words; a visitor who is not signed in sent to sign in and back — with axe's WCAG 2.2 AA rules. The API is a fake answered
-// here: nothing outside is reached. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.
+// here: nothing outside is reached. `yarn test:web`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -12,8 +12,8 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
-const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
 const API = 'https://api.akoste.exostic.com/v1';

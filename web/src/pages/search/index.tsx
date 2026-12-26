@@ -110,7 +110,7 @@ const COPY: Record<'fr' | 'en', { title: string; lede: string; form: SearchFormC
 
 type Fields = Record<string, any> & HTMLFormControlsCollection;
 
-/** What is asked, written in the form's fields (site/search.js's `show`). */
+/** What is asked, written in the form's fields (the site's former search.js's `show`). */
 function showIn(form: HTMLFormElement, q: Query) {
   const F = form.elements as Fields;
   F.city.value = q.city || q.region || '';
@@ -138,7 +138,7 @@ function showIn(form: HTMLFormElement, q: Query) {
   F.nights.value = q.nights ? String(q.nights) : '';
 }
 
-/** What the form asks (site/search.js's `read`), the map's area when the map was moved. */
+/** What the form asks (the site's former search.js's `read`), the map's area when the map was moved. */
 function readFrom(form: HTMLFormElement, area: Area | null = null): Query {
   const F = form.elements as Fields;
   const checked = (k: string) =>
@@ -180,7 +180,7 @@ function readFrom(form: HTMLFormElement, area: Area | null = null): Query {
 }
 
 /**
- * The search page (site/search.js): the homes and the hotels' rooms of a place, for a stay, read from the API, on cards and on a
+ * The search page (the site's former search.js): the homes and the hotels' rooms of a place, for a stay, read from the API, on cards and on a
  * map. What is asked is the page's address, so a search can be shared, kept and gone back to; the form shows it, and the store
  * holds what was found.
  */

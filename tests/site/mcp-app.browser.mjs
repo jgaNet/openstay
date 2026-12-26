@@ -3,7 +3,7 @@
 // Policy a host builds from the resource's `_meta.ui.csp` (images from the photos' origin only, no connection, no frame), handed the
 // tool's input and result, and asked to refresh through `tools/call`. Real photos load from the declared origin; one gone and one
 // from an origin the policy does not name are shown as unavailable, and nothing replaces them. Light and dark, French and English,
-// on a phone and a desktop, and axe's WCAG 2.2 AA rules. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each.
+// on a phone and a desktop, and axe's WCAG 2.2 AA rules. `yarn test:web`; SCREENSHOTS=<dir> also writes a screenshot of each.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';

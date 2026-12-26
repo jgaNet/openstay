@@ -6,7 +6,7 @@ import { B, type MyBooking } from '@web/lib/myBookings';
 import { useMyBookings } from '@web/stores/myBookings';
 
 /**
- * The way back to the assistant that asked for a payment (site/bookings.js): the booking is read again until its payment is paid
+ * The way back to the assistant that asked for a payment (the site's former bookings.js): the booking is read again until its payment is paid
  * (the provider's word reaches Akoste a moment after the person paid), then the page offers the way back and closes itself where
  * the browser lets a page close. A payment still not confirmed only offers the way back.
  */

@@ -12,7 +12,7 @@ import { useMyBookings } from '@web/stores/myBookings';
 type Instructions = { iban: string; holder: string; reference: string; changedRecently?: boolean };
 type Transfer = { kind: 'none' } | { kind: 'notOffered' } | { kind: 'read'; i: Instructions };
 
-/** The direct transfer of a payment due (site/bookings.js): the host's instructions, and the proof sent as bytes. */
+/** The direct transfer of a payment due (the site's former bookings.js): the host's instructions, and the proof sent as bytes. */
 function TransferSlot({ bookingId, auth, read }: { bookingId: string; auth: string; read: boolean }) {
   const [t, setTransfer] = useState<Transfer>({ kind: 'none' });
   const { show, hide } = useAlert();
@@ -84,7 +84,7 @@ function TransferSlot({ bookingId, auth, read }: { bookingId: string; auth: stri
   );
 }
 
-/** The payment of a booking (site/bookings.js): what is owed and until when, paid on the provider's page, or why nothing is. */
+/** The payment of a booking (the site's former bookings.js): what is owed and until when, paid on the provider's page, or why nothing is. */
 export function BookingPayment({ booking: b, auth, offline }: { booking: MyBooking; auth: string; offline: boolean }) {
   const T = words();
   const { show, hide } = useAlert();

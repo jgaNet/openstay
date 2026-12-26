@@ -9,7 +9,7 @@ import { depositSaid, type StayDeposit } from '@web/lib/stayDeposit';
 import { useAlert } from '@web/stores/alert';
 
 /**
- * An event venue's deposit, for its host (site/request.js): kept without it when the card refused it, or a damage claimed
+ * An event venue's deposit, for its host (the site's former request.js): kept without it when the card refused it, or a damage claimed
  * against it in time. Hidden until the API answers it.
  */
 export function HostDepositCard({ bookingId, auth }: { bookingId: string; auth: string }) {

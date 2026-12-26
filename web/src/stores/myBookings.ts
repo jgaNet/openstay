@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /**
- * My bookings page (site/bookings.js): which view the address names (the list, or one booking at `#<id>`), how many times it was
+ * My bookings page (the site's former bookings.js): which view the address names (the list, or one booking at `#<id>`), how many times it was
  * read (a new reading draws the view again), and when the copy shown was read, when it is the one kept for offline.
  */
 type MyBookingsState = {

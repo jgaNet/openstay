@@ -1,1 +1,1 @@
-{ "route": "host/payouts", "replaces": ["payouts.js"] }
+{ "route": "host/payouts" }

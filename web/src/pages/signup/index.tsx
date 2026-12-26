@@ -55,7 +55,7 @@ const COPY = {
   },
 };
 
-/** Signing up (site/account.js): an email, a password twice, the roles, and the declaration of being 18 or older; then signed in. */
+/** Signing up (the site's former account.js): an email, a password twice, the roles, and the declaration of being 18 or older; then signed in. */
 export default function SignupPage() {
   const T = words();
   const copy = COPY[lang()];

@@ -16,7 +16,7 @@ logo, the app icon's colours and the taglines of the pictures shared with a link
    - the domains, as written;
    - the lockup drawn in every header (the arch, the name outlined, the quay, the signature), regenerated from the fonts
      in [`fonts/`](fonts);
-   - the pictures shared with a link (`site/og.png`, `site/en/og.png`), redrawn; this step loads Fraunces and Inter
+   - the pictures shared with a link (`web/static/og.png`, `web/static/en/og.png`), redrawn; this step loads Fraunces and Inter
      from Google Fonts;
    - the changed files, formatted.
 3. Read the diff, run the checks, commit.
@@ -35,9 +35,9 @@ keeps the list) still written as a word.
 2. Say in `brand.json` where the name stands beside it, in the mark's units (`lockup`):
    - `nameAt`: where the name's ink starts; `baseline`: the name's baseline; `signatureAt`: the signature's baseline;
    - `quay`: the line the name stands on, from `from` to the name's end, at `y`, `width` thick; `null` for none.
-3. Run `yarn brand:apply`. It redraws the lockup in every header, the icons (`site/favicon.svg`,
-   `site/brand/akoste-icon.svg` and its PNG in 150, 256 and 512, the plugin's `icon.svg` and `logo.svg`), the logo in
-   the passport's stamps (the code between the `brand:mark` comments of `site/ink-stamp.js`) and `og.png`.
+3. Run `yarn brand:apply`. It redraws the lockup in every header, the icons (`web/static/favicon.svg`,
+   `web/static/brand/akoste-icon.svg` and its PNG in 150, 256 and 512, the plugin's `icon.svg` and `logo.svg`), the logo in
+   the passport's stamps (the code between the `brand:mark` comments of `web/static/ink-stamp.js`) and `og.png`.
 
 Still by hand after a new logo: the illustrations drawn around it (the right half of `og.png`, the home page), the `∩`
 that stands for it in the plain-text emails, and the charter in the design canvas. The command says so.

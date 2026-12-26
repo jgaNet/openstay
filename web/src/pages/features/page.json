@@ -1,1 +1,1 @@
-{ "route": "features", "replaces": ["features.js"] }
+{ "route": "features" }

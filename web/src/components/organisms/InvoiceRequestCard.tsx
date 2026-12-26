@@ -98,7 +98,7 @@ function AddresseeForm({
 }
 
 /**
- * The invoice of a paid stay (ADR 149, site/bookings.js): asked for once, addressed to whom the traveller says; corrected later,
+ * The invoice of a paid stay (ADR 149, the site's former bookings.js): asked for once, addressed to whom the traveller says; corrected later,
  * in place while it waits for the host, by a credit note and a new invoice once issued. Read on its own printable page.
  */
 export function InvoiceRequestCard({ bookingId, auth }: { bookingId: string; auth: string }) {

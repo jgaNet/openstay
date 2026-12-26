@@ -9,7 +9,8 @@
  *
  * What a page may reach is what it loads: every page talks to the one API (PUBLIC_URL of the production configuration, the
  * address its `<meta name="akoste-api">` names) and to the site itself; a page that loads map.js also reaches Leaflet on cdnjs,
- * the OpenStreetMap tiles and Nominatim; account.js, the QR code library on cdnjs; payouts.js, Stripe's Connect.js. The
+ * the OpenStreetMap tiles and Nominatim; the account's pages (ACCOUNT), the QR code library on cdnjs; the payouts page
+ * (PAYOUTS), Stripe's Connect.js. The
  * development addresses (http://localhost, http://127.0.0.1) are allowed to connect to, for `?api=` on a local page (api.js).
  *
  * What a <meta> cannot carry: frame-ancestors, report-uri and sandbox are header-only, so the site's pages can still be framed
@@ -22,7 +23,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const SITE = join(ROOT, 'site');
+const SITE = join(ROOT, 'web', 'static');
 const say = text => process.stdout.write(`${text}\n`);
 const complain = text => process.stderr.write(`${text}\n`);
 
@@ -48,12 +49,24 @@ const STRIPE = [
   'https://*.stripecdn.com',
 ];
 
-/** The policy of a page, from the scripts it loads. */
-export function policyOf(text) {
+// The pages whose client draws a QR code (the account's two-factor setup, from cdnjs), and the payouts page (Connect.js), by
+// route, in either language: what the site's scripts account.js and payouts.js loaded, before the client replaced them (ADR 234).
+const ACCOUNT = ['account', 'login', 'signup', 'reset'];
+const PAYOUTS = ['host/payouts'];
+
+/** The route of a document of web/static: `en/host/payouts/index.html` → `host/payouts`. */
+export const routeOf = name =>
+  name
+    .replace(/^web\/static\//, '')
+    .replace(/^en(\/|$)/, '')
+    .replace(/\/?index\.html$/, '');
+
+/** The policy of a page, from the scripts it loads and its route. */
+export function policyOf(text, route = '') {
   const loads = name => new RegExp(`<script[^>]*\\ssrc="[^"]*\\b${name.replace('.', '\\.')}"`).test(text);
   const map = loads('map.js');
-  const qr = loads('account.js');
-  const payouts = loads('payouts.js');
+  const qr = ACCOUNT.includes(route);
+  const payouts = PAYOUTS.includes(route);
   const places = loads('places.js');
   const directives = [
     ['default-src', ["'self'"]],
@@ -91,7 +104,7 @@ export function render(text, name) {
   const without = text.replace(META, '');
   const charset = CHARSET.exec(without);
   if (!charset) throw new Error(`${name}: no <meta charset="utf-8" /> to write the policy after`);
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${policyOf(text)}" />\n${charset[1]}`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policyOf(text, routeOf(name))}" />\n${charset[1]}`;
   const at = charset.index + charset[0].length;
   return without.slice(0, at) + meta + without.slice(at);
 }

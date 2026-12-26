@@ -45,7 +45,7 @@ type Queue =
   { kind: 'loading' } | { kind: 'refused'; text: string } | { kind: 'empty' } | { kind: 'read'; items: Request[] };
 
 /**
- * The administrators' queue of verification requests (site/admin.js): each request with its listing, its host, when it was asked
+ * The administrators' queue of verification requests (the site's former admin.js): each request with its listing, its host, when it was asked
  * and its documents, opened one by one; verified with a note or refused with a reason the host reads, both decided at once by the
  * API; the documents are discarded with the decision (ADR 106), so the request leaves the queue.
  */

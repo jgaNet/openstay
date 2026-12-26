@@ -1,1 +1,1 @@
-{ "route": "connect", "replaces": ["connect.js"] }
+{ "route": "connect" }

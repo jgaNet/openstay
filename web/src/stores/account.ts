@@ -23,7 +23,7 @@ type AccountState = {
   refresh(): Promise<boolean>;
 };
 
-/** My account's page (site/account.js): who is signed in, read once and again after each change, shared by every card of the page. */
+/** My account's page (the site's former account.js): who is signed in, read once and again after each change, shared by every card of the page. */
 export const useAccount = create<AccountState>((set, get) => ({
   auth: typeof window !== 'undefined' && window.Akoste ? S().token.get() : null,
   me: null,

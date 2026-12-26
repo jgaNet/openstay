@@ -1,1 +1,1 @@
-{ "route": "appeal", "replaces": ["appeal.js"] }
+{ "route": "appeal" }

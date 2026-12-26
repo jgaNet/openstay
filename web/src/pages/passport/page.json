@@ -1,1 +1,1 @@
-{ "route": "passport", "replaces": ["passport.js"] }
+{ "route": "passport" }

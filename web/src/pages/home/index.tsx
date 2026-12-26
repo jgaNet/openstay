@@ -72,7 +72,7 @@ const COPY: Record<'fr' | 'en', { words: AskWords; menu: AskMenuCopy }> = {
 };
 
 /**
- * The home page (site/index.html's own script): only its request is React's, drawn in the form `#ask` — the sentence with
+ * The home page (web/static/index.html's own script): only its request is React's, drawn in the form `#ask` — the sentence with
  * blanks, the places, where it is sent, the editor. The rest of the page, its examples and its kinds of stay included, is the
  * site's HTML; the request fills its sentence from them. install.js, understand.js and examples.js stay loaded.
  */

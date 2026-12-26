@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const SITE = join(ROOT, 'site');
+const SITE = join(ROOT, 'web', 'static');
 const say = text => process.stdout.write(`${text}\n`);
 const complain = text => process.stderr.write(`${text}\n`);
 

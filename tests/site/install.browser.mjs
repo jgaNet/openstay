@@ -2,7 +2,7 @@
 // languages, on a phone and on a desktop, in the light and the dark scheme; the browser's own offer where it makes one
 // (`beforeinstallprompt`), the dialog with the device's steps where it does not; the controls hidden once the site runs as
 // the app; and axe's WCAG 2.2 AA rules. The site is served from site/ by a static server in this process, and every request
-// to another host is answered here. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.
+// to another host is answered here. `yarn test:web`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -12,8 +12,8 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
-const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' }; // prettier-ignore

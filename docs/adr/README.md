@@ -239,6 +239,7 @@ why, what it costs, and when to revisit it.
 | [231](0231-the-site-is-rewritten-in-react-beside-itself.md) | The site is rewritten in React beside itself, and its browser tests hold both |
 | [232](0232-the-assistant-s-views-are-drawn-with-the-client-s-components.md) | The assistant's views are drawn with the web client's components, and built into the one document each |
 | [233](0233-what-to-do-today-looks-where-the-person-is.md) | « Que faire aujourd'hui ? » looks where the person is |
+| [234](0234-the-site-is-removed-and-the-web-client-is-the-only-one.md) | The site is removed and the web client is the only one |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

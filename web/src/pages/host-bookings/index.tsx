@@ -128,7 +128,7 @@ const RangeForm = memo(function RangeForm({ copy }: { copy: (typeof COPY)['fr'] 
 });
 
 /**
- * The bookings a host received, for every listing they have, on one page (site/host-bookings.js): those made on Akoste and the
+ * The bookings a host received, for every listing they have, on one page (the site's former host-bookings.js): those made on Akoste and the
  * stays taken elsewhere, in the range asked (GET /hosts/me/bookings?from=&to=), with the listings' titles (GET /listings/mine).
  */
 export default function HostBookingsPage() {

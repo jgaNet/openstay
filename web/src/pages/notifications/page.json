@@ -1,1 +1,1 @@
-{ "route": "notifications", "replaces": ["notifications.js"] }
+{ "route": "notifications" }

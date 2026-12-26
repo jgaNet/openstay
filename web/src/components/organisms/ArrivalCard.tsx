@@ -16,7 +16,7 @@ type Instructions = {
 type Read = { kind: 'hidden' } | { kind: 'notYet' } | { kind: 'read'; a: Instructions };
 
 /**
- * The arrival of a paid stay (ADR 118, site/bookings.js): when the traveller may arrive, the host's instructions from the day
+ * The arrival of a paid stay (ADR 118, the site's former bookings.js): when the traveller may arrive, the host's instructions from the day
  * before (kept for offline), and the confirmation that pays the host. Before the day before, the API refuses it (403).
  */
 export function ArrivalCard({ bookingId, auth }: { bookingId: string; auth: string }) {

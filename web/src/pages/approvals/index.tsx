@@ -45,7 +45,7 @@ function Arguments({ approval: a }: { approval: Approval }) {
 }
 
 /**
- * An approval's page (site/approvals.js, ADR 100): an assistant acting for the person asked to run an operation that engages them,
+ * An approval's page (the site's former approvals.js, ADR 100): an assistant acting for the person asked to run an operation that engages them,
  * and the person grants it here, signed in, on Akoste's own page — never in the assistant. The page reads the approval among the
  * account's, shows what it is about, and grants it, which runs the operation at once (ADR 119): the page follows it to its outcome,
  * offers to try again after a rule refused it, and lets the person say no instead.

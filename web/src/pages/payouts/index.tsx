@@ -27,7 +27,7 @@ type Account =
   | { kind: 'opened'; view: View };
 
 /**
- * My payouts, for a host (site/payouts.js, the payouts-page storm, ADR 148): the payout account at the provider, opened on a
+ * My payouts, for a host (the site's former payouts.js, the payouts-page storm, ADR 148): the payout account at the provider, opened on a
  * button (POST /hosts/me/payout-account) and read with its state (GET /hosts/me/payout-account); its onboarding and its
  * management in this page; the schedule; and the payouts Akoste made, with what the host owes Akoste. The page decides nothing:
  * every state and refusal is the API's, in the page's words.

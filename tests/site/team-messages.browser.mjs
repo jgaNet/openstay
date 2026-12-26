@@ -3,7 +3,7 @@
 // many accounts it reaches and confirming, to accounts chosen by their email, answering a conversation — and the account's side
 // in its messages page: the team's conversation in its list, read as the team's, marked read, answered, or started from the
 // link under the list; with axe's WCAG 2.2 AA rules. The API is a fake answered here: nothing outside is reached.
-// `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.
+// `yarn test:web`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -13,8 +13,8 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
-const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
 const API = 'https://api.akoste.exostic.com/v1';

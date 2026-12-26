@@ -1,11 +1,11 @@
 /**
  * The look of the authorization server's pages (ADR 137): the site's sign-in page's, so that signing an assistant in looks
- * like signing in. The rules are the site's own, copied from `site/home.css` (the tokens, the bar, the type) and
- * `site/account.css` (the card, the fields, the button, the alerts), and the colours are held to the site's by a test: the
+ * like signing in. The rules are the site's own, copied from `web/static/home.css` (the tokens, the bar, the type) and
+ * `web/static/account.css` (the card, the fields, the button, the alerts), and the colours are held to the site's by a test: the
  * pages are served by the API, on another origin, and must not break when the site changes or is down.
  */
 
-/** The site's tokens, light and dark, as `site/home.css` declares them in `:root`. */
+/** The site's tokens, light and dark, as `web/static/home.css` declares them in `:root`. */
 export const TOKENS = {
   light: {
     '--bg': '#f3efe6',

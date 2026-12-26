@@ -1,1 +1,1 @@
-{ "route": "donate", "replaces": ["donate.js"] }
+{ "route": "donate" }

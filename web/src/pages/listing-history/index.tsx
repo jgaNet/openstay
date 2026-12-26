@@ -126,7 +126,7 @@ function Days({ entries }: { entries: Entry[] }) {
 }
 
 /**
- * A listing's history (site/listing-history.js, ADR 167): what happened at it, newest first, as the signed-in account reads it —
+ * A listing's history (the site's former listing-history.js, ADR 167): what happened at it, newest first, as the signed-in account reads it —
  * its host side, one of its travellers, or an administrator (GET /listings/{id}/history, the id after the #). The entries are
  * grouped by day, and can be narrowed to what they are about: the listing itself, its bookings, the reviews, the claims, the
  * reports.

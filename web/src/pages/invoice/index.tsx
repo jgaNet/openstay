@@ -19,7 +19,7 @@ const COPY = {
 type Read = { kind: 'loading' } | { kind: 'none' } | { kind: 'read'; sheets: InvoiceDocument[] };
 
 /**
- * The invoice of a stay (site/invoice.js, ADR 149): the host's invoice to the traveller and its credit notes
+ * The invoice of a stay (the site's former invoice.js, ADR 149): the host's invoice to the traveller and its credit notes
  * (GET /bookings/{id}/invoice), each a printed sheet the browser saves as a PDF. The page decides nothing.
  */
 export default function InvoicePage() {

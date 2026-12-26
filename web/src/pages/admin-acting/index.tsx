@@ -31,7 +31,7 @@ type Account = { id: string; email: string; roles?: string[]; twoFactor?: boolea
 const acting = (): Acting => S().acting as Acting;
 
 /**
- * An administrator takes control of an account (site/acting.js, ADR 125): finds it by its email, gives a reason, and acts as it
+ * An administrator takes control of an account (the site's former acting.js, ADR 125): finds it by its email, gives a reason, and acts as it
  * for an hour, on every page of the site. Already acting as someone, the page offers to stop.
  */
 export default function AdminActingPage() {

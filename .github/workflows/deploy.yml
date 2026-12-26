@@ -88,10 +88,10 @@ jobs:
             exit 0
           fi
           code=$(git diff --name-only "$sha" "$head" \
-            | grep -vE '^(site/|\.github/workflows/pages\.yml$)' || true)
+            | grep -vE '^(web/static/|\.github/workflows/pages\.yml$)' || true)
           # The page's files the server reads are code: the ink stamp is in the image (ci.yml, "changes").
           code="$code$(git diff --name-only "$sha" "$head" \
-            | grep -E '^site/(ink-stamp\.js|listing/index\.html|en/listing/index\.html)$' || true)"
+            | grep -E '^web/static/(ink-stamp\.js|listing/index\.html|en/listing/index\.html)$' || true)"
           if [ -z "$code" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Deployed although main's head is $head: every commit since $sha touches only the product page."

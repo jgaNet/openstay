@@ -35,7 +35,7 @@ type Queue =
   | { kind: 'read'; items: Proposal[]; families: Family[] };
 
 /**
- * The administrators' queue of proposed settings (site/admin-settings.js, ADR 124): each wording hosts proposed that the list
+ * The administrators' queue of proposed settings (the site's former admin-settings.js, ADR 124): each wording hosts proposed that the list
  * lacks, accepted under a search name, a family and its labels, merged into a setting of the list, or refused with a reason the
  * hosts read; each decided at once by the API, for every listing that proposed the same words.
  */

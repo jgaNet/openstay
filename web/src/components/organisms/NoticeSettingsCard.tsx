@@ -106,7 +106,7 @@ function DeviceButton({ action, say }: { action: Action; say: (kind: AlertKind, 
 }
 
 /**
- * The account's notifications (site/notices.js, request 75, ADR 129): the kinds an account turns on and off (GET and PUT
+ * The account's notifications (the site's former notices.js, request 75, ADR 129): the kinds an account turns on and off (GET and PUT
  * /accounts/me/notices), which the email and the push both follow, and the push on this device: the browser subscribes with the key
  * Akoste answers (GET /push-subscriptions/key), the subscription is handed to Akoste (POST /accounts/me/push-subscriptions) and its
  * id kept on the device to turn it off (DELETE /accounts/me/push-subscriptions/{id}). The kinds that are always on are shown as

@@ -3,13 +3,13 @@ import { join, dirname, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
 /**
- * The /connect page (site/connect/, site/en/connect/) held without a browser: its registry of assistants, the install
+ * The /connect page (web/static/connect/, web/static/en/connect/) held without a browser: its registry of assistants, the install
  * links it builds, its translations, the prompts it may show, its HTML's SEO and its colour pairs. The browser suite
- * (connect.browser.mjs, `yarn test:site`) holds what only a browser can: rendering, keyboard, clipboard, axe.
+ * (connect.browser.mjs, `yarn test:web`) holds what only a browser can: rendering, keyboard, clipboard, axe.
  */
 
 const ROOT = process.cwd();
-const SITE = join(ROOT, 'site');
+const SITE = join(ROOT, 'web', 'static');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 interface Config {
@@ -63,8 +63,8 @@ function load(...files: string[]): Record<string, unknown> {
   for (const file of files) runInNewContext(read(file), { window, URL });
   return window;
 }
-const registry = (): Registry => load('site/connect-registry.js').AkosteConnectRegistry as Registry;
-const i18n = () => load('site/connect-i18n.js').AkosteConnectI18n as Record<'fr' | 'en', Lang & Words>;
+const registry = (): Registry => load('web/static/connect-registry.js').AkosteConnectRegistry as Registry;
+const i18n = () => load('web/static/connect-i18n.js').AkosteConnectI18n as Record<'fr' | 'en', Lang & Words>;
 
 /** A document whose meta tags are `metas`. */
 const docWith = (metas: Record<string, string>) => ({
@@ -300,8 +300,8 @@ describe('the translations', () => {
 
 describe('the pages', () => {
   const pages = [
-    { file: 'site/connect/index.html', lang: 'fr', url: 'https://akoste.exostic.com/connect/' },
-    { file: 'site/en/connect/index.html', lang: 'en', url: 'https://akoste.exostic.com/en/connect/' },
+    { file: 'web/static/connect/index.html', lang: 'fr', url: 'https://akoste.exostic.com/connect/' },
+    { file: 'web/static/en/connect/index.html', lang: 'en', url: 'https://akoste.exostic.com/en/connect/' },
   ];
 
   it.each(pages)('$file says what it is to people and to crawlers', ({ file, lang, url }) => {
@@ -333,26 +333,20 @@ describe('the pages', () => {
         'nav.js',
         'connect-registry.js',
         'connect-i18n.js',
-        'connect.js',
       ]);
     },
   );
 
   it('carry no secret: no token, key or client secret in the files the page serves', () => {
-    for (const file of [
-      'site/connect-registry.js',
-      'site/connect-i18n.js',
-      'site/connect.js',
-      ...pages.map(p => p.file),
-    ])
+    for (const file of ['web/static/connect-registry.js', 'web/static/connect-i18n.js', ...pages.map(p => p.file)])
       expect(read(file)).not.toMatch(
         /(client_secret|access_token|refresh_token|api[_-]?key)\s*[:=]|bearer\s+[a-z0-9._-]{12,}|eyJ[a-z0-9_-]{12,}|sk-[a-z0-9]{12,}/i,
       );
   });
 
   it.each([
-    ['site/index.html', 'Connecter votre IA →'],
-    ['site/en/index.html', 'Connect your AI →'],
+    ['web/static/index.html', 'Connecter votre IA →'],
+    ['web/static/en/index.html', 'Connect your AI →'],
   ])('%s leads hosts to their assistant from its hero, and to /connect from its assistant section', (file, link) => {
     const html = read(file);
     const start = html.indexOf('<section class="hero');
@@ -364,7 +358,7 @@ describe('the pages', () => {
   });
 
   it("the badge's colours meet AA on the home's own tokens, in both schemes", () => {
-    const css = read('site/home.css');
+    const css = read('web/static/home.css');
     const tokens = (re: RegExp) =>
       Object.fromEntries(
         [...(re.exec(css)?.[1] ?? '').matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map(x => [x[1], x[2]]),
@@ -379,16 +373,16 @@ describe('the pages', () => {
   });
 
   it('the home pages lead to them, and the sitemap lists them', () => {
-    expect(read('site/index.html')).toContain('href="connect/"');
-    expect(read('site/en/index.html')).toContain('href="connect/"');
-    const sitemap = read('site/sitemap.xml');
+    expect(read('web/static/index.html')).toContain('href="connect/"');
+    expect(read('web/static/en/index.html')).toContain('href="connect/"');
+    const sitemap = read('web/static/sitemap.xml');
     for (const { url } of pages) expect(sitemap).toContain(`<loc>${url}</loc>`);
     expect(existsSync(join(SITE, 'connect/index.html'))).toBe(true);
   });
 });
 
 describe('the colours (WCAG 2.2 AA)', () => {
-  const css = read('site/connect.css');
+  const css = read('web/static/connect.css');
   const block = (re: RegExp) => {
     const m = re.exec(css);
     if (!m) throw new Error(`no block ${re}`);

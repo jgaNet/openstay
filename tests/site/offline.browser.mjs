@@ -2,7 +2,7 @@
 // without a network, my bookings show the copy last read, with the arrival instructions and what acts hidden; a page never
 // opened on this device answers the offline page in its language, and a reload tries it again; signing out
 // takes the copy away; and axe's WCAG 2.2 AA rules on the offline page. The site is served from site/ by a static server in
-// this process, and the API is answered here. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each offline page.
+// this process, and the API is answered here. `yarn test:web`; SCREENSHOTS=<dir> also writes a screenshot of each offline page.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -12,8 +12,8 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-// SITE_ROOT=web/dist holds the React client to the same tests (ADR 231); the site otherwise.
-const SITE = join(process.cwd(), process.env.SITE_ROOT || 'site');
+// The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
+const SITE = join(process.cwd(), process.env.SITE_ROOT || 'web/dist');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
 const shot = (page, name) => SHOTS && page.screenshot({ path: join(SHOTS, `offline-${name}.png`), fullPage: true });

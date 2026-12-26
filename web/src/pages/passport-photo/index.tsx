@@ -23,7 +23,7 @@ type State = { kind: 'none' } | { kind: 'loading' } | { kind: 'open'; link: Link
 const stay = () => undefined;
 
 /**
- * The page a passport photo's upload link opens (site/passport-photo-upload.js): whoever holds the link sets the photo of one
+ * The page a passport photo's upload link opens (the site's former passport-photo-upload.js): whoever holds the link sets the photo of one
  * passport from their device, without signing in, once. The secret is in the fragment (#…), so it reaches this page and never a
  * server's log; the page reads the link, sends the file chosen as one command, and says whether it went in, and why not.
  */

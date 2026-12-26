@@ -1,1 +1,1 @@
-{ "route": "calendar", "replaces": ["calendar.js"] }
+{ "route": "calendar" }

@@ -32,7 +32,7 @@ type AgendaState = {
   load(): Promise<void>;
 };
 
-/** The calendar page's state (site/calendar.js): the mode and day asked, the agenda read for them (GET /agenda). */
+/** The calendar page's state (the site's former calendar.js): the mode and day asked, the agenda read for them (GET /agenda). */
 export const useAgenda = create<AgendaState>((set, get) => ({
   auth: null,
   mode: 'list',

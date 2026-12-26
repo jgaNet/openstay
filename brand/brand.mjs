@@ -148,8 +148,8 @@ function tile({ icon }) {
 }
 /** The files that are the app icon, whole: the tile in an SVG whose opening tag and spacing each file keeps. */
 const ICONS = [
-  'site/favicon.svg',
-  'site/brand/akoste-icon.svg',
+  'web/static/favicon.svg',
+  'web/static/brand/akoste-icon.svg',
   'plugins/akoste/assets/icon.svg',
   'plugins/akoste/assets/logo.svg',
 ];
@@ -161,7 +161,7 @@ function iconFile(text, brand) {
 }
 
 /**
- * The logo in the passport's stamps (site/ink-stamp.js), inked as the rest: every colour becomes the ink, placed where
+ * The logo in the passport's stamps (web/static/ink-stamp.js), inked as the rest: every colour becomes the ink, placed where
  * the stamp's centre holds it (the 22-unit box at 64, 50.5). It is the code between the two `brand:mark` comments.
  */
 function stampCode() {
@@ -240,8 +240,8 @@ async function drawPictures(brand, { icons }) {
   const browser = await chromium.launch();
   const tab = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   for (const [file, language] of [
-    ['site/og.png', 'fr'],
-    ['site/en/og.png', 'en'],
+    ['web/static/og.png', 'fr'],
+    ['web/static/en/og.png', 'en'],
   ]) {
     await tab.setContent(page(brand.tagline[language]), { waitUntil: 'networkidle' });
     await tab.evaluate(() => document.fonts.ready);
@@ -253,7 +253,7 @@ async function drawPictures(brand, { icons }) {
       await square.setContent(
         `<body style="margin:0;background:transparent"><svg width="${size}" height="${size}" viewBox="0 0 32 32">${tile(brand)}</svg></body>`,
       );
-      await square.screenshot({ path: join(ROOT, `site/brand/akoste-icon-${size}.png`), omitBackground: true });
+      await square.screenshot({ path: join(ROOT, `web/static/brand/akoste-icon-${size}.png`), omitBackground: true });
       await square.close();
     }
   await browser.close();
@@ -352,7 +352,7 @@ function check() {
         errors.push(`${path}:${text.slice(0, match.index).split('\n').length}: the former name "${name}".`);
   }
   if (lockups === 0) errors.push('No lockup found: the headers should draw the one brand.json describes.');
-  if (stamps === 0) errors.push('No `brand:mark` block found in the stamps (site/ink-stamp.js).');
+  if (stamps === 0) errors.push('No `brand:mark` block found in the stamps (web/static/ink-stamp.js).');
   if (errors.length) {
     complain(errors.slice(0, 50).join('\n') + (errors.length > 50 ? `\n… and ${errors.length - 50} more` : ''));
     process.exit(1);

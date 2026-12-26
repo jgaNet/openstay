@@ -1,8 +1,8 @@
-// The switch from the site to the React client (ADR 231), in a real browser (Chromium, through Playwright): the publication is
-// built as pages.yml builds it (the client at /, the site at /v1/, /v2/ sent to /), and a phone that knew the site, its service
-// worker installed, comes back after the switch: it is served the client, its worker is the client's, it is still signed in, and
-// offline it shows the client's copy; an address of /v2/ goes to the same page at /, with its query and its fragment; /v1/ is
-// still the site. `yarn test:site`.
+// The switch from the site to the web client (ADR 231, ADR 234), in a real browser (Chromium, through Playwright): the
+// publication is built as pages.yml builds it (the client at /, /v1/ and /v2/ sent to /), and a phone that knew the site, its
+// service worker installed, comes back: it is served the client, its worker is the client's, it is still signed in, and offline
+// it shows the client's copy; an address of /v1/ or /v2/ goes to the same page at /, with its query and its fragment.
+// The site's worker is web/static/sw.js as it is, unbuilt: the one the site served. `yarn test:web`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -15,14 +15,14 @@ import { chromium } from 'playwright';
 
 const run = promisify(execFile);
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' }; // prettier-ignore
-// Against the React client alone (SITE_ROOT set), there is no switch to play: it is played once, from the site.
+// Against another build (SITE_ROOT set), there is no publication to play: it is played once, from web/static.
 const SKIP = Boolean(process.env.SITE_ROOT);
 
 let server;
 let origin;
 let browser;
 let work;
-let served; // the directory the server answers from: the site before the switch, the publication after it
+let served; // the directory the server answers from: the site's documents and worker before the switch, the publication after it
 let down = false;
 
 before(async () => {
@@ -30,13 +30,11 @@ before(async () => {
   work = await mkdtemp(join(tmpdir(), 'akoste-switch-'));
   const site = join(work, 'site');
   const pages = join(work, 'pages');
-  await cp(join(process.cwd(), 'site'), site, { recursive: true });
-  // As pages.yml does: the client indexed at the root, the site at /v1/ unindexed, /v2/ retired.
+  await cp(join(process.cwd(), 'web', 'static'), site, { recursive: true });
+  // As pages.yml does: the client indexed at the root, /v1/ and /v2/ retired.
   const env = { ...process.env, WEB_INDEXED: '1', WEB_DIST: pages };
   await run(process.execPath, ['web/build.mjs'], { env, maxBuffer: 1 << 24 });
-  await cp(site, join(pages, 'v1'), { recursive: true });
-  await run(process.execPath, ['web/build.mjs', '--unindex', join(pages, 'v1')]);
-  await run(process.execPath, ['web/build.mjs', '--retire', pages, 'v2']);
+  await run(process.execPath, ['web/build.mjs', '--retire', pages, 'v1', 'v2']);
   served = { site, pages, now: site };
   server = createServer(async (req, res) => {
     if (down) return req.socket.destroy();
@@ -164,28 +162,26 @@ test(
   },
 );
 
-test(
-  'an address of /v2/ goes to the same page at the root, with its query and its fragment',
-  { skip: SKIP },
-  async () => {
-    served.now = served.pages;
-    const { context, page } = await phone();
-    await page.goto(origin + '/v2/en/search/?city=Lyon#results');
-    await page.waitForURL(origin + '/en/search/?city=Lyon#results');
-    await page.waitForSelector('main[data-app="search"]');
-    await page.goto(origin + '/v2/');
-    await page.waitForURL(origin + '/');
-    assert.match(await readFile(join(served.pages, 'v2', 'sw.js'), 'utf8'), /registration\.unregister\(\)/);
-    await context.close();
-  },
-);
+for (const prefix of ['v1', 'v2'])
+  test(
+    `an address of /${prefix}/ goes to the same page at the root, with its query and its fragment`,
+    { skip: SKIP },
+    async () => {
+      served.now = served.pages;
+      const { context, page } = await phone();
+      await page.goto(`${origin}/${prefix}/en/search/?city=Lyon#results`);
+      await page.waitForURL(origin + '/en/search/?city=Lyon#results');
+      await page.waitForSelector('main[data-app="search"]');
+      await page.goto(`${origin}/${prefix}/`);
+      await page.waitForURL(origin + '/');
+      assert.match(await readFile(join(served.pages, prefix, 'sw.js'), 'utf8'), /registration\.unregister\(\)/);
+      await context.close();
+    },
+  );
 
-test('the site is still served at /v1/, unindexed, and the client at the root is indexed', { skip: SKIP }, async () => {
+test('the client at the root is indexed', { skip: SKIP }, async () => {
   served.now = served.pages;
   const { context, page, errors } = await phone();
-  await page.goto(origin + '/v1/notifications/');
-  assert.equal(await page.$('[data-app]'), null);
-  assert.equal(await page.getAttribute('meta[name="robots"]', 'content'), 'noindex, nofollow');
   await page.goto(origin + '/search/');
   assert.notEqual(await page.getAttribute('meta[name="robots"]', 'content').catch(() => null), 'noindex, nofollow');
   assert.ok(await page.$('main[data-app="search"]'));

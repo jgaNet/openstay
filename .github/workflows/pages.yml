@@ -1,4 +1,4 @@
-# The product page (site/) is published on GitHub Pages from the main branch, as static files, by this workflow.
+# The web client (web/, ADR 231 and ADR 234) is published on GitHub Pages from the main branch, as static files, by this workflow.
 # Pages must be set to "GitHub Actions" as its source once, in the repository's Settings → Pages.
 #
 # Two jobs, as GitHub's own Pages workflow has them: "build" uploads the site, "deploy" publishes it. In one job, the
@@ -11,7 +11,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'web/**', 'package.json', 'yarn.lock', '.github/workflows/pages.yml', 'src/Bootstrap/Site/**']
+    paths: ['web/**', 'package.json', 'yarn.lock', '.github/workflows/pages.yml', 'src/Bootstrap/Site/**']
   # The indexable pages are written from the API at every publication (ADR 136): every hour, a listing that entered or left the
   # search enters or leaves the site's pages.
   schedule:
@@ -46,26 +46,16 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - run: yarn install --frozen-lockfile
-      - run: yarn site:pages site
+      - run: yarn site:pages web/static
         env:
           AKOSTE_API: https://api.akoste.exostic.com/v1
-      # The React client at the root, indexed, since it took over every page (ADR 231): the site kept at /v1/, unindexed, for
-      # comparison and for going back, and the addresses of /v2/, where the client was tried first, sent to the same page at /.
-      # Going back is the repository variable WEB_CLIENT=site, then this workflow again: the site at /, the client at /v2/.
-      - name: Site and client
-        env:
-          WEB_CLIENT: ${{ vars.WEB_CLIENT }}
+      # The client at the root, indexed (ADR 234). The addresses of /v2/, where it was tried beside the site, and of /v1/, where
+      # the site was kept until it was removed, send to the same page at /.
+      - name: Client
         run: |
           out="$RUNNER_TEMP/pages"
-          if [ "$WEB_CLIENT" != "site" ]; then
-            node web/status.mjs --complete
-            WEB_INDEXED=1 WEB_DIST="$out" yarn web:build
-            mkdir -p "$out/v1" && cp -R site/. "$out/v1/" && node web/build.mjs --unindex "$out/v1"
-            node web/build.mjs --retire "$out" v2
-          else
-            mkdir -p "$out" && cp -R site/. "$out/"
-            WEB_DIST="$out/v2" yarn web:build
-          fi
+          WEB_INDEXED=1 WEB_DIST="$out" yarn web:build
+          node web/build.mjs --retire "$out" v1 v2
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: ${{ runner.temp }}/pages
