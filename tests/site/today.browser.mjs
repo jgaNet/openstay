@@ -535,11 +535,12 @@ for (const { prefix, lang, t } of LANGS) {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const row = page.locator('[role="tablist"]').first();
       assert.ok((await row.boundingBox()).y < 0, 'the tabs are scrolled out of sight');
-      // The tabs' row is out of sight: the shortcut chosen from where its keyboard focus is (the row brought back by a click).
+      // A tab chosen while its row is out of sight (as a screen reader or a keyboard can): the row comes back under the bar.
       await page.locator('[role="tab"]').nth(2).dispatchEvent('click');
       await page.waitForFunction(() => {
         const top = document.querySelector('[role="tablist"]').getBoundingClientRect().top;
-        return top >= 0 && top < 200;
+        const bar = document.querySelector('.bar').getBoundingClientRect().bottom;
+        return top >= bar - 1 && top < innerHeight / 2;
       });
       // Another view named by the address (no element bears its name): the page's top.
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

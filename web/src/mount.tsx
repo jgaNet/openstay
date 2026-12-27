@@ -28,7 +28,8 @@ export function topOnViewChange(win: Window = window): void {
     if (!row) return;
     queueMicrotask(() => {
       const bar = doc.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0;
-      if (row.getBoundingClientRect().top < bar) row.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior });
+      if (row.getBoundingClientRect().top < bar)
+        row.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior });
     });
   });
 }
