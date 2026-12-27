@@ -5677,3 +5677,8 @@ html :where(.fold, .subfold) p {
     text-overflow: ellipsis;
   }
 }
+
+/* « Ajouter au voyage » takes the focus as a whole when it opens (its field waits to be touched): no ring around the sheet. */
+.tt-sheet:focus {
+  outline: none;
+}
