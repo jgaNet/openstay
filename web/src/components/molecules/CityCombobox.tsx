@@ -7,9 +7,19 @@ type Town = { name: string; label: string; area?: boolean; latitude?: number; lo
 /**
  * The destination, which suggests towns as one types (a combobox, the site's former search.js): the town being typed is the text after the
  * last comma; a region or a département of France is proposed first when the destination is one place. A town picked is written
- * in the field, and its point kept for a search around it. The field's value is the form's: the page shows and reads it.
+ * in the field, and its point kept for a search around it. The field's value is its form's: the search page's place blank reads it.
  */
-export function CityCombobox({ placeholder, listLabel }: { placeholder: string; listLabel: string }) {
+export function CityCombobox({
+  name,
+  value,
+  placeholder,
+  listLabel,
+}: {
+  name: string;
+  value: string;
+  placeholder?: string;
+  listLabel: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [offered, setOffered] = useState<Town[]>([]);
   const [active, setActive] = useState(-1);
@@ -61,7 +71,8 @@ export function CityCombobox({ placeholder, listLabel }: { placeholder: string; 
       <input
         ref={input}
         id="city"
-        name="city"
+        name={name}
+        defaultValue={value}
         type="search"
         autocomplete="off"
         role="combobox"
@@ -70,7 +81,7 @@ export function CityCombobox({ placeholder, listLabel }: { placeholder: string; 
         aria-controls="city-suggestions"
         aria-activedescendant={open && active >= 0 ? `city-option-${active}` : undefined}
         placeholder={placeholder}
-        enterkeyhint="search"
+        enterkeyhint="done"
         onInput={() => {
           clearTimeout(timer.current);
           timer.current = setTimeout(suggest, 250);

@@ -1,3 +1,12 @@
+import {
+  clausesOf,
+  moreSaid,
+  sentenceOf,
+  type AskMoreWords,
+  type Blanks,
+  type ClauseWords,
+  type Clauses,
+} from '@web/lib/askSearch';
 import { U } from '@web/lib/searchQuery';
 
 /**
@@ -5,7 +14,10 @@ import { U } from '@web/lib/searchQuery';
  * (`window.AkosteUnderstand`), kept for the tab (sessionStorage), and where it is sent — Akoste's search, or the person's
  * assistant with Akoste in it — remembered in this browser only (localStorage).
  */
-export type Blank = 'kind' | 'place' | 'dates' | 'guests' | 'budget';
+export type Blank = 'kind' | 'place' | 'dates' | 'guests' | 'budget' | Clause | 'more';
+/** The clauses a request may add after its blanks, each said once set: every filter of a search. */
+export type Clause = 'rating' | 'amenities' | 'setting' | 'options' | 'language';
+export const CLAUSES: Clause[] = ['rating', 'amenities', 'setting', 'options', 'language'];
 export type Destination = 'akoste' | 'chatgpt' | 'claude';
 
 export type Criteria = {
@@ -23,6 +35,13 @@ export type Criteria = {
   free: boolean;
   kind: string | null;
   settings: string[];
+  instant: boolean;
+  flexibleCancellation: boolean;
+  verified: boolean;
+  minRating: string;
+  deals: boolean;
+  writtenIn: string;
+  amenities: string[];
   [field: string]: unknown;
 };
 
@@ -34,9 +53,9 @@ export const KEPT = 'akoste.askCriteria';
 export const DEST = 'akoste.askDestination';
 export const DESTINATIONS: Destination[] = ['akoste', 'chatgpt', 'claude'];
 /** The blanks in the order they are asked: a filled one leads to the next still empty. */
-export const ORDER: Blank[] = ['place', 'dates'];
+export const ORDER: ('place' | 'dates')[] = ['place', 'dates'];
 
-export const EMPTY = (): Criteria => ({ city: null, region: null, area: null, radius: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [] }); // prettier-ignore
+export const EMPTY = (): Criteria => ({ city: null, region: null, area: null, radius: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [], instant: false, flexibleCancellation: false, verified: false, minRating: '', deals: false, writtenIn: '', amenities: [] }); // prettier-ignore
 
 export const understood = (): any => U();
 
@@ -70,9 +89,11 @@ export function keptCriteria(): Criteria {
   }
 }
 
+/** Only what the home page's sentence says is kept: the search page's filters, journeys and periods stay in its address. */
 export function keepCriteria(q: Criteria): void {
   try {
-    sessionStorage.setItem(KEPT, JSON.stringify(q));
+    const kept = Object.fromEntries(Object.keys(EMPTY()).map(k => [k, q[k]]));
+    sessionStorage.setItem(KEPT, JSON.stringify(kept));
   } catch {
     /* a private window keeps nothing */
   }
@@ -99,7 +120,8 @@ export function keepDestination(dest: Destination): void {
 /** What the place blank changes in the criteria: a whole request typed there is read all, as the person said it. */
 export function placeSaid(q: Criteria, said: string, language: string): Criteria {
   const next = { ...q };
-  if (/\d/.test(said) || said.split(/\s+/).length > 4) {
+  // A département picked among the suggestions carries its number (« Finistère (29) »): a place, not a request to understand.
+  if (!understood().regionCode(said) && (/\d/.test(said) || said.split(/\s+/).length > 4)) {
     const r = understood().understand(said, { lang: language, today, towns: towns() });
     for (const [k, x] of Object.entries(r))
       if (x !== null && x !== false && !(Array.isArray(x) && !x.length)) next[k] = x;
@@ -134,7 +156,22 @@ export type AskWords = {
   clear: string;
   cancel: string;
   remove: string;
+  /** The clauses every filter is said by, and the « + préciser » blank that adds one. */
+  clauses: ClauseWords;
+  /** The search page's: what its sentence says beyond the home page's, and the fields its editor adds (askSearch.ts). */
+  more?: AskMoreWords;
 };
+
+/** Each blank's words for the criteria (understand.js's `blanks`), with what the search page says beyond them. */
+export const said = (q: Criteria, words: AskWords): Blanks =>
+  moreSaid(understood().blanks(q, words.lang), q, words.more, words.lang);
+
+/** The clauses the criteria say (only those set), in the page's words. */
+export const clauses = (q: Criteria, words: AskWords): Clauses =>
+  clausesOf(q, words.clauses, understood().blanks(q, words.lang).extras);
+
+/** The sentence the blanks and the clauses say, for an assistant: every filter is in it. */
+export const sentence = (q: Criteria, words: AskWords): string => sentenceOf(said(q, words), clauses(q, words), words);
 
 /** The words of the destination menu, and how each assistant is told the request comes with Akoste. */
 export type AskMenuCopy = {

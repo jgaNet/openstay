@@ -68,8 +68,8 @@ export function HomeTabs({
   );
 }
 
-/** Where a request of the home page goes: a page of the app, keeping what the address kept (`?api=` on a local try). */
-export function goTo(page: string, query: Record<string, string>): void {
+/** Where a request of the tabs goes: a page of the app (`base`, the way up from a page below the root: `../` from the search), keeping what the address kept (`?api=` on a local try). */
+export function goTo(page: string, query: Record<string, string>, base = ''): void {
   const keep = window.Akoste && window.Akoste.keep ? window.Akoste.keep.slice(1) + '&' : '';
-  location.href = `${page}/?${keep}${new URLSearchParams(query)}`;
+  location.href = `${base}${page}/?${keep}${new URLSearchParams(query)}`;
 }

@@ -52,7 +52,7 @@ export const useAsk = create<AskState>((set, get) => ({
   closeEditor: refocus => {
     const name = get().opened;
     set({ opened: null });
-    if (refocus && name) get().focusOn(`#ask-sentence [data-blank="${name}"]`);
+    if (refocus && name) get().focusOn(`.ask-line [data-blank="${name}"]`);
   },
   focusOn: on => set(state => ({ focus: { on, n: (state.focus?.n ?? 0) + 1 } })),
 }));

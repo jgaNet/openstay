@@ -25,11 +25,11 @@ export function saturday(today: string): string {
  * The third question of the home page: what to do somewhere, on a day. Sent, it opens the traveller's calendar, which finds the
  * events and the places to visit around that place on that day (`calendar/?place=…&day=…`), once the person is signed in.
  */
-export function AskThingsToDo({ copy, today }: { copy: AskThingsToDoCopy; today: string }) {
+export function AskThingsToDo({ copy, today, base = '' }: { copy: AskThingsToDoCopy; today: string; base?: string }) {
   const submit = (e: Event) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget as HTMLFormElement);
-    goTo('calendar', { place: String(f.get('place') || '').trim(), day: String(f.get('day') || '') || today });
+    goTo('calendar', { place: String(f.get('place') || '').trim(), day: String(f.get('day') || '') || today }, base);
   };
   const suggest = (s: AskThingsToDoCopy['suggestions'][number]) => {
     const form = document.getElementById('ask-do') as HTMLFormElement;

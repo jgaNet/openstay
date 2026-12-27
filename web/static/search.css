@@ -1,4 +1,4 @@
-/* The search page (site/search/, site/en/search/): the form, the filters, the results and their map, on the home's tokens. */
+/* The search page (search/, en/search/): the request's sentence, the filters, the results and their map, on the home's tokens. */
 .search-page {
   padding-top: 28px;
   padding-bottom: 56px;
@@ -14,154 +14,84 @@
   margin: 8px 0 22px;
   max-width: 62ch;
 }
-.search-form {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  box-shadow: var(--shadow);
-  padding: 18px;
+/* The request, at the top: the home page's sentence with blanks (ADR 236) in the sky of its hero, the same night blue whatever the
+   theme; every filter a clause of it; the examples under it before anything is searched. */
+.search-top {
+  position: relative;
+  padding: 22px 22px 20px;
+  border-radius: 26px;
+  color: #f3efe6;
+  background: linear-gradient(180deg, #0b2433 0%, #123f57 70%, #2e6278 100%);
 }
-.search-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: end;
+.search-page .search-top h1 {
+  color: #f3efe6;
 }
-.search-fields .field {
-  margin: 0;
-  flex: 1 1 140px;
-  min-width: 0;
+.search-page .search-top .lede {
+  color: #cfe0e4;
+  margin: 8px 0 18px;
 }
-.search-fields .field.grow {
-  flex: 2 1 220px;
+.search-top .ask {
+  color: var(--ink);
 }
-.search-fields .field.narrow {
-  flex: 0.7 1 100px;
+.search-top .chips {
+  margin-top: 14px;
 }
-.search-fields .field input,
-.search-fields .field select {
-  min-width: 0;
+.search-top .ask-tabs {
+  margin-top: 12px;
 }
-.search-fields .field.radius {
-  flex: 1 1 170px;
-}
-.search-fields [hidden] {
-  display: none;
-}
-.flexible-toggle {
-  display: inline-flex;
-  margin-top: 10px;
-}
-.search-form .field select,
-.search-form .field input[type='search'],
-.search-form .field input[type='date'],
-.search-form .field input[type='number'],
 .results-tools select {
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--bg);
   color: var(--ink);
   font: 500 1rem var(--body);
-  padding: 10px 14px;
+  padding: 8px 12px;
 }
-.search-form .field input:focus-visible,
-.search-form .field select:focus-visible,
 .results-tools select:focus-visible {
   outline: 3px solid var(--teal-soft);
   border-color: var(--teal);
 }
-.search-go {
-  min-height: 48px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/* The place blank's editor, on this page: the towns of the world suggested as one types, how far around them; the days, or a
+   period and its nights. */
+.ask-edit .ask-place {
+  flex: 1 1 16em;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
-.search-go svg {
-  width: 18px;
-  height: 18px;
-}
-/* The filters are a button that opens them, not a box: the home's rule for a details (a question of its FAQ) is undone. */
-.search-filters {
-  margin-top: 14px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-}
-.search-filters summary {
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--bg);
+.ask-edit select {
+  font: inherit;
+  font-size: 1rem;
   color: var(--ink);
-  font: 600 0.95rem var(--body);
+  background: var(--bg, transparent);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-height: 40px;
+  width: 100%;
+}
+.ask-edit label.ask-check {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.95rem;
+  color: var(--ink);
   cursor: pointer;
 }
-.search-filters summary::-webkit-details-marker {
-  display: none;
-}
-.search-filters summary::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-}
-.search-filters[open] summary::after {
-  transform: translateY(2px) rotate(-135deg);
-}
-.search-filters summary:hover {
-  border-color: var(--teal);
-}
-.search-filters summary:focus-visible {
-  outline: 3px solid var(--teal-soft);
-  border-color: var(--teal);
-}
-.search-filters[open] .filters-body {
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-}
-.search-filters summary svg {
-  width: 16px;
-  height: 16px;
-}
-.filters-body {
-  display: grid;
-  gap: 16px;
-  margin-top: 12px;
-}
-.filters-body fieldset {
-  border: 0;
+.ask-edit .ask-check input {
+  width: 20px;
+  height: 20px;
   margin: 0;
-  padding: 0;
-}
-.filters-body legend {
-  font-weight: 600;
-  font-size: 0.92rem;
-  margin-bottom: 8px;
-}
-.filters-body .field {
-  max-width: 260px;
-  margin: 0;
-}
-.search-form .chip-pick span {
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-}
-.filters-body > .pill-btn {
-  justify-self: start;
+  accent-color: var(--teal);
 }
 .search-results {
-  margin-top: 30px;
+  margin-top: 28px;
+  padding-top: 0;
 }
 .results-head {
   display: flex;
@@ -222,21 +152,6 @@ ul.cards {
 }
 .cards .rate .muted {
   font-weight: 400;
-}
-@media (max-width: 900px) {
-  .search-fields .field.grow {
-    flex-basis: 100%;
-  }
-}
-@media (max-width: 520px) {
-  .search-fields .field,
-  .search-fields .field.narrow,
-  .search-go {
-    flex-basis: 100%;
-  }
-  .search-go {
-    justify-content: center;
-  }
 }
 /* A card with free dates (flexible dates): its title links to the home, each free stay to the home on those dates. */
 .flexible-card .card-link {
@@ -312,46 +227,102 @@ ul.cards {
 }
 
 /*
- * On a phone, once something was searched, the form folds into one line that says what was asked (#search-summary) and the
+ * On a phone, once something was searched, the sentence folds into one line that says what was asked (#search-summary) and the
  * results come first; a home is a row (its picture beside its words) rather than a picture a screen high.
  */
 .search-summary {
   display: none;
 }
 @media (max-width: 640px) {
-  .search-box.folded .search-form {
+  .search-top {
+    margin: 0 -6px;
+    padding: 16px 14px 14px;
+    border-radius: 22px;
+  }
+  .search-page .search-top h1 {
+    font-size: 1.7rem;
+  }
+  .search-page .search-top .lede {
+    font-size: 0.95rem;
+    margin: 6px 0 14px;
+  }
+  /* The examples in one line that scrolls sideways, so that the sentence and the results stay near. */
+  .search-top .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -14px;
+    padding: 0 14px 2px;
+    scrollbar-width: none;
+  }
+  .search-top .chip,
+  .search-top .tab-chip {
+    flex: none;
+    white-space: nowrap;
+  }
+  .search-top.searched .lede,
+  .search-top.folded .search-ask {
     display: none;
+  }
+  .search-top.searched h1 {
+    font-size: 1.25rem;
   }
   .search-summary {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 10px;
     width: 100%;
-    margin: 0 0 16px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    min-height: 52px;
+    margin: 10px 0 0;
+    padding: 8px 8px 8px 14px;
+    border: 0;
+    border-radius: 16px;
     background: var(--surface);
     color: var(--ink);
-    font: 600 0.98rem var(--body);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+    font: 600 0.95rem/1.3 var(--body);
     text-align: left;
     cursor: pointer;
   }
+  .search-summary.open {
+    justify-content: flex-end;
+    min-height: 44px;
+    margin: 4px 0 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .search-summary.open > svg,
+  .search-summary.open .what {
+    display: none;
+  }
+  .search-summary svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--teal);
+  }
   .search-summary .what {
+    flex: 1;
     min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .search-summary .edit {
-    flex: 0 0 auto;
-    color: var(--teal);
-    text-decoration: underline;
+    flex: none;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--teal-soft);
+    color: var(--teal-ink);
+    font-size: 0.88rem;
   }
-  .search-box:not(.folded) .search-summary .edit {
-    text-decoration: none;
+  .search-top.searched:not(.folded) .search-ask {
+    margin-top: 12px;
   }
-  .search-box.folded + .search-results {
-    margin-top: 8px;
-    padding-top: 0;
+  .search-top.folded + .search-results {
+    margin-top: 18px;
   }
   /* The type and the order side by side, and a lower map: the results come into the first screen. */
   .results-tools {
@@ -406,4 +377,12 @@ ul.cards {
   ul.cards .flexible-card .windows {
     grid-column: 2;
   }
+}
+.search-top .chip {
+  min-height: 44px;
+}
+
+/* While a blank's editor is open over them, the examples are out of reach: they step aside rather than lie half under it. */
+.search-ask:has(.ask-edit:not([hidden])) > .chips {
+  visibility: hidden;
 }
