@@ -36,15 +36,20 @@ export function AskSentence({ words }: { words: AskWords }) {
         {` ${words.forW} `}
         {blank('guests', b.guests)}
         {', '}
-        {blank('budget', b.budget)}
-        {/* A clause is said once set, or while its editor, opened from « + préciser », asks it. */}
-        {CLAUSES.filter(k => c[k] || opened === k).map(k => (
-          <span key={k} class="clause">
-            {', '}
-            {blank(k, c[k] || { text: words.names[k].toLowerCase(), empty: true })}
-          </span>
-        ))}
-        {'.'}
+        {/* The budget, then each clause once set (or while its editor, opened from « + préciser », asks it), each kept with the
+            comma or the full stop after it, so that a line never starts with one. */}
+        {[
+          blank('budget', b.budget),
+          ...CLAUSES.filter(k => c[k] || opened === k).map(k =>
+            blank(k, c[k] || { text: words.names[k].toLowerCase(), empty: true }),
+          ),
+        ].map((it, i, all) => [
+          i ? ' ' : '',
+          <span key={i} class="clause">
+            {it}
+            {i < all.length - 1 ? ',' : '.'}
+          </span>,
+        ])}
       </p>{' '}
       <AskBlank
         name="more"

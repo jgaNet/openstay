@@ -244,6 +244,10 @@ button {
 .ask .clause {
   white-space: nowrap;
 }
+/* Kept with its comma, a clause still fits the line: its blank leaves the comma's room. */
+.ask .clause .blank {
+  max-width: calc(100% - 0.7em);
+}
 /* A clause listing several things may be longer than a phone's line: it wraps, its background drawn on each line. */
 .ask .blank[data-blank='amenities'],
 .ask .blank[data-blank='setting'],
@@ -273,8 +277,15 @@ button {
   font-size: 0.92rem;
   color: var(--ink);
 }
+.ask-edit label.ask-pick {
+  position: relative;
+}
 .ask-pick input {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
   pointer-events: none;
 }
