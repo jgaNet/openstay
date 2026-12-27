@@ -80,7 +80,8 @@ function MarkBooked({ visit }: { visit: Visit }) {
 
 /**
  * A place to visit on its day, one line: its time, its kind, its title, its place and whether it is booked; touched, its note,
- * then « C'est réservé » when it is to book, and a « ⋯ » menu for the rest: its route, its link, its move, its removal.
+ * then « C'est réservé » when it is to book, or else its route, and a « ⋯ » menu for the rest: its link, its move, its removal
+ * (and its route, when « C'est réservé » takes the button's place).
  */
 export function TripVisitItem({ visit }: { visit: Visit }) {
   const T = words();
@@ -140,7 +141,18 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
         <div class="trip-visit-body">
           {visit.note && <LongText tag="div" text={visit.note} soft />}{' '}
           <div class="trip-visit-actions">
-            {visit.reservation === 'needed' && <MarkBooked visit={visit} />}{' '}
+            {visit.reservation === 'needed' ? (
+              <MarkBooked visit={visit} />
+            ) : (
+              point && (
+                <RouteLink
+                  class="trip-chip trip-route"
+                  href={directions(null, point)}
+                  text={T.route}
+                  aria-label={T.routeTo.replace('{place}', visit.place!.name)}
+                />
+              )
+            )}{' '}
             <details class="trip-visit-more" ref={menu}>
               <summary
                 class="trip-chip"
@@ -150,7 +162,7 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
                 <span aria-hidden="true">⋯</span>
               </summary>
               <div class="trip-visit-menu">
-                {point && (
+                {point && visit.reservation === 'needed' && (
                   <RouteLink
                     class="trip-menu-item trip-route"
                     href={directions(null, point)}
