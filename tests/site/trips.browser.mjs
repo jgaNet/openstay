@@ -378,6 +378,13 @@ const unfold = async (page, visit) => {
   if ((await box.getAttribute('open')) === null) await page.click(`[data-visit="${visit}"] > details > summary`);
 };
 
+/** The visit unfolded, and its « ⋯ » menu open: its route, its link, its move, its removal. */
+const more = async (page, visit) => {
+  await unfold(page, visit);
+  const menu = page.locator(`[data-visit="${visit}"] .trip-visit-more`);
+  if ((await menu.getAttribute('open')) === null) await menu.locator('> summary').click();
+};
+
 async function open(path, { device = DESKTOP, colorScheme = 'light', w = world(), wait, signedIn = true } = {}) {
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
@@ -699,7 +706,7 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     assert.equal(await page.getAttribute('[data-visit="VN0"]', 'data-kind'), 'shopping');
     assert.equal(await page.getAttribute('[data-visit="VN0"] .trip-visit-kind', 'aria-label'), 'Marché et boutiques');
     await tab(page, 'days');
-    await unfold(page, 'VN0');
+    await more(page, 'VN0');
     await page.click('[data-visit="VN0"] [data-action="remove-visit"]');
     await page.waitForSelector('[data-visit="VN0"]', { state: 'detached' });
     assert.equal(w.sent.at(-1).method, 'DELETE');
@@ -781,6 +788,7 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
     // A visit kept with when it can be done moves within it: its days in the trip, a time within its hours that day (the storm
     // fresh-proposals); one written by hand moves to any day of the trip.
     const move = lake.locator('.move-visit');
+    await more(page, 'V2');
     await move.locator('summary').click();
     const days = move.locator('select[name="day"] option');
     assert.deepEqual(await days.evaluateAll(list => list.map(o => o.value)), ['2027-07-08', '2027-07-09']);
@@ -797,7 +805,11 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
       body: { day: '2027-07-09', time: '11:15' },
     });
     const free = page.locator('[data-visit="V1"] .move-visit');
-    await unfold(page, 'V1');
+    await more(page, 'V1');
+    // Escape closes the menu; it opens again from « ⋯ ».
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-visit="V1"] .trip-visit-more').getAttribute('open'), null);
+    await more(page, 'V1');
     await free.locator('summary').click();
     assert.equal(await free.locator('select[name="day"] option').count(), 5);
     assert.equal(await free.locator('[data-time-choice] input').getAttribute('min'), null);
@@ -993,6 +1005,36 @@ test('the homes of a stage with nowhere to sleep are proposed in the trip: free 
     assert.match(await second.page.textContent('[data-stays="S2"]'), /No home free in Annecy those nights/);
   } finally {
     await second.context.close();
+  }
+});
+
+test('free days in a row are a dotted line, so two days far apart look far apart', async () => {
+  const w = world();
+  // Annecy kept four days longer: from the 8th to the 13th, nothing planned but on the 8th.
+  w.trip.to = '2027-07-13';
+  w.trip.stages[1] = { ...w.trip.stages[1], checkOut: '2027-07-13', nights: 6 };
+  const { page, context } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-stage' });
+  try {
+    await tab(page, 'days');
+    // The four free days are one dotted line, said to a screen reader; the day it ends on stands alone, with its departure.
+    const quiet = page.locator('.trip-quiet[data-quiet="2027-07-09"]');
+    assert.match(
+      (await quiet.textContent()).replace(/\s+/gu, ' '),
+      /4 jours libres du ven\. 9 juil\. au lun\. 12 juil\. · Annecy/,
+    );
+    for (const d of ['2027-07-09', '2027-07-10', '2027-07-11', '2027-07-12'])
+      assert.equal(await page.locator(`.trip-day[data-day="${d}"]`).count(), 0);
+    assert.equal(await page.locator('.trip-days > .trip-day[data-day="2027-07-13"]').count(), 1);
+    // Two free days in a row are not folded: Lyon's 5th and 6th stand as they are.
+    assert.equal(await page.locator('.trip-days > .trip-day[data-day="2027-07-05"]').count(), 1);
+    if (SHOTS)
+      await page
+        .locator('.trip-days')
+        .first()
+        .screenshot({ path: `${SHOTS}/trip-quiet-days.png` });
+    assert.deepEqual(await axe(page), []);
+  } finally {
+    await context.close();
   }
 });
 

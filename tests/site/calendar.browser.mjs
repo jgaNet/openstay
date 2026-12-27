@@ -403,13 +403,46 @@ test('the calendar from the person’s own today: booked apart from planned, ove
     assert.match(await page.textContent('[data-item="E1"] .agenda-time'), /20:30–22:30/);
     assert.equal(await page.locator('[data-item="S1"] button').count(), 0);
     assert.equal(await page.locator('[data-item="V1"] [data-action="remove"]').count(), 0);
-    // The week, its seven days asked for at once.
+    // The week, its seven days asked for at once; its three free days in a row, before today, one dotted line.
     await page.click('[data-mode="week"]');
-    await page.waitForSelector('[data-day="2027-06-28"]');
+    await page.waitForSelector('[data-gap="2027-06-28"]');
     assert.equal(sent(w, '/agenda').at(-1).query, 'from=2027-06-28&to=2027-07-04');
-    assert.equal(await page.locator('[data-day]').count(), 7);
+    assert.deepEqual(await page.locator('#agenda-body [data-day]').evaluateAll(days => days.map(d => d.dataset.day)), [
+      '2027-07-01',
+      '2027-07-02',
+      '2027-07-03',
+      '2027-07-04',
+    ]);
+    assert.match(await page.textContent('[data-gap="2027-06-28"]'), /3 jours libres du lun\. 28 juin au mer\. 30 juin/);
     await page.click('[data-nav="next"]');
-    await page.waitForSelector('[data-day="2027-07-05"]');
+    await page.waitForSelector('[data-day="2027-07-05"], [data-gap="2027-07-05"]');
+  } finally {
+    await context.close();
+  }
+});
+
+test('two dates far apart in the list have a dotted line between them, as the trip’s days do', async () => {
+  const w = world();
+  // A picnic a week after the stay at La Rochelle, which runs to the 4th: seven free days between them.
+  w.items.push(item({ id: 'E9', origin: 'entry', title: 'Pique-nique', kind: 'nature', day: '2027-07-12' }));
+  const { page, context } = await open('/calendar/', { w, device: PHONE, wait: '[data-item="E9"]' });
+  try {
+    assert.deepEqual(await page.locator('#agenda-body [data-gap]').evaluateAll(gaps => gaps.map(g => g.dataset.gap)), [
+      '2027-07-05',
+    ]);
+    assert.match(
+      await page.textContent('[data-gap="2027-07-05"]'),
+      /7 jours libres du lun\. 5 juil\. au dim\. 11 juil\./,
+    );
+    // The gap stands between the two dates, in their order; the 3rd and the 4th, a day apart, have none between them.
+    assert.deepEqual(
+      await page
+        .locator('#agenda-body > [data-day], #agenda-body > [data-gap]')
+        .evaluateAll(all => all.map(e => e.dataset.day || 'gap')),
+      ['2027-07-03', '2027-07-04', 'gap', '2027-07-12'],
+    );
+    if (SHOTS) await page.locator('#agenda-body').screenshot({ path: `${SHOTS}/calendar-gap.png` });
+    assert.deepEqual(await axe(page), []);
   } finally {
     await context.close();
   }

@@ -2,8 +2,8 @@ import { MapBox } from '@web/components/atoms/MapBox';
 import { RouteLink } from '@web/components/atoms/RouteLink';
 import { TripBookingLine } from '@web/components/molecules/TripBookingLine';
 import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
-import { longDay } from '@web/lib/agenda';
-import { words } from '@web/lib/akoste';
+import { formatDay, longDay } from '@web/lib/agenda';
+import { lang, words } from '@web/lib/akoste';
 import { akosteMap } from '@web/lib/akosteMap';
 import { arrivals, dayPlan, daysOf, departures, stageOn, through, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
@@ -76,7 +76,53 @@ function TripDay({ trip, day: d }: { trip: Trip; day: string }) {
   );
 }
 
-/** The trip's days, one after the other, each short. */
+/** The words of a stretch of free days, in the page's language. */
+const QUIET = {
+  fr: { free: '{n} jours libres', range: 'du {from} au {to}' },
+  en: { free: '{n} free days', range: '{from} to {to}' },
+};
+
+/** At least this many days in a row with nothing in them fold into one line. */
+const QUIET_RUN = 3;
+
+/**
+ * The trip's days in runs: a day with something in it (a visit, an arrival, a departure) stands alone; several free days in a row
+ * at one stage are one run, drawn as a dotted line, so that two days far apart show the time between them instead of a column of empty days.
+ */
+function runsOf(trip: Trip): string[][] {
+  const quiet = (d: string) =>
+    !trip.visits.some(v => v.day === d) && !arrivals(trip, d).length && !departures(trip, d).length;
+  const runs: string[][] = [];
+  for (const d of daysOf(trip.from, trip.to)) {
+    const last = runs.at(-1);
+    const prev = last?.at(-1);
+    if (last && prev && quiet(d) && quiet(prev) && stageOn(trip, d)?.id === stageOn(trip, prev)?.id) last.push(d);
+    else runs.push([d]);
+  }
+  return runs.flatMap(run => (run.length >= QUIET_RUN ? [run] : run.map(d => [d])));
+}
+
+/**
+ * Free days in a row: a dotted line in the column of days, nothing more, so that two days far apart look far apart; a screen
+ * reader hears how many days pass. They are added to from « + Ajouter », which asks the day.
+ */
+function TripQuietDays({ trip, days }: { trip: Trip; days: string[] }) {
+  const T = words();
+  const q = QUIET[lang()];
+  const short = (d: string) => formatDay(d, T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const place = stageOn(trip, days[0]!)?.place.name;
+  return (
+    <li class="days-gap trip-quiet" data-quiet={days[0]}>
+      <span class="sr-only">
+        {q.free.replace('{n}', String(days.length))}{' '}
+        {q.range.replace('{from}', short(days[0]!)).replace('{to}', short(days.at(-1)!))}
+        {place ? ` · ${place}` : ''}
+      </span>
+    </li>
+  );
+}
+
+/** The trip's days, one after the other, each short; several free days in a row a dotted line. */
 export function TripDaysTab({ trip }: { trip: Trip }) {
   const T = words();
   return (
@@ -85,9 +131,13 @@ export function TripDaysTab({ trip }: { trip: Trip }) {
         {T.program}
       </h2>
       <ol class="trip-days">
-        {daysOf(trip.from, trip.to).map(d => (
-          <TripDay key={d} trip={trip} day={d} />
-        ))}
+        {runsOf(trip).map(run =>
+          run.length > 1 ? (
+            <TripQuietDays key={run[0]} trip={trip} days={run} />
+          ) : (
+            <TripDay key={run[0]} trip={trip} day={run[0]!} />
+          ),
+        )}
       </ol>
     </>
   );

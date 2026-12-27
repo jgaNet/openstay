@@ -557,7 +557,8 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(fab.width >= 44 && fab.height >= 44);
       await page.click('.tt-fab');
       await page.waitForSelector('#finder-sheet[open] #finder-results .tt-thing');
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'finder-q');
+      // The field is focused once the sheet has opened (a task later): its results may be there before, kept from the page.
+      await page.waitForFunction(() => document.activeElement?.id === 'finder-q', null, { timeout: 2000 });
       assert.deepEqual(await axe(page), []);
       await page.keyboard.press('Escape');
       await page.waitForSelector('#finder-sheet:not([open])', { state: 'attached' });
