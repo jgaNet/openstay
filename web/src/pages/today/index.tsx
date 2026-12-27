@@ -4,7 +4,7 @@ import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Alert } from '@web/components/molecules/Alert';
 import { TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
-import { TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
+import { TodayCardsDialog, TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
 import { TodayHero } from '@web/components/organisms/TodayHero';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
 import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
@@ -220,7 +220,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
         >
           <TodayMessages titleOf={titleOf} />
         </section>
-        <TodayFinderSheet trip={trip} now={now} />
+        <TodayFinderSheet trip={trip} now={now} /> <TodayCardsDialog />
       </>
     );
   return (

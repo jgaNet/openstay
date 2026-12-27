@@ -610,6 +610,29 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}, phone): « Ajouter au voyage » opens the stage's outings one card at a time, and a card kept is a visit`, async () => {
+    const { page, context, errors, w } = await open(`${prefix}/today/`, { device: PHONE });
+    try {
+      await page.waitForSelector('#panel-today #outings .tt-thing');
+      await page.click('.tt-fab');
+      await page.click('#finder-sheet [data-action="cards"][data-pack="events"]');
+      // The finder's sheet gives way to the cards' window, on its first card.
+      await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+      assert.equal(await page.locator('#finder-sheet[open]').count(), 0);
+      await page.click('[data-action="deck-keep"]');
+      await page.waitForFunction(
+        () => document.querySelector('[data-deck-count]') || document.querySelector('[data-deck-end]'),
+      );
+      const kept = w.sent.filter(x => x.path === '/trips/T1/visits').at(-1);
+      assert.ok(kept, 'the card kept was sent as a visit');
+      await page.click('[data-action="deck-close"]');
+      await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): with no trip, a new one, which the page then shows`, async () => {
     const { page, context, errors, w } = await open(`${prefix}/today/`, { w: world({ trips: false }) });
     try {

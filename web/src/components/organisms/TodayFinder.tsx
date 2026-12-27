@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '@web/components/atoms/Button';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { TodayThing } from '@web/components/molecules/TodayThing';
+import { TripDeckDialog } from '@web/components/organisms/TripDeck';
 import { longDay, shortDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { daysOf, stayUrl } from '@web/lib/trip';
@@ -17,12 +18,77 @@ import {
   type TripNow,
 } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
+import { useAlert } from '@web/stores/alert';
 import { useTravellerToday, type Scope, type Thing } from '@web/stores/travellerToday';
+import { useTrip } from '@web/stores/trip';
 
 export const MAGNIFIER = 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM20 20l-4.2-4.2';
 
 /** How many results a search shows. */
 const RESULTS = 8;
+
+/**
+ * The cards of the trip page (ADR 189), here: the trip read as the trips page reads it (GET /trips/{id}, its proposals with it),
+ * the sheet closed, the deck of a stage's outings or places to visit opened in its own window. Kept, a card becomes a visit.
+ */
+async function openCards(tripId: string, stageId: string, pack: 'events' | 'sights') {
+  const { auth, command, closeSheet } = useTravellerToday.getState();
+  if (!auth || !command) return;
+  const trips = useTrip.getState();
+  trips.setup(auth, command);
+  if (trips.trip?.id !== tripId) await trips.open(tripId);
+  if (useTrip.getState().trip?.id !== tripId) {
+    useAlert.getState().show('error', words().network);
+    return;
+  }
+  closeSheet();
+  await useTrip.getState().openDeck(stageId, pack);
+}
+
+/** One card at a time, for the stage the finder is on: its outings, or its places to visit. */
+function FinderCards({ trip, stage }: { trip: Trip; stage: Stage }) {
+  const F = todayWords().finder;
+  return (
+    <div class="tt-cards" role="group" aria-label={F.cards}>
+      <span class="tt-cards-label">{F.cards}</span>
+      <button
+        type="button"
+        class="tt-card-btn"
+        data-action="cards"
+        data-pack="events"
+        onClick={() => void openCards(trip.id, stage.id, 'events')}
+      >
+        {F.cardsEvents}
+      </button>
+      <button
+        type="button"
+        class="tt-card-btn"
+        data-action="cards"
+        data-pack="sights"
+        onClick={() => void openCards(trip.id, stage.id, 'sights')}
+      >
+        {F.cardsSights}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The window of the cards on this page: the trip page's, over the trip it read; once something kept was saved and the trip read
+ * again, this page reads its own again.
+ */
+export function TodayCardsDialog() {
+  const trip = useTrip(state => state.trip);
+  useEffect(
+    () =>
+      useTrip.subscribe((state, before) => {
+        if (before.trip && state.trip && state.trip !== before.trip && state.trip.id === before.trip.id)
+          void useTravellerToday.getState().reread();
+      }),
+    [],
+  );
+  return trip ? <TripDeckDialog trip={trip} /> : null;
+}
 
 /** The things of a scope: the outings, the places to see but the tables, the tables, or all. */
 const inScope = (scope: Scope) => (thing: Thing) =>
@@ -238,6 +304,7 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
           </button>
         ))}
       </div>
+      {stage && finder.mode === 'search' && finder.scope !== 'stays' && <FinderCards trip={trip} stage={stage} />}
       <p class="tt-said" role="status">
         {finder.said}
       </p>

@@ -5726,3 +5726,36 @@ html :where(.fold, .subfold) p {
 .tt-sheet:focus {
   outline: none;
 }
+
+/* « Ajouter au voyage »: the stage's outings or places to visit, one card at a time (the trip page's deck). */
+.tt-cards {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.tt-cards-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.tt-card-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+  font: 700 0.9rem var(--body);
+  cursor: pointer;
+}
+.tt-card-btn:hover {
+  filter: brightness(0.97);
+}
+.tt-card-btn:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 2px;
+}
