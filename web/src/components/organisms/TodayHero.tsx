@@ -265,10 +265,10 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
         </p>
       )}
       <div class="tt-hero-actions">
-        <CalendarLink trip={trip} />
-        <a class="tt-open" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
-          {W.openTrip} →
+        <a class="pill-btn primary tt-open" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
+          {W.openTrip}
         </a>
+        <CalendarLink trip={trip} />
       </div>
     </section>
   );

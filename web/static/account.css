@@ -5229,11 +5229,106 @@ html :where(.fold, .subfold) p {
   flex-wrap: wrap;
   gap: 8px;
 }
-.tt-open {
-  font-weight: 600;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
+.tt-hero-actions .pill-btn {
+  justify-content: center;
+}
+/* On a phone the trip's card reads as a line: its stages one under the other on a rail, one dot each (the stage under way
+   in the sun's colour), the place and its dates on one line, where it sleeps and its state under it; the actions small, then the
+   trip's page and the calendar each across the card. */
+@media (max-width: 560px) {
+  .tt-hero:not(.compact) {
+    gap: 12px;
+  }
+  .tt-hero .tt-invite {
+    min-height: 36px;
+    padding: 6px 14px;
+    font-size: 0.88rem;
+  }
+  .tt-hero .tt-stages {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 2px 0;
+  }
+  .tt-hero .tt-stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 2px;
+    padding: 8px 0 12px 24px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .tt-hero .tt-stage::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 14px;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    border: 2px solid #9cc5cc;
+    background: #0b2433;
+    z-index: 1;
+  }
+  .tt-hero .tt-stage::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 26px;
+    bottom: -14px;
+    border-left: 2px solid #24495d;
+  }
+  .tt-hero .tt-stage:last-child::after {
+    display: none;
+  }
+  .tt-hero .tt-stage.focus::before {
+    border-color: #f5b800;
+    background: #f5b800;
+  }
+  .tt-hero .tt-stage-place {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .tt-hero .tt-stage-dates {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    font-size: 0.8rem;
+  }
+  .tt-hero .tt-stage-where,
+  .tt-hero .tt-stage .tt-state,
+  .tt-hero .tt-stage-find {
+    grid-column: 1 / -1;
+  }
+  .tt-hero .tt-stage-find,
+  .tt-hero .tt-route {
+    justify-self: start;
+    min-height: 34px;
+    margin-top: 6px;
+    padding: 4px 14px;
+    border: 1px solid #3f6578;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    text-decoration: none;
+  }
+  .tt-hero .tt-leg {
+    align-items: flex-start;
+  }
+  .tt-hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tt-hero-actions .pill-btn,
+  .tt-hero-actions .tt-calendar-links {
+    width: 100%;
+  }
+  .tt-hero-actions .tt-calendar-links .pill-btn {
+    flex: 1;
+  }
 }
 
 /* What is due first: the one thing that would cost something, in the sun's colour. */
