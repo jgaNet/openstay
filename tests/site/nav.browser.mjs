@@ -223,7 +223,7 @@ test('on a phone, the host’s space has its own four shortcuts, and the bar its
   const { page, context, errors } = await open('/host/', { device: PHONE, roles: ['host'] });
   try {
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
-    assert.deepEqual(await visible(page, '.tabbar a'), ['Aujourd’hui', 'Annonces', 'Messages', 'Compte']);
+    assert.deepEqual(await visible(page, '.tabbar a'), ['Aujourd’hui', 'Réservations', 'Annonces', 'Messages']);
     assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../host/');
     // The switch stays in the bar on a phone, its two icons alone, the host's side filled with the sun's colour.
     const inBar = page.locator('header .bar-actions .space-switch');
@@ -277,9 +277,13 @@ test('on a phone, signed in: the menu button holds every link, and four shortcut
       assert.equal(await page.locator('.nav').isVisible(), false);
       const tabbar = page.locator('.tabbar');
       assert.ok(await tabbar.isVisible());
-      // A traveller's search is the home page, behind the logo, and in the menu: four shortcuts fit a phone's width.
-      assert.deepEqual(await visible(page, '.tabbar a'), ['Voyage', 'Réservations', 'Messages', 'Compte']);
-      assert.equal(await page.locator('.tabbar a[aria-current="page"]').count(), 0);
+      // A traveller's search, trip, bookings and messages: the account is at the top, its avatar in the menu button's place.
+      assert.deepEqual(await visible(page, '.tabbar a'), ['Rechercher', 'Voyage', 'Réservations', 'Messages']);
+      assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../search/');
+      await page.waitForFunction(() => document.documentElement.classList.contains('signed-in'));
+      const named = await page.$eval('.menu-btn', b => [...b.querySelectorAll('.menu-name')].filter(s => getComputedStyle(s).display !== 'none').map(s => s.textContent)); // prettier-ignore
+      assert.deepEqual(named, ['Mon compte'], 'the menu button is the account, by its name');
+      assert.ok(await page.locator('.menu-btn .avatar').isVisible());
       assert.equal(await page.getAttribute('header.bar a.brand', 'href'), '../');
       const box = await tabbar.boundingBox();
       assert.ok(Math.abs(box.y + box.height - 812) <= 1, `the shortcuts sit at the bottom (${box.y + box.height})`);

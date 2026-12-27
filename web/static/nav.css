@@ -716,6 +716,26 @@ html.space-host .tabbar a[aria-current='page']::before {
   font: 700 0.85rem/1 var(--body);
   overflow: hidden;
 }
+/* Signed in, on a phone, the account in the menu button's place: its avatar opens the menu, the account's entries in it; the
+   button's name is the one its words say, « Menu » or « Mon compte ». */
+html.signed-in .menu-btn {
+  border-color: transparent;
+  background: transparent;
+}
+.menu-btn .avatar {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.menu-btn .menu-icon {
+  display: inline-flex;
+}
+.menu-btn .menu-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .account-btn .avatar {
   margin: -3px 0 -3px -4px;
   box-shadow: inset 0 0 0 1px var(--line);

@@ -363,23 +363,19 @@ const ACCOUNT = [
 ];
 const entry = key => ACCOUNT.find(e => e.key === key);
 const SEARCH_PAGES = ['search/', 'listing/', 'room/', 'h/'];
-const ACCOUNT_TAB = (...others) => ({
-  key: 'account',
-  path: 'account/',
-  current: ACCOUNT.filter(e => !others.includes(e.key)).flatMap(e => e.current),
-});
 /**
- * The shortcuts at the bottom of a phone, in each space: four for a traveller (their trip among them) and four for a host. A
- * traveller's search is the home page, behind the logo: five shortcuts did not fit a phone's width.
+ * The shortcuts at the bottom of a phone, four in each space: a traveller's search, trip, bookings and messages; a host's day,
+ * bookings received, listings and messages. The account is at the top, in the menu button's place (its avatar opens the menu):
+ * five shortcuts did not fit a phone's width, and a traveller lost the search.
  */
 const TABS = [
+  { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
   { ...pick(entry('myTrip')), key: 'myTrip', space: 'traveller' },
   { ...pick(entry('bookings')), key: 'bookings', space: 'traveller' },
   { ...pick(entry('today')), key: 'today', space: 'host' },
+  { ...pick(entry('hostBookings')), key: 'hostBookings', space: 'host' },
   { ...pick(entry('host')), key: 'host', space: 'host' },
   { key: 'messages', ...pick(entry('messages')) },
-  { ...ACCOUNT_TAB('myTrip', 'bookings', 'messages'), space: 'traveller' },
-  { ...ACCOUNT_TAB('myTrip', 'today', 'host', 'messages'), space: 'host' },
 ];
 function pick({ path, current, unread }) {
   return { path, current, unread };
@@ -496,7 +492,7 @@ function header(where, { lockup, install }) {
     `${i}${i}${i}${i}${i}<button type="button" id="signout" data-signout>${icon('signout')}<span>${w.signOut}</span></button>`,
     `${i}${i}${i}${i}</div>`,
     `${i}${i}${i}</div>`,
-    `${i}${i}${i}<button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-panel" aria-label="${w.menu}">${icon('menu', 22)}</button>`,
+    `${i}${i}${i}<button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-panel"><span class="menu-icon" data-when="out">${icon('menu', 22)}</span><span class="avatar" data-when="in">${icon('account', 18)}</span><span class="menu-name" data-when="out">${w.menu}</span><span class="menu-name" data-when="in">${w.myAccount}</span></button>`,
     `${i}${i}</div>`,
     `${i}</div>`,
     `${i}<nav class="nav-panel" id="nav-panel" aria-label="${w.menu}" hidden>`,
