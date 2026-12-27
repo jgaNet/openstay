@@ -106,11 +106,37 @@ function runsOf(trip: Trip): string[][] {
  * Free days in a row: a dotted line in the column of days, nothing more, so that two days far apart look far apart; a screen
  * reader hears how many days pass. They are added to from « + Ajouter », which asks the day.
  */
-function TripQuietDays({ trip, days }: { trip: Trip; days: string[] }) {
+function TripQuietDays({ trip, days, last }: { trip: Trip; days: string[]; last: boolean }) {
   const T = words();
   const q = QUIET[lang()];
   const short = (d: string) => formatDay(d, T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
-  const place = stageOn(trip, days[0]!)?.place.name;
+  const stage = stageOn(trip, days[0]!);
+  const place = stage?.place.name;
+  // At the end of the trip a dotted line leads nowhere: the free days are said, with what to add to them.
+  if (last)
+    return (
+      <li class="trip-day trip-quiet-end" data-quiet={days[0]}>
+        <button
+          type="button"
+          class="trip-gap"
+          data-action="quiet-add"
+          aria-haspopup="dialog"
+          onClick={() => {
+            useAlert.getState().hide();
+            useTrip
+              .getState()
+              .openSheet({ day: stage ? days[0]! : null, stageId: stage?.id ?? null, mode: stage ? 'menu' : 'stage' });
+          }}
+        >
+          <span>
+            {q.free.replace('{n}', String(days.length))}{' '}
+            {q.range.replace('{from}', short(days[0]!)).replace('{to}', short(days.at(-1)!))}
+            {place ? ` · ${place}` : ''}
+          </span>{' '}
+          <b>+ {T.add}</b>
+        </button>
+      </li>
+    );
   return (
     <li class="days-gap trip-quiet" data-quiet={days[0]}>
       <span class="sr-only">
@@ -131,9 +157,9 @@ export function TripDaysTab({ trip }: { trip: Trip }) {
         {T.program}
       </h2>
       <ol class="trip-days">
-        {runsOf(trip).map(run =>
+        {runsOf(trip).map((run, i, runs) =>
           run.length > 1 ? (
-            <TripQuietDays key={run[0]} trip={trip} days={run} />
+            <TripQuietDays key={run[0]} trip={trip} days={run} last={i === runs.length - 1} />
           ) : (
             <TripDay key={run[0]} trip={trip} day={run[0]!} />
           ),
