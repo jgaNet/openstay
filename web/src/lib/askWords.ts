@@ -10,7 +10,7 @@ export const ASK_WORDS: Record<'fr' | 'en', AskWords> = {
     sentence: 'Votre demande',
     lead: 'Je cherche',
     forW: 'pour',
-    names: { kind: 'Ce que vous cherchez', place: 'Où', dates: 'Quand', guests: 'Voyageurs', budget: 'Prix max la nuit' }, // prettier-ignore
+    names: { kind: 'Ce que vous cherchez', place: 'Où', dates: 'Quand', guests: 'Voyageurs', budget: 'Prix max la nuit', rating: 'Note', amenities: 'Équipements', setting: 'Cadre', options: 'Options', language: "Langue de l'annonce", more: 'Préciser la demande' }, // prettier-ignore
     kinds: { all: 'Un logement', homes: 'Une maison ou un appartement', hotels: "Une chambre d'hôtel", free: 'Un accueil gratuit' }, // prettier-ignore
     placeLabel: 'Une ville ou une région',
     placeHint: 'Ou toute votre demande en une phrase.',
@@ -22,13 +22,26 @@ export const ASK_WORDS: Record<'fr' | 'en', AskWords> = {
     clear: 'Sans dates',
     cancel: 'Annuler',
     remove: 'Retirer\u00a0: {t}',
+    clauses: {
+      more: '+ préciser',
+      anything: 'Peu importe',
+      and: 'et',
+      rated: 'noté {r} et plus',
+      ratings: [['4', '4'], ['4.5', '4,5']],
+      with: 'avec {list}',
+      amenities: [['wifi', 'Wi-Fi'], ['kitchen', 'cuisine'], ['parking', 'parking'], ['washer', 'lave-linge'], ['air-conditioning', 'climatisation'], ['heating', 'chauffage'], ['pool', 'piscine'], ['garden', 'jardin'], ['workspace', 'espace de travail']], // prettier-ignore
+      settings: [['seaside', 'au bord de la mer'], ['mountains', 'à la montagne'], ['countryside', 'à la campagne'], ['city-centre', 'en centre-ville'], ['lakeside', "au bord d'un lac"], ['sea-view', 'avec vue sur la mer'], ['ski-slopes-nearby', 'près des pistes de ski'], ['unusual', 'insolite']], // prettier-ignore
+      options: [['pets', 'animaux acceptés'], ['instant', 'réservation instantanée'], ['flexibleCancellation', 'annulation flexible'], ['verified', 'annonce vérifiée'], ['deals', 'à prix réduit']], // prettier-ignore
+      language: 'annonce en {l}',
+      languages: [['fr', 'français'], ['en', 'anglais'], ['es', 'espagnol'], ['de', 'allemand'], ['it', 'italien'], ['pt', 'portugais'], ['nl', 'néerlandais']], // prettier-ignore
+    },
   },
   en: {
     lang: 'en',
     sentence: 'Your request',
     lead: "I'm looking for",
     forW: 'for',
-    names: { kind: 'What you are looking for', place: 'Where', dates: 'When', guests: 'Guests', budget: 'Max price a night' }, // prettier-ignore
+    names: { kind: 'What you are looking for', place: 'Where', dates: 'When', guests: 'Guests', budget: 'Max price a night', rating: 'Rating', amenities: 'Amenities', setting: 'Setting', options: 'Options', language: 'Listing language', more: 'Add a detail' }, // prettier-ignore
     kinds: { all: 'A place to stay', homes: 'A house or a flat', hotels: 'A hotel room', free: 'A free stay' },
     placeLabel: 'A town or a region',
     placeHint: 'Or your whole request in one sentence.',
@@ -40,6 +53,19 @@ export const ASK_WORDS: Record<'fr' | 'en', AskWords> = {
     clear: 'No dates',
     cancel: 'Cancel',
     remove: 'Remove: {t}',
+    clauses: {
+      more: '+ add a detail',
+      anything: 'Any',
+      and: 'and',
+      rated: 'rated {r} and up',
+      ratings: [['4', '4'], ['4.5', '4.5']],
+      with: 'with {list}',
+      amenities: [['wifi', 'Wi-Fi'], ['kitchen', 'a kitchen'], ['parking', 'parking'], ['washer', 'a washing machine'], ['air-conditioning', 'air conditioning'], ['heating', 'heating'], ['pool', 'a pool'], ['garden', 'a garden'], ['workspace', 'a workspace']], // prettier-ignore
+      settings: [['seaside', 'by the sea'], ['mountains', 'in the mountains'], ['countryside', 'in the countryside'], ['city-centre', 'in the city centre'], ['lakeside', 'by a lake'], ['sea-view', 'with a sea view'], ['ski-slopes-nearby', 'near ski slopes'], ['unusual', 'somewhere unusual']], // prettier-ignore
+      options: [['pets', 'pets welcome'], ['instant', 'instant booking'], ['flexibleCancellation', 'flexible cancellation'], ['verified', 'a verified listing'], ['deals', 'a deal']], // prettier-ignore
+      language: 'a listing in {l}',
+      languages: [['fr', 'French'], ['en', 'English'], ['es', 'Spanish'], ['de', 'German'], ['it', 'Italian'], ['pt', 'Portuguese'], ['nl', 'Dutch']], // prettier-ignore
+    },
   },
 };
 

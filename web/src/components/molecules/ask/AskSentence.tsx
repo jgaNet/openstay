@@ -1,24 +1,25 @@
 import { useEffect } from 'preact/hooks';
 
 import { AskBlank } from '@web/components/atoms/ask/AskBlank';
-import { AskExtra } from '@web/components/atoms/ask/AskExtra';
-import { keepCriteria, said, type AskWords, type Blank, type Extra } from '@web/lib/ask';
+import { CLAUSES, clauses, keepCriteria, said, type AskWords, type Blank, type Said } from '@web/lib/ask';
 import { useAsk } from '@web/stores/ask';
 
 /**
  * The request as a sentence with blanks, each said in the page's words by understand.js (and, on the search page, what its search
- * asks beyond them); the criteria kept for this tab.
+ * asks beyond them), then the clauses every filter is said by, each once it is set (« noté 4,5 et plus », « avec Wi-Fi et
+ * parking »); after the sentence, « + préciser » adds one not said yet. The criteria are kept for this tab.
  */
 export function AskSentence({ words }: { words: AskWords }) {
   const q = useAsk(s => s.q);
   const opened = useAsk(s => s.opened);
   const b = said(q, words);
+  const c = clauses(q, words);
   useEffect(() => keepCriteria(q), [q]);
-  const blank = (name: Blank) => (
+  const blank = (name: Blank, it: Said) => (
     <AskBlank
       name={name}
-      said={b[name]}
-      label={words.lang === 'fr' ? `${words.names[name]} : ${b[name].text}` : `${words.names[name]}: ${b[name].text}`}
+      said={it}
+      label={words.lang === 'fr' ? `${words.names[name]} : ${it.text}` : `${words.names[name]}: ${it.text}`}
       expanded={opened === name}
       onClick={() => {
         const ask = useAsk.getState();
@@ -27,30 +28,35 @@ export function AskSentence({ words }: { words: AskWords }) {
       }}
     />
   );
-  const remove = (x: Extra) => {
-    const { q: now, set, focusOn } = useAsk.getState();
-    if (x.field === 'pets') set({ ...now, pets: false });
-    else set({ ...now, settings: now.settings.filter(s => `setting:${s}` !== x.field) });
-    focusOn('#ask-sentence [data-blank="budget"]');
-  };
   return (
-    <p class="ask-sentence" id="ask-sentence" aria-label={words.sentence} aria-live="polite">
-      {`${words.lead} `}
-      {blank('kind')} {blank('place')} {blank('dates')}
-      {` ${words.forW} `}
-      {blank('guests')}
-      {', '}
-      {blank('budget')}
-      {b.extras.map(x => [
-        ', ',
-        <AskExtra
-          key={x.field}
-          text={x.text}
-          removeLabel={words.remove.replace('{t}', x.text)}
-          onRemove={() => remove(x)}
-        />,
-      ])}
-      {'.'}
-    </p>
+    <div class="ask-line">
+      <p class="ask-sentence" id="ask-sentence" aria-label={words.sentence} aria-live="polite">
+        {`${words.lead} `}
+        {blank('kind', b.kind)} {blank('place', b.place)} {blank('dates', b.dates)}
+        {` ${words.forW} `}
+        {blank('guests', b.guests)}
+        {', '}
+        {blank('budget', b.budget)}
+        {/* A clause is said once set, or while its editor, opened from « + préciser », asks it. */}
+        {CLAUSES.filter(k => c[k] || opened === k).map(k => (
+          <span key={k} class="clause">
+            {', '}
+            {blank(k, c[k] || { text: words.names[k].toLowerCase(), empty: true })}
+          </span>
+        ))}
+        {'.'}
+      </p>{' '}
+      <AskBlank
+        name="more"
+        said={{ text: words.clauses.more, empty: true }}
+        label={words.names.more}
+        expanded={opened === 'more'}
+        onClick={() => {
+          const ask = useAsk.getState();
+          if (ask.opened === 'more') ask.closeEditor(true);
+          else ask.openEditor('more');
+        }}
+      />
+    </div>
   );
 }

@@ -15,7 +15,7 @@
   max-width: 62ch;
 }
 /* The request, at the top: the home page's sentence with blanks (ADR 236) in the sky of its hero, the same night blue whatever the
-   theme; the filters folded under it, the examples beside it before anything is searched. */
+   theme; every filter a clause of it; the examples under it before anything is searched. */
 .search-top {
   position: relative;
   padding: 22px 22px 20px;
@@ -36,76 +36,6 @@
 .search-top .chips {
   margin-top: 14px;
 }
-/* The filters are a button that opens them, in the sky's colours; opened, a card of their own. */
-.search-filters {
-  margin-top: 12px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-}
-.search-filters summary {
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid rgba(243, 239, 230, 0.4);
-  border-radius: 999px;
-  background: rgba(11, 36, 51, 0.35);
-  color: #f3efe6;
-  font: 600 0.95rem var(--body);
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-}
-.search-filters summary::-webkit-details-marker {
-  display: none;
-}
-.search-filters summary::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-}
-.search-filters[open] summary::after {
-  transform: translateY(2px) rotate(-135deg);
-}
-.search-filters summary:hover {
-  border-color: rgba(243, 239, 230, 0.8);
-}
-.search-filters summary:focus-visible {
-  outline: 3px solid #f5b800;
-  outline-offset: 2px;
-}
-.search-filters summary svg {
-  width: 16px;
-  height: 16px;
-}
-.filters-body {
-  display: grid;
-  gap: 16px;
-  margin-top: 12px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow);
-}
-.filters-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.filters-body .field {
-  flex: 0 1 240px;
-  min-width: 0;
-  margin: 0;
-}
-.filters-body select,
 .results-tools select {
   width: 100%;
   min-height: 44px;
@@ -116,36 +46,9 @@
   font: 500 1rem var(--body);
   padding: 8px 12px;
 }
-.filters-body select:focus-visible,
 .results-tools select:focus-visible {
   outline: 3px solid var(--teal-soft);
   border-color: var(--teal);
-}
-.filters-body fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.filters-body legend {
-  font-weight: 600;
-  font-size: 0.92rem;
-  margin-bottom: 8px;
-}
-.filters-body .chip-pick span {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-}
-.search-go {
-  justify-self: start;
-  min-height: 48px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.search-go svg {
-  width: 18px;
-  height: 18px;
 }
 /* The place blank's editor, on this page: the towns of the world suggested as one types, how far around them; the days, or a
    period and its nights. */

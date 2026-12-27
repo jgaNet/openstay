@@ -13,6 +13,7 @@ import {
   type AskWords,
   type Criteria,
 } from '@web/lib/ask';
+import { filterParams } from '@web/lib/askSearch';
 import { useAsk } from '@web/stores/ask';
 
 import { AskEditor } from './AskEditor';
@@ -50,7 +51,9 @@ export function AskBox({
   akoste.current = onAkoste;
 
   useLayoutEffect(() => {
-    if (focus) document.querySelector<HTMLElement>(focus.on)?.focus();
+    // A clause taken out is no longer there: the focus goes to « + préciser », which adds one.
+    if (focus)
+      (document.querySelector<HTMLElement>(focus.on) || document.querySelector<HTMLElement>('.ask-line [data-blank="more"]'))?.focus(); // prettier-ignore
   }, [focus?.n]);
 
   useEffect(() => {
@@ -66,7 +69,8 @@ export function AskBox({
       // Where is the one blank a search cannot do without being asked.
       if (!q.city && !q.region) return void openEditor('place');
       const keep = window.Akoste && window.Akoste.keep ? window.Akoste.keep.slice(1) + '&' : '';
-      location.href = `search/?${keep}${U.searchQuery(q, { today })}`;
+      const filters = filterParams(q);
+      location.href = `search/?${keep}${U.searchQuery(q, { today })}${filters ? `&${filters}` : ''}`;
     };
     const chip = (c: HTMLElement) => () => askExample(c.dataset.ask || c.textContent || '', words);
     // A kind of stay fills the sentence's first blank, then asks where: a search needs a place.
@@ -82,6 +86,8 @@ export function AskBox({
     // A click elsewhere closes the menu, and the editor.
     const outside = (e: MouseEvent) => {
       const target = e.target as Element;
+      // A choice that opened another editor (« + préciser ») is gone from the page once drawn again: it was inside.
+      if (!target.isConnected) return;
       const ask = useAsk.getState();
       if (ask.menu && !target.closest('.ask-send')) ask.openMenu(false);
       if (ask.opened && !target.closest('#ask-edit, .blank, .ask-send, .hp-way')) ask.closeEditor(false);

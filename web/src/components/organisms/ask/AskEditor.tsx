@@ -2,10 +2,33 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 
 import { CityCombobox } from '@web/components/molecules/CityCombobox';
-import { ORDER, placeSaid, said, today, understood, type AskWords, type Blank, type Criteria } from '@web/lib/ask';
+import {
+  CLAUSES,
+  ORDER,
+  placeSaid,
+  said,
+  today,
+  understood,
+  type AskWords,
+  type Blank,
+  type Criteria,
+} from '@web/lib/ask';
+import { OPTIONS } from '@web/lib/askSearch';
 import { useAsk } from '@web/stores/ask';
 
 type Field = Record<string, string | number | null | undefined>;
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** The blanks whose editor has fields to apply (OK); the others are a choice that applies itself. */
+const APPLIED: Blank[] = ['place', 'dates', 'guests', 'budget', 'amenities', 'setting', 'options'];
+/** What a clause is when nothing of it is asked: the criteria it takes out. */
+const NONE: Partial<Record<Blank, Partial<Criteria>>> = {
+  budget: { maxPrice: null },
+  rating: { minRating: '' },
+  amenities: { amenities: [] },
+  options: { pets: false, instant: false, flexibleCancellation: false, verified: false, deals: false },
+  language: { writtenIn: '' },
+};
 
 /** A field of the editor: its label, its input, with only the attributes it has a value for. */
 function AskField({ label, attrs }: { label: string; attrs: Field }) {
@@ -36,8 +59,69 @@ function AskFields({
   const more = words.more;
   // The search page's dates may be a period and its nights instead of two days.
   const [flexible, setFlexible] = useState(Boolean(more && q.flexible));
+  const W = words.clauses;
+  // A choice among a few (a rating, a language), « Peu importe » first: it applies itself.
+  const choice = (pairs: [string, string][], current: string, set: (v: string) => void) => (
+    <div class="ask-kinds" role="radiogroup" aria-label={words.names[name]}>
+      {[['', W.anything] as [string, string], ...pairs].map(([v, text]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={v === current ? 'true' : 'false'}
+          onClick={() => {
+            set(v);
+            closeEditor(true);
+          }}
+        >
+          {cap(text)}
+        </button>
+      ))}
+    </div>
+  );
+  // Several at once (the amenities, the setting, the options), applied with OK.
+  const picks = (pairs: [string, string][], chosen: string[]) => (
+    <div class="ask-picks" role="group" aria-label={words.names[name]}>
+      {pairs.map(([v, text]) => (
+        <label key={v} class="ask-pick">
+          <input type="checkbox" name={name} value={v} defaultChecked={chosen.includes(v)} />
+          <span>{cap(text)}</span>
+        </label>
+      ))}
+    </div>
+  );
+  // What « + préciser » offers: what the sentence does not say yet.
+  const offered: [Blank, string][] = [
+    ...(more && q.city && !q.radius && !q.travel ? [['place', more.around] as [Blank, string]] : []),
+    ...(!q.maxPrice ? [['budget', words.names.budget] as [Blank, string]] : []),
+    ...CLAUSES.filter(k => {
+      const n = NONE[k];
+      return k === 'setting' ? !q.settings.length : !n || Object.entries(n).every(([f, v]) => JSON.stringify(q[f]) === JSON.stringify(v)); // prettier-ignore
+    }).map(k => [k, words.names[k]] as [Blank, string]),
+  ];
+  const taken = NONE[name] || (name === 'setting' ? { settings: [] } : null);
+  const set = name === 'setting' ? q.settings.length > 0 : taken && Object.entries(taken).some(([f, v]) => JSON.stringify(q[f]) !== JSON.stringify(v)); // prettier-ignore
   return (
     <>
+      {name === 'more' && (
+        <div class="ask-kinds" role="group" aria-label={words.names.more}>
+          {offered.map(([k, text]) => (
+            <button key={k + text} type="button" onClick={() => useAsk.getState().openEditor(k)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+      {name === 'rating' &&
+        choice(
+          W.ratings.map(([v, r]) => [v, W.rated.replace('{r}', r)]),
+          q.minRating,
+          v => change({ minRating: v }),
+        )}
+      {name === 'language' && choice(W.languages, q.writtenIn, v => change({ writtenIn: v }))}
+      {name === 'amenities' && picks(W.amenities, q.amenities)}
+      {name === 'setting' && picks(W.settings, q.settings)}
+      {name === 'options' && picks(W.options, OPTIONS.filter(k => q[k]))}
       {name === 'kind' && (
         <div class="ask-kinds" role="radiogroup" aria-label={words.names.kind}>
           {Object.entries(words.kinds).map(([k, text]) => (
@@ -119,9 +203,21 @@ function AskFields({
           attrs={{ name: 'budget', type: 'number', min: '1', value: q.maxPrice, inputmode: 'numeric', placeholder: words.anyPrice }} // prettier-ignore
         />
       )}
-      {name !== 'kind' && (
+      {APPLIED.includes(name) && (
         <button type="button" onClick={() => apply(name)}>
           {words.apply}
+        </button>
+      )}
+      {APPLIED.includes(name) && name !== 'place' && name !== 'dates' && name !== 'guests' && set && (
+        <button
+          type="button"
+          class="quiet"
+          onClick={() => {
+            change(taken as Partial<Criteria>);
+            closeEditor(true);
+          }}
+        >
+          {W.anything}
         </button>
       )}
       {name === 'dates' && (q.checkIn || (more && q.flexible)) && (
@@ -157,7 +253,7 @@ export function AskEditor({ words }: { words: AskWords }) {
     const box = editor.current;
     if (!box || !opened || !edit) return;
     const form = box.closest('form');
-    const blank = document.querySelector(`#ask-sentence [data-blank="${edit.name}"]`);
+    const blank = document.querySelector(`.ask-line [data-blank="${edit.name}"]`);
     if (form && blank) {
       const at = blank.getBoundingClientRect();
       const around = form.getBoundingClientRect();
@@ -202,12 +298,22 @@ export function AskEditor({ words }: { words: AskWords }) {
     }
     if (name === 'guests') q.guests = Math.min(50, Math.max(1, Number.parseInt(v('guests'), 10) || 1));
     if (name === 'budget') q.maxPrice = Number(v('budget')) > 0 ? Math.round(Number(v('budget'))) : null;
+    const checked = (k: string) =>
+      [...box.querySelectorAll<HTMLInputElement>(`input[name="${k}"]:checked`)].map(input => input.value);
+    if (name === 'amenities') q.amenities = checked('amenities');
+    if (name === 'setting') {
+      // A setting the words do not offer (said by a sentence) is kept.
+      const offered = words.clauses.settings.map(([value]) => value);
+      q.settings = [...q.settings.filter(x => !offered.includes(x)), ...checked('setting')];
+    }
+    if (name === 'options') for (const k of OPTIONS) q[k] = checked('options').includes(k);
     ask.closeEditor(false);
     ask.set(q);
     const blanks = said(q, words);
-    const next = ORDER.slice(ORDER.indexOf(name) + 1).find(n => blanks[n].empty);
-    if (ORDER.includes(name) && next) ask.openEditor(next);
-    else ask.focusOn(`#ask-sentence [data-blank="${name}"]`);
+    const at = (ORDER as Blank[]).indexOf(name);
+    const next = at < 0 ? undefined : ORDER.slice(at + 1).find(n => blanks[n].empty);
+    if (next) ask.openEditor(next);
+    else ask.focusOn(`.ask-line [data-blank="${name}"]`);
   };
 
   const keys = (e: JSX.TargetedKeyboardEvent<HTMLDivElement>) => {

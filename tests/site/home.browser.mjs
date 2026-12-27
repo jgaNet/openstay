@@ -276,8 +276,11 @@ for (const [path, chip, place, dates] of [
       assert.equal(asked.get('nights'), '4');
       assert.match(asked.get('from'), /^\d{4}-07-01$/);
       assert.match(asked.get('to'), /^\d{4}-08-01$/);
-      assert.equal(await page.isChecked('#flexible'), true);
-      assert.equal(await page.inputValue('#radius'), '50');
+      // The search page says the same request with the same sentence: the radius, and the month as a period of 4 nights.
+      await page.locator('#ask-sentence [data-blank="dates"].loose').waitFor({ state: 'attached' });
+      const there = (await page.locator('#ask-sentence').textContent()).replace(/\s+/g, ' ');
+      assert.ok(there.includes(place), there);
+      assert.match(there, path === '/' ? /entre le 01\/07\/\d{4} et le 01\/08\/\d{4} \(4 nuits\)/ : /between 1 Jul and 1 Aug \(4 nights\)/);
     } finally {
       await close();
     }

@@ -1,4 +1,4 @@
-import { moreSaid, sentenceOf, type AskMoreWords, type Blanks } from '@web/lib/askSearch';
+import { clausesOf, moreSaid, sentenceOf, type AskMoreWords, type Blanks, type ClauseWords, type Clauses } from '@web/lib/askSearch';
 import { U } from '@web/lib/searchQuery';
 
 /**
@@ -6,7 +6,10 @@ import { U } from '@web/lib/searchQuery';
  * (`window.AkosteUnderstand`), kept for the tab (sessionStorage), and where it is sent — Akoste's search, or the person's
  * assistant with Akoste in it — remembered in this browser only (localStorage).
  */
-export type Blank = 'kind' | 'place' | 'dates' | 'guests' | 'budget';
+export type Blank = 'kind' | 'place' | 'dates' | 'guests' | 'budget' | Clause | 'more';
+/** The clauses a request may add after its blanks, each said once set: every filter of a search. */
+export type Clause = 'rating' | 'amenities' | 'setting' | 'options' | 'language';
+export const CLAUSES: Clause[] = ['rating', 'amenities', 'setting', 'options', 'language'];
 export type Destination = 'akoste' | 'chatgpt' | 'claude';
 
 export type Criteria = {
@@ -24,6 +27,13 @@ export type Criteria = {
   free: boolean;
   kind: string | null;
   settings: string[];
+  instant: boolean;
+  flexibleCancellation: boolean;
+  verified: boolean;
+  minRating: string;
+  deals: boolean;
+  writtenIn: string;
+  amenities: string[];
   [field: string]: unknown;
 };
 
@@ -35,9 +45,9 @@ export const KEPT = 'akoste.askCriteria';
 export const DEST = 'akoste.askDestination';
 export const DESTINATIONS: Destination[] = ['akoste', 'chatgpt', 'claude'];
 /** The blanks in the order they are asked: a filled one leads to the next still empty. */
-export const ORDER: Blank[] = ['place', 'dates'];
+export const ORDER: ('place' | 'dates')[] = ['place', 'dates'];
 
-export const EMPTY = (): Criteria => ({ city: null, region: null, area: null, radius: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [] }); // prettier-ignore
+export const EMPTY = (): Criteria => ({ city: null, region: null, area: null, radius: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [], instant: false, flexibleCancellation: false, verified: false, minRating: '', deals: false, writtenIn: '', amenities: [] }); // prettier-ignore
 
 export const understood = (): any => U();
 
@@ -137,6 +147,8 @@ export type AskWords = {
   clear: string;
   cancel: string;
   remove: string;
+  /** The clauses every filter is said by, and the « + préciser » blank that adds one. */
+  clauses: ClauseWords;
   /** The search page's: what its sentence says beyond the home page's, and the fields its editor adds (askSearch.ts). */
   more?: AskMoreWords;
 };
@@ -145,8 +157,13 @@ export type AskWords = {
 export const said = (q: Criteria, words: AskWords): Blanks =>
   moreSaid(understood().blanks(q, words.lang), q, words.more, words.lang);
 
-/** The sentence the blanks say, for an assistant. */
-export const sentence = (q: Criteria, words: AskWords): string => sentenceOf(said(q, words), words);
+/** The clauses the criteria say (only those set), in the page's words. */
+export const clauses = (q: Criteria, words: AskWords): Clauses =>
+  clausesOf(q, words.clauses, understood().blanks(q, words.lang).extras);
+
+/** The sentence the blanks and the clauses say, for an assistant: every filter is in it. */
+export const sentence = (q: Criteria, words: AskWords): string =>
+  sentenceOf(said(q, words), clauses(q, words), words);
 
 /** The words of the destination menu, and how each assistant is told the request comes with Akoste. */
 export type AskMenuCopy = {

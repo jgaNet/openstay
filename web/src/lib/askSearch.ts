@@ -14,13 +14,6 @@ export type SearchCriteria = Criteria & {
   flexible: boolean;
   from: string;
   to: string;
-  instant: boolean;
-  flexibleCancellation: boolean;
-  verified: boolean;
-  minRating: string;
-  deals: boolean;
-  writtenIn: string;
-  amenities: string[];
   venues: boolean;
   sort: string;
 };
@@ -48,6 +41,76 @@ export type AskMoreWords = {
 };
 
 export type Blanks = Record<'kind' | 'place' | 'dates' | 'guests' | 'budget', Said> & { extras: Extra[] };
+
+/**
+ * The words of the clauses every filter is said by, after the sentence's blanks: « noté 4,5 et plus », « avec Wi-Fi et parking »,
+ * « au bord de la mer », « animaux acceptés et annulation flexible », « annonce en anglais ». Each phrase is said in the sentence as
+ * it is, and capitalised in its editor.
+ */
+export type ClauseWords = {
+  /** The blank that adds a clause not said yet. */
+  more: string;
+  /** What a clause's editor says to take it out. */
+  anything: string;
+  and: string;
+  rated: string;
+  ratings: [string, string][];
+  with: string;
+  amenities: [string, string][];
+  settings: [string, string][];
+  options: [string, string][];
+  language: string;
+  languages: [string, string][];
+};
+
+export type Clauses = Partial<Record<'rating' | 'amenities' | 'setting' | 'options' | 'language', Said>>;
+export const OPTIONS = ['pets', 'instant', 'flexibleCancellation', 'verified', 'deals'] as const;
+
+/** Several values, as a sentence lists them: « Wi-Fi, cuisine et parking ». */
+export const listed = (items: string[], and: string): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${and} ${items[items.length - 1]}`;
+
+const wordOf = (pairs: [string, string][], value: string) => pairs.find(([v]) => v === value)?.[1];
+
+/**
+ * The clauses the criteria say, only those set: a lowest rating, the amenities, the setting (a setting the words do not name is said
+ * as understand.js says it, from `extras`), the options (pets, instant booking, flexible cancellation, verified, a deal), the
+ * listing's language.
+ */
+export function clausesOf(c: Partial<Criteria>, W: ClauseWords, extras: Extra[] = []): Clauses {
+  const out: Clauses = {};
+  const rating = c.minRating && wordOf(W.ratings, c.minRating);
+  if (rating) out.rating = { text: fill(W.rated, { r: rating }) };
+  const amenities = (c.amenities || []).map(a => wordOf(W.amenities, a) || a);
+  if (amenities.length) out.amenities = { text: fill(W.with, { list: listed(amenities, W.and) }) };
+  const settings = (c.settings || []).map(
+    s =>
+      wordOf(W.settings, s) ||
+      (extras.find(x => x.field === `setting:${s}`)?.text || s).replace(/^./, ch => ch.toLowerCase()),
+  );
+  if (settings.length) out.setting = { text: listed(settings, W.and) };
+  const options = OPTIONS.filter(k => c[k]).map(k => wordOf(W.options, k) as string);
+  if (options.length) out.options = { text: listed(options, W.and) };
+  const language = c.writtenIn && wordOf(W.languages, c.writtenIn);
+  if (language) out.language = { text: fill(W.language, { l: language }) };
+  return out;
+}
+
+/**
+ * What the home page's address of a search (understand.js's `searchQuery`) leaves out: the filters only the clauses say, in the
+ * search page's parameters.
+ */
+export function filterParams(c: Partial<Criteria>): string {
+  const p = new URLSearchParams();
+  if (c.instant) p.set('instant', 'true');
+  if (c.flexibleCancellation) p.set('cancellation', 'flexible');
+  if (c.verified) p.set('verified', 'true');
+  if (c.minRating) p.set('minRating', c.minRating);
+  if (c.deals) p.set('deals', 'true');
+  if (c.writtenIn) p.set('writtenIn', c.writtenIn);
+  if (c.amenities && c.amenities.length) p.set('amenities', c.amenities.join(','));
+  return p.toString();
+}
 
 const AREA = ['south', 'west', 'north', 'east'] as const;
 const DAY = 86400000;
@@ -154,7 +217,7 @@ export function queryOf(c: Partial<SearchCriteria> & Criteria, { area = null, to
 }
 
 /** The filters chosen beyond the sentence's blanks, as the « Filtres » button counts them. */
-export const filtersChosen = (c: Partial<SearchCriteria>): number =>
+export const filtersChosen = (c: Partial<Criteria>): number =>
   (c.amenities || []).length +
   (c.settings || []).length +
   [c.pets, c.free, c.instant, c.flexibleCancellation, c.verified, c.minRating, c.deals, c.writtenIn].filter(Boolean)
@@ -198,16 +261,17 @@ export function moreSaid(b: Blanks, c: Partial<SearchCriteria> & Criteria, more:
 }
 
 /**
- * The sentence the blanks say, as a person would send it to an assistant (understand.js's `sentence`, from the blanks the page
- * shows): the questions left empty are left out.
+ * The sentence the blanks and the clauses say, as a person would send it to an assistant (understand.js's `sentence`, from what the
+ * page shows, and every filter): the questions left empty are left out.
  */
-export function sentenceOf(b: Blanks, words: { lead: string; forW: string }): string {
+export function sentenceOf(b: Blanks, clauses: Clauses, words: { lead: string; forW: string }): string {
   const parts = [words.lead, b.kind.text];
   if (!b.place.empty) parts.push(b.place.text);
   if (!b.dates.empty) parts.push(b.dates.text);
   parts.push(`${words.forW} ${b.guests.text}`);
   let out = parts.join(' ');
   if (!b.budget.empty) out += `, ${b.budget.text}`;
-  if (b.extras.length) out += `, ${b.extras.map(x => x.text.toLowerCase()).join(', ')}`;
+  for (const k of ['rating', 'amenities', 'setting', 'options', 'language'] as const)
+    if (clauses[k]) out += `, ${clauses[k]!.text}`;
   return `${out}.`.replace(/[\u00a0\u202f]/g, ' ');
 }
