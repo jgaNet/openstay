@@ -278,6 +278,18 @@ ul.cards {
     text-align: left;
     cursor: pointer;
   }
+  .search-summary.open {
+    justify-content: flex-end;
+    min-height: 44px;
+    margin: 4px 0 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .search-summary.open > svg,
+  .search-summary.open .what {
+    display: none;
+  }
   .search-summary svg {
     flex: none;
     width: 18px;

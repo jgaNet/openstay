@@ -17,6 +17,7 @@ const RADII_EN: [string, string][] = [['', 'No wider'], ['20', '20 km'], ['50', 
 
 type SummaryCopy = {
   edit: string;
+  collapse: string;
   anyDates: string;
   guests: [string, string];
   nights: string;
@@ -67,6 +68,7 @@ const COPY: Record<
     },
     summary: {
       edit: 'Modifier',
+      collapse: 'Réduire',
       anyDates: 'Dates libres',
       guests: ['voyageur', 'voyageurs'],
       nights: 'nuits',
@@ -106,6 +108,7 @@ const COPY: Record<
     },
     summary: {
       edit: 'Change',
+      collapse: 'Collapse',
       anyDates: 'Any dates',
       guests: ['guest', 'guests'],
       nights: 'nights',
@@ -216,7 +219,7 @@ export default function SearchPage() {
         {searched && query && (
           <button
             type="button"
-            class="search-summary"
+            class={`search-summary${editing ? ' open' : ''}`}
             id="search-summary"
             aria-expanded={editing ? 'true' : 'false'}
             aria-controls="search-ask"
@@ -228,7 +231,7 @@ export default function SearchPage() {
             <span class="what">
               {summaryOf(query, copy.summary, copy.more.inArea, Object.keys(clauses(criteriaOf(query), words)).length)}
             </span>
-            <span class="edit">{copy.summary.edit}</span>
+            <span class="edit">{editing ? copy.summary.collapse : copy.summary.edit}</span>
           </button>
         )}
         <div class="search-ask" id="search-ask">
