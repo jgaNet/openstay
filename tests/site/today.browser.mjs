@@ -442,7 +442,9 @@ for (const { prefix, lang, t } of LANGS) {
         assert.equal(sent.body.visits[0].time, '19:00');
         assert.equal(sent.body.visits[0].kind, 'shopping');
         assert.equal(sent.body.visits[0].url, 'https://halles.example/marche');
-        assert.ok((await text(page, '#outings .tt-credit')).includes('DATAtourisme'));
+        // No source line under the cards, no scroll bar under them: DATAtourisme is credited in the legal notice.
+        assert.equal(await page.locator('#outings .tt-credit').count(), 0);
+        assert.equal(await page.$eval('#outings .tt-things', el => getComputedStyle(el).scrollbarWidth), 'none');
         // The side: what is left to do, the unread conversations, the budget, the passport.
         assert.ok((await text(page, '#todo h2')).includes(t.todo));
         assert.deepEqual(await page.$$eval('#todo li', lis => lis.map(li => li.dataset.todo)), [
@@ -502,6 +504,11 @@ for (const { prefix, lang, t } of LANGS) {
         note: null,
         url: null,
       });
+      // The finder ends with its results: no source line, no band to paste a link (the « Lien » chip does it).
+      assert.equal(
+        await page.locator('#finder-results .tt-credit, #finder-results [data-action="paste-link"]').count(),
+        0,
+      );
       // A link pasted in the field: kept with the name and the day the traveller gives it, never opened.
       await page.fill('#finder-q', 'https://www.restaurant.example/la-table');
       await page.waitForSelector('#finder-write');
@@ -525,7 +532,18 @@ for (const { prefix, lang, t } of LANGS) {
     const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
     try {
       await page.waitForSelector('#panel-today #outings .tt-thing');
-      assert.deepEqual(await page.$$eval('[role="tab"]', tabs => tabs.map(b => b.textContent)), t.tabs);
+      // Each tab an icon named by its whole label; only the one shown says its name beside it, a count a badge.
+      assert.deepEqual(await page.$$eval('[role="tab"]', tabs => tabs.map(b => b.getAttribute('aria-label'))), t.tabs);
+      assert.deepEqual(await page.$$eval('[role="tab"] .tt-tab-name', names => names.map(n => n.checkVisibility())), [
+        true,
+        false,
+        false,
+        false,
+      ]);
+      assert.deepEqual(await page.$$eval('[role="tab"] .tt-tab-count', counts => counts.map(c => c.textContent)), [
+        '3',
+        '2',
+      ]);
       assert.equal(await page.$('#add'), null, 'no open finder on a phone');
       // How far down the part shown ends, the page's header, title and tabs counted (the site's footer is the site's).
       const height = async () =>

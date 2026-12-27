@@ -60,6 +60,19 @@
     seen = null;
   }
   if (seen && seen.of !== mark) seen = null;
+  // The space the switch chose (?space=) is the one kept; then a host who was last in their space and opens the home page is
+  // sent on to their day: a host's home is their dashboard, a traveller's the search.
+  const asked = new URLSearchParams(location.search).get('space');
+  if (asked === 'traveller' || asked === 'host') store.set(SPACE, asked);
+  else if (
+    own === 'traveller' &&
+    document.currentScript?.dataset.home === 'yes' &&
+    seen?.host &&
+    store.get(SPACE) === 'host'
+  ) {
+    location.replace(new URL('host/today/', location.href).href);
+    return;
+  }
   if (own) store.set(SPACE, own);
   const space = own || store.get(SPACE) || 'traveller';
   // The avatar: the passport's photo, made small, or else the first letter of the account's email; set as properties of
@@ -220,6 +233,9 @@
       if (link.dataset.spaceLink === space) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     }
+    // In a host's space, the logo goes to their day.
+    const brand = header.querySelector('.brand');
+    if (brand && root.classList.contains('space-host')) brand.setAttribute('href', `${header.dataset.root}host/today/`);
     const closers = [];
     for (const button of header.querySelectorAll('.nav-more-btn, .account-btn, .menu-btn')) {
       const set = disclosure(button, () => closers);

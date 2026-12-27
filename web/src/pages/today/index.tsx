@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 
+import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Alert } from '@web/components/molecules/Alert';
 import { TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
@@ -100,7 +101,20 @@ function TripSwitch({ trips, trip, today }: { trips: TripSummary[]; trip: Trip; 
   );
 }
 
-/** The four parts of the page on a phone, one shown at a time; ← → move between them, as tabs do. */
+/** Each part its icon, drawn as the site's shortcuts are: the day, the trip's map, a list ticked, a conversation. */
+const TAB_ICONS: Record<Tab, string> = {
+  today:
+    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  trip: 'M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6ZM9 4v14M15 6v14',
+  todo: 'M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5',
+  messages:
+    'M5 5h14a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5Z',
+};
+
+/**
+ * The four parts of the page on a phone, one shown at a time; ← → move between them, as tabs do. Each tab is an icon, the one shown
+ * with its name beside it, and a count a small badge; its whole name is its label.
+ */
 function Tabs({ todo, unread }: { todo: number; unread: number }) {
   const W = todayWords();
   const tab = useTravellerToday(state => state.tab);
@@ -122,6 +136,13 @@ function Tabs({ todo, unread }: { todo: number; unread: number }) {
     todo: W.tabs.todo(todo),
     messages: W.tabs.messages(unread),
   };
+  const name: Record<Tab, string> = {
+    today: W.tabs.today,
+    trip: W.tabs.trip,
+    todo: W.tabs.todo(0),
+    messages: W.tabs.messages(0),
+  };
+  const count: Record<Tab, number> = { today: 0, trip: 0, todo, messages: unread };
   return (
     <div class="trip-tabs tt-tabs" role="tablist" aria-label={W.tabsLabel} onKeyDown={onKeyDown}>
       {TABS.map(each => (
@@ -134,9 +155,20 @@ function Tabs({ todo, unread }: { todo: number; unread: number }) {
           aria-controls={`panel-${each}`}
           tabIndex={tab === each ? 0 : -1}
           data-tab={each}
+          aria-label={label[each]}
           onClick={() => go(each)}
         >
-          {label[each]}
+          <span class="tt-tab-icon">
+            <IconSvg path={TAB_ICONS[each]} />
+            {count[each] > 0 && (
+              <span class="tt-tab-count" aria-hidden="true">
+                {count[each]}
+              </span>
+            )}
+          </span>
+          <span class="tt-tab-name" aria-hidden="true">
+            {name[each]}
+          </span>
         </button>
       ))}
     </div>

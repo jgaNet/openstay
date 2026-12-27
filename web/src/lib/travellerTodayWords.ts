@@ -131,7 +131,6 @@ const FR = {
   km: (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace('.', ',')} km`),
   hours: (opens: string | null, closes: string | null) =>
     opens && closes ? `${opens} – ${closes}` : opens ? `dès ${opens}` : closes ? `jusqu’à ${closes}` : null,
-  source: (name: string, licence: string) => `Source : ${name}${licence ? `, ${licence}` : ''}`,
   kinds: {
     meal: 'Repas',
     walk: 'Balade',
@@ -178,7 +177,6 @@ const FR = {
     back: '← Revenir à la recherche',
     close: 'Fermer',
     open: 'Chercher et ajouter au voyage',
-    pasteLink: 'Coller un lien',
   },
   todoBefore: 'Avant de partir',
   todoDuring: 'À faire',
@@ -361,7 +359,6 @@ const EN: TodayWords = {
   km: (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`),
   hours: (opens: string | null, closes: string | null) =>
     opens && closes ? `${opens} – ${closes}` : opens ? `from ${opens}` : closes ? `until ${closes}` : null,
-  source: (name: string, licence: string) => `Source: ${name}${licence ? `, ${licence}` : ''}`,
   kinds: {
     meal: 'Meal',
     walk: 'Walk',
@@ -408,7 +405,6 @@ const EN: TodayWords = {
     back: '← Back to the search',
     close: 'Close',
     open: 'Search and add to the trip',
-    pasteLink: 'Paste a link',
   },
   todoBefore: 'Before you leave',
   todoDuring: 'To do',

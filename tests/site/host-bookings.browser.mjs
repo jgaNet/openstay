@@ -209,7 +209,10 @@ for (const { prefix, lang, words } of [
         // The page is in the host's space (ADR 235), whose switch opens its day (the host-today storm), and the bar marks the
         // bookings received.
         await page.waitForSelector('header .bar-actions .space-switch', { state: 'visible' });
-        assert.equal(await page.getAttribute('header .space-switch [aria-current="true"]', 'href'), '../host/today/');
+        assert.equal(
+          await page.getAttribute('header .space-switch [aria-current="true"]', 'href'),
+          '../host/today/?space=host',
+        );
         assert.equal(await page.getAttribute('.nav a[href$="/host-bookings/"]', 'aria-current'), 'page');
         assert.equal(await page.textContent('#period'), words.period);
         // A legend says what each origin's colour means.
