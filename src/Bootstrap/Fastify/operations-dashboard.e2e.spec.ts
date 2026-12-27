@@ -210,14 +210,18 @@ type Booking = { id: string; total: number; payment: { status: string } | null }
 const readBooking = async (bookingId: string, token: string): Promise<Booking> =>
   (await (await request('GET', `/bookings/${bookingId}`, undefined, token)).json()) as Booking;
 
-/** A host with a published listing, a traveller who booked a stay from tomorrow, and the administrator. */
+/** A host with a published listing, a traveller who booked a stay from tomorrow, its payment due, and the administrator. */
 async function scene(n: number) {
   const host = await account(`ops-dashboard-host-${n}@example.com`, ['host']);
   const traveller = await account(`ops-dashboard-traveller-${n}@example.com`, ['traveller']);
   const admin = await account(ADMIN, ['traveller']);
   const listingId = await listing(host.token);
   const bookingId = await book(traveller.token, listingId, day(1), day(3));
-  const total = (await readBooking(bookingId, traveller.token)).total;
+  // The payment follows the booking's confirmation through the outbox: it is paid once Payments has it, not before.
+  const { total } = await waitFor(
+    () => readBooking(bookingId, traveller.token),
+    booking => booking.payment !== null,
+  );
   return { host, traveller, admin, listingId, bookingId, total };
 }
 
@@ -255,11 +259,12 @@ describe('Payments → Backoffice', () => {
     const { traveller, admin, bookingId, total } = await scene(2);
     const before = await read(admin.token);
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller.token)).status).toBe('SUCCESS');
+    const paymentId = `pay_${providerPayments}`;
     const failed = (id: string) => ({
       id,
       type: 'payment.failed',
       created: 1,
-      data: { id: 'pay_1', amount: total, reference: bookingId, status: 'failed', reason: 'card_declined' },
+      data: { id: paymentId, amount: total, reference: bookingId, status: 'failed', reason: 'card_declined' },
     });
 
     expect(await webhook(failed('evt_ops_dashboard_failed_1'))).toBe(200);
@@ -273,12 +278,14 @@ describe('Payments → Backoffice', () => {
     await start(0);
     const { traveller, admin, bookingId, total } = await scene(3);
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller.token)).status).toBe('SUCCESS');
+    // The provider's payment is the one it gave this booking: a payment counted by hand would follow every earlier test's.
+    const paymentId = `pay_${providerPayments}`;
     expect(
       await webhook({
         id: 'evt_ops_dashboard_pay_3',
         type: 'payment.succeeded',
         created: 1,
-        data: { id: 'pay_2', amount: total, reference: bookingId, status: 'succeeded', fee: 360 },
+        data: { id: paymentId, amount: total, reference: bookingId, status: 'succeeded', fee: 360 },
       }),
     ).toBe(200);
     await waitFor(
