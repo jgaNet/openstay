@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 
-import { ORDER, placeSaid, today, understood, type AskWords, type Blank, type Criteria } from '@web/lib/ask';
+import { CityCombobox } from '@web/components/molecules/CityCombobox';
+import { ORDER, placeSaid, said, today, understood, type AskWords, type Blank, type Criteria } from '@web/lib/ask';
 import { useAsk } from '@web/stores/ask';
 
 type Field = Record<string, string | number | null | undefined>;
@@ -32,6 +33,9 @@ function AskFields({
 }) {
   const { change, closeEditor } = useAsk.getState();
   const U = understood();
+  const more = words.more;
+  // The search page's dates may be a period and its nights instead of two days.
+  const [flexible, setFlexible] = useState(Boolean(more && q.flexible));
   return (
     <>
       {name === 'kind' && (
@@ -52,7 +56,7 @@ function AskFields({
           ))}
         </div>
       )}
-      {name === 'place' && (
+      {name === 'place' && !more && (
         <>
           <AskField
             label={words.placeLabel}
@@ -61,11 +65,47 @@ function AskFields({
           <p class="ask-hint">{words.placeHint}</p>
         </>
       )}
-      {name === 'dates' && (
+      {name === 'place' && more && (
+        <>
+          {/* The search page's: the towns of the world suggested as one types, and how far around them. */}
+          <div class="ask-place city-field">
+            <label for="city">{words.placeLabel}</label>
+            <CityCombobox name="place" value={q.city || q.region || ''} listLabel={more.suggested} />
+          </div>
+          <label>
+            {more.around}
+            <select name="radius">
+              {more.radii.map(([value, text]) => (
+                <option key={value} value={value} selected={value === (q.travel || (q.radius ? String(q.radius) : ''))}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p class="ask-hint">{words.placeHint}</p>
+        </>
+      )}
+      {name === 'dates' && !flexible && (
         <>
           <AskField label={words.checkIn} attrs={{ name: 'checkIn', type: 'date', value: q.checkIn, min: today }} />
           <AskField label={words.checkOut} attrs={{ name: 'checkOut', type: 'date', value: q.checkOut, min: today }} />
         </>
+      )}
+      {name === 'dates' && more && flexible && (
+        <>
+          <AskField label={more.from} attrs={{ name: 'from', type: 'date', value: q.from as string, min: today }} />
+          <AskField label={more.to} attrs={{ name: 'to', type: 'date', value: q.to as string, min: today }} />
+          <AskField
+            label={more.nights}
+            attrs={{ name: 'nights', type: 'number', min: '1', max: '30', value: q.nights, inputmode: 'numeric' }}
+          />
+        </>
+      )}
+      {name === 'dates' && more && (
+        <label class="ask-check">
+          <input type="checkbox" name="flexible" checked={flexible} onChange={() => setFlexible(!flexible)} />
+          {more.flexible}
+        </label>
       )}
       {name === 'guests' && (
         <AskField
@@ -84,12 +124,12 @@ function AskFields({
           {words.apply}
         </button>
       )}
-      {name === 'dates' && q.checkIn && (
+      {name === 'dates' && (q.checkIn || (more && q.flexible)) && (
         <button
           type="button"
           class="quiet"
           onClick={() => {
-            change({ checkIn: null, checkOut: null, nights: null, month: null });
+            change({ checkIn: null, checkOut: null, nights: null, month: null, ...(more ? { flexible: false, from: '', to: '' } : {}) }); // prettier-ignore
             closeEditor(true);
           }}
         >
@@ -131,26 +171,48 @@ export function AskEditor({ words }: { words: AskWords }) {
     const box = editor.current;
     if (!box) return;
     const v = (k: string) => (box.querySelector<HTMLInputElement>(`[name="${k}"]`) || { value: '' }).value.trim();
+    const focus = (k: string) => box.querySelector<HTMLElement>(`[name="${k}"]`)?.focus();
     const ask = useAsk.getState();
     let q = { ...ask.q };
-    if (name === 'place') q = placeSaid(q, v('place'), words.lang);
-    if (name === 'dates') {
+    if (name === 'place') {
+      const before = q;
+      q = placeSaid(q, v('place'), words.lang);
+      if (words.more) {
+        // How far around: a radius, or a journey from the town; a whole request typed there may say its own days.
+        const r = v('radius');
+        if (r.includes('-')) Object.assign(q, { travel: r, radius: null });
+        else Object.assign(q, { travel: '', ...(r ? { radius: r } : {}) });
+        if ((q.month !== null && q.month !== undefined) || (q.checkIn && q.checkIn !== before.checkIn))
+          Object.assign(q, { flexible: false, from: '', to: '' });
+      }
+    }
+    const period = name === 'dates' && words.more && box.querySelector<HTMLInputElement>('[name="flexible"]')?.checked;
+    if (period) {
+      const [from, to, nights] = [v('from'), v('to'), Number.parseInt(v('nights'), 10)];
+      if (!from) return void focus('from');
+      if (!to || to <= from) return void focus('to');
+      if (!(nights >= 1 && nights <= 30)) return void focus('nights');
+      Object.assign(q, { flexible: true, from, to, nights, checkIn: null, checkOut: null, month: null });
+    } else if (name === 'dates') {
       const [a, b] = [v('checkIn'), v('checkOut')];
       if (a && b && b <= a) return void box.querySelector<HTMLElement>('[name="checkOut"]')?.focus();
       if (!a !== !b) return void box.querySelector<HTMLElement>(`[name="${a ? 'checkOut' : 'checkIn'}"]`)?.focus();
       Object.assign(q, { checkIn: a || null, checkOut: b || null, nights: a ? understood().nightsBetween(a, b) : null, month: null }); // prettier-ignore
+      if (words.more) Object.assign(q, { flexible: false, from: '', to: '' });
     }
     if (name === 'guests') q.guests = Math.min(50, Math.max(1, Number.parseInt(v('guests'), 10) || 1));
     if (name === 'budget') q.maxPrice = Number(v('budget')) > 0 ? Math.round(Number(v('budget'))) : null;
     ask.closeEditor(false);
     ask.set(q);
-    const said = understood().blanks(q, words.lang);
-    const next = ORDER.slice(ORDER.indexOf(name) + 1).find(n => said[n].empty);
+    const blanks = said(q, words);
+    const next = ORDER.slice(ORDER.indexOf(name) + 1).find(n => blanks[n].empty);
     if (ORDER.includes(name) && next) ask.openEditor(next);
     else ask.focusOn(`#ask-sentence [data-blank="${name}"]`);
   };
 
   const keys = (e: JSX.TargetedKeyboardEvent<HTMLDivElement>) => {
+    // A key a field answered itself (the suggestions of a place: Enter picks one, Escape closes them) is not the editor's.
+    if (e.defaultPrevented) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       useAsk.getState().closeEditor(true);

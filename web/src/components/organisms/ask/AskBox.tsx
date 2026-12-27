@@ -1,20 +1,53 @@
-import { useEffect, useLayoutEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 
 import { AskDestinationMenu } from '@web/components/molecules/ask/AskDestinationMenu';
 import { AskSentence } from '@web/components/molecules/ask/AskSentence';
-import { assistantUrl, placesOf, suggested, today, understood, type AskMenuCopy, type AskWords } from '@web/lib/ask';
+import {
+  assistantUrl,
+  placesOf,
+  sentence,
+  suggested,
+  today,
+  understood,
+  type AskMenuCopy,
+  type AskWords,
+  type Criteria,
+} from '@web/lib/ask';
 import { useAsk } from '@web/stores/ask';
 
 import { AskEditor } from './AskEditor';
 
 /**
- * The home page's request, drawn in its form (`#ask`): the sentence with blanks, the places a blank suggests, where the request
- * goes, and the editor. The form sends it: "Sur Akoste" opens the search page with the criteria — a search needs a place, so
- * it asks where first — and ChatGPT or Claude receive the sentence the blanks say. The examples under the form and the kinds
- * of stay below the hero, which the site writes without a script, fill the sentence when clicked.
+ * An example of a request fills every blank, as if the person had said it; it goes to an assistant straight away, and to Akoste's
+ * search once the person has read it and pressed Demander.
  */
-export function AskBox({ words, menu }: { words: AskWords; menu: AskMenuCopy }) {
+export function askExample(text: string, words: AskWords): void {
+  const ask = useAsk.getState();
+  ask.set(suggested(text, words.lang));
+  ask.closeEditor(false);
+  if (ask.destination !== 'akoste') return void (document.getElementById('ask') as HTMLFormElement | null)?.requestSubmit();
+  ask.focusOn('#ask-go');
+}
+
+/**
+ * The request, drawn in its form (`#ask`): the sentence with blanks, the places a blank suggests, where the request goes, and the
+ * editor. The form sends it: ChatGPT or Claude receive the sentence the blanks say; "Sur Akoste" is the page's (`onAkoste`: the
+ * search page searches in place), and by default (the home page) opens the search page with the criteria — a search needs a
+ * place, so it asks where first. On the home page, the examples under the form and the kinds of stay below the hero, which the
+ * site writes without a script, fill the sentence when clicked.
+ */
+export function AskBox({
+  words,
+  menu,
+  onAkoste,
+}: {
+  words: AskWords;
+  menu: AskMenuCopy;
+  onAkoste?: (q: Criteria) => void;
+}) {
   const focus = useAsk(s => s.focus);
+  const akoste = useRef(onAkoste);
+  akoste.current = onAkoste;
 
   useLayoutEffect(() => {
     if (focus) document.querySelector<HTMLElement>(focus.on)?.focus();
@@ -28,21 +61,14 @@ export function AskBox({ words, menu }: { words: AskWords; menu: AskMenuCopy }) 
       e.preventDefault();
       const { q, destination, openEditor } = useAsk.getState();
       if (destination !== 'akoste')
-        return void window.open(assistantUrl(destination, U.sentence(q, words.lang), menu), '_blank', 'noopener');
+        return void window.open(assistantUrl(destination, sentence(q, words), menu), '_blank', 'noopener');
+      if (akoste.current) return void akoste.current(q);
       // Where is the one blank a search cannot do without being asked.
       if (!q.city && !q.region) return void openEditor('place');
       const keep = window.Akoste && window.Akoste.keep ? window.Akoste.keep.slice(1) + '&' : '';
       location.href = `search/?${keep}${U.searchQuery(q, { today })}`;
     };
-    // A suggestion fills every blank, as if the person had said it; it goes to an assistant straight away, and to Akoste's
-    // search once the person has read it and pressed Demander.
-    const chip = (c: HTMLElement) => () => {
-      const ask = useAsk.getState();
-      ask.set(suggested(c.dataset.ask || c.textContent || '', words.lang));
-      ask.closeEditor(false);
-      if (ask.destination !== 'akoste') return void form.requestSubmit();
-      ask.focusOn('#ask-go');
-    };
+    const chip = (c: HTMLElement) => () => askExample(c.dataset.ask || c.textContent || '', words);
     // A kind of stay fills the sentence's first blank, then asks where: a search needs a place.
     const way = (a: HTMLElement) => (e: Event) => {
       e.preventDefault();
@@ -62,7 +88,7 @@ export function AskBox({ words, menu }: { words: AskWords; menu: AskMenuCopy }) 
     };
     const bound: [Element, string, EventListener][] = [
       [form, 'submit', submit],
-      ...[...document.querySelectorAll<HTMLElement>('.chip')].map(c => [c, 'click', chip(c)] as [Element, string, EventListener]), // prettier-ignore
+      ...[...document.querySelectorAll<HTMLElement>('.chip[data-ask]')].map(c => [c, 'click', chip(c)] as [Element, string, EventListener]), // prettier-ignore
       ...[...document.querySelectorAll<HTMLElement>('.hp-way[data-kind]')].map(a => [a, 'click', way(a)] as [Element, string, EventListener]), // prettier-ignore
     ];
     for (const [el, type, fn] of bound) el.addEventListener(type, fn);

@@ -1,3 +1,4 @@
+import { moreSaid, sentenceOf, type AskMoreWords, type Blanks } from '@web/lib/askSearch';
 import { U } from '@web/lib/searchQuery';
 
 /**
@@ -70,9 +71,11 @@ export function keptCriteria(): Criteria {
   }
 }
 
+/** Only what the home page's sentence says is kept: the search page's filters, journeys and periods stay in its address. */
 export function keepCriteria(q: Criteria): void {
   try {
-    sessionStorage.setItem(KEPT, JSON.stringify(q));
+    const kept = Object.fromEntries(Object.keys(EMPTY()).map(k => [k, q[k]]));
+    sessionStorage.setItem(KEPT, JSON.stringify(kept));
   } catch {
     /* a private window keeps nothing */
   }
@@ -134,7 +137,16 @@ export type AskWords = {
   clear: string;
   cancel: string;
   remove: string;
+  /** The search page's: what its sentence says beyond the home page's, and the fields its editor adds (askSearch.ts). */
+  more?: AskMoreWords;
 };
+
+/** Each blank's words for the criteria (understand.js's `blanks`), with what the search page says beyond them. */
+export const said = (q: Criteria, words: AskWords): Blanks =>
+  moreSaid(understood().blanks(q, words.lang), q, words.more, words.lang);
+
+/** The sentence the blanks say, for an assistant. */
+export const sentence = (q: Criteria, words: AskWords): string => sentenceOf(said(q, words), words);
 
 /** The words of the destination menu, and how each assistant is told the request comes with Akoste. */
 export type AskMenuCopy = {

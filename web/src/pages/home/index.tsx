@@ -3,14 +3,13 @@ import { AskThingsToDo, type AskThingsToDoCopy } from '@web/components/organisms
 import { AskTrip, type AskTripCopy } from '@web/components/organisms/home/AskTrip';
 import { HomeTabs, type HomeTab } from '@web/components/organisms/home/HomeTabs';
 import { lang } from '@web/lib/akoste';
-import { today, type AskMenuCopy, type AskWords } from '@web/lib/ask';
+import { today } from '@web/lib/ask';
+import { ASK_MENU, ASK_WORDS } from '@web/lib/askWords';
 
 type Copy = {
   label: string;
   tabs: Record<HomeTab, string>;
   stay: string;
-  words: AskWords;
-  menu: AskMenuCopy;
   trip: AskTripCopy;
   todo: AskThingsToDoCopy;
 };
@@ -56,37 +55,6 @@ const COPY: Record<'fr' | 'en', Copy> = {
         { text: 'Aujourd’hui à Nantes', place: 'Nantes', when: 'today' },
       ],
     },
-    words: {
-      lang: 'fr',
-      sentence: 'Votre demande',
-      lead: 'Je cherche',
-      forW: 'pour',
-      names: { kind: 'Ce que vous cherchez', place: 'Où', dates: 'Quand', guests: 'Voyageurs', budget: 'Prix max la nuit' }, // prettier-ignore
-      kinds: { all: 'Un logement', homes: 'Une maison ou un appartement', hotels: "Une chambre d'hôtel", free: 'Un accueil gratuit' }, // prettier-ignore
-      placeLabel: 'Une ville ou une région',
-      placeHint: 'Ou toute votre demande en une phrase.',
-      checkIn: 'Arrivée',
-      checkOut: 'Départ',
-      budgetLabel: 'Prix max la nuit (€)',
-      anyPrice: 'À tout prix',
-      apply: 'OK',
-      clear: 'Sans dates',
-      cancel: 'Annuler',
-      remove: 'Retirer\u00a0: {t}',
-    },
-    menu: {
-      go: 'Demander',
-      label: 'Où demander',
-      items: [
-        { dest: 'akoste', text: 'Sur Akoste', note: '· la recherche' },
-        { dest: 'chatgpt', text: 'Dans ChatGPT' },
-        { dest: 'claude', text: 'Dans Claude' },
-      ],
-      addChatgpt: 'Ajouter Akoste à ChatGPT',
-      connect: 'Brancher Akoste à votre assistant',
-      chatgpt: '@Akoste ',
-      claude: 'Avec Akoste\u00a0: ',
-    },
   },
   en: {
     label: 'What are you looking for?',
@@ -128,37 +96,6 @@ const COPY: Record<'fr' | 'en', Copy> = {
         { text: 'Today in Nantes', place: 'Nantes', when: 'today' },
       ],
     },
-    words: {
-      lang: 'en',
-      sentence: 'Your request',
-      lead: "I'm looking for",
-      forW: 'for',
-      names: { kind: 'What you are looking for', place: 'Where', dates: 'When', guests: 'Guests', budget: 'Max price a night' }, // prettier-ignore
-      kinds: { all: 'A place to stay', homes: 'A house or a flat', hotels: 'A hotel room', free: 'A free stay' },
-      placeLabel: 'A town or a region',
-      placeHint: 'Or your whole request in one sentence.',
-      checkIn: 'Check-in',
-      checkOut: 'Check-out',
-      budgetLabel: 'Max price a night (€)',
-      anyPrice: 'Any price',
-      apply: 'OK',
-      clear: 'No dates',
-      cancel: 'Cancel',
-      remove: 'Remove: {t}',
-    },
-    menu: {
-      go: 'Ask',
-      label: 'Where to ask',
-      items: [
-        { dest: 'akoste', text: 'On Akoste', note: '· search' },
-        { dest: 'chatgpt', text: 'In ChatGPT' },
-        { dest: 'claude', text: 'In Claude' },
-      ],
-      addChatgpt: 'Add Akoste to ChatGPT',
-      connect: 'Connect Akoste to your assistant',
-      chatgpt: '@Akoste ',
-      claude: 'With Akoste: ',
-    },
   },
 };
 
@@ -170,6 +107,7 @@ const COPY: Record<'fr' | 'en', Copy> = {
  */
 export default function HomePage() {
   const copy = COPY[lang()];
+  const words = ASK_WORDS[lang()];
   return (
     <HomeTabs
       label={copy.label}
@@ -177,7 +115,7 @@ export default function HomePage() {
       panels={{
         sleep: (
           <form class="ask" id="ask" aria-label={copy.stay}>
-            <AskBox words={copy.words} menu={copy.menu} />
+            <AskBox words={words} menu={ASK_MENU[lang()]} />
           </form>
         ),
         trip: <AskTrip copy={copy.trip} today={today} />,

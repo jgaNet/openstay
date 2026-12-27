@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * The results of a search (web/static/search/): their title, the type and the order (fields of the search form), the map's own zone,
+ * The results of a search (web/static/search/): their title, the type and the order (read by the page with the sentence), the map's own zone,
  * the status line, the map and the cards, as the store holds them.
  */
 export function SearchResults({ copy: C, onOrder, onClearArea, onArea }: Props) {
@@ -36,7 +36,7 @@ export function SearchResults({ copy: C, onOrder, onClearArea, onArea }: Props) 
         <div class="results-tools">
           <label>
             {C.type}{' '}
-            <select name="kind" form="search-form" onChange={onOrder}>
+            <select name="kind" onChange={onOrder}>
               {C.kinds.map(([value, text]) => (
                 <option value={value}>{text}</option>
               ))}
@@ -44,7 +44,7 @@ export function SearchResults({ copy: C, onOrder, onClearArea, onArea }: Props) 
           </label>
           <label>
             {C.sortBy}{' '}
-            <select name="sort" form="search-form" onChange={onOrder}>
+            <select name="sort" onChange={onOrder}>
               {C.sorts.map(([value, text]) => (
                 <option value={value}>{text}</option>
               ))}

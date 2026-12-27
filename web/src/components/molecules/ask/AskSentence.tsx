@@ -2,14 +2,17 @@ import { useEffect } from 'preact/hooks';
 
 import { AskBlank } from '@web/components/atoms/ask/AskBlank';
 import { AskExtra } from '@web/components/atoms/ask/AskExtra';
-import { keepCriteria, understood, type AskWords, type Blank, type Extra, type Said } from '@web/lib/ask';
+import { keepCriteria, said, type AskWords, type Blank, type Extra } from '@web/lib/ask';
 import { useAsk } from '@web/stores/ask';
 
-/** The request as a sentence with blanks, each said in the page's words by understand.js; the criteria kept for this tab. */
+/**
+ * The request as a sentence with blanks, each said in the page's words by understand.js (and, on the search page, what its search
+ * asks beyond them); the criteria kept for this tab.
+ */
 export function AskSentence({ words }: { words: AskWords }) {
   const q = useAsk(s => s.q);
   const opened = useAsk(s => s.opened);
-  const b = understood().blanks(q, words.lang) as Record<Blank, Said> & { extras: Extra[] };
+  const b = said(q, words);
   useEffect(() => keepCriteria(q), [q]);
   const blank = (name: Blank) => (
     <AskBlank
