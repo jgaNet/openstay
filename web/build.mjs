@@ -122,6 +122,29 @@ export function takeOver(html, { app, mount, inline }, depth) {
   );
 }
 
+/**
+ * A document's own scripts and styles named with the build (`?v=<release>`): the site's files keep their names from one build to
+ * the next and a browser keeps them ten minutes, so without it a page could be drawn by the script of the build before — its new
+ * document, its old script. Another site's files, and the worker (its address is the scope's), are left as they are.
+ */
+export function versioned(html, release) {
+  return html.replace(
+    /\b(href|src)="(?![a-z][a-z0-9+.-]*:|\/\/)([^"?#]+\.(?:css|js))"/g,
+    (_, attribute, path) => `${attribute}="${path}?v=${release}"`,
+  );
+}
+
+/** The build's release: what its files say, so that a script or a style changed is a release changed, even under the same name. */
+async function releaseOf(directory) {
+  const hash = createHash('sha256');
+  const files = (await readdir(directory, { recursive: true }))
+    .map(entry => entry.split(sep).join('/'))
+    .filter(entry => /\.(?:css|js)$/.test(entry) && entry !== 'sw.js')
+    .sort();
+  for (const file of files) hash.update(`${file}\0`).update(await readFile(join(directory, file)));
+  return hash.digest('hex').slice(0, 12);
+}
+
 async function main() {
   // The build writes only into its own directory: never into web/static, through a link or a path inside it.
   const source = await realpath(STATIC);
@@ -146,7 +169,8 @@ async function main() {
   for (const entry of await readdir(join(DIST, 'app'), { recursive: true }))
     if (entry.endsWith('.js')) scripts.push(entry.split(sep).join('/'));
   scripts.sort();
-  const release = createHash('sha256').update(scripts.join('|')).digest('hex').slice(0, 12);
+  const release = await releaseOf(DIST);
+  for await (const file of documents(DIST)) await writeFile(file, versioned(await readFile(file, 'utf8'), release));
   const worker = await readFile(join(DIST, 'sw.js'), 'utf8');
   await writeFile(
     join(DIST, 'sw.js'),

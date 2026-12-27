@@ -528,6 +528,30 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}, phone): a tab chosen below the fold, or a trip chosen by the address, starts at the top`, async () => {
+    const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
+    try {
+      await page.waitForSelector('#panel-today #outings .tt-thing');
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const row = page.locator('[role="tablist"]').first();
+      assert.ok((await row.boundingBox()).y < 0, 'the tabs are scrolled out of sight');
+      // A tab chosen while its row is out of sight (as a screen reader or a keyboard can): the row comes back under the bar.
+      await page.locator('[role="tab"]').nth(2).dispatchEvent('click');
+      await page.waitForFunction(() => {
+        const top = document.querySelector('[role="tablist"]').getBoundingClientRect().top;
+        const bar = document.querySelector('.bar').getBoundingClientRect().bottom;
+        return top >= bar - 1 && top < innerHeight / 2;
+      });
+      // Another view named by the address (no element bears its name): the page's top.
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.evaluate(() => (location.hash = 'another-trip'));
+      await page.waitForFunction(() => window.scrollY === 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}, phone): four tabs, each short; the magnifier opens the finder in a sheet`, async () => {
     const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
     try {
