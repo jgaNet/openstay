@@ -615,7 +615,9 @@ for (const { prefix, lang, t } of LANGS) {
     try {
       await page.waitForSelector('#panel-today #outings .tt-thing');
       await page.click('.tt-fab');
-      await page.click('#finder-sheet [data-action="cards"][data-pack="events"]');
+      // « En cartes », on « Tout », opens the outings.
+      assert.equal(await page.getAttribute('#finder-sheet [data-action="cards"]', 'data-pack'), 'events');
+      await page.click('#finder-sheet [data-action="cards"]');
       // The finder's sheet gives way to the cards' window, on its first card.
       await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
       assert.equal(await page.locator('#finder-sheet[open]').count(), 0);

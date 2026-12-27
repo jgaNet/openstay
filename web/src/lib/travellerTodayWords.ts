@@ -149,9 +149,7 @@ const FR = {
     for: 'Pour',
     search: 'Chercher',
     scopesLabel: 'Que chercher',
-    cards: 'Découvrir en cartes',
-    cardsEvents: 'Sorties',
-    cardsSights: 'À visiter',
+    cards: 'En cartes',
     scopes: {
       all: 'Tout',
       events: 'Sorties',
@@ -380,9 +378,7 @@ const EN: TodayWords = {
     for: 'For',
     search: 'Search',
     scopesLabel: 'What to search',
-    cards: 'Discover card by card',
-    cardsEvents: 'Outings',
-    cardsSights: 'To visit',
+    cards: 'As cards',
     scopes: {
       all: 'All',
       events: 'Outings',

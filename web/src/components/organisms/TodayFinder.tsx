@@ -45,31 +45,25 @@ async function openCards(tripId: string, stageId: string, pack: 'events' | 'sigh
   await useTrip.getState().openDeck(stageId, pack);
 }
 
-/** One card at a time, for the stage the finder is on: its outings, or its places to visit. */
-function FinderCards({ trip, stage }: { trip: Trip; stage: Stage }) {
+/**
+ * One card at a time, for the stage the finder is on: a single « En cartes » before the scopes, drawn apart from them,, which opens the cards of the
+ * scope chosen — the outings for « Sorties » and « Tout », the places to visit for the sights and the tables.
+ */
+function FinderCards({ trip, stage, scope }: { trip: Trip; stage: Stage; scope: Scope }) {
   const F = todayWords().finder;
+  const pack = scope === 'sights' || scope === 'meals' ? 'sights' : 'events';
   return (
-    <div class="tt-cards" role="group" aria-label={F.cards}>
-      <span class="tt-cards-label">{F.cards}</span>
-      <button
-        type="button"
-        class="tt-card-btn"
-        data-action="cards"
-        data-pack="events"
-        onClick={() => void openCards(trip.id, stage.id, 'events')}
-      >
-        {F.cardsEvents}
-      </button>
-      <button
-        type="button"
-        class="tt-card-btn"
-        data-action="cards"
-        data-pack="sights"
-        onClick={() => void openCards(trip.id, stage.id, 'sights')}
-      >
-        {F.cardsSights}
-      </button>
-    </div>
+    <button
+      type="button"
+      class="tt-scope tt-card-btn"
+      data-action="cards"
+      data-pack={pack}
+      aria-haspopup="dialog"
+      onClick={() => void openCards(trip.id, stage.id, pack)}
+    >
+      <IconSvg path={CARDS_ICON} />
+      {F.cards}
+    </button>
   );
 }
 
@@ -89,6 +83,9 @@ export function TodayCardsDialog() {
   );
   return trip ? <TripDeckDialog trip={trip} /> : null;
 }
+
+/** Two cards, one over the other. */
+const CARDS_ICON = 'M8 4h10a2 2 0 0 1 2 2v12M6 7h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z';
 
 /** The things of a scope: the outings, the places to see but the tables, the tables, or all. */
 const inScope = (scope: Scope) => (thing: Thing) =>
@@ -291,6 +288,9 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
         </button>
       </form>
       <div class="tt-scopes" role="group" aria-label={F.scopesLabel}>
+        {stage && finder.mode === 'search' && finder.scope !== 'stays' && (
+          <FinderCards trip={trip} stage={stage} scope={finder.scope} />
+        )}
         {SCOPES.filter(s => s !== 'meals' || meals).map(scope => (
           <button
             key={scope}
@@ -304,7 +304,6 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
           </button>
         ))}
       </div>
-      {stage && finder.mode === 'search' && finder.scope !== 'stays' && <FinderCards trip={trip} stage={stage} />}
       <p class="tt-said" role="status">
         {finder.said}
       </p>
