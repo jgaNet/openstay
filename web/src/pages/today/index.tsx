@@ -1,0 +1,259 @@
+import { useEffect } from 'preact/hooks';
+
+import { Alert } from '@web/components/molecules/Alert';
+import { TodayArrival } from '@web/components/organisms/TodayArrival';
+import { TodayDue } from '@web/components/organisms/TodayDue';
+import { TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
+import { TodayHero } from '@web/components/organisms/TodayHero';
+import { TodayOutings } from '@web/components/organisms/TodayOutings';
+import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
+import { TripNewForm } from '@web/components/organisms/TripNewForm';
+import { useCommand } from '@web/hooks/useCommand';
+import { useMedia } from '@web/hooks/useMedia';
+import { useSignedInBackHere } from '@web/hooks/useSignedInBackHere';
+import { shortDay } from '@web/lib/agenda';
+import { lang, words } from '@web/lib/akoste';
+import {
+  arrivalStage,
+  comingTrips,
+  dueFirst,
+  focusStage,
+  todoOf,
+  type Trip,
+  type TripNow,
+  type TripSummary,
+} from '@web/lib/travellerToday';
+import { todayWords } from '@web/lib/travellerTodayWords';
+import { pageLink, useTravellerToday, type Tab } from '@web/stores/travellerToday';
+
+const COPY = {
+  fr: { title: 'Mon voyage' },
+  en: { title: 'My trip' },
+};
+
+const TABS: Tab[] = ['today', 'trip', 'todo', 'messages'];
+
+/** What the page shows while it reads the trip: its cards, drawn as they will be, shimmering, and their words for a reader. */
+function Loading({ label }: { label: string }) {
+  const card = (lines: string[]) => (
+    <div class="today-card skeleton-card" aria-hidden="true">
+      <span class="skeleton skeleton-line big" style={{ width: '40%' }} />
+      {lines.map((width, i) => (
+        <span key={i} class="skeleton skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+  return (
+    <div class="today-layout" role="status">
+      <span class="sr-only">{label}</span>
+      <div class="today-main">
+        {card(['86%', '72%', '80%'])}
+        {card(['92%', '70%'])}
+      </div>
+      <div class="today-side">{card(['78%', '60%'])}</div>
+    </div>
+  );
+}
+
+/** With no trip under way or to come: a new trip (TripNewForm, which opens it here), the search, and the trips gone by. */
+function NoTrip({ auth, past }: { auth: string | null; past: boolean }) {
+  const W = todayWords();
+  return (
+    <div class="tt-none">
+      <div class="empty" id="no-trip">
+        <h2>{W.noTrip.title}</h2>
+        <p>{W.noTrip.text}</p>
+        <p class="tt-actions">
+          <a class="pill-btn primary" href={pageLink('search/')} data-nav-keep>
+            {W.noTrip.search}
+          </a>{' '}
+          {past && (
+            <a class="pill-btn" href={pageLink('trips/')} data-nav-keep>
+              {W.noTrip.past}
+            </a>
+          )}
+        </p>
+      </div>
+      <TripNewForm auth={auth} copy={W.noTrip.form} />
+    </div>
+  );
+}
+
+/** The trips under way or to come, to show another one (#<id>). */
+function TripSwitch({ trips, trip, today }: { trips: TripSummary[]; trip: Trip; today: string }) {
+  const W = todayWords();
+  const locale = words().locale;
+  const coming = comingTrips(trips, today);
+  const choices = coming.some(t => t.id === trip.id) ? coming : [trip, ...coming];
+  if (choices.length < 2) return null;
+  return (
+    <div class="field tt-switch">
+      <label for="trip-switch">{W.switchTrip}</label>
+      <select id="trip-switch" value={trip.id} onChange={e => (location.hash = e.currentTarget.value)}>
+        {choices.map(t => (
+          <option key={t.id} value={t.id}>
+            {t.name} · {shortDay(t.from, locale, false)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** The four parts of the page on a phone, one shown at a time; ← → move between them, as tabs do. */
+function Tabs({ todo, unread }: { todo: number; unread: number }) {
+  const W = todayWords();
+  const tab = useTravellerToday(state => state.tab);
+  const go = (next: Tab) => {
+    useTravellerToday.getState().setTab(next);
+    window.scrollTo({ top: 0 });
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const at = TABS.indexOf(tab);
+    const next = e.key === 'ArrowRight' ? TABS[(at + 1) % 4] : e.key === 'ArrowLeft' ? TABS[(at + 3) % 4] : null;
+    if (!next) return;
+    e.preventDefault();
+    go(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+  const label: Record<Tab, string> = {
+    today: W.tabs.today,
+    trip: W.tabs.trip,
+    todo: W.tabs.todo(todo),
+    messages: W.tabs.messages(unread),
+  };
+  return (
+    <div class="trip-tabs tt-tabs" role="tablist" aria-label={W.tabsLabel} onKeyDown={onKeyDown}>
+      {TABS.map(each => (
+        <button
+          key={each}
+          type="button"
+          role="tab"
+          id={`tab-${each}`}
+          aria-selected={tab === each ? 'true' : 'false'}
+          aria-controls={`panel-${each}`}
+          tabIndex={tab === each ? 0 : -1}
+          data-tab={each}
+          onClick={() => go(each)}
+        >
+          {label[each]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The dashboard of one trip: the finder at the top and two columns on a computer; four parts and the sheet on a phone. */
+function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Trip; now: TripNow; phone: boolean }) {
+  const W = todayWords();
+  const bookings = useTravellerToday(state => state.bookings);
+  const conversations = useTravellerToday(state => state.conversations);
+  const listings = useTravellerToday(state => state.listings);
+  const tab = useTravellerToday(state => state.tab);
+  const titleOf = (listingId: string) =>
+    listings[listingId]?.title ??
+    trip.stages.find(s => s.booking?.listingId === listingId)?.booking?.listingTitle ??
+    W.aPlace;
+  const items = todoOf({ bookings, today: now.today, titleOf, problems: now.problems, trip, conversations });
+  const due = dueFirst(items, trip);
+  const focus = focusStage(trip, now);
+  const arrival = arrivalStage(trip, now);
+  const unread = conversations.reduce((sum, c) => sum + Number(c.unread || 0), 0);
+  const switcher = <TripSwitch trips={trips} trip={trip} today={now.today} />;
+  if (phone)
+    return (
+      <>
+        {switcher}
+        <Tabs todo={items.length} unread={unread} />
+        <section id="panel-today" class="tt-panel" role="tabpanel" aria-labelledby="tab-today" hidden={tab !== 'today'}>
+          <TodayHero trip={trip} now={now} compact />
+          <TodayDue item={due} trip={trip} />
+          <TodayArrival stage={arrival} now={now} />
+          <TodayOutings stage={focus} trip={trip} now={now} />
+        </section>
+        <section id="panel-trip" class="tt-panel" role="tabpanel" aria-labelledby="tab-trip" hidden={tab !== 'trip'}>
+          <TodayHero trip={trip} now={now} />
+          <TodayBudget trip={trip} bookings={bookings} />
+          <TodayPassport />
+        </section>
+        <section id="panel-todo" class="tt-panel" role="tabpanel" aria-labelledby="tab-todo" hidden={tab !== 'todo'}>
+          <TodayTodo items={items} trip={trip} now={now} />
+        </section>
+        <section
+          id="panel-messages"
+          class="tt-panel"
+          role="tabpanel"
+          aria-labelledby="tab-messages"
+          hidden={tab !== 'messages'}
+        >
+          <TodayMessages titleOf={titleOf} />
+        </section>
+        <TodayFinderSheet trip={trip} now={now} />
+      </>
+    );
+  return (
+    <>
+      {switcher}
+      <section class="today-card tt-adder" id="add" aria-labelledby="add-title">
+        <div class="tt-add-head">
+          <h2 id="add-title">{W.finder.title}</h2>
+          <p class="muted">{W.finder.lede}</p>
+        </div>
+        <TodayFinder trip={trip} now={now} inline />
+      </section>
+      <div class="today-layout">
+        <div class="today-main">
+          <TodayHero trip={trip} now={now} />
+          <TodayDue item={due} trip={trip} />
+          <TodayArrival stage={arrival} now={now} />
+          <TodayOutings stage={focus} trip={trip} now={now} />
+        </div>
+        <div class="today-side">
+          <TodayTodo items={items} trip={trip} now={now} />
+          <TodayMessages titleOf={titleOf} />
+          <TodayBudget trip={trip} bookings={bookings} />
+          <TodayPassport />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The traveller's dashboard, « Mon voyage » (today/): what to know or do now for the trip under way, else the next one — add to it
+ * (what Akoste finds around a stage, a link found elsewhere), the trip at a glance, what is due first, the arrival at the next
+ * stay, the things to do there, then what is left to do, the unread messages, the budget and the passport. The API answers all of
+ * it (GET /trips/mine, /trips/{id}, /trips/{id}/now, /bookings/mine, /conversations/mine, /accounts/me/passport and what follows
+ * them); the page invents nothing, and a part with nothing to say is left out. Signed out, the person signs in and comes back.
+ */
+export default function TodayPage() {
+  const copy = COPY[lang()];
+  const W = todayWords();
+  const auth = useSignedInBackHere('../login/');
+  const command = useCommand();
+  const phone = useMedia('(max-width: 760px)');
+  const read = useTravellerToday(state => state.read);
+  useEffect(() => {
+    if (!auth) return;
+    useTravellerToday.getState().setup(auth, command);
+    // The trip shown is the one the address names (#<id>: another trip chosen, a trip just made), else the current or the next.
+    const route = () => void useTravellerToday.getState().load(decodeURIComponent(location.hash.slice(1)) || null);
+    window.addEventListener('hashchange', route);
+    route();
+    return () => window.removeEventListener('hashchange', route);
+  }, [auth, command]);
+  return (
+    <div class="account-col wide tt-page">
+      <Alert />
+      <section id="today" aria-busy={read.kind === 'loading'}>
+        <div class="today-head tt-head">
+          <h1>{copy.title}</h1>
+        </div>
+        {auth && read.kind === 'loading' && <Loading label={W.loading} />}
+        {read.kind === 'failed' && <p class="today-none">{W.failed}</p>}
+        {read.kind === 'none' && <NoTrip auth={auth} past={read.past} />}
+        {read.kind === 'read' && <Dashboard trips={read.trips} trip={read.trip} now={read.now} phone={phone} />}
+      </section>
+    </div>
+  );
+}

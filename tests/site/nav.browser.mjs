@@ -97,8 +97,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Aujourd’hui', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
-  en: ['My account', 'Messages', 'Notifications', 'My bookings', 'My trips', 'My calendar', 'My passport', 'My donations', 'Today', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Messages', 'Notifications', 'Mon voyage', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Aujourd’hui', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
+  en: ['My account', 'Messages', 'Notifications', 'My trip', 'My bookings', 'My trips', 'My calendar', 'My passport', 'My donations', 'Today', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -159,7 +159,7 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Messages', 'Notifications', 'Mon voyage', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons']); // prettier-ignore
     assert.deepEqual(await visible(page, '#account-menu .menu-group'), [], 'one space: no headings');
     assert.equal(await page.locator('header .bar-actions .space-switch').isVisible(), false, 'and no switch');
     // What was learnt is kept for the next page, which draws its header in its final state at once.
@@ -246,7 +246,13 @@ test('on a phone, signed in: the menu button holds every link, and four shortcut
       assert.equal(await page.locator('.nav').isVisible(), false);
       const tabbar = page.locator('.tabbar');
       assert.ok(await tabbar.isVisible());
-      assert.deepEqual(await visible(page, '.tabbar a'), ['Rechercher', 'Réservations', 'Messages', 'Compte']);
+      assert.deepEqual(await visible(page, '.tabbar a'), [
+        'Rechercher',
+        'Voyage',
+        'Réservations',
+        'Messages',
+        'Compte',
+      ]);
       assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../search/');
       const box = await tabbar.boundingBox();
       assert.ok(Math.abs(box.y + box.height - 812) <= 1, `the shortcuts sit at the bottom (${box.y + box.height})`);
