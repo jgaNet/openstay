@@ -78,7 +78,6 @@ const FR = {
   nextTrip: {
     title: 'Le voyage d’après',
     none: 'Et après ?',
-    go: 'Préparer ce voyage',
     start: 'Préparer un nouveau voyage',
   },
   due: 'À faire d’abord',
@@ -319,7 +318,6 @@ const EN: TodayWords = {
   nextTrip: {
     title: 'The trip after',
     none: 'What next?',
-    go: 'Plan this trip',
     start: 'Plan a new trip',
   },
   due: 'Do this first',

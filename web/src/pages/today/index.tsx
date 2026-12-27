@@ -87,20 +87,31 @@ function NextTrip({ trips, trip, today }: { trips: TripSummary[]; trip: Trip; to
   const W = todayWords();
   const locale = words().locale;
   const after = comingTrips(trips, today).find(t => t.id !== trip.id && t.from >= trip.from) ?? null;
+  // One line to touch: an icon, what it is and the trip (or a new one), an arrow.
   return (
-    <section class="today-card tt-next-trip" id="next-trip" aria-labelledby="next-trip-title">
-      <h2 id="next-trip-title">{after ? W.nextTrip.title : W.nextTrip.none}</h2>
-      {after && (
-        <p class="muted">
-          {after.name} · {shortDay(after.from, locale, false)}
-        </p>
-      )}
-      <a class="pill-btn" href={after ? pageLink('trips/', {}, after.id) : pageLink('trips/')} data-nav-keep>
-        {after ? W.nextTrip.go : W.nextTrip.start} →
-      </a>
-    </section>
+    <a
+      class="tt-next-trip"
+      id="next-trip"
+      href={after ? pageLink('trips/', {}, after.id) : pageLink('trips/')}
+      data-nav-keep
+    >
+      <span class="tt-next-icon" aria-hidden="true">
+        <IconSvg path={after ? NEXT_TRIP_ICON : NEW_TRIP_ICON} />
+      </span>
+      <span class="tt-next-text">
+        <span class="tt-next-label">{after ? W.nextTrip.title : W.nextTrip.none}</span>
+        <strong>{after ? `${after.name} · ${shortDay(after.from, locale, false)}` : W.nextTrip.start}</strong>
+      </span>
+      <span class="tt-next-go" aria-hidden="true">
+        →
+      </span>
+    </a>
   );
 }
+
+/** A suitcase for the trip after this one; a plus for a new one. */
+const NEXT_TRIP_ICON = 'M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 7h16v12H4zM4 12h16';
+const NEW_TRIP_ICON = 'M12 5v14M5 12h14';
 
 /** Each part its icon, drawn as the site's shortcuts are: the day, the trip's map, a list ticked, a conversation. */
 const TAB_ICONS: Record<Tab, string> = {
