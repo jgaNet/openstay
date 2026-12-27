@@ -26,15 +26,19 @@ const day = (from: string, nights: number) => {
  * traveller's trips with the new trip filled in (`trips/?name=…&from=…&to=…`), where it is created once the person is signed in.
  * An example names the trip and its length, from the first day already chosen, or else asks for it.
  */
-export function AskTrip({ copy, today }: { copy: AskTripCopy; today: string }) {
+export function AskTrip({ copy, today, base = '' }: { copy: AskTripCopy; today: string; base?: string }) {
   const submit = (e: Event) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget as HTMLFormElement);
-    goTo('trips', {
-      name: String(f.get('name') || '').trim(),
-      from: String(f.get('from') || ''),
-      to: String(f.get('to') || ''),
-    });
+    goTo(
+      'trips',
+      {
+        name: String(f.get('name') || '').trim(),
+        from: String(f.get('from') || ''),
+        to: String(f.get('to') || ''),
+      },
+      base,
+    );
   };
   const suggest = (s: AskTripCopy['suggestions'][number]) => {
     const form = document.getElementById('ask-trip') as HTMLFormElement;

@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 
 import { askExample, AskBox } from '@web/components/organisms/ask/AskBox';
+import { AskThingsToDo } from '@web/components/organisms/home/AskThingsToDo';
+import { AskTrip } from '@web/components/organisms/home/AskTrip';
+import { ASK_TABS_COPY } from '@web/components/organisms/home/askTabsCopy';
+import { HomeTabs } from '@web/components/organisms/home/HomeTabs';
 import { SearchResults, type SearchResultsCopy } from '@web/components/organisms/SearchResults';
 import { lang } from '@web/lib/akoste';
 import { clauses, today, type AskWords, type Criteria } from '@web/lib/ask';
@@ -211,43 +215,61 @@ export default function SearchPage() {
   }, []);
 
   const folded = searched && !editing;
+  const tabs = ASK_TABS_COPY[lang()];
   return (
     <>
       <div class={`search-top horizon${searched ? ' searched' : ''}${folded ? ' folded' : ''}`}>
         <h1>{copy.title}</h1>
         <p class="lede">{copy.lede}</p>
-        {searched && query && (
-          <button
-            type="button"
-            class={`search-summary${editing ? ' open' : ''}`}
-            id="search-summary"
-            aria-expanded={editing ? 'true' : 'false'}
-            aria-controls="search-ask"
-            onClick={() => setEditing(!editing)}
-          >
-            <svg aria-hidden="true">
-              <use href="#ic-search" />
-            </svg>
-            <span class="what">
-              {summaryOf(query, copy.summary, copy.more.inArea, Object.keys(clauses(criteriaOf(query), words)).length)}
-            </span>
-            <span class="edit">{editing ? copy.summary.collapse : copy.summary.edit}</span>
-          </button>
-        )}
-        <div class="search-ask" id="search-ask">
-          <form class="ask" id="ask" role="search" aria-label={copy.stay}>
-            <AskBox words={words} menu={ASK_MENU[lang()]} onAkoste={run} />
-          </form>
-          {!searched && (
-            <div class="chips" role="group" aria-label={examples.label}>
-              {examples.list.map(([text, said]) => (
-                <button key={text} type="button" class="chip" onClick={() => askExample(said, words)}>
-                  {text}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <HomeTabs
+          label={tabs.label}
+          names={tabs.tabs}
+          panels={{
+            sleep: (
+              <>
+                {searched && query && (
+                  <button
+                    type="button"
+                    class={`search-summary${editing ? ' open' : ''}`}
+                    id="search-summary"
+                    aria-expanded={editing ? 'true' : 'false'}
+                    aria-controls="search-ask"
+                    onClick={() => setEditing(!editing)}
+                  >
+                    <svg aria-hidden="true">
+                      <use href="#ic-search" />
+                    </svg>
+                    <span class="what">
+                      {summaryOf(
+                        query,
+                        copy.summary,
+                        copy.more.inArea,
+                        Object.keys(clauses(criteriaOf(query), words)).length,
+                      )}
+                    </span>
+                    <span class="edit">{editing ? copy.summary.collapse : copy.summary.edit}</span>
+                  </button>
+                )}
+                <div class="search-ask" id="search-ask">
+                  <form class="ask" id="ask" role="search" aria-label={copy.stay}>
+                    <AskBox words={words} menu={ASK_MENU[lang()]} onAkoste={run} />
+                  </form>
+                  {!searched && (
+                    <div class="chips" role="group" aria-label={examples.label}>
+                      {examples.list.map(([text, said]) => (
+                        <button key={text} type="button" class="chip" onClick={() => askExample(said, words)}>
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ),
+            trip: <AskTrip copy={tabs.trip} today={today} base="../" />,
+            do: <AskThingsToDo copy={tabs.todo} today={today} base="../" />,
+          }}
+        />
       </div>
 
       <SearchResults

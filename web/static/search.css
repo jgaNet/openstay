@@ -36,6 +36,9 @@
 .search-top .chips {
   margin-top: 14px;
 }
+.search-top .ask-tabs {
+  margin-top: 12px;
+}
 .results-tools select {
   width: 100%;
   min-height: 44px;
@@ -251,8 +254,10 @@ ul.cards {
     padding: 0 14px 2px;
     scrollbar-width: none;
   }
-  .search-top .chip {
+  .search-top .chip,
+  .search-top .tab-chip {
     flex: none;
+    white-space: nowrap;
   }
   .search-top.searched .lede,
   .search-top.folded .search-ask {

@@ -1014,3 +1014,42 @@ for (const t of [
     }
   });
 }
+
+for (const { path, root } of [
+  { path: '/search/', root: '/' },
+  { path: '/en/search/', root: '/en/' },
+]) {
+  test(`${path} has the home page's three questions: a trip opens the trips, what to do opens the calendar`, async () => {
+    const { page, context, errors } = await open(path, { device: PHONE });
+    try {
+      await page.waitForSelector('#ask');
+      assert.equal(await page.getAttribute('#tab-sleep', 'aria-selected'), 'true');
+      assert.ok(await page.locator('#ask').isVisible());
+
+      await page.click('#tab-trip');
+      assert.equal(await page.getAttribute('#tab-trip', 'aria-selected'), 'true');
+      assert.ok(!(await page.locator('#ask').isVisible()));
+      await page.fill('#ask-trip input[name="name"]', 'Été');
+      await page.fill('#ask-trip input[name="from"]', '2027-08-01');
+      await page.fill('#ask-trip input[name="to"]', '2027-08-08');
+      const toTrips = page.waitForRequest(r => /\/trips\/\?/.test(r.url()));
+      await page.click('#ask-trip button[type="submit"]');
+      const trip = new URL((await toTrips).url());
+      assert.equal(trip.pathname, `${root}trips/`);
+      assert.deepEqual(Object.fromEntries(trip.searchParams), { name: 'Été', from: '2027-08-01', to: '2027-08-08' });
+
+      await page.goto(origin + path);
+      await page.click('#tab-do');
+      await page.fill('#ask-do input[name="place"]', 'Arles');
+      await page.fill('#ask-do input[name="day"]', '2027-08-07');
+      const toCalendar = page.waitForRequest(r => /\/calendar\/\?/.test(r.url()));
+      await page.click('#ask-do button[type="submit"]');
+      const outing = new URL((await toCalendar).url());
+      assert.equal(outing.pathname, `${root}calendar/`);
+      assert.deepEqual(Object.fromEntries(outing.searchParams), { place: 'Arles', day: '2027-08-07' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
