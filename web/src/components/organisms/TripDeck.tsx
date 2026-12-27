@@ -9,6 +9,7 @@ import { isKind, located, type Stage, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { useTrip, type Deck } from '@web/stores/trip';
 
+const BACK_ICON = 'M15 5l-7 7 7 7';
 const PASS_ICON = 'M6 6l12 12M18 6 6 18';
 const KEEP_ICON =
   'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.2 1.7-2 3.2-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z';
@@ -120,20 +121,24 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
   );
 }
 
-/** The deck's window closed: what was kept goes to the plan. */
+/**
+ * The deck's window closed (what was kept goes to the plan): a round « ‹ » floating at the top left, over the card, so that the
+ * card starts at the top of the screen; the deck's title is said to a screen reader, not shown.
+ */
 function CloseDeck() {
   const T = words();
   return (
     <button
       type="button"
-      class="link-btn"
+      class="deck-back"
       data-action="deck-close"
+      aria-label={T.close}
       onClick={() => {
         useAlert.getState().hide();
         useTrip.getState().dismissDeck();
       }}
     >
-      {T.close}
+      <IconSvg path={BACK_ICON} />
     </button>
   );
 }

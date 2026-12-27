@@ -4488,12 +4488,51 @@ html :where(.fold, .subfold) p {
   background: none;
 }
 .trip-deck-sheet .deck-head {
-  align-items: center;
-  margin-bottom: 4px;
+  display: block;
+  height: 0;
+  margin: 0;
 }
 .trip-deck-sheet .deck-head h3 {
-  margin: 0;
-  font-size: 1.15rem;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Back to the trip: a round button over the card's top left corner, which takes no line of its own. */
+.deck-back {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top, 0px)) + 24px);
+  left: 26px;
+  z-index: 3;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(11 36 51 / 0.6);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.deck-back svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.deck-back:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 2px;
+}
+.trip-deck-sheet .trip-deck {
+  position: relative;
 }
 .trip-deck-sheet .deck-actions {
   position: sticky;
@@ -4575,16 +4614,16 @@ html :where(.fold, .subfold) p {
     margin-top: 24px;
   }
 }
-.trip-deck-sheet .deck-head {
-  padding-bottom: 6px;
-}
 .trip-deck-sheet .deck-hero {
   aspect-ratio: 4 / 3;
 }
 .trip-deck-sheet .deck-top {
   top: 16px;
-  left: 16px;
+  left: 60px;
   right: 16px;
+}
+.trip-deck-sheet .deck-top .deck-chip {
+  white-space: nowrap;
 }
 .trip-deck-sheet .deck-bottom {
   left: 20px;
