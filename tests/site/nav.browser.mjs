@@ -223,7 +223,7 @@ test('on a phone, the host’s space has its own four shortcuts, and the bar its
   const { page, context, errors } = await open('/host/', { device: PHONE, roles: ['host'] });
   try {
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
-    assert.deepEqual(await visible(page, '.tabbar a'), ['Aujourd’hui', 'Annonces', 'Messages', 'Compte']);
+    assert.deepEqual(await visible(page, '.tabbar a'), ['Aujourd’hui', 'Réservations', 'Annonces', 'Messages']);
     assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../host/');
     // The switch stays in the bar on a phone, its two icons alone, the host's side filled with the sun's colour.
     const inBar = page.locator('header .bar-actions .space-switch');
@@ -250,20 +250,13 @@ test('on a phone, the host’s space has its own four shortcuts, and the bar its
   }
 });
 
-test('the account page’s shortcuts are the account menu’s entries, in its order and under its names', async () => {
-  for (const [path, lang] of [
-    ['/account/', 'fr'],
-    ['/en/account/', 'en'],
-  ]) {
+test('the account page names no page: they are all in the menu', async () => {
+  for (const path of ['/account/', '/en/account/']) {
     const { page, context } = await open(path, { roles: ['host'], admin: true });
     try {
       await page.waitForFunction(() => document.documentElement.classList.contains('is-admin'));
-      const menu = await page.$$eval('#account-menu > a', els => els.map(e => [e.getAttribute('href'), e.textContent.trim()])); // prettier-ignore
-      const shortcuts = await page.$$eval('.account-shortcuts > a', els => els.map(e => [e.getAttribute('href'), e.textContent.trim()])); // prettier-ignore
-      assert.deepEqual(shortcuts, menu.slice(1), 'the menu, less the account page itself');
-      assert.deepEqual(await visible(page, '.account-shortcuts > a'), MENU[lang].slice(1));
-      assert.equal(await page.locator('.account-shortcuts [data-signout]').isVisible(), true);
-      assert.deepEqual(await axe(page, ['.account-shortcuts']), []);
+      assert.equal(await page.locator('main nav, .account-shortcuts').count(), 0);
+      assert.ok((await page.locator('#account-menu > a').count()) > 5, 'the menu still holds the pages');
     } finally {
       await context.close();
     }
@@ -277,9 +270,13 @@ test('on a phone, signed in: the menu button holds every link, and four shortcut
       assert.equal(await page.locator('.nav').isVisible(), false);
       const tabbar = page.locator('.tabbar');
       assert.ok(await tabbar.isVisible());
-      // A traveller's search is the home page, behind the logo, and in the menu: four shortcuts fit a phone's width.
-      assert.deepEqual(await visible(page, '.tabbar a'), ['Voyage', 'Réservations', 'Messages', 'Compte']);
-      assert.equal(await page.locator('.tabbar a[aria-current="page"]').count(), 0);
+      // A traveller's search, trip, bookings and messages: the account is at the top, its avatar in the menu button's place.
+      assert.deepEqual(await visible(page, '.tabbar a'), ['Rechercher', 'Voyage', 'Réservations', 'Messages']);
+      assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../search/');
+      await page.waitForFunction(() => document.documentElement.classList.contains('signed-in'));
+      const named = await page.$eval('.menu-btn', b => [...b.querySelectorAll('.menu-name')].filter(s => getComputedStyle(s).display !== 'none').map(s => s.textContent)); // prettier-ignore
+      assert.deepEqual(named, ['Mon compte'], 'the menu button is the account, by its name');
+      assert.ok(await page.locator('.menu-btn .avatar').isVisible());
       assert.equal(await page.getAttribute('header.bar a.brand', 'href'), '../');
       const box = await tabbar.boundingBox();
       assert.ok(Math.abs(box.y + box.height - 812) <= 1, `the shortcuts sit at the bottom (${box.y + box.height})`);

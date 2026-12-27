@@ -329,10 +329,6 @@ html.space-host .tabbar a[aria-current='page']::before {
   text-transform: uppercase;
   color: var(--muted);
 }
-.account-shortcuts .menu-group {
-  grid-column: 1 / -1;
-  margin: 6px 0 0;
-}
 .bar .wrap {
   gap: 12px;
 }
@@ -447,8 +443,7 @@ html.space-host .tabbar a[aria-current='page']::before {
   color: var(--teal-ink);
 }
 .bar .count-badge,
-.tabbar .count-badge,
-.account-shortcuts .count-badge {
+.tabbar .count-badge {
   display: inline-grid;
   place-items: center;
   min-width: 20px;
@@ -471,9 +466,7 @@ html.space-host .tabbar a[aria-current='page']::before {
 .account-menu button:focus-visible,
 .nav-panel a:focus-visible,
 .nav-panel button:focus-visible,
-.tabbar a:focus-visible,
-.account-shortcuts a:focus-visible,
-.account-shortcuts button:focus-visible {
+.tabbar a:focus-visible {
   outline: 3px solid var(--teal-soft);
   outline-offset: 2px;
 }
@@ -661,47 +654,6 @@ html.space-host .tabbar a[aria-current='page']::before {
   }
 }
 
-/* The account page's shortcuts: the account menu's entries, as tiles. */
-.account-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 10px;
-  margin: 0 0 8px;
-}
-.account-shortcuts a,
-.account-shortcuts button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  text-align: left;
-  cursor: pointer;
-}
-.account-shortcuts a:hover,
-.account-shortcuts button:hover {
-  background: var(--bg);
-}
-.account-shortcuts svg {
-  flex: none;
-  color: var(--teal-ink);
-}
-.account-shortcuts button {
-  color: var(--muted);
-}
-.account-shortcuts button svg {
-  color: var(--muted);
-}
-.account-shortcuts .count-badge {
-  margin-left: auto;
-}
-
 /* The account's avatar, in the account button and the shortcut to the account: the passport's photo, or the first letter
    of the email, or the icon until nav.js knows either. */
 .avatar {
@@ -715,6 +667,26 @@ html.space-host .tabbar a[aria-current='page']::before {
   color: var(--teal-ink);
   font: 700 0.85rem/1 var(--body);
   overflow: hidden;
+}
+/* Signed in, on a phone, the account in the menu button's place: its avatar opens the menu, the account's entries in it; the
+   button's name is the one its words say, « Menu » or « Mon compte ». */
+html.signed-in .menu-btn {
+  border-color: transparent;
+  background: transparent;
+}
+.menu-btn .avatar {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.menu-btn .menu-icon {
+  display: inline-flex;
+}
+.menu-btn .menu-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .account-btn .avatar {
   margin: -3px 0 -3px -4px;

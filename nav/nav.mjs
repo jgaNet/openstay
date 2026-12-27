@@ -1,13 +1,11 @@
 /**
  * The site's navigation, written once: the header of every page of the app and of the home page, its account menu, the
- * mobile menu behind the menu button and the bar of shortcuts at the bottom of a phone's screen once signed in, and the
- * account page's shortcuts, which are the account menu's entries in its order and under its names. Two commands keep the
- * pages in step with this file:
+ * mobile menu behind the menu button and the bar of shortcuts at the bottom of a phone's screen once signed in. Two
+ * commands keep the pages in step with this file:
  *
  *   yarn nav:apply   writes the header between `<!-- nav:start -->` and `<!-- nav:end -->` in every page below (the first
- *                    time, in place of the page's `<header class="bar">`), and the account page's shortcuts between
- *                    `<!-- nav:account:start -->` and `<!-- nav:account:end -->`.
- *   yarn nav:check   refuses a page whose header, or shortcuts, are not the ones this file writes.
+ *                    time, in place of the page's `<header class="bar">`).
+ *   yarn nav:check   refuses a page whose header is not the one this file writes.
  *
  * What a visitor and a signed-in account see differs on the page itself: every entry carries `data-when` (out, in, host,
  * admin), and web/static/nav.js sets the classes of <html> that show them (signed-in, is-host, is-admin) before the header is
@@ -320,7 +318,7 @@ const spaceOf = page =>
   HOST_PAGES.includes(page) ? 'host' : SHARED_PAGES.includes(page) || page.startsWith('admin/') ? '' : 'traveller';
 
 /**
- * The account menu, in its order: the account page's shortcuts are the same list. `when` says who sees an entry (in: any
+ * The account menu, in its order. `when` says who sees an entry (in: any
  * signed-in account; host: an account that lets homes; admin: an administrator). `current` lists the pages the entry is.
  * `group` puts it under the traveller's or the host's heading, which an account that lets homes sees.
  */
@@ -363,23 +361,19 @@ const ACCOUNT = [
 ];
 const entry = key => ACCOUNT.find(e => e.key === key);
 const SEARCH_PAGES = ['search/', 'listing/', 'room/', 'h/'];
-const ACCOUNT_TAB = (...others) => ({
-  key: 'account',
-  path: 'account/',
-  current: ACCOUNT.filter(e => !others.includes(e.key)).flatMap(e => e.current),
-});
 /**
- * The shortcuts at the bottom of a phone, in each space: four for a traveller (their trip among them) and four for a host. A
- * traveller's search is the home page, behind the logo: five shortcuts did not fit a phone's width.
+ * The shortcuts at the bottom of a phone, four in each space: a traveller's search, trip, bookings and messages; a host's day,
+ * bookings received, listings and messages. The account is at the top, in the menu button's place (its avatar opens the menu):
+ * five shortcuts did not fit a phone's width, and a traveller lost the search.
  */
 const TABS = [
+  { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
   { ...pick(entry('myTrip')), key: 'myTrip', space: 'traveller' },
   { ...pick(entry('bookings')), key: 'bookings', space: 'traveller' },
   { ...pick(entry('today')), key: 'today', space: 'host' },
+  { ...pick(entry('hostBookings')), key: 'hostBookings', space: 'host' },
   { ...pick(entry('host')), key: 'host', space: 'host' },
   { key: 'messages', ...pick(entry('messages')) },
-  { ...ACCOUNT_TAB('myTrip', 'bookings', 'messages'), space: 'traveller' },
-  { ...ACCOUNT_TAB('myTrip', 'today', 'host', 'messages'), space: 'host' },
 ];
 function pick({ path, current, unread }) {
   return { path, current, unread };
@@ -496,7 +490,7 @@ function header(where, { lockup, install }) {
     `${i}${i}${i}${i}${i}<button type="button" id="signout" data-signout>${icon('signout')}<span>${w.signOut}</span></button>`,
     `${i}${i}${i}${i}</div>`,
     `${i}${i}${i}</div>`,
-    `${i}${i}${i}<button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-panel" aria-label="${w.menu}">${icon('menu', 22)}</button>`,
+    `${i}${i}${i}<button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-panel"><span class="menu-icon" data-when="out">${icon('menu', 22)}</span><span class="avatar" data-when="in">${icon('account', 18)}</span><span class="menu-name" data-when="out">${w.menu}</span><span class="menu-name" data-when="in">${w.myAccount}</span></button>`,
     `${i}${i}</div>`,
     `${i}</div>`,
     `${i}<nav class="nav-panel" id="nav-panel" aria-label="${w.menu}" hidden>`,
@@ -570,22 +564,6 @@ function footer(where, { install }) {
   ];
 }
 
-/** The account page's shortcuts: the account menu's entries, in its order and under its names. */
-function shortcuts(where) {
-  const w = WORDS[where.lang];
-  return [
-    `<!-- nav:account:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->`,
-    `<nav class="account-shortcuts" aria-label="${w.myAccount}">`,
-    ...accountLinks(
-      where,
-      ACCOUNT.filter(e => e.key !== 'account'),
-    ).map(line => `  ${line}`),
-    `  <button type="button" data-signout>${icon('signout')}<span>${w.signOut}</span></button>`,
-    `</nav>`,
-    `<!-- nav:account:end -->`,
-  ];
-}
-
 const LOCKUP = /<svg data-brand="lockup"[^>]*>[\s\S]*?<\/svg>/;
 const BLOCK = /<!-- nav:start[\s\S]*?<!-- nav:end -->/;
 const OLD = /<header class="bar">[\s\S]*?<\/header>/;
@@ -597,7 +575,6 @@ const BODY = /<body[^>]*>/;
 const STYLESHEET = /<link rel="stylesheet" href="[^"]*" \/>/g;
 const MAIN_END = /<\/main>/;
 const ACCOUNT_BLOCK = /<!-- nav:account:start[\s\S]*?<!-- nav:account:end -->/;
-const ACCOUNT_OLD = /<div class="actions" style="margin:-4px 0 6px">[\s\S]*?<\/div>/;
 
 /** Writes the lines at the indentation of the place they replace. */
 function indented(text, match, lines) {
@@ -677,11 +654,8 @@ function render(where) {
   if (!lockup) throw new Error(`${where.file}: the header has no lockup`);
   const install = /\binstall\.js\b/.test(text);
   let next = indented(text, found, header(where, { lockup: lockup[0], install }));
-  if (where.page === 'account/') {
-    const row = ACCOUNT_BLOCK.exec(next) || ACCOUNT_OLD.exec(next);
-    if (!row) throw new Error(`${where.file}: no account shortcuts to write`);
-    next = indented(next, row, shortcuts(where));
-  }
+  // The account page names no page of its own: they are all in the menu.
+  next = next.replace(new RegExp(`\\n[ \\t]*${ACCOUNT_BLOCK.source}`), '');
   return { text: original, next: withFooter(next, where) };
 }
 
