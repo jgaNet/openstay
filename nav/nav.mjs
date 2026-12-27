@@ -201,7 +201,7 @@ const WORDS = {
       today: 'Aujourd’hui',
       hostBookings: 'Réservations reçues',
       bookings: 'Mes réservations',
-      trips: 'Mes voyages',
+      trips: 'Préparer',
       calendar: 'Mon calendrier',
       messages: 'Messages',
       notifications: 'Notifications',
@@ -252,7 +252,7 @@ const WORDS = {
       today: 'Today',
       hostBookings: 'Bookings received',
       bookings: 'My bookings',
-      trips: 'My trips',
+      trips: 'Plan',
       calendar: 'My calendar',
       messages: 'Messages',
       notifications: 'Notifications',
@@ -362,13 +362,13 @@ const ACCOUNT = [
 const entry = key => ACCOUNT.find(e => e.key === key);
 const SEARCH_PAGES = ['search/', 'listing/', 'room/', 'h/'];
 /**
- * The shortcuts at the bottom of a phone, four in each space: a traveller's search, trip, bookings and messages; a host's day,
+ * The shortcuts at the bottom of a phone, four in each space: a traveller's trip, search, bookings and messages; a host's day,
  * bookings received, listings and messages. The account is at the top, in the menu button's place (its avatar opens the menu):
  * five shortcuts did not fit a phone's width, and a traveller lost the search.
  */
 const TABS = [
-  { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
   { ...pick(entry('myTrip')), key: 'myTrip', space: 'traveller' },
+  { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
   { ...pick(entry('bookings')), key: 'bookings', space: 'traveller' },
   { ...pick(entry('today')), key: 'today', space: 'host' },
   { ...pick(entry('hostBookings')), key: 'hostBookings', space: 'host' },

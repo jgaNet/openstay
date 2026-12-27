@@ -450,8 +450,8 @@ async function axe(page) {
 }
 
 for (const { root, lang, h1, program } of [
-  { root: '/trips/', lang: 'fr', h1: 'Mes voyages', program: 'Le programme, jour par jour' },
-  { root: '/en/trips/', lang: 'en', h1: 'My trips', program: 'The plan, day by day' },
+  { root: '/trips/', lang: 'fr', h1: 'Préparer un voyage', program: 'Le programme, jour par jour' },
+  { root: '/en/trips/', lang: 'en', h1: 'Plan a trip', program: 'The plan, day by day' },
 ]) {
   for (const [deviceName, device] of [
     ['phone', PHONE],
@@ -1060,6 +1060,7 @@ test('a trip ready says so, and a new trip opens on its first stage', async () =
   fresh.trip.visits = [];
   const made = await open('/trips/#', { w: fresh, wait: '.trip-card' });
   try {
+    await made.page.click('[data-action="new-trip"]');
     await made.page.fill('#trip-name', 'Été');
     await made.page.fill('#trip-from', '2027-07-05');
     await made.page.fill('#trip-to', '2027-07-09');
@@ -1078,6 +1079,10 @@ test('a trip that is not the member’s says so, and the list makes a new trip a
     assert.match(await page.textContent('#one .alert'), /n’est pas le vôtre/);
     await page.goto(page.url().replace('#T9', '#'));
     await page.waitForSelector('.trip-card');
+    // The list's « + », at the bottom right, opens the new trip in a sheet.
+    await page.click('[data-action="new-trip"]');
+    assert.ok(await page.locator('dialog.trip-sheet[open] #new-trip').isVisible());
+    assert.equal(await page.locator('#list > #new-trip, #list > form').count(), 0);
     await page.fill('#trip-name', 'Été');
     await page.fill('#trip-from', '2027-08-01');
     await page.fill('#trip-to', '2027-08-10');
@@ -1093,6 +1098,7 @@ test('a trip that is not the member’s says so, and the list makes a new trip a
 test('a French date field puts its slashes in by itself as the day is typed, and doubles none', async () => {
   const { page, context, errors } = await open('/trips/', { wait: '.trip-card' });
   try {
+    await page.click('[data-action="new-trip"]');
     const typeIn = async (keys, field = '#trip-from') => {
       await page.fill(field, '');
       await page.click(field);
@@ -1123,6 +1129,8 @@ test('a trip said on the home page comes filled in, its button focused, and is c
     wait: '.trip-card',
   });
   try {
+    // The sheet opens by itself, filled in.
+    assert.ok(await page.locator('dialog.trip-sheet[open] #new-trip').isVisible());
     assert.equal(await page.inputValue('#trip-name'), 'Tour de Bretagne');
     // A French date field is written in figures (api.js).
     assert.equal(await page.inputValue('#trip-from'), '01/08/2027');

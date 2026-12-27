@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
 import { TripList } from '@web/components/organisms/TripList';
-import { TripNewForm, type TripDraft } from '@web/components/organisms/TripNewForm';
+import { TripNewSheet, type TripDraft } from '@web/components/organisms/TripNewForm';
 import { TripView } from '@web/components/organisms/TripView';
 import { AccountColumn } from '@web/components/templates/AccountColumn';
 import { useCommand } from '@web/hooks/useCommand';
@@ -11,16 +11,25 @@ import { useTrip } from '@web/stores/trip';
 
 const COPY = {
   fr: {
-    title: 'Mes voyages',
+    title: 'Préparer un voyage',
     lede: 'Vos voyages, partagés avec votre groupe : les étapes, les endroits à visiter et votre calendrier.',
     back: '← Tous mes voyages',
-    form: { title: 'Nouveau voyage', name: 'Nom du voyage', from: 'Du', to: 'Au', submit: 'Créer le voyage' },
+    form: {
+      title: 'Nouveau voyage',
+      name: 'Nom du voyage',
+      from: 'Du',
+      to: 'Au',
+      submit: 'Créer le voyage',
+      close: 'Fermer',
+    },
+    add: 'Nouveau voyage',
   },
   en: {
-    title: 'My trips',
+    title: 'Plan a trip',
     lede: 'Your trips, shared with your group: the stages, the places to visit and your calendar.',
     back: '← All my trips',
-    form: { title: 'New trip', name: 'Trip name', from: 'From', to: 'To', submit: 'Create the trip' },
+    form: { title: 'New trip', name: 'Trip name', from: 'From', to: 'To', submit: 'Create the trip', close: 'Close' },
+    add: 'New trip',
   },
 };
 
@@ -92,7 +101,7 @@ export default function TripsPage() {
       <section id="list" hidden={view.kind === 'one'}>
         <h1>{copy.title}</h1> <p class="lede">{copy.lede}</p>{' '}
         {auth && view.kind === 'list' ? <TripList auth={auth} visit={view.visit} /> : <div id="list-body" />}{' '}
-        <TripNewForm auth={auth} copy={copy.form} draft={draft} />
+        <TripNewSheet auth={auth} copy={copy.form} draft={draft} add={copy.add} />
       </section>{' '}
       <section id="one" hidden={view.kind !== 'one'}>
         <a class="back" href="#">
