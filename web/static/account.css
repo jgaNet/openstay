@@ -4194,7 +4194,12 @@ html :where(.fold, .subfold) p {
   cursor: pointer;
   text-align: left;
 }
+.trip-gap {
+  gap: 12px;
+}
 .trip-gap b {
+  flex: none;
+  white-space: nowrap;
   color: var(--teal-ink);
 }
 .trip-journey {
