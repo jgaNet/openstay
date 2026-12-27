@@ -97,8 +97,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Aujourd’hui', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
-  en: ['My account', 'Messages', 'Notifications', 'My bookings', 'My trips', 'My calendar', 'My passport', 'My donations', 'Today', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Messages', 'Notifications', 'Mon voyage', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Aujourd’hui', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
+  en: ['My account', 'Messages', 'Notifications', 'My trip', 'My bookings', 'My trips', 'My calendar', 'My passport', 'My donations', 'Today', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -159,7 +159,7 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Messages', 'Notifications', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Messages', 'Notifications', 'Mon voyage', 'Mes réservations', 'Mes voyages', 'Mon calendrier', 'Mon passeport', 'Mes dons']); // prettier-ignore
     assert.deepEqual(await visible(page, '#account-menu .menu-group'), [], 'one space: no headings');
     assert.equal(await page.locator('header .bar-actions .space-switch').isVisible(), false, 'and no switch');
     // What was learnt is kept for the next page, which draws its header in its final state at once.
@@ -246,7 +246,13 @@ test('on a phone, signed in: the menu button holds every link, and four shortcut
       assert.equal(await page.locator('.nav').isVisible(), false);
       const tabbar = page.locator('.tabbar');
       assert.ok(await tabbar.isVisible());
-      assert.deepEqual(await visible(page, '.tabbar a'), ['Rechercher', 'Réservations', 'Messages', 'Compte']);
+      assert.deepEqual(await visible(page, '.tabbar a'), [
+        'Rechercher',
+        'Voyage',
+        'Réservations',
+        'Messages',
+        'Compte',
+      ]);
       assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../search/');
       const box = await tabbar.boundingBox();
       assert.ok(Math.abs(box.y + box.height - 812) <= 1, `the shortcuts sit at the bottom (${box.y + box.height})`);
@@ -405,6 +411,54 @@ for (const [path, lang, current] of [
       }
     });
   }
+}
+
+for (const [path, titles] of [
+  ['/privacy/', FOOTER.fr],
+  ['/en/terms/', FOOTER.en],
+]) {
+  test(`${path}: on a phone the footer's columns fold under their titles, a touch opens one; on a desktop all are open`, async () => {
+    const { page, context, errors } = await open(path, { device: PHONE });
+    try {
+      assert.deepEqual(await visible(page, '.site-foot .foot-title'), titles);
+      assert.deepEqual(await page.$$eval('.site-foot details.foot-col', cols => cols.map(c => c.open)), [
+        false,
+        false,
+        false,
+      ]);
+      assert.equal(await page.locator('.site-foot .foot-col a:visible').count(), 0);
+      // The footer took nearly a screen with its three columns open; folded, under half of one.
+      const height = (await page.locator('.site-foot').boundingBox()).height;
+      assert.ok(height < 0.5 * 812, `${Math.round(height)}px`);
+      await page.click('.site-foot .foot-col:nth-child(3) > summary');
+      assert.deepEqual(await page.$$eval('.site-foot details.foot-col', cols => cols.map(c => c.open)), [
+        false,
+        false,
+        true,
+      ]);
+      assert.equal(await page.locator('.site-foot .foot-col:nth-child(3) a:visible').count(), 4);
+      // The other language and the licence stay in sight.
+      assert.equal(await page.isVisible('.site-foot .foot-meta a[hreflang]'), true);
+      assert.deepEqual(await axe(page, ['.site-foot']), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+    const wide = await open(path);
+    try {
+      assert.deepEqual(await wide.page.$$eval('.site-foot details.foot-col', cols => cols.map(c => c.open)), [
+        true,
+        true,
+        true,
+      ]);
+      // On a desktop a title is a title: a click does not fold its column, and the keyboard does not stop on it.
+      await wide.page.click('.site-foot .foot-col:nth-child(1) > summary', { force: true });
+      assert.equal(await wide.page.$eval('.site-foot details.foot-col', c => c.open), true);
+      assert.equal(await wide.page.getAttribute('.site-foot .foot-col:nth-child(1) > summary', 'tabindex'), '-1');
+    } finally {
+      await wide.context.close();
+    }
+  });
 }
 
 test('on a phone, signed in, the footer ends above the shortcuts at the bottom of the screen', async () => {

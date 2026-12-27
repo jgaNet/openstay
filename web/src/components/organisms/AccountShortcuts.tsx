@@ -42,6 +42,19 @@ const SHORTCUTS: Shortcut[] = [
     en: 'Notifications',
   },
   {
+    href: '../today/',
+    group: 'traveller',
+    when: 'in',
+    icon: (
+      <>
+        <rect x="4" y="7" width="16" height="12.5" rx="2.5" />
+        <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 12.5h16" />
+      </>
+    ),
+    fr: 'Mon voyage',
+    en: 'My trip',
+  },
+  {
     href: '../bookings/',
     group: 'traveller',
     when: 'in',

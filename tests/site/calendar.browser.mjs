@@ -448,6 +448,31 @@ test('two dates far apart in the list have a dotted line between them, as the tr
   }
 });
 
+test('the calendar comes first on a phone: adding, finding things to do and the link are folded under their titles', async () => {
+  const { page, context, errors } = await open('/calendar/', { wait: '[data-item="E1"]', device: PHONE });
+  try {
+    for (const fold of ['add', 'find', 'link']) {
+      assert.equal(await page.getAttribute(`[data-fold="${fold}"]`, 'open'), null, fold);
+    }
+    assert.equal(await page.isVisible('#entry-title'), false);
+    assert.equal(await page.isVisible('#find-place'), false);
+    assert.deepEqual(await page.$$eval('.fold > summary h2', hs => hs.map(h => h.textContent.trim())), [
+      'Ajouter quelque chose',
+      'Trouver des activités',
+      'Tout mon calendrier dans mon agenda',
+    ]);
+    await page.click('[data-fold="add"] > summary');
+    assert.equal(await page.isVisible('#entry-title'), true);
+    // Four screens when the three forms were open under the calendar; about two now, and the footer (a screen of its own).
+    await page.click('[data-fold="add"] > summary');
+    const screens = (await page.evaluate(() => document.documentElement.scrollHeight)) / page.viewportSize().height;
+    assert.ok(screens < 3.5, `${screens.toFixed(1)} screens`);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('an API that does not answer the calendar yet says so, not that the connection is lost', async () => {
   const w = { ...world(), notYet: true };
   const { page, context } = await open('/calendar/', { w, wait: '#agenda-body .alert.error' });
@@ -531,6 +556,8 @@ test('an entry removed on a second gesture, marked booked, attached to the trip 
 test('things to do found around a place on a day, added to the calendar without any trip; one’s own added by hand', async () => {
   const { page, context, w } = await open('/calendar/', { wait: '[data-item="E1"]' });
   try {
+    // Finding things to do and adding by hand are folded under their titles: a gesture opens each.
+    await page.click('[data-fold="find"] > summary');
     await page.fill('#find-place', 'La Rochelle');
     await page.fill('#find-day', '2027-07-10');
     await page.click('#find-activities button[type=submit]');
@@ -563,6 +590,7 @@ test('things to do found around a place on a day, added to the calendar without 
     assert.equal(w.sent.filter(s => s.path === '/trips').length, 0);
 
     // By hand; the same thing twice the same day is refused by the API, said in the page's words.
+    await page.click('[data-fold="add"] > summary');
     for (let n = 0; n < 2; n++) {
       await page.fill('#entry-title', 'Pique-nique');
       await page.selectOption('#entry-kind', 'nature');
@@ -599,6 +627,8 @@ test('things to do asked on the home page: the finder filled in looks at once, i
     });
     await page.reload();
     await page.waitForSelector('.activities-loading');
+    // Asked from the home page, the finder is open, not folded under its title.
+    assert.equal(await page.getAttribute('[data-fold="find"]', 'open'), '');
     assert.equal(await page.inputValue('#find-place'), 'La Rochelle');
     assert.equal(await page.getAttribute('#found', 'aria-busy'), 'true');
     assert.equal(await page.locator('.activities-loading .skeleton-card').count(), 3);
@@ -633,6 +663,7 @@ test('one calendar link for a calendar application, made on the first gesture, g
   const { page, context, w } = await open('/en/calendar/', { wait: '[data-item="E1"]' });
   try {
     assert.match(await page.textContent('#sub-title'), /whole calendar/);
+    await page.click('[data-fold="link"] > summary');
     await page.click('#calendar-link [data-action="show"]');
     await page.waitForSelector('#calendar-url');
     assert.equal(sent(w, '/agenda/calendar-link/renew').length, 1);
