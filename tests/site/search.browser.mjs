@@ -521,6 +521,8 @@ for (const t of FLEX) {
   test(`${t.path} turns the dates flexible from the form, and says what is missing before asking`, async () => {
     const { page, context } = await open(`${t.path}?city=Lisbon`, { device: PHONE });
     try {
+      // On a phone the form of a search already asked is folded into one line: touching it opens it.
+      await page.locator('#search-summary').click();
       await page.locator('label.flexible-toggle').click();
       assert.equal(await page.isVisible('#from'), true);
       await page.fill('#from', '2027-07-01');
@@ -533,6 +535,49 @@ for (const t of FLEX) {
       await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
       await fits(page);
       assert.deepEqual(await axe(page), []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const t of [
+  { path: '/search/', summary: 'Lisbon · 12 mars – 14 mars · 2 voyageurs', edit: 'Modifier' },
+  { path: '/en/search/', summary: 'Lisbon · 12 Mar – 14 Mar · 2 guests', edit: 'Change' },
+]) {
+  test(`${t.path} folds the form of a search into one line on a phone, the results first, and opens it again`, async () => {
+    const { page, context } = await open(`${t.path}?city=Lisbon&checkIn=2027-03-12&checkOut=2027-03-14&guests=2`, {
+      device: PHONE,
+    });
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.equal(await page.isVisible('#search-form'), false);
+      assert.equal((await page.textContent('#search-summary .what')).trim(), t.summary);
+      assert.equal((await page.textContent('#search-summary .edit')).trim(), t.edit);
+      assert.equal(await page.getAttribute('#search-summary', 'aria-expanded'), 'false');
+      // A home is a row, its picture beside its words, not a picture a screen high.
+      const [cover, card] = await page.$$eval('#results li:first-child', ([li]) => [
+        li.querySelector('.cover').getBoundingClientRect().height,
+        li.querySelector('.card').getBoundingClientRect().height,
+      ]);
+      assert.ok(cover <= 120 && card < 200, `cover ${cover}px, card ${card}px`);
+      await page.click('#search-summary');
+      assert.equal(await page.isVisible('#search-form'), true);
+      assert.equal(await page.getAttribute('#search-summary', 'aria-expanded'), 'true');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('#search-form')).display === 'none');
+      assert.deepEqual(await axe(page), []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} keeps its form open on a desktop, with no line in its place`, async () => {
+    const { page, context } = await open(`${t.path}?city=Lisbon&checkIn=2027-03-12&checkOut=2027-03-14&guests=2`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.equal(await page.isVisible('#search-form'), true);
+      assert.equal(await page.isVisible('#search-summary'), false);
     } finally {
       await context.close();
     }

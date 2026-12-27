@@ -299,6 +299,31 @@ test('a host opens the passport of a traveller who booked with them: the card al
   }
 });
 
+test('the passport shows one part at a time, chosen by its tabs or the arrows, so that a phone scrolls through two screens', async () => {
+  const { page, context, errors } = await open('/passport/', { wait: '#card-body h2', device: PHONE });
+  try {
+    const shown = () =>
+      page.$$eval('.passport-side [role=tabpanel]', panels => panels.filter(p => !p.hidden).map(p => p.id));
+    assert.deepEqual(await shown(), ['passport-panel-sees']);
+    assert.equal(await page.isVisible('.switch[data-element=city]'), true);
+    assert.equal(await page.isVisible('#describe-save'), false);
+    await page.click('#passport-tab-carnet');
+    assert.deepEqual(await shown(), ['passport-panel-carnet']);
+    assert.equal(await page.getAttribute('#passport-tab-carnet', 'aria-selected'), 'true');
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual(await shown(), ['passport-panel-prefs']);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'passport-tab-prefs');
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual(await shown(), ['passport-panel-sees']);
+    // Six screens when every part was open one under the other; the card and one part now, the footer included.
+    const screens = (await page.evaluate(() => document.documentElement.scrollHeight)) / page.viewportSize().height;
+    assert.ok(screens < 4, `${screens.toFixed(1)} screens`);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a passport the API does not show to this account is said so', async () => {
   const { page, context, errors } = await open('/passport/#x9', { wait: '#alert:not([hidden])' });
   try {
@@ -330,6 +355,8 @@ test('a traveller shows the city to a host, and the card shows it', async () => 
 test('a traveller describes themself, the languages split as typed, and sets their preferences', async () => {
   const { page, context, w, errors } = await open('/passport/', { wait: '#card-body h2' });
   try {
+    // The passport is cut into parts shown one at a time: what is described is under « Présentation ».
+    await page.click('#passport-tab-describe');
     await page.fill('#languages', 'français,  espagnol , ');
     await page.fill('#city', 'Nantes');
     await page.click('#describe-save');
@@ -342,6 +369,7 @@ test('a traveller describes themself, the languages split as typed, and sets the
       city: 'Nantes',
     });
 
+    await page.click('#passport-tab-prefs');
     await page.fill('#children', '1');
     await page.check('input[name=pet]');
     await page.check('#settings input[value=garden]');
@@ -380,6 +408,7 @@ test('a saved photo stays visible to its traveller after a reload, hidden from h
   w.passport.shown = ['presentation'];
   const { page, context, errors } = await open('/passport/', { wait: '#card-body h2', w });
   try {
+    await page.click('#passport-tab-describe');
     assert.equal(await page.isVisible('#photo-own'), false);
     await page.setInputFiles('#photo-file', { name: 'me.png', mimeType: 'image/png', buffer: PNG });
     await page.waitForSelector('#alert.ok');
@@ -391,6 +420,7 @@ test('a saved photo stays visible to its traveller after a reload, hidden from h
 
     await page.reload();
     await page.waitForSelector('#card-body h2');
+    await page.click('#passport-tab-describe');
     await page.waitForFunction(() => document.querySelector('#photo-preview')?.naturalWidth > 0);
     assert.equal(await loaded(), true);
     assert.equal(await page.isVisible('#photo-own'), true);

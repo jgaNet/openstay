@@ -413,6 +413,54 @@ for (const [path, lang, current] of [
   }
 }
 
+for (const [path, titles] of [
+  ['/privacy/', FOOTER.fr],
+  ['/en/terms/', FOOTER.en],
+]) {
+  test(`${path}: on a phone the footer's columns fold under their titles, a touch opens one; on a desktop all are open`, async () => {
+    const { page, context, errors } = await open(path, { device: PHONE });
+    try {
+      assert.deepEqual(await visible(page, '.site-foot .foot-title'), titles);
+      assert.deepEqual(await page.$$eval('.site-foot details.foot-col', cols => cols.map(c => c.open)), [
+        false,
+        false,
+        false,
+      ]);
+      assert.equal(await page.locator('.site-foot .foot-col a:visible').count(), 0);
+      // The footer took nearly a screen with its three columns open; folded, under half of one.
+      const height = (await page.locator('.site-foot').boundingBox()).height;
+      assert.ok(height < 0.5 * 812, `${Math.round(height)}px`);
+      await page.click('.site-foot .foot-col:nth-child(3) > summary');
+      assert.deepEqual(await page.$$eval('.site-foot details.foot-col', cols => cols.map(c => c.open)), [
+        false,
+        false,
+        true,
+      ]);
+      assert.equal(await page.locator('.site-foot .foot-col:nth-child(3) a:visible').count(), 4);
+      // The other language and the licence stay in sight.
+      assert.equal(await page.isVisible('.site-foot .foot-meta a[hreflang]'), true);
+      assert.deepEqual(await axe(page, ['.site-foot']), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+    const wide = await open(path);
+    try {
+      assert.deepEqual(await wide.page.$$eval('.site-foot details.foot-col', cols => cols.map(c => c.open)), [
+        true,
+        true,
+        true,
+      ]);
+      // On a desktop a title is a title: a click does not fold its column, and the keyboard does not stop on it.
+      await wide.page.click('.site-foot .foot-col:nth-child(1) > summary', { force: true });
+      assert.equal(await wide.page.$eval('.site-foot details.foot-col', c => c.open), true);
+      assert.equal(await wide.page.getAttribute('.site-foot .foot-col:nth-child(1) > summary', 'tabindex'), '-1');
+    } finally {
+      await wide.context.close();
+    }
+  });
+}
+
 test('on a phone, signed in, the footer ends above the shortcuts at the bottom of the screen', async () => {
   const { page, context } = await open('/privacy/', { device: PHONE, roles: ['traveller'] });
   try {

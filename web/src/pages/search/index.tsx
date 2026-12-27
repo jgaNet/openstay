@@ -11,7 +11,12 @@ import { search } from './search';
 const RADII_FR: [string, string][] = [['', 'Sans élargir'], ['20', '20 km'], ['50', '50 km'], ['100', '100 km'], ['driving-30', '30 min en voiture'], ['driving-60', '1 h en voiture'], ['transit-60', '1 h en train'], ['transit-120', '2 h en train'], ['cycling-30', '30 min à vélo'], ['walking-15', '15 min à pied']]; // prettier-ignore
 const RADII_EN: [string, string][] = [['', 'No wider'], ['20', '20 km'], ['50', '50 km'], ['100', '100 km'], ['driving-30', '30 min by car'], ['driving-60', '1 h by car'], ['transit-60', '1 h by train'], ['transit-120', '2 h by train'], ['cycling-30', '30 min by bike'], ['walking-15', '15 min on foot']]; // prettier-ignore
 
-const COPY: Record<'fr' | 'en', { title: string; lede: string; form: SearchFormCopy; results: SearchResultsCopy }> = {
+type SummaryCopy = { edit: string; anyDates: string; guests: [string, string]; nights: string };
+
+const COPY: Record<
+  'fr' | 'en',
+  { title: string; lede: string; form: SearchFormCopy; results: SearchResultsCopy; summary: SummaryCopy }
+> = {
   fr: {
     title: 'Rechercher un séjour',
     lede: "Les logements et les chambres d'hôtel libres pour votre séjour, avec le prix total : nuits, ménage et taxe de séjour compris, 0 % de commission.",
@@ -57,6 +62,12 @@ const COPY: Record<'fr' | 'en', { title: string; lede: string; form: SearchFormC
       areaNote: 'Recherche dans la zone de la carte.',
       backToCity: 'Revenir à la ville',
       results: 'Résultats',
+    },
+    summary: {
+      edit: 'Modifier',
+      anyDates: 'Dates libres',
+      guests: ['voyageur', 'voyageurs'],
+      nights: 'nuits',
     },
   },
   en: {
@@ -104,6 +115,12 @@ const COPY: Record<'fr' | 'en', { title: string; lede: string; form: SearchFormC
       areaNote: 'Searching the area of the map.',
       backToCity: 'Back to the city',
       results: 'Results',
+    },
+    summary: {
+      edit: 'Change',
+      anyDates: 'Any dates',
+      guests: ['guest', 'guests'],
+      nights: 'nights',
     },
   },
 };
@@ -179,10 +196,25 @@ function readFrom(form: HTMLFormElement, area: Area | null = null): Query {
   };
 }
 
+/** What was asked, in one line: the place, the days (or the period and its nights), the guests. */
+function summaryOf(q: Query, C: SummaryCopy): string {
+  const locale = lang() === 'fr' ? 'fr-FR' : 'en-GB';
+  const day = (iso: string) =>
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const days =
+    q.checkIn && q.checkOut
+      ? `${day(q.checkIn)} – ${day(q.checkOut)}`
+      : q.flexible && q.from && q.to
+        ? `${day(q.from)} – ${day(q.to)}${q.nights ? `, ${q.nights} ${C.nights}` : ''}`
+        : C.anyDates;
+  return [q.city || q.region || '', days, `${q.guests} ${C.guests[q.guests > 1 ? 1 : 0]}`].filter(Boolean).join(' · ');
+}
+
 /**
  * The search page (the site's former search.js): the homes and the hotels' rooms of a place, for a stay, read from the API, on cards and on a
  * map. What is asked is the page's address, so a search can be shared, kept and gone back to; the form shows it, and the store
- * holds what was found.
+ * holds what was found. On a phone, once something was searched, the form folds into one line that says what was asked
+ * (`#search-summary`), so that the results come first; touching it opens the form again.
  */
 export default function SearchPage() {
   const copy = COPY[lang()];
@@ -198,6 +230,8 @@ export default function SearchPage() {
   const query = useSearch(state => state.query);
   const showQuery = useSearch(state => state.showQuery);
   const say = useSearch(state => state.say);
+  const [editing, setEditing] = useState(false);
+  const searched = Boolean(query && (query.city || query.region));
 
   const read = (area: Area | null = null) => readFrom(form.current as HTMLFormElement, area);
   const go = (q: Query, replace = false) => {
@@ -254,6 +288,7 @@ export default function SearchPage() {
       ).focus();
       return;
     }
+    setEditing(false);
     go(q);
   };
   const onDay = (name: 'checkIn' | 'from') => {
@@ -266,7 +301,22 @@ export default function SearchPage() {
     <>
       <h1>{copy.title}</h1>
       <p class="lede">{copy.lede}</p>
-      <SearchForm copy={copy.form} form={form} onSubmit={submit} onDay={onDay} />
+      <div class={`search-box${searched && !editing ? ' folded' : ''}`}>
+        {searched && query && (
+          <button
+            type="button"
+            class="search-summary"
+            id="search-summary"
+            aria-expanded={editing ? 'true' : 'false'}
+            aria-controls="search-form"
+            onClick={() => setEditing(!editing)}
+          >
+            <span class="what">{summaryOf(query, copy.summary)}</span>
+            <span class="edit">{copy.summary.edit}</span>
+          </button>
+        )}
+        <SearchForm copy={copy.form} form={form} onSubmit={submit} onDay={onDay} />
+      </div>
 
       <SearchResults
         copy={copy.results}

@@ -530,7 +530,7 @@ function header(where, { lockup, install }) {
   return lines;
 }
 
-/** The footer every page carries: the same columns of links, the licence, the other language (ADR 180). */
+/** The footer every page carries: the same columns of links, folded under their titles on a phone, the licence, the other language (ADR 180). */
 function footer(where, { install }) {
   const w = WORDS[where.lang];
   const f = FOOTER_WORDS[where.lang];
@@ -543,11 +543,13 @@ function footer(where, { install }) {
     `${i}<div class="wrap">`,
     `${i}${i}<p class="foot-tagline">${f.tagline}</p>`,
     `${i}${i}<nav class="foot-cols" aria-label="${f.label}">`,
+    // Each column folds under its title on a phone (nav.js closes them there): open as written, so that every link shows
+    // without the script.
     ...f.columns.flatMap(([title, links]) => [
-      `${i}${i}${i}<div class="foot-col">`,
-      `${i}${i}${i}${i}<p class="foot-title">${title}</p>`,
+      `${i}${i}${i}<details class="foot-col" open>`,
+      `${i}${i}${i}${i}<summary class="foot-title">${title}</summary>`,
       ...links.map(([label, path]) => `${i}${i}${i}${i}<a href="${href(path)}"${here(path)}>${label}</a>`),
-      `${i}${i}${i}</div>`,
+      `${i}${i}${i}</details>`,
     ]),
     `${i}${i}</nav>`,
     `${i}${i}<p class="foot-meta">`,
