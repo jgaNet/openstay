@@ -677,6 +677,16 @@ html.signed-in .menu-btn {
 .menu-btn .avatar {
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* Signed in, the avatar is the whole button, as large as the bell beside it. */
+html.signed-in .menu-btn .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 1rem;
+}
+html.signed-in .menu-btn .avatar svg {
+  width: 22px;
+  height: 22px;
+}
 .menu-btn .menu-icon {
   display: inline-flex;
 }
