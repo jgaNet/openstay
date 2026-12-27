@@ -4929,7 +4929,7 @@ html :where(.fold, .subfold) p {
 }
 .tt-finder-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 240px) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   align-items: end;
 }
@@ -4963,14 +4963,8 @@ html :where(.fold, .subfold) p {
 }
 .tt-search {
   justify-content: center;
-}
-@media (max-width: 760px) {
-  .tt-finder-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tt-search {
-    display: none;
-  }
+  width: 100%;
+  margin-top: 12px;
 }
 .tt-scopes {
   display: flex;
@@ -5629,9 +5623,6 @@ html :where(.fold, .subfold) p {
   border: 0;
 }
 @media (max-width: 760px) {
-  .tt-finder .tt-search {
-    display: none;
-  }
   .tt-for {
     display: flex;
     align-items: center;
@@ -5753,4 +5744,21 @@ html :where(.fold, .subfold) p {
   stroke: currentColor;
   stroke-width: 2;
   stroke-linejoin: round;
+}
+
+/* « Mon voyage » shows one trip; « Préparer », beside its title, leads to every trip and to a new one. */
+.tt-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.tt-prepare {
+  flex: none;
+  color: var(--teal-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.tt-prepare:hover {
+  text-decoration: underline;
 }

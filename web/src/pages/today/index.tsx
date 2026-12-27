@@ -12,18 +12,8 @@ import { TripNewForm } from '@web/components/organisms/TripNewForm';
 import { useCommand } from '@web/hooks/useCommand';
 import { useMedia } from '@web/hooks/useMedia';
 import { useSignedInBackHere } from '@web/hooks/useSignedInBackHere';
-import { shortDay } from '@web/lib/agenda';
-import { lang, words } from '@web/lib/akoste';
-import {
-  arrivalStage,
-  comingTrips,
-  dueFirst,
-  focusStage,
-  todoOf,
-  type Trip,
-  type TripNow,
-  type TripSummary,
-} from '@web/lib/travellerToday';
+import { lang } from '@web/lib/akoste';
+import { arrivalStage, dueFirst, focusStage, todoOf, type Trip, type TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { pageLink, useTravellerToday, type Tab } from '@web/stores/travellerToday';
 
@@ -76,27 +66,6 @@ function NoTrip({ auth, past }: { auth: string | null; past: boolean }) {
         </p>
       </div>
       <TripNewForm auth={auth} copy={W.noTrip.form} />
-    </div>
-  );
-}
-
-/** The trips under way or to come, to show another one (#<id>). */
-function TripSwitch({ trips, trip, today }: { trips: TripSummary[]; trip: Trip; today: string }) {
-  const W = todayWords();
-  const locale = words().locale;
-  const coming = comingTrips(trips, today);
-  const choices = coming.some(t => t.id === trip.id) ? coming : [trip, ...coming];
-  if (choices.length < 2) return null;
-  return (
-    <div class="field tt-switch">
-      <label for="trip-switch">{W.switchTrip}</label>
-      <select id="trip-switch" value={trip.id} onChange={e => (location.hash = e.currentTarget.value)}>
-        {choices.map(t => (
-          <option key={t.id} value={t.id}>
-            {t.name} · {shortDay(t.from, locale, false)}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }
@@ -176,7 +145,7 @@ function Tabs({ todo, unread }: { todo: number; unread: number }) {
 }
 
 /** The dashboard of one trip: the finder at the top and two columns on a computer; four parts and the sheet on a phone. */
-function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Trip; now: TripNow; phone: boolean }) {
+function Dashboard({ trip, now, phone }: { trip: Trip; now: TripNow; phone: boolean }) {
   const W = todayWords();
   const bookings = useTravellerToday(state => state.bookings);
   const conversations = useTravellerToday(state => state.conversations);
@@ -191,11 +160,9 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
   const focus = focusStage(trip, now);
   const arrival = arrivalStage(trip, now);
   const unread = conversations.reduce((sum, c) => sum + Number(c.unread || 0), 0);
-  const switcher = <TripSwitch trips={trips} trip={trip} today={now.today} />;
   if (phone)
     return (
       <>
-        {switcher}
         <Tabs todo={items.length} unread={unread} />
         <section id="panel-today" class="tt-panel" role="tabpanel" aria-labelledby="tab-today" hidden={tab !== 'today'}>
           <TodayHero trip={trip} now={now} compact />
@@ -225,13 +192,11 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
     );
   return (
     <>
-      {switcher}
       <section class="today-card tt-adder" id="add" aria-labelledby="add-title">
         <div class="tt-add-head">
           <h2 id="add-title">{W.finder.title}</h2>
-          <p class="muted">{W.finder.lede}</p>
         </div>
-        <TodayFinder trip={trip} now={now} inline />
+        <TodayFinder trip={trip} now={now} inline /> <TodayCardsDialog />
       </section>
       <div class="today-layout">
         <div class="today-main">
@@ -279,12 +244,17 @@ export default function TodayPage() {
       <Alert />
       <section id="today" aria-busy={read.kind === 'loading'}>
         <div class="today-head tt-head">
-          <h1>{copy.title}</h1>
+          {/* The trip itself is the heading one sees; « Mon voyage » stays for whoever reads the page aloud. */}
+          <h1 class="sr-only">{copy.title}</h1>
+          {/* The page shows one trip, the one under way or the next: the others, and a new one, are prepared on « Préparer ». */}
+          <a class="tt-prepare" href={pageLink('trips/')} data-nav-keep>
+            {W.prepare} →
+          </a>
         </div>
         {auth && read.kind === 'loading' && <Loading label={W.loading} />}
         {read.kind === 'failed' && <p class="today-none">{W.failed}</p>}
         {read.kind === 'none' && <NoTrip auth={auth} past={read.past} />}
-        {read.kind === 'read' && <Dashboard trips={read.trips} trip={read.trip} now={read.now} phone={phone} />}
+        {read.kind === 'read' && <Dashboard trip={read.trip} now={read.now} phone={phone} />}
       </section>
     </div>
   );

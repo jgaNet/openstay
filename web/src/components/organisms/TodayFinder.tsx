@@ -2,30 +2,19 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { Button } from '@web/components/atoms/Button';
 import { IconSvg } from '@web/components/atoms/IconSvg';
-import { TodayThing } from '@web/components/molecules/TodayThing';
 import { TripDeckDialog } from '@web/components/organisms/TripDeck';
 import { longDay, shortDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { daysOf, stayUrl } from '@web/lib/trip';
-import {
-  dayFor,
-  focusStage,
-  inOrder,
-  linkIn,
-  matches,
-  type Stage,
-  type Trip,
-  type TripNow,
-} from '@web/lib/travellerToday';
+import { dayFor, focusStage, inOrder, linkIn, type Stage, type Trip, type TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { useAlert } from '@web/stores/alert';
-import { useTravellerToday, type Scope, type Thing } from '@web/stores/travellerToday';
+import { useTravellerToday, type Scope } from '@web/stores/travellerToday';
 import { useTrip } from '@web/stores/trip';
 
 export const MAGNIFIER = 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM20 20l-4.2-4.2';
 
 /** How many results a search shows. */
-const RESULTS = 8;
 
 /**
  * The cards of the trip page (ADR 189), here: the trip read as the trips page reads it (GET /trips/{id}, its proposals with it),
@@ -46,28 +35,6 @@ async function openCards(tripId: string, stageId: string, pack: 'events' | 'sigh
 }
 
 /**
- * One card at a time, for the stage the finder is on: a single « En cartes » before the scopes, drawn apart from them,, which opens the cards of the
- * scope chosen — the outings for « Sorties » and « Tout », the places to visit for the sights and the tables.
- */
-function FinderCards({ trip, stage, scope }: { trip: Trip; stage: Stage; scope: Scope }) {
-  const F = todayWords().finder;
-  const pack = scope === 'sights' || scope === 'meals' ? 'sights' : 'events';
-  return (
-    <button
-      type="button"
-      class="tt-scope tt-card-btn"
-      data-action="cards"
-      data-pack={pack}
-      aria-haspopup="dialog"
-      onClick={() => void openCards(trip.id, stage.id, pack)}
-    >
-      <IconSvg path={CARDS_ICON} />
-      {F.cards}
-    </button>
-  );
-}
-
-/**
  * The window of the cards on this page: the trip page's, over the trip it read; once something kept was saved and the trip read
  * again, this page reads its own again.
  */
@@ -83,19 +50,6 @@ export function TodayCardsDialog() {
   );
   return trip ? <TripDeckDialog trip={trip} /> : null;
 }
-
-/** Two cards, one over the other. */
-const CARDS_ICON = 'M8 4h10a2 2 0 0 1 2 2v12M6 7h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z';
-
-/** The things of a scope: the outings, the places to see but the tables, the tables, or all. */
-const inScope = (scope: Scope) => (thing: Thing) =>
-  scope === 'events'
-    ? thing.pack === 'events'
-    : scope === 'sights'
-      ? thing.pack === 'sights' && thing.kind !== 'meal'
-      : scope === 'meals'
-        ? thing.kind === 'meal'
-        : true;
 
 /**
  * A thing of one's own added to the trip: a link found elsewhere (Google, another site), kept with the name, the day and the time the
@@ -202,10 +156,10 @@ function WriteForm({ trip, stage, today }: { trip: Trip; stage: Stage | null; to
 const SCOPES: Scope[] = ['all', 'events', 'sights', 'meals', 'stays', 'link'];
 
 /**
- * The one way to add to the trip, « Ajouter au voyage »: one field, for which stage, what to look for. What Akoste finds around
- * the stage — its outings, its places to see, its tables — each added on its day in one gesture (« + sam. 27 »); its places to
- * stay, on the search page at the stage's town and dates; and a link found elsewhere, pasted in the field or after « Coller un
- * lien », kept with the name, the day and the time given. At the top of the page on a computer (`inline`), in a sheet on a phone.
+ * The one way to add to the trip, « Ajouter au voyage »: for which stage, what to look for, then « Chercher », which opens what
+ * Akoste finds around the stage one card at a time (its outings, or its places to visit for the sights and the tables), a card kept
+ * a visit on its day; its places to stay, on the search page at the stage's town and dates; and a link found elsewhere, after
+ * « Lien », kept with the name, the day and the time given. At the top of the page on a computer (`inline`), in a sheet on a phone.
  */
 export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; inline: boolean }) {
   const W = todayWords();
@@ -216,57 +170,31 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
   const stages = inOrder(trip);
   const stage = stages.find(s => s.id === finder.stageId) ?? focusStage(trip, now) ?? stages[0] ?? null;
   const pack = useTravellerToday(state => (stage ? state.packs[stage.id] : undefined));
-  const field = useRef<HTMLInputElement>(null);
   const set = useTravellerToday.getState().setFinder;
   useEffect(() => {
     if (stage) void useTravellerToday.getState().loadPack(stage.id);
   }, [stage?.id]);
   useEffect(() => {
-    // On a computer, what opens the sheet elsewhere on the page brings the finder into view instead, its field focused.
+    // On a computer, what opens the sheet elsewhere on the page brings the finder into view instead.
     if (!inline || !sheet) return;
     useTravellerToday.getState().closeSheet();
     document.getElementById('add')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    if (finder.mode === 'search') field.current?.focus({ preventScroll: true });
   }, [inline, sheet]);
   const things = pack?.kind === 'read' ? pack.things : [];
-  const shown = things.filter(inScope(finder.scope)).filter(t => matches(finder.query, t.title, t.summary));
   const meals = things.some(t => t.kind === 'meal');
-  const query = finder.query.trim();
-  const onInput = (value: string) => {
-    const link = linkIn(value);
-    // A link pasted in the field is a thing found elsewhere: the form to keep it opens, the link in it.
-    if (link) set({ query: '', mode: 'write', scope: 'link', draft: { title: '', url: link }, said: null });
-    else set({ query: value, said: null });
-  };
+  // « Chercher » opens what Akoste found around the stage one card at a time: the outings, or for the sights and the tables the
+  // places to visit. A stay is searched on the search page.
+  const deck = finder.scope === 'sights' || finder.scope === 'meals' ? 'sights' : 'events';
   const submit = (e: Event) => {
     e.preventDefault();
-    if (finder.scope === 'stays' || !query) return;
-    if (!shown.length) set({ mode: 'write', draft: { title: query, url: '' }, said: null });
-    else document.querySelector<HTMLElement>('#finder-results .tt-add')?.focus();
+    if (finder.scope === 'stays' || !stage) return;
+    void openCards(trip.id, stage.id, deck);
   };
   const pick = (scope: Scope) =>
     set({ scope, mode: scope === 'link' ? 'write' : 'search', said: null, draft: { title: '', url: '' } });
   return (
     <div class={`tt-finder${inline ? ' wide' : ''}`}>
       <form class="tt-finder-form" role="search" aria-label={F.title} onSubmit={submit}>
-        <div class="tt-field">
-          <label for="finder-q" class="sr-only">
-            {F.field}
-          </label>
-          <span class="tt-field-icon">
-            <IconSvg path={MAGNIFIER} />
-          </span>
-          <input
-            ref={field}
-            type="search"
-            id="finder-q"
-            autoComplete="off"
-            enterKeyHint="search"
-            placeholder={F.placeholder}
-            value={finder.query}
-            onInput={e => onInput(e.currentTarget.value)}
-          />
-        </div>
         {stages.length > 0 && (
           <div class="field tt-for">
             <label for="finder-stage">{F.for}</label>
@@ -283,14 +211,8 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
             </select>
           </div>
         )}
-        <button type="submit" class="pill-btn primary tt-search">
-          {F.search}
-        </button>
       </form>
       <div class="tt-scopes" role="group" aria-label={F.scopesLabel}>
-        {stage && finder.mode === 'search' && finder.scope !== 'stays' && (
-          <FinderCards trip={trip} stage={stage} scope={finder.scope} />
-        )}
         {SCOPES.filter(s => s !== 'meals' || meals).map(scope => (
           <button
             key={scope}
@@ -304,6 +226,11 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
           </button>
         ))}
       </div>
+      {stage && finder.mode === 'search' && finder.scope !== 'stays' && (
+        <button type="button" class="pill-btn primary tt-search" onClick={submit}>
+          {F.search}
+        </button>
+      )}
       <p class="tt-said" role="status">
         {finder.said}
       </p>
@@ -321,32 +248,7 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
             {F.staysGo} →
           </a>
         </div>
-      ) : (
-        <div id="finder-results" aria-busy={pack?.kind === 'loading'}>
-          {(!pack || pack.kind === 'loading') && <p class="muted">{F.loading(stage.place.name)}</p>}
-          {pack?.kind === 'error' && <p class="muted">{pack.text}</p>}
-          {pack?.kind === 'read' && shown.length === 0 && (
-            <p class="muted">{query ? F.noMatch(query) : F.none(stage.place.name)}</p>
-          )}
-          {shown.length > 0 && (
-            <ul class="tt-results">
-              {shown.slice(0, inline && !query ? 3 : RESULTS).map(thing => (
-                <TodayThing key={thing.id} thing={thing} stage={stage} trip={trip} today={now.today} variant="row" />
-              ))}
-            </ul>
-          )}
-          {query && shown.length === 0 && pack?.kind !== 'loading' && (
-            <button
-              type="button"
-              class="pill-btn"
-              data-action="write-it"
-              onClick={() => set({ mode: 'write', draft: { title: query, url: '' }, said: null })}
-            >
-              {F.writeIt(query)}
-            </button>
-          )}
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

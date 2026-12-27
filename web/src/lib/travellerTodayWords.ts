@@ -18,7 +18,6 @@ const FR = {
     todo: (count: number) => (count ? `À faire · ${count}` : 'À faire'),
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
   },
-  switchTrip: 'Voyage affiché',
   noTrip: {
     title: 'Aucun voyage en cours ni à venir',
     text: 'Préparez le prochain : ses étapes, où dormir, ce qu’il y a à faire, avec votre groupe.',
@@ -75,6 +74,7 @@ const FR = {
   google: 'Google Agenda',
   calendarHint: 'Le voyage s’ajoute à votre agenda et s’y met à jour.',
   openTrip: 'Ouvrir le voyage',
+  prepare: 'Préparer',
   due: 'À faire d’abord',
   payTitle: (place: string) => `Payer ${place}`,
   payDetail: (amount: string, due: string | null) =>
@@ -149,7 +149,6 @@ const FR = {
     for: 'Pour',
     search: 'Chercher',
     scopesLabel: 'Que chercher',
-    cards: 'En cartes',
     scopes: {
       all: 'Tout',
       events: 'Sorties',
@@ -247,7 +246,6 @@ const EN: TodayWords = {
     todo: (count: number) => (count ? `To do · ${count}` : 'To do'),
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
   },
-  switchTrip: 'Trip shown',
   noTrip: {
     title: 'No trip under way or to come',
     text: 'Prepare the next one: its stages, where to sleep, what to do there, with your group.',
@@ -304,6 +302,7 @@ const EN: TodayWords = {
   google: 'Google Calendar',
   calendarHint: 'The trip is added to your calendar and kept up to date there.',
   openTrip: 'Open the trip',
+  prepare: 'Plan',
   due: 'Do this first',
   payTitle: (place: string) => `Pay for ${place}`,
   payDetail: (amount: string, due: string | null) =>
@@ -378,7 +377,6 @@ const EN: TodayWords = {
     for: 'For',
     search: 'Search',
     scopesLabel: 'What to search',
-    cards: 'As cards',
     scopes: {
       all: 'All',
       events: 'Outings',
