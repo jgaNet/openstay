@@ -18,7 +18,6 @@ const FR = {
     todo: (count: number) => (count ? `À faire · ${count}` : 'À faire'),
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
   },
-  switchTrip: 'Voyage affiché',
   noTrip: {
     title: 'Aucun voyage en cours ni à venir',
     text: 'Préparez le prochain : ses étapes, où dormir, ce qu’il y a à faire, avec votre groupe.',
@@ -75,6 +74,13 @@ const FR = {
   google: 'Google Agenda',
   calendarHint: 'Le voyage s’ajoute à votre agenda et s’y met à jour.',
   openTrip: 'Ouvrir le voyage',
+  otherTrips: 'Mes autres voyages',
+  nextTrip: {
+    title: 'Le voyage d’après',
+    none: 'Et après ?',
+    go: 'Préparer ce voyage',
+    start: 'Préparer un nouveau voyage',
+  },
   due: 'À faire d’abord',
   payTitle: (place: string) => `Payer ${place}`,
   payDetail: (amount: string, due: string | null) =>
@@ -156,6 +162,13 @@ const FR = {
       meals: 'Restaurants',
       stays: 'Logements',
       link: 'Coller un lien',
+    } as Record<string, string>,
+    tiles: {
+      events: 'Sorties',
+      sights: 'Visites',
+      meals: 'Restos',
+      stays: 'Dormir',
+      link: 'Ajouter un lien',
     } as Record<string, string>,
     loading: (place: string) => `Recherche autour de ${place}…`,
     none: (place: string) => `Rien trouvé autour de ${place}.`,
@@ -246,7 +259,6 @@ const EN: TodayWords = {
     todo: (count: number) => (count ? `To do · ${count}` : 'To do'),
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
   },
-  switchTrip: 'Trip shown',
   noTrip: {
     title: 'No trip under way or to come',
     text: 'Prepare the next one: its stages, where to sleep, what to do there, with your group.',
@@ -303,6 +315,13 @@ const EN: TodayWords = {
   google: 'Google Calendar',
   calendarHint: 'The trip is added to your calendar and kept up to date there.',
   openTrip: 'Open the trip',
+  otherTrips: 'My other trips',
+  nextTrip: {
+    title: 'The trip after',
+    none: 'What next?',
+    go: 'Plan this trip',
+    start: 'Plan a new trip',
+  },
   due: 'Do this first',
   payTitle: (place: string) => `Pay for ${place}`,
   payDetail: (amount: string, due: string | null) =>
@@ -385,6 +404,7 @@ const EN: TodayWords = {
       stays: 'Places to stay',
       link: 'Paste a link',
     },
+    tiles: { events: 'Outings', sights: 'Sights', meals: 'Food', stays: 'Stay', link: 'Add a link' },
     loading: (place: string) => `Searching around ${place}…`,
     none: (place: string) => `Nothing found around ${place}.`,
     noMatch: (query: string) => `Nothing matches “${query}” here.`,

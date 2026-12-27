@@ -2,37 +2,54 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { Button } from '@web/components/atoms/Button';
 import { IconSvg } from '@web/components/atoms/IconSvg';
-import { TodayThing } from '@web/components/molecules/TodayThing';
-import { longDay, shortDay } from '@web/lib/agenda';
+import { TripDeckDialog } from '@web/components/organisms/TripDeck';
+import { longDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { daysOf, stayUrl } from '@web/lib/trip';
-import {
-  dayFor,
-  focusStage,
-  inOrder,
-  linkIn,
-  matches,
-  type Stage,
-  type Trip,
-  type TripNow,
-} from '@web/lib/travellerToday';
+import { dayFor, focusStage, inOrder, linkIn, type Stage, type Trip, type TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
-import { useTravellerToday, type Scope, type Thing } from '@web/stores/travellerToday';
+import { useAlert } from '@web/stores/alert';
+import { useTravellerToday, type Scope } from '@web/stores/travellerToday';
+import { useTrip } from '@web/stores/trip';
 
 export const MAGNIFIER = 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM20 20l-4.2-4.2';
 
 /** How many results a search shows. */
-const RESULTS = 8;
 
-/** The things of a scope: the outings, the places to see but the tables, the tables, or all. */
-const inScope = (scope: Scope) => (thing: Thing) =>
-  scope === 'events'
-    ? thing.pack === 'events'
-    : scope === 'sights'
-      ? thing.pack === 'sights' && thing.kind !== 'meal'
-      : scope === 'meals'
-        ? thing.kind === 'meal'
-        : true;
+/**
+ * The cards of the trip page (ADR 189), here: the trip read as the trips page reads it (GET /trips/{id}, its proposals with it),
+ * the sheet closed, the deck of a stage's outings or places to visit opened in its own window. Kept, a card becomes a visit.
+ */
+async function openCards(tripId: string, stageId: string, pack: 'events' | 'sights') {
+  const { auth, command, closeSheet } = useTravellerToday.getState();
+  if (!auth || !command) return;
+  const trips = useTrip.getState();
+  trips.setup(auth, command);
+  if (trips.trip?.id !== tripId) await trips.open(tripId);
+  if (useTrip.getState().trip?.id !== tripId) {
+    useAlert.getState().show('error', words().network);
+    return;
+  }
+  closeSheet();
+  await useTrip.getState().openDeck(stageId, pack);
+}
+
+/**
+ * The window of the cards on this page: the trip page's, over the trip it read; once something kept was saved and the trip read
+ * again, this page reads its own again.
+ */
+export function TodayCardsDialog() {
+  const trip = useTrip(state => state.trip);
+  useEffect(
+    () =>
+      useTrip.subscribe((state, before) => {
+        if (before.trip && state.trip && state.trip !== before.trip && state.trip.id === before.trip.id)
+          void useTravellerToday.getState().reread();
+      }),
+    [],
+  );
+  return trip ? <TripDeckDialog trip={trip} /> : null;
+}
 
 /**
  * A thing of one's own added to the trip: a link found elsewhere (Google, another site), kept with the name, the day and the time the
@@ -136,108 +153,85 @@ function WriteForm({ trip, stage, today }: { trip: Trip; stage: Stage | null; to
   );
 }
 
-const SCOPES: Scope[] = ['all', 'events', 'sights', 'meals', 'stays', 'link'];
+const TILES: Scope[] = ['events', 'sights', 'meals', 'stays', 'link'];
+
+/** Each round button its icon: a star for the outings, a camera for the places to see, a fork and knife, a house, and a plus for a link of one's own. */
+const TILE_ICONS: Record<string, string> = {
+  events: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
+  sights: 'M4 8h3l2-2.5h6L17 8h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  meals: 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2 1.5-3 4.5-3 8h3',
+  stays: 'M3 11 12 4l9 7M5.5 9.5V20h13V9.5M10 20v-5h4v5',
+  link: 'M12 5v14M5 12h14',
+};
 
 /**
- * The one way to add to the trip, « Ajouter au voyage »: one field, for which stage, what to look for. What Akoste finds around
- * the stage — its outings, its places to see, its tables — each added on its day in one gesture (« + sam. 27 »); its places to
- * stay, on the search page at the stage's town and dates; and a link found elsewhere, pasted in the field or after « Coller un
- * lien », kept with the name, the day and the time given. At the top of the page on a computer (`inline`), in a sheet on a phone.
+ * The one way to add to the trip, « Ajouter au voyage »: for which stage, what to look for, then « Chercher », which opens what
+ * Akoste finds around the stage one card at a time (its outings, or its places to visit for the sights and the tables), a card kept
+ * a visit on its day; its places to stay, on the search page at the stage's town and dates; and a link found elsewhere, after
+ * « Lien », kept with the name, the day and the time given. At the top of the page on a computer (`inline`), in a sheet on a phone.
  */
 export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; inline: boolean }) {
   const W = todayWords();
   const F = W.finder;
-  const locale = words().locale;
   const finder = useTravellerToday(state => state.finder);
   const sheet = useTravellerToday(state => state.sheet);
   const stages = inOrder(trip);
-  const stage = stages.find(s => s.id === finder.stageId) ?? focusStage(trip, now) ?? stages[0] ?? null;
+  // The stage under way or the next one: the trip is the next one, so is its stage — no choice to make here.
+  const stage = focusStage(trip, now) ?? stages[0] ?? null;
   const pack = useTravellerToday(state => (stage ? state.packs[stage.id] : undefined));
-  const field = useRef<HTMLInputElement>(null);
   const set = useTravellerToday.getState().setFinder;
   useEffect(() => {
     if (stage) void useTravellerToday.getState().loadPack(stage.id);
   }, [stage?.id]);
   useEffect(() => {
-    // On a computer, what opens the sheet elsewhere on the page brings the finder into view instead, its field focused.
+    // On a computer, what opens the sheet elsewhere on the page brings the finder into view instead.
     if (!inline || !sheet) return;
     useTravellerToday.getState().closeSheet();
     document.getElementById('add')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    if (finder.mode === 'search') field.current?.focus({ preventScroll: true });
   }, [inline, sheet]);
   const things = pack?.kind === 'read' ? pack.things : [];
-  const shown = things.filter(inScope(finder.scope)).filter(t => matches(finder.query, t.title, t.summary));
   const meals = things.some(t => t.kind === 'meal');
-  const query = finder.query.trim();
-  const onInput = (value: string) => {
-    const link = linkIn(value);
-    // A link pasted in the field is a thing found elsewhere: the form to keep it opens, the link in it.
-    if (link) set({ query: '', mode: 'write', scope: 'link', draft: { title: '', url: link }, said: null });
-    else set({ query: value, said: null });
+  // Each round button acts at once: the outings, the places to see or the tables open one card at a time; the places to stay open
+  // on the search page at the stage's town and dates; « Lien » keeps a link found elsewhere.
+  const cards = (scope: Scope) => {
+    if (!stage) return;
+    set({ scope, mode: 'search', said: null, draft: { title: '', url: '' } });
+    void openCards(trip.id, stage.id, scope === 'events' ? 'events' : 'sights');
   };
-  const submit = (e: Event) => {
-    e.preventDefault();
-    if (finder.scope === 'stays' || !query) return;
-    if (!shown.length) set({ mode: 'write', draft: { title: query, url: '' }, said: null });
-    else document.querySelector<HTMLElement>('#finder-results .tt-add')?.focus();
-  };
-  const pick = (scope: Scope) =>
-    set({ scope, mode: scope === 'link' ? 'write' : 'search', said: null, draft: { title: '', url: '' } });
+  const link = () => set({ scope: 'link', mode: 'write', said: null, draft: { title: '', url: '' } });
   return (
     <div class={`tt-finder${inline ? ' wide' : ''}`}>
-      <form class="tt-finder-form" role="search" aria-label={F.title} onSubmit={submit}>
-        <div class="tt-field">
-          <label for="finder-q" class="sr-only">
-            {F.field}
-          </label>
-          <span class="tt-field-icon">
-            <IconSvg path={MAGNIFIER} />
-          </span>
-          <input
-            ref={field}
-            type="search"
-            id="finder-q"
-            autoComplete="off"
-            enterKeyHint="search"
-            placeholder={F.placeholder}
-            value={finder.query}
-            onInput={e => onInput(e.currentTarget.value)}
-          />
-        </div>
-        {stages.length > 0 && (
-          <div class="field tt-for">
-            <label for="finder-stage">{F.for}</label>
-            <select
-              id="finder-stage"
-              value={stage?.id}
-              onChange={e => set({ stageId: e.currentTarget.value, said: null })}
-            >
-              {stages.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.place.name} · {shortDay(s.checkIn, locale)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <button type="submit" class="pill-btn primary tt-search">
-          {F.search}
-        </button>
-      </form>
-      <div class="tt-scopes" role="group" aria-label={F.scopesLabel}>
-        {SCOPES.filter(s => s !== 'meals' || meals).map(scope => (
-          <button
-            key={scope}
-            type="button"
-            class={`tt-scope${scope === 'link' ? ' link' : ''}`}
-            data-scope={scope}
-            aria-pressed={finder.scope === scope ? 'true' : 'false'}
-            onClick={() => pick(scope)}
-          >
-            {F.scopes[scope]}
-          </button>
-        ))}
-      </div>
+      {stage && (
+        <ul class="tt-tiles" aria-label={F.scopesLabel}>
+          {TILES.filter(s => s !== 'meals' || meals).map(scope => (
+            <li key={scope}>
+              {scope === 'stays' ? (
+                <a class="tt-tile" data-scope={scope} href={stayUrl(stage)} data-nav-keep>
+                  <span class="tt-tile-icon" aria-hidden="true">
+                    <IconSvg path={TILE_ICONS[scope]} />
+                  </span>
+                  {F.tiles[scope]}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  class="tt-tile"
+                  data-scope={scope}
+                  aria-pressed={scope === 'link' ? (finder.mode === 'write' ? 'true' : 'false') : undefined}
+                  aria-haspopup={scope === 'link' ? undefined : 'dialog'}
+                  aria-label={scope === 'link' ? F.tiles.link : undefined}
+                  onClick={() => (scope === 'link' ? link() : cards(scope))}
+                >
+                  <span class="tt-tile-icon" aria-hidden="true">
+                    <IconSvg path={TILE_ICONS[scope]} />
+                  </span>
+                  {scope !== 'link' && F.tiles[scope]}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <p class="tt-said" role="status">
         {finder.said}
       </p>
@@ -248,39 +242,7 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
           stage={stage}
           today={now.today}
         />
-      ) : !stage ? null : finder.scope === 'stays' ? (
-        <div class="tt-stays" id="finder-stays">
-          <p>{F.stays(stage.place.name, shortDay(stage.checkIn, locale), shortDay(stage.checkOut, locale))}</p>
-          <a class="pill-btn primary" href={stayUrl(stage)} data-nav-keep>
-            {F.staysGo} →
-          </a>
-        </div>
-      ) : (
-        <div id="finder-results" aria-busy={pack?.kind === 'loading'}>
-          {(!pack || pack.kind === 'loading') && <p class="muted">{F.loading(stage.place.name)}</p>}
-          {pack?.kind === 'error' && <p class="muted">{pack.text}</p>}
-          {pack?.kind === 'read' && shown.length === 0 && (
-            <p class="muted">{query ? F.noMatch(query) : F.none(stage.place.name)}</p>
-          )}
-          {shown.length > 0 && (
-            <ul class="tt-results">
-              {shown.slice(0, inline && !query ? 3 : RESULTS).map(thing => (
-                <TodayThing key={thing.id} thing={thing} stage={stage} trip={trip} today={now.today} variant="row" />
-              ))}
-            </ul>
-          )}
-          {query && shown.length === 0 && pack?.kind !== 'loading' && (
-            <button
-              type="button"
-              class="pill-btn"
-              data-action="write-it"
-              onClick={() => set({ mode: 'write', draft: { title: query, url: '' }, said: null })}
-            >
-              {F.writeIt(query)}
-            </button>
-          )}
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

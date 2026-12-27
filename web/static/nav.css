@@ -618,6 +618,19 @@ html.space-host .tabbar a[aria-current='page']::before {
     font-size: 0.74rem;
     font-weight: 600;
   }
+  /* The icons say it: each shortcut's name is kept for whoever reads the page aloud, not shown. */
+  .tabbar .tab-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .tabbar a {
+    padding-block: 17px;
+  }
   .tabbar a[aria-current='page'] {
     color: var(--teal-ink);
   }

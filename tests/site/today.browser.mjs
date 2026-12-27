@@ -400,9 +400,12 @@ for (const { prefix, lang, t } of LANGS) {
         await page.waitForSelector('#arrival[data-booking="B1"] [data-instructions="read"]');
         assert.equal(await page.getAttribute('html', 'lang'), lang);
         assert.equal(await page.textContent('h1'), t.h1);
-        // The trip shown is the next one (the past one and the later one are a choice away), its countdown on Akoste's day.
-        assert.equal(await page.getAttribute('#trip-switch', 'id'), 'trip-switch');
-        assert.deepEqual(await page.$$eval('#trip-switch option', os => os.map(o => o.value)), ['T1', 'T2']);
+        // One trip, the next one, its countdown on Akoste's day; the others a discreet icon away, in the corner of its card.
+        assert.equal(await page.locator('#trip-switch').count(), 0);
+        assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/');
+        // At the end of the day's part: the trip after this one, to prepare.
+        assert.ok((await text(page, '#next-trip')).includes('Lisbonne'));
+        assert.equal(await page.getAttribute('#next-trip a', 'href'), '../trips/#T2');
         assert.ok((await text(page, '.tt-eyebrow')).startsWith(t.countdown));
         assert.equal(await page.textContent('#hero-name'), 'Provence en famille');
         const stages = await page.$$eval('#hero .tt-stage', lis => lis.map(li => [li.dataset.stage, li.dataset.state, li.textContent])); // prettier-ignore
@@ -468,59 +471,42 @@ for (const { prefix, lang, t } of LANGS) {
     });
   }
 
-  test(`today (${lang}): « Ajouter au voyage » searches what Akoste found, sends to the search for a stay, keeps a link`, async () => {
+  test(`today (${lang}): « Ajouter au voyage » opens what Akoste found as cards, sends to the search for a stay, keeps a link`, async () => {
     const { page, context, errors, w } = await open(`${prefix}/today/`);
     try {
-      await page.waitForSelector('#add #finder-results .tt-thing');
-      await page.fill('#finder-q', 'maison');
-      assert.deepEqual(await page.$$eval('#finder-results .tt-thing', lis => lis.map(li => li.dataset.thing)), ['M1']);
-      await page.fill('#finder-q', '');
-      await page.click('[data-scope="meals"]');
-      assert.deepEqual(await page.$$eval('#finder-results .tt-thing', lis => lis.map(li => li.dataset.thing)), ['R1']);
-      await page.click('[data-scope="stays"]');
-      assert.equal(await page.textContent('#finder-stays a'), `${t.stays} →`);
+      await page.waitForSelector('#add .tt-tiles');
+      // No field and no list: the stage, what to look for, and « Chercher ».
+      assert.equal(await page.locator('#finder-q, #finder-results').count(), 0);
+      // No « Chercher »: each round button acts at once; « Logements » is the search page at the stage's town and dates.
+      assert.equal(await page.locator('#add .tt-search, #add [data-scope="all"]').count(), 0);
       assert.equal(
-        await page.getAttribute('#finder-stays a', 'href'),
+        await page.getAttribute('#add a.tt-tile[data-scope="stays"]', 'href'),
         '../search/?city=N%C3%AEmes&checkIn=2027-07-10&checkOut=2027-07-13',
       );
-      // Another stage: what Akoste found around it.
-      await page.click('[data-scope="all"]');
-      await page.selectOption('#finder-stage', 'S2');
-      await page.fill('#finder-q', 'Pique-nique au Pont du Gard');
-      await page.click('[data-action="write-it"]');
-      assert.equal(await page.inputValue('#finder-name'), 'Pique-nique au Pont du Gard');
-      assert.equal(await page.inputValue('#finder-day'), '2027-07-13');
+      // The sights (and the tables) open the places to visit, one card at a time.
+      await page.click('[data-scope="sights"]');
+      await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+      await page.click('[data-action="deck-close"]');
+      await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
+      // A link found elsewhere, after « Lien »: kept with the name, the day and the time the traveller gives it, never opened.
+      // No choice of stage: the one under way or the next; the « + » form still takes any day of the trip.
+      assert.equal(await page.locator('#finder-stage').count(), 0);
+      await page.click('[data-scope="link"]');
+      await page.waitForSelector('#finder-write');
+      assert.ok((await text(page, '#finder-write')).includes(t.linkHint));
+      await page.fill('#finder-url', 'https://www.restaurant.example/la-table');
+      await page.fill('#finder-name', 'La Table');
+      assert.equal(await page.inputValue('#finder-day'), '2027-07-10');
+      await page.selectOption('#finder-day', '2027-07-13');
       await page.fill('#finder-time', '12:30');
       await page.click('#finder-write button[type="submit"]');
       await page.waitForSelector('.tt-said:not(:empty)');
       assert.ok((await page.textContent('.tt-said')).includes(t.added));
-      let sent = w.sent.filter(x => x.path === '/trips/T1/visits').at(-1);
-      assert.deepEqual(sent.body.visits[0], {
-        title: 'Pique-nique au Pont du Gard',
-        kind: 'other',
-        day: '2027-07-13',
-        time: '12:30',
-        place: null,
-        note: null,
-        url: null,
-      });
-      // The finder ends with its results: no source line, no band to paste a link (the « Lien » chip does it).
-      assert.equal(
-        await page.locator('#finder-results .tt-credit, #finder-results [data-action="paste-link"]').count(),
-        0,
-      );
-      // A link pasted in the field: kept with the name and the day the traveller gives it, never opened.
-      await page.fill('#finder-q', 'https://www.restaurant.example/la-table');
-      await page.waitForSelector('#finder-write');
-      assert.ok((await text(page, '#finder-write')).includes(t.linkHint));
-      assert.equal(await page.inputValue('#finder-url'), 'https://www.restaurant.example/la-table');
-      await page.fill('#finder-name', 'La Table');
-      await page.click('#finder-write button[type="submit"]');
-      await page.waitForSelector('#finder-results');
-      sent = w.sent.filter(x => x.path === '/trips/T1/visits').at(-1);
+      const sent = w.sent.filter(x => x.path === '/trips/T1/visits').at(-1);
       assert.equal(sent.body.visits[0].url, 'https://www.restaurant.example/la-table');
       assert.equal(sent.body.visits[0].title, 'La Table');
-      assert.equal(sent.body.visits[0].time, null);
+      assert.equal(sent.body.visits[0].day, '2027-07-13');
+      assert.equal(sent.body.visits[0].time, '12:30');
       assert.deepEqual(await axe(page), []);
       assert.deepEqual(errors, []);
     } finally {
@@ -598,12 +584,41 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(fab.y + fab.height <= bar.y, 'the magnifier is above the shortcuts');
       assert.ok(fab.width >= 44 && fab.height >= 44);
       await page.click('.tt-fab');
-      await page.waitForSelector('#finder-sheet[open] #finder-results .tt-thing');
-      // The sheet takes the focus, not its field: a phone's keyboard stays down until the person touches the field.
+      await page.waitForSelector('#finder-sheet[open] .tt-tiles');
+      // No two names of the round buttons overlap.
+      const boxes = await page.$$eval('#finder-sheet .tt-tile', els =>
+        els.map(e => e.getBoundingClientRect()).map(r => [r.left, r.right]),
+      );
+      for (let k = 1; k < boxes.length; k++) assert.ok(boxes[k][0] >= boxes[k - 1][1] - 0.5, JSON.stringify(boxes));
+      // The sheet takes the focus: a phone's keyboard stays down.
       await page.waitForFunction(() => document.activeElement?.id === 'finder-sheet', null, { timeout: 2000 });
       assert.deepEqual(await axe(page), []);
       await page.keyboard.press('Escape');
       await page.waitForSelector('#finder-sheet:not([open])', { state: 'attached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}, phone): « Ajouter au voyage » opens the stage's outings one card at a time, and a card kept is a visit`, async () => {
+    const { page, context, errors, w } = await open(`${prefix}/today/`, { device: PHONE });
+    try {
+      await page.waitForSelector('#panel-today #outings .tt-thing');
+      await page.click('.tt-fab');
+      // « Sorties » opens the outings, one card at a time.
+      await page.click('#finder-sheet [data-scope="events"]');
+      // The finder's sheet gives way to the cards' window, on its first card.
+      await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+      assert.equal(await page.locator('#finder-sheet[open]').count(), 0);
+      await page.click('[data-action="deck-keep"]');
+      await page.waitForFunction(
+        () => document.querySelector('[data-deck-count]') || document.querySelector('[data-deck-end]'),
+      );
+      const kept = w.sent.filter(x => x.path === '/trips/T1/visits').at(-1);
+      assert.ok(kept, 'the card kept was sent as a visit');
+      await page.click('[data-action="deck-close"]');
+      await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
