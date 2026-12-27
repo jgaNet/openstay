@@ -50,11 +50,12 @@ after(async () => {
 const SOURCE = { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' };
 
 /** A trip leaving tomorrow (Akoste's day, 9 July 2027): Nîmes booked and to pay tonight, Arles with nowhere yet, Marseille elsewhere. */
-function world({ trips = true, signedOut = false } = {}) {
+function world({ trips = true, signedOut = false, conversations = true } = {}) {
   const w = {
     sent: [],
     operations: {},
     today: '2027-07-09',
+    conversations,
     trip: {
       id: 'T1',
       name: 'Provence en famille',
@@ -257,6 +258,7 @@ function world({ trips = true, signedOut = false } = {}) {
         localTips: 'Le boulanger ouvre à 7 h.',
         confirmable: false,
       });
+    if (path === '/conversations/mine' && !w.conversations) return json(200, []);
     if (path === '/conversations/mine')
       return json(200, [
         { id: 'C1', listingId: 'L1', travellerId: 'me', hostId: 'h1', lastMessageAt: '2027-07-09T09:00:00.000Z', unread: 2 }, // prettier-ignore
@@ -340,7 +342,7 @@ const LANGS = [
       lapse: 'la réservation tombe',
       instructions: 'Code : 4821.',
       arrive: 'à partir de 16:00',
-      leg: 'Nîmes → Arles',
+      leg: 'jusqu’à Nîmes',
       km: '31 km',
       kept: 'Dans le voyage',
       add: '+ Ajouter au voyage',
@@ -371,7 +373,7 @@ const LANGS = [
       lapse: 'the booking lapses',
       instructions: 'Code : 4821.',
       arrive: 'from 16:00',
-      leg: 'Nîmes → Arles',
+      leg: 'to Nîmes',
       km: '31 km',
       kept: 'In the trip',
       add: '+ Add to the trip',
@@ -405,7 +407,7 @@ for (const { prefix, lang, t } of LANGS) {
         assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/');
         // At the end of the day's part: the trip after this one, to prepare.
         assert.ok((await text(page, '#next-trip')).includes('Lisbonne'));
-        assert.equal(await page.getAttribute('#next-trip a', 'href'), '../trips/#T2');
+        assert.equal(await page.getAttribute('a#next-trip', 'href'), '../trips/#T2');
         assert.ok((await text(page, '.tt-eyebrow')).startsWith(t.countdown));
         assert.equal(await page.textContent('#hero-name'), 'Provence en famille');
         const stages = await page.$$eval('#hero .tt-stage', lis => lis.map(li => [li.dataset.stage, li.dataset.state, li.textContent])); // prettier-ignore
@@ -420,8 +422,11 @@ for (const { prefix, lang, t } of LANGS) {
           await page.getAttribute('#hero .tt-stage[data-stage="S2"] .tt-stage-find', 'href'),
           '../search/?city=Arles&checkIn=2027-07-13&checkOut=2027-07-15',
         );
-        const leg = await text(page, '[data-leg]');
-        assert.ok(leg.includes(t.leg) && leg.includes(t.km), leg);
+        // Before the trip, the next journey is the one to its first stage, from wherever the traveller is.
+        const leg = await text(page, '[data-leg="first"]');
+        assert.ok(leg.includes(t.leg), leg);
+        const route = await page.getAttribute('[data-leg="first"] a', 'href');
+        assert.ok(route.includes('destination=') && !route.includes('origin='), route);
         // What is due first: the payment of the stay, its amount and its deadline, paid on the booking's page.
         const due = await text(page, '#due');
         assert.ok(due.includes(t.due) && due.includes(t.amount) && due.includes(t.lapse), due);
@@ -619,6 +624,36 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(kept, 'the card kept was sent as a visit');
       await page.click('[data-action="deck-close"]');
       await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
+      // With no card to show, what the window says starts under the round back button, not beneath it: the window as it is once
+      // the last card is decided, its text in the card's place.
+      await page.click('.tt-fab');
+      await page.click('#finder-sheet [data-scope="sights"]');
+      await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+      await page.evaluate(() => {
+        const deck = document.querySelector('.trip-deck-sheet[open] .trip-deck');
+        for (const el of deck.querySelectorAll(':scope > :not(.deck-head)')) el.remove();
+        deck.insertAdjacentHTML(
+          'beforeend',
+          '<p class="muted" data-deck-end>Rien de prévu autour de Nîmes ces jours-là.</p>',
+        );
+      });
+      const back = await page.locator('.trip-deck-sheet[open] .deck-back').boundingBox();
+      const said = await page.locator('.trip-deck-sheet[open] [data-deck-end]').boundingBox();
+      assert.ok(said.y >= back.y + back.height, `the text (${said.y}) under the back button (${back.y + back.height})`);
+      await page.click('[data-action="deck-close"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): the messages name the hosts of the trip's stays, to write to with no conversation yet`, async () => {
+    const { page, context, errors } = await open(`${prefix}/today/`, { w: world({ conversations: false }) });
+    try {
+      await page.waitForSelector('#messages li[data-host="L1"]');
+      assert.ok((await text(page, '#messages li[data-host="L1"]')).includes('Mas des Oliviers'));
+      const href = await page.getAttribute('#messages li[data-host="L1"] a', 'href');
+      assert.ok(href.startsWith('../messages/?') && href.includes('listing=L1') && href.includes('booking=B1'), href);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

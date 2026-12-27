@@ -182,6 +182,7 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
   const locale = words().locale;
   const bookings = useTravellerToday(state => state.bookings);
   const leg = useTravellerToday(state => state.leg);
+  const first = inOrder(trip)[0] ?? null;
   const focus = focusStage(trip, now);
   const stages = inOrder(trip);
   const nights = Math.max(0, daysBetween(trip.from, trip.to));
@@ -248,21 +249,35 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
           ))}
         </ol>
       )}
-      {leg && (
-        <p class="tt-leg" data-leg="">
+      {/* Before the trip, the next journey is the one to its first stage, from wherever the traveller is: the map asks for the way
+          from here. Once on the road, the journey between two stages. */}
+      {now.phase === 'before' && first ? (
+        <p class="tt-leg" data-leg="first">
           <span>
-            <strong>{W.leg(leg.from.place.name, leg.to.place.name, shortDay(leg.to.checkIn, locale))}</strong>
-            <span>{W.legFacts(leg.km, leg.minutes, leg.mode, leg.estimated)}</span>
+            <strong>{W.firstLeg(first.place.name, shortDay(first.checkIn, locale))}</strong>
+            <span>{W.firstLegFacts}</span>
           </span>
-          <a
-            class="tt-route"
-            href={directions(pointOf(leg.from.place), String(pointOf(leg.to.place)))}
-            target="_blank"
-            rel="noopener"
-          >
+          <a class="tt-route" href={directions(null, String(pointOf(first.place)))} target="_blank" rel="noopener">
             {W.route}
           </a>
         </p>
+      ) : (
+        leg && (
+          <p class="tt-leg" data-leg="">
+            <span>
+              <strong>{W.leg(leg.from.place.name, leg.to.place.name, shortDay(leg.to.checkIn, locale))}</strong>
+              <span>{W.legFacts(leg.km, leg.minutes, leg.mode, leg.estimated)}</span>
+            </span>
+            <a
+              class="tt-route"
+              href={directions(pointOf(leg.from.place), String(pointOf(leg.to.place)))}
+              target="_blank"
+              rel="noopener"
+            >
+              {W.route}
+            </a>
+          </p>
+        )
       )}
       <div class="tt-hero-actions">
         <a class="pill-btn primary tt-open" href={pageLink('trips/', {}, trip.id)} data-nav-keep>

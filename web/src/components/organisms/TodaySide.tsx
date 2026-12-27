@@ -96,14 +96,20 @@ export function TodayTodo({ items, trip, now }: { items: TodoItem[]; trip: Trip;
 }
 
 /** The conversations with unread messages, each opened in the messages page, with the place it is about. */
-export function TodayMessages({ titleOf }: { titleOf: (listingId: string) => string }) {
+export function TodayMessages({ trip, titleOf }: { trip: Trip; titleOf: (listingId: string) => string }) {
   const W = todayWords();
   const locale = words().locale;
   const conversations = useTravellerToday(state => state.conversations);
+  // Whom the traveller may write to: the host of each stay of the trip booked on Akoste, with no conversation yet, once each.
+  const talking = new Set(conversations.map(c => c.listingId));
+  const hosts = trip.stages
+    .map(stage => stage.booking)
+    .filter((b): b is NonNullable<typeof b> => !!b && !b.cancelled && !!b.listingId && !talking.has(b.listingId))
+    .filter((b, i, all) => all.findIndex(o => o.listingId === b.listingId) === i);
   return (
     <section class="today-card tt-messages" id="messages" aria-labelledby="messages-title">
       <h2 id="messages-title">{W.messagesTitle}</h2>
-      {conversations.length === 0 ? (
+      {conversations.length === 0 && hosts.length === 0 ? (
         <p class="today-none">{W.messagesEmpty}</p>
       ) : (
         <ul class="tt-conversations">
@@ -115,6 +121,14 @@ export function TodayMessages({ titleOf }: { titleOf: (listingId: string) => str
                   {W.unread(c.unread)}
                   {c.lastMessageAt ? ` · ${S().when(c.lastMessageAt, locale)}` : ''}
                 </span>
+              </a>
+            </li>
+          ))}
+          {hosts.map(b => (
+            <li key={b.listingId} data-host={b.listingId}>
+              <a href={pageLink('messages/', { listing: b.listingId as string, booking: b.id })} data-nav-keep>
+                <strong>{b.listingTitle || titleOf(b.listingId as string)}</strong>
+                <span class="muted">{W.writeToHost}</span>
               </a>
             </li>
           ))}

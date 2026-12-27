@@ -294,9 +294,16 @@ export function TodayFinderSheet({ trip, now }: { trip: Trip; now: TripNow }) {
         {sheet && (
           <div class="trip-sheet-body">
             <div class="trip-sheet-head">
-              <h2 id="finder-title">{W.finder.title}</h2>
-              <button type="button" class="link-btn" data-action="close-sheet" onClick={close}>
-                {W.finder.close}
+              <h2 id="finder-title">{W.finder.titleTo(trip.name)}</h2>
+              <button
+                type="button"
+                class="tt-sheet-close"
+                data-action="close-sheet"
+                aria-label={W.finder.close}
+                title={W.finder.close}
+                onClick={close}
+              >
+                <IconSvg path="M6 6l12 12M18 6 6 18" />
               </button>
             </div>
             <TodayFinder trip={trip} now={now} inline={false} />
