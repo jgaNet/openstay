@@ -162,6 +162,21 @@ function StageItem({ stage, state, focus }: { stage: Stage; state: StageState; f
  * invitation, each stage with where it sleeps, the next journey when it is known, and the trip in the traveller's calendar. On a
  * phone's first part (`compact`), only the countdown, the name and the stages in a row.
  */
+/**
+ * The way to the other trips, kept discreet: a small icon in the corner of the trip's card, to « Préparer » (every trip, and a new
+ * one). « Mon voyage » shows one trip and has no choice of trip of its own.
+ */
+function OtherTrips() {
+  const W = todayWords();
+  return (
+    <a class="tt-others" href={pageLink('trips/')} aria-label={W.otherTrips} title={W.otherTrips} data-nav-keep>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h10" />
+      </svg>
+    </a>
+  );
+}
+
 export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: TripNow; compact?: boolean }) {
   const W = todayWords();
   const locale = words().locale;
@@ -178,6 +193,7 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
   if (compact)
     return (
       <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
+        <OtherTrips />
         <p class="tt-eyebrow" data-countdown={clock.kind}>
           {eyebrow}
         </p>
@@ -210,6 +226,7 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
     );
   return (
     <section class="tt-hero" id="hero" aria-labelledby="hero-name">
+      <OtherTrips />
       <p class="tt-eyebrow" data-countdown={clock.kind}>
         {eyebrow}
       </p>

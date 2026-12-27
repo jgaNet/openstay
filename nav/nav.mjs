@@ -521,7 +521,7 @@ function header(where, { lockup, install }) {
     `<nav class="tabbar" aria-label="${w.shortcuts}" data-when="in">`,
     ...TABS.map(
       t =>
-        `${i}<a href="${where.up}${t.path}" data-nav-keep${t.space ? ` data-space="${t.space}"` : ''}${current(where, t.current)}${t.unread ? ' data-unread' : ''}>${t.key === 'account' ? `<span class="avatar">${icon('account', 18)}</span>` : icon(t.key, 22)}<span>${w.tabs[t.key]}</span></a>`,
+        `${i}<a href="${where.up}${t.path}" data-nav-keep${t.space ? ` data-space="${t.space}"` : ''}${current(where, t.current)}${t.unread ? ' data-unread' : ''}>${t.key === 'account' ? `<span class="avatar">${icon('account', 18)}</span>` : icon(t.key, 22)}<span class="tab-name">${w.tabs[t.key]}</span></a>`,
     ),
     `</nav>`,
     `<!-- nav:end -->`,
