@@ -5878,9 +5878,63 @@ html :where(.fold, .subfold) p {
     padding-block-start: 4px;
   }
 }
-/* The end of « Aujourd'hui »: the trip after this one, or a new one, to prepare. */
-.tt-next-trip .pill-btn {
-  align-self: flex-start;
+/* The end of « Aujourd'hui »: the trip after this one, or a new one, to prepare, on one line to touch. */
+.tt-next-trip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.tt-next-trip:hover .tt-next-go {
+  transform: translateX(3px);
+}
+.tt-next-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.tt-next-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tt-next-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.tt-next-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tt-next-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-next-go {
+  flex: none;
+  color: var(--teal-ink);
+  font-size: 1.2rem;
+  transition: transform 0.15s ease;
 }
 /* « Ajouter au voyage »: round buttons, each its icon and its colour, each acting at once (the cards, the search, a link). */
 .tt-tiles {

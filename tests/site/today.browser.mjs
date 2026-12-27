@@ -405,7 +405,7 @@ for (const { prefix, lang, t } of LANGS) {
         assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/');
         // At the end of the day's part: the trip after this one, to prepare.
         assert.ok((await text(page, '#next-trip')).includes('Lisbonne'));
-        assert.equal(await page.getAttribute('#next-trip a', 'href'), '../trips/#T2');
+        assert.equal(await page.getAttribute('a#next-trip', 'href'), '../trips/#T2');
         assert.ok((await text(page, '.tt-eyebrow')).startsWith(t.countdown));
         assert.equal(await page.textContent('#hero-name'), 'Provence en famille');
         const stages = await page.$$eval('#hero .tt-stage', lis => lis.map(li => [li.dataset.stage, li.dataset.state, li.textContent])); // prettier-ignore
