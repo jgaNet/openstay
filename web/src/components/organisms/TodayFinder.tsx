@@ -299,7 +299,8 @@ export function TodayFinderSheet({ trip, now }: { trip: Trip; now: TripNow }) {
     if (sheet && !box.open) {
       if (box.showModal) box.showModal();
       else box.setAttribute('open', '');
-      setTimeout(() => document.getElementById('finder-q')?.focus());
+      // The sheet, not its field, takes the focus: on a phone a focused field opens the keyboard over what the sheet proposes.
+      box.focus();
     }
     if (!sheet && box.open) {
       if (box.close) box.close();
@@ -323,6 +324,7 @@ export function TodayFinderSheet({ trip, now }: { trip: Trip; now: TripNow }) {
         ref={dialog}
         class="trip-sheet tt-sheet"
         id="finder-sheet"
+        tabIndex={-1}
         aria-labelledby="finder-title"
         onClose={() => useTravellerToday.getState().sheet && close()}
         onClick={e => e.target === dialog.current && close()}

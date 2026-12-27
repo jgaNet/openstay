@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { serviceWorker, takeOver, unindexed } from '../../web/build.mjs';
+import { serviceWorker, takeOver, unindexed, versioned } from '../../web/build.mjs';
 
 const page = `<!doctype html>
 <html lang="fr">
@@ -63,4 +63,24 @@ test("the client's worker: a cache of its own, its scripts kept, the site's cach
 
 test('a worker the build no longer recognises stops the build', () => {
   assert.throws(() => serviceWorker("const CACHE = 'other';", [], 'r1'), /no longer in web\/static\/sw\.js/);
+});
+
+test("a document's own scripts and styles carry the build, another site's and the inline ones do not", () => {
+  const html = [
+    '<link rel="stylesheet" href="../account.css" />',
+    '<script src="../api.js"></script>',
+    '<script type="module" src="../app/today.js"></script>',
+    '<link rel="stylesheet" href="https://unpkg.com/leaflet.css" />',
+    '<script src="//cdn.example/x.js"></script>',
+    '<a href="../trips/">Mes voyages</a>',
+    '<script>window.AKOSTE_UI = {};</script>',
+  ].join('\n');
+  const out = versioned(html, 'abc123');
+  assert.match(out, /href="\.\.\/account\.css\?v=abc123"/);
+  assert.match(out, /src="\.\.\/api\.js\?v=abc123"/);
+  assert.match(out, /src="\.\.\/app\/today\.js\?v=abc123"/);
+  assert.match(out, /href="https:\/\/unpkg\.com\/leaflet\.css"/);
+  assert.match(out, /src="\/\/cdn\.example\/x\.js"/);
+  assert.match(out, /href="\.\.\/trips\/"/);
+  assert.equal(versioned(out, 'abc123'), out, 'a file already named with the build is left as it is');
 });

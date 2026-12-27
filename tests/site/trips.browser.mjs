@@ -565,6 +565,9 @@ test('one trip: each visit on its day, a link only when it is http(s), the booki
       'https://www.google.com/maps/dir/?api=1&destination=45.9%2C6.13',
     );
     assert.equal(await lake.locator('a.trip-route').getAttribute('aria-label'), 'Route to Annecy');
+    // Nothing to book: the route is the visit's button, beside its « ⋯ » menu, not in it.
+    assert.equal(await lake.locator('.trip-visit-actions > a.trip-route').count(), 1);
+    assert.equal(await lake.locator('.trip-visit-menu a.trip-route').count(), 0);
     // The maps have a tab of their own: each day with visits in places, its route (from the stage, through the visits in
     // order, back) and its map; the others neither.
     await tab(page, 'map');

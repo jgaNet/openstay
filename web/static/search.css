@@ -247,12 +247,14 @@ ul.cards {
     margin: 6px 0 14px;
   }
   /* The examples in one line that scrolls sideways, so that the sentence and the results stay near. */
+  /* The line fades out at the card's edge rather than cutting a word, which says there is more to the side. */
   .search-top .chips {
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin-inline: -14px;
-    padding: 0 14px 2px;
+    margin: 12px -14px 0;
+    padding: 0 14px 4px;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 40px), transparent);
   }
   .search-top .chip,
   .search-top .tab-chip {
@@ -378,8 +380,21 @@ ul.cards {
     grid-column: 2;
   }
 }
+/* The examples: light, below the sentence they fill in, quieter than the three tabs above it. */
 .search-top .chip {
-  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: rgba(243, 239, 230, 0.1);
+  color: #dfe9ec;
+  font-size: 0.85rem;
+  backdrop-filter: none;
+}
+.search-top .chip:hover {
+  background: rgba(243, 239, 230, 0.18);
+  color: #fff;
 }
 
 /* While a blank's editor is open over them, the examples are out of reach: they step aside rather than lie half under it. */
