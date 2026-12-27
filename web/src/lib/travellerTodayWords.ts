@@ -59,6 +59,8 @@ const FR = {
   },
   findStay: 'Trouver un logement',
   leg: (from: string, to: string, day: string) => `Prochain trajet, ${day} : ${from} → ${to}`,
+  firstLeg: (to: string, day: string) => `Prochain trajet, ${day} : jusqu’à ${to}`,
+  firstLegFacts: 'Le chemin depuis là où vous êtes.',
   legFacts: (km: number | null, minutes: number | null, mode: string, estimated: boolean) =>
     [
       km !== null ? `${Math.round(km)} km` : null,
@@ -148,6 +150,7 @@ const FR = {
   } as Record<string, string>,
   finder: {
     title: 'Ajouter au voyage',
+    titleTo: (trip: string) => `Ajouter à ${trip}`,
     lede: 'Cherchez sur Akoste, ou collez un lien trouvé ailleurs',
     field: 'Que voulez-vous ajouter ?',
     placeholder: 'Un logement, une sortie, un lieu, un restaurant… ou un lien',
@@ -226,6 +229,7 @@ const FR = {
   } as Record<TodoKind, string>,
   messagesTitle: 'Messages',
   messagesEmpty: 'Aucun message non lu.',
+  writeToHost: 'Écrire à l’hôte',
   unread: (count: number) => n(count, 'message non lu', 'messages non lus'),
   allMessages: 'Tous les messages',
   aPlace: 'Votre logement',
@@ -299,6 +303,8 @@ const EN: TodayWords = {
   },
   findStay: 'Find a place to stay',
   leg: (from: string, to: string, day: string) => `Next journey, ${day}: ${from} → ${to}`,
+  firstLeg: (to: string, day: string) => `Next journey, ${day}: to ${to}`,
+  firstLegFacts: 'The way from wherever you are.',
   legFacts: (km: number | null, minutes: number | null, mode: string, estimated: boolean) =>
     [
       km !== null ? `${Math.round(km)} km` : null,
@@ -388,6 +394,7 @@ const EN: TodayWords = {
   },
   finder: {
     title: 'Add to the trip',
+    titleTo: (trip: string) => `Add to ${trip}`,
     lede: 'Search Akoste, or paste a link found elsewhere',
     field: 'What do you want to add?',
     placeholder: 'A place to stay, an outing, a sight, a restaurant… or a link',
@@ -460,6 +467,7 @@ const EN: TodayWords = {
   },
   messagesTitle: 'Messages',
   messagesEmpty: 'No unread message.',
+  writeToHost: 'Write to the host',
   unread: (count: number) => n(count, 'unread message', 'unread messages'),
   allMessages: 'All messages',
   aPlace: 'Your place',

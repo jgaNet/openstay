@@ -6007,3 +6007,63 @@ html :where(.fold, .subfold) p {
 .tt-tile[data-scope='link'] {
   --tile: #6b7a86;
 }
+/* The things to do fade out at the card's edges rather than cutting a card, which says there is more to the side (as the search's
+   examples do). */
+.tt-things {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 48px), transparent);
+}
+/* With no card to show (still loading, nothing found, the last one decided), what the window says starts under the round back
+   button instead of under it. */
+.trip-deck-sheet .trip-deck:not(:has(.deck-card)) {
+  padding-top: 64px;
+}
+/* « Ajouter à … » closes with a round cross, not a word. */
+.tt-sheet-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  cursor: pointer;
+}
+.tt-sheet-close svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.tt-sheet-close:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 2px;
+}
+/* « Déplacer »: the day's name never breaks letter by letter beside a long list of days; in a visit's menu, the day is chosen on a
+   line of its own, its list across the menu. */
+.move-visit-form label {
+  max-width: 100%;
+  min-width: 0;
+}
+.move-visit-form label > span {
+  flex: none;
+  white-space: nowrap;
+}
+.move-visit-form select {
+  min-width: 0;
+  max-width: 100%;
+}
+.trip-visit-menu .move-visit-form label {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+}
+.trip-visit-menu .move-visit-form select {
+  width: 100%;
+  min-height: 40px;
+}

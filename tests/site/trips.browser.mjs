@@ -793,6 +793,9 @@ test('a stage is said booked elsewhere, and no longer; a visit to book is said b
     const move = lake.locator('.move-visit');
     await more(page, 'V2');
     await move.locator('summary').click();
+    // « Quel jour ? » on one line, never broken letter by letter beside the list of days.
+    const dayName = await move.locator('.move-visit-form label > span').first().boundingBox();
+    assert.ok(dayName.height < 32, `the day's name on one line (${dayName.height}px)`);
     const days = move.locator('select[name="day"] option');
     assert.deepEqual(await days.evaluateAll(list => list.map(o => o.value)), ['2027-07-08', '2027-07-09']);
     await move.locator('select[name="day"]').selectOption('2027-07-09');

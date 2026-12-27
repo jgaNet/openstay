@@ -229,7 +229,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
           aria-labelledby="tab-messages"
           hidden={tab !== 'messages'}
         >
-          <TodayMessages titleOf={titleOf} />
+          <TodayMessages trip={trip} titleOf={titleOf} />
         </section>
         <TodayFinderSheet trip={trip} now={now} /> <TodayCardsDialog />
       </>
@@ -238,7 +238,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
     <>
       <section class="today-card tt-adder" id="add" aria-labelledby="add-title">
         <div class="tt-add-head">
-          <h2 id="add-title">{W.finder.title}</h2>
+          <h2 id="add-title">{W.finder.titleTo(trip.name)}</h2>
         </div>
         <TodayFinder trip={trip} now={now} inline /> <TodayCardsDialog />
       </section>
@@ -252,7 +252,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
         </div>
         <div class="today-side">
           <TodayTodo items={items} trip={trip} now={now} />
-          <TodayMessages titleOf={titleOf} />
+          <TodayMessages trip={trip} titleOf={titleOf} />
           <TodayBudget trip={trip} bookings={bookings} />
           <TodayPassport />
         </div>
