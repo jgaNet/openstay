@@ -1,5 +1,6 @@
 // The search page, in a real browser (Chromium, through Playwright): in both languages, on a phone and on a desktop, in the light
-// and the dark scheme — a search read from the page's address and from the form, the homes and the hotels' rooms with each
+// and the dark scheme — a search read from the page's address into the request's sentence and asked again from it (its blanks,
+// its clauses, « Demander »), the homes and the hotels' rooms with each
 // home's total for the stay, the filters and the order sent to the API, the address kept for going back, a search the form
 // can tell is wrong said in the page's words before anything is asked, a refusal of the API said too, the place asked
 // first — with axe's WCAG 2.2 AA rules. The API is a fake answered here: nothing outside is reached.
@@ -198,6 +199,46 @@ const PAGES = [
 const STAY = 'city=Lisbon&checkIn=2027-03-12&checkOut=2027-03-14&guests=2';
 const cardTitles = page => page.locator('#results h3').allTextContents();
 
+// The request is the home page's sentence with blanks (ADR 236), filled from the address, every filter a clause of it: what a blank
+// says, opening one (or a clause, from « + préciser »), and asking Akoste (« Demander », then « Sur Akoste »).
+const blankText = async (page, name) =>
+  (await page.locator(`.ask-line [data-blank="${name}"]`).textContent()).replace(/\s+/g, ' ').trim();
+const sentenceText = async page => (await page.locator('#ask-sentence').textContent()).replace(/\s+/g, ' ').trim();
+async function unfold(page) {
+  // On a phone, a search already asked is folded into one line: touching it opens the sentence.
+  if (
+    (await page.locator('#search-summary').isVisible()) &&
+    (await page.getAttribute('#search-summary', 'aria-expanded')) === 'false'
+  )
+    await page.click('#search-summary');
+}
+async function openBlank(page, name) {
+  await unfold(page);
+  if (await page.locator(`.ask-line [data-blank="${name}"]`).count())
+    await page.click(`.ask-line [data-blank="${name}"]`);
+  else {
+    await page.click('.ask-line [data-blank="more"]');
+    await page.click(`#ask-edit [data-clause="${name}"]`);
+  }
+  await page.locator(`#ask-edit[data-blank="${name}"]`).waitFor();
+}
+const okBlank = page => page.locator('#ask-edit button', { hasText: /^OK$/ }).click();
+/** A clause of several things: each value ticked, then OK. */
+async function pick(page, name, values) {
+  await openBlank(page, name);
+  for (const v of values) await page.locator(`#ask-edit label.ask-pick:has(input[value="${v}"])`).click();
+  await okBlank(page);
+}
+/** A clause of one choice (a rating, a language): it applies itself. */
+async function choose(page, name, value) {
+  await openBlank(page, name);
+  await page.click(`#ask-edit [role="radio"][data-value="${value}"]`);
+}
+async function askAkoste(page) {
+  await page.click('#ask-go');
+  await page.click('#ask-menu [data-dest="akoste"]');
+}
+
 for (const t of PAGES) {
   for (const [deviceName, device] of [
     ['phone', PHONE],
@@ -212,11 +253,13 @@ for (const t of PAGES) {
           assert.equal((await page.locator('#results-title').textContent()).trim(), t.found);
           assert.match(await page.locator('#results li').first().textContent(), t.total);
           assert.equal((await page.locator('#results .sub').first().textContent()).split(' · ')[0], t.city);
-          assert.equal(await page.locator('.search-filters').evaluate(d => getComputedStyle(d).borderTopStyle), 'none');
-          assert.equal(await page.inputValue('#city'), 'Lisbon');
-          // A French page shows the day in figures, whatever the browser's language (ADR 185); its value stays the calendar day.
-          assert.equal(await page.inputValue('#checkIn'), t.path.startsWith('/en/') ? '2027-03-12' : '12/03/2027');
-          assert.equal(await page.locator('#checkIn').evaluate(input => input.value), '2027-03-12');
+          // The sentence says the search the address asks; a French page says the days in figures (ADR 185).
+          assert.equal(await blankText(page, 'place'), t.lang === 'fr' ? 'à Lisbon' : 'in Lisbon');
+          assert.equal(
+            await blankText(page, 'dates'),
+            t.lang === 'fr' ? 'du 12/03/2027 au 14/03/2027' : 'from 12 to 14 Mar',
+          );
+          assert.equal(await blankText(page, 'guests'), t.lang === 'fr' ? '2 voyageurs' : '2 guests');
           await fits(page);
           assert.deepEqual(await axe(page), []);
           assert.deepEqual(errors, []);
@@ -245,16 +288,31 @@ for (const t of PAGES) {
   test(`${t.path} sends the filters and the order to the API, a city by the API's name, and keeps them in the address`, async () => {
     const { page, context, w } = await open(t.path);
     try {
-      await page.fill('#city', 'Lisbonne');
-      await page.fill('#checkIn', '2027-03-12');
-      await page.fill('#checkOut', '2027-03-14');
-      await page.fill('#guests', '3');
-      await page.locator('.search-filters summary').click();
-      await page.fill('#maxPrice', '150');
-      await page.locator('label.chip-pick', { has: page.locator('input[name="pets"]') }).click();
-      await page.locator('label.chip-pick', { has: page.locator('input[value="wifi"]') }).click();
-      await page.locator('label.chip-pick', { has: page.locator('input[value="seaside"]') }).click();
-      await page.locator('.search-fields button[type="submit"]').click();
+      const kept = await page.evaluate(() => (window.keptAcrossSearches = 1));
+      await openBlank(page, 'place');
+      await page.fill('#ask-edit input[name="place"]', 'Lisbonne');
+      await okBlank(page);
+      // The place leads to the dates.
+      await page.locator('#ask-edit[data-blank="dates"]').waitFor();
+      await page.fill('#ask-edit input[name="checkIn"]', '2027-03-12');
+      await page.fill('#ask-edit input[name="checkOut"]', '2027-03-14');
+      await page.press('#ask-edit input[name="checkOut"]', 'Enter');
+      await openBlank(page, 'guests');
+      await page.fill('#ask-edit input[name="guests"]', '3');
+      await page.press('#ask-edit input[name="guests"]', 'Enter');
+      await openBlank(page, 'budget');
+      await page.fill('#ask-edit input[name="budget"]', '150');
+      await page.press('#ask-edit input[name="budget"]', 'Enter');
+      await pick(page, 'options', ['pets']);
+      await pick(page, 'amenities', ['wifi']);
+      await pick(page, 'setting', ['seaside']);
+      assert.match(
+        await sentenceText(page),
+        t.lang === 'fr'
+          ? /pour 3 voyageurs, à 150 € max la nuit, avec Wi-Fi, au bord de la mer, animaux acceptés\.$/
+          : /for 3 guests, at €150 max a night, with Wi-Fi, by the sea, pets welcome\.$/,
+      );
+      await askAkoste(page);
       await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
       const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
       assert.deepEqual(Object.fromEntries(search), { city: 'Lisbon', guests: '3', checkIn: '2027-03-12', checkOut: '2027-03-14', maxPrice: '15000', pets: 'true', amenities: 'wifi', settings: 'seaside' }); // prettier-ignore
@@ -263,6 +321,7 @@ for (const t of PAGES) {
       assert.equal(address.get('city'), 'Lisbonne', 'the address keeps the city as the person wrote it');
       assert.equal(address.get('maxPrice'), '150');
       assert.equal(address.get('amenities'), 'wifi');
+      assert.equal(await page.evaluate(() => window.keptAcrossSearches), kept, 'searched in place, without a reload');
       await page.selectOption('select[name="sort"]', 'rating');
       await page.waitForFunction(() => /sort=rating/.test(location.search));
       assert.ok(w.asked.some(a => a.startsWith('/listings?') && a.includes('sort=rating')));
@@ -275,12 +334,10 @@ for (const t of PAGES) {
     const { page, context, w } = await open(`${t.path}?city=Lisbonne&guests=2`);
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
-      await page.locator('.search-filters summary').click();
-      for (const name of ['instant', 'flexibleCancellation', 'verified'])
-        await page.locator('label.chip-pick', { has: page.locator(`input[name="${name}"]`) }).click();
-      await page.selectOption('#minRating', '4.5');
+      await pick(page, 'options', ['instant', 'flexibleCancellation', 'verified']);
+      await choose(page, 'rating', '4.5');
       w.asked.length = 0;
-      await page.locator('.search-fields button[type="submit"]').click();
+      await askAkoste(page);
       await page.waitForFunction(() => /minRating=4\.5/.test(location.search));
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
       const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
@@ -289,14 +346,20 @@ for (const t of PAGES) {
       assert.equal(search.get('verified'), 'true');
       assert.equal(search.get('minRating'), '4.5');
       assert.ok(!w.asked.some(a => a.startsWith('/room-types')), "a hotel's rooms answer none of the quick filters");
-      assert.equal((await page.locator('#filters-count').textContent()).trim(), '(4)');
-      // Read back from the address, the form shows them as chosen.
+      // Read back from the address, the sentence says them.
       await page.reload();
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
-      assert.equal(await page.isChecked('input[name="instant"]'), true);
-      assert.equal(await page.isChecked('input[name="flexibleCancellation"]'), true);
-      assert.equal(await page.isChecked('input[name="verified"]'), true);
-      assert.equal(await page.inputValue('#minRating'), '4.5');
+      assert.equal(await blankText(page, 'rating'), t.lang === 'fr' ? 'noté 4,5 et plus' : 'rated 4.5 and up');
+      assert.equal(
+        await blankText(page, 'options'),
+        t.lang === 'fr'
+          ? 'réservation instantanée, annulation flexible et annonce vérifiée'
+          : 'instant booking, flexible cancellation and a verified listing',
+      );
+      // A clause taken out (« Peu importe »).
+      await openBlank(page, 'rating');
+      await page.click('#ask-edit [role="radio"][data-value=""]');
+      assert.equal(await page.locator('.ask-line [data-blank="rating"]').count(), 0);
       assert.deepEqual(await axe(page), []);
     } finally {
       await context.close();
@@ -307,11 +370,10 @@ for (const t of PAGES) {
     const { page, context, w } = await open(`${t.path}?city=Lisbonne&guests=2&checkIn=2027-03-12&checkOut=2027-03-19`);
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
-      await page.locator('.search-filters summary').click();
-      await page.locator('label.chip-pick', { has: page.locator('input[name="deals"]') }).click();
-      await page.selectOption('#writtenIn', 'en');
+      await pick(page, 'options', ['deals']);
+      await choose(page, 'language', 'en');
       w.asked.length = 0;
-      await page.locator('.search-fields button[type="submit"]').click();
+      await askAkoste(page);
       await page.waitForFunction(() => /writtenIn=en/.test(location.search));
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
       const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
@@ -320,8 +382,8 @@ for (const t of PAGES) {
       assert.ok(!w.asked.some(a => a.startsWith('/room-types')), "a hotel's rooms answer neither");
       await page.reload();
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
-      assert.equal(await page.isChecked('input[name="deals"]'), true);
-      assert.equal(await page.inputValue('#writtenIn'), 'en');
+      assert.equal(await blankText(page, 'options'), t.lang === 'fr' ? 'à prix réduit' : 'a deal');
+      assert.equal(await blankText(page, 'language'), t.lang === 'fr' ? 'annonce en anglais' : 'a listing in English');
       assert.deepEqual(await axe(page), []);
     } finally {
       await context.close();
@@ -353,8 +415,10 @@ for (const t of PAGES) {
       const first = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
       assert.equal(first.get('venues'), 'true');
       assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a hotel room is no venue');
-      await page.fill('#guests', '40');
-      await page.locator('.search-fields button[type="submit"]').click();
+      await openBlank(page, 'guests');
+      await page.fill('#ask-edit input[name="guests"]', '40');
+      await page.press('#ask-edit input[name="guests"]', 'Enter');
+      await askAkoste(page);
       await page.waitForFunction(() => /guests=40/.test(location.search));
       assert.equal(new URL(page.url()).searchParams.get('venues'), 'true');
       assert.ok(w.asked.some(a => a.startsWith('/listings?') && a.includes('guests=40') && a.includes('venues=true')));
@@ -387,29 +451,45 @@ for (const t of PAGES) {
     const { page, context, w } = await open(t.path);
     try {
       assert.equal((await page.locator('#search-status').textContent()).trim(), t.needPlace);
-      await page.fill('#city', 'Lisbon');
-      await page.fill('#checkIn', '2027-03-12');
-      await page.locator('.search-fields button[type="submit"]').click();
-      assert.equal((await page.locator('#search-status').textContent()).trim(), t.notPaired);
+      // Asked with no place, the page says so and opens the place's blank.
+      await askAkoste(page);
+      await page.locator('#ask-edit[data-blank="place"]').waitFor();
+      assert.equal((await page.locator('#search-status').textContent()).trim(), t.needPlace);
       assert.equal(w.asked.length, 0);
-      await page.fill('#checkIn', '');
-      await page.fill('#city', 'Empty');
-      await page.locator('.search-fields button[type="submit"]').click();
+      await page.fill('#ask-edit input[name="place"]', 'Empty');
+      await okBlank(page);
+      await page.keyboard.press('Escape');
+      await askAkoste(page);
       await page.waitForFunction(none => document.getElementById('results-title').textContent.trim() === none, t.none);
-      await page.fill('#city', 'Nowhere');
-      await page.locator('.search-fields button[type="submit"]').click();
+      await openBlank(page, 'place');
+      await page.fill('#ask-edit input[name="place"]', 'Nowhere');
+      await okBlank(page);
+      await page.keyboard.press('Escape');
+      await askAkoste(page);
       await page.waitForFunction(() => document.getElementById('search-status').classList.contains('error'));
       assert.match(await page.locator('#search-status').textContent(), t.refused);
     } finally {
       await context.close();
+    }
+    // An address with one day only: asked again, the page says so before asking, and opens the days.
+    const half = await open(`${t.path}?city=Lisbon&checkIn=2027-03-12`);
+    try {
+      await half.page.waitForFunction(() => document.querySelector('#results-title')?.textContent.trim());
+      half.w.asked.length = 0;
+      await askAkoste(half.page);
+      await half.page.locator('#ask-edit[data-blank="dates"]').waitFor();
+      assert.equal((await half.page.locator('#search-status').textContent()).trim(), t.notPaired);
+      assert.equal(half.w.asked.length, 0);
+    } finally {
+      await half.context.close();
     }
   });
 }
 
 // ---- A flexible place (a radius around a town) and flexible dates (a period and its nights). ----
 const FLEX = [
-  { path: '/search/', around: 'à 40 km autour de Lyon', widened: 'Rien à 20 km : recherche élargie à 40 km.', notFound: /Nous n'avons pas trouvé « Atlantis »/, toggle: 'Mes dates sont flexibles', nightsNeeded: 'Indiquez le nombre de nuits, de 1 à 30.', freeDates: 'Dates libres' }, // prettier-ignore
-  { path: '/en/search/', around: 'within 40 km of Lyon', widened: 'Nothing within 20 km: search widened to 40 km.', notFound: /We could not find “Atlantis”/, toggle: 'My dates are flexible', nightsNeeded: 'Say the number of nights, from 1 to 30.', freeDates: 'Free dates' }, // prettier-ignore
+  { path: '/search/', radius: 'à 20 km autour de Lyon', journey: 'à 30 min à vélo de Lyon', period: 'entre le 01/07/2027 et le 08/07/2027 (3 nuits)', around: 'à 40 km autour de Lyon', widened: 'Rien à 20 km : recherche élargie à 40 km.', notFound: /Nous n'avons pas trouvé « Atlantis »/, toggle: 'Mes dates sont flexibles', nightsNeeded: 'Indiquez le nombre de nuits, de 1 à 30.', freeDates: 'Dates libres' }, // prettier-ignore
+  { path: '/en/search/', radius: 'within 20 km of Lyon', journey: 'within 30 min by bike of Lyon', period: 'between 1 and 8 Jul (3 nights)', around: 'within 40 km of Lyon', widened: 'Nothing within 20 km: search widened to 40 km.', notFound: /We could not find “Atlantis”/, toggle: 'My dates are flexible', nightsNeeded: 'Say the number of nights, from 1 to 30.', freeDates: 'Free dates' }, // prettier-ignore
 ];
 const PERIOD = 'city=Lisbon&from=2027-07-01&to=2027-07-08&nights=3&guests=2';
 
@@ -426,7 +506,7 @@ for (const t of FLEX) {
         .map(a => new URLSearchParams(a.split('?')[1]))
         .map(p => Math.round((Number(p.get('north')) - Number(p.get('south'))) * 111.195));
       assert.deepEqual(areas, [40, 80], 'the 20 km area, then the 40 km one, each side of the point');
-      assert.equal(await page.inputValue('#radius'), '20');
+      assert.equal(await blankText(page, 'place'), t.radius);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -444,7 +524,7 @@ for (const t of FLEX) {
       assert.equal(search.get('travelMode'), 'cycling');
       assert.equal(search.get('city'), null, 'the journey says where, not the city');
       assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a journey is timed for the homes alone');
-      assert.equal(await page.inputValue('#radius'), 'cycling-30');
+      assert.equal(await blankText(page, 'place'), t.journey);
       // Estimated: about so many minutes, what to check on the way, the Google Maps way, and a word on how it was estimated.
       const first = page.locator('#results > li').first();
       assert.match(await first.textContent(), t.path.startsWith('/en/') ? /about 20 min/ : /environ 20 min/);
@@ -462,8 +542,10 @@ for (const t of FLEX) {
         'only Google Maps is linked',
       );
       assert.match(await page.locator('#search-status').textContent(), /Google Maps/);
-      await page.selectOption('#radius', 'transit-120');
-      await page.locator('.search-fields button[type="submit"]').click();
+      await openBlank(page, 'place');
+      await page.selectOption('#ask-edit select[name="radius"]', 'transit-120');
+      await okBlank(page);
+      await askAkoste(page);
       await page.waitForFunction(() => /travel=transit-120/.test(location.search));
       await page.waitForFunction(() => document.querySelector('#results-title')?.textContent.includes('120'));
       const byTrain = new URLSearchParams(
@@ -496,9 +578,7 @@ for (const t of FLEX) {
     const { page, context, w, errors } = await open(`${t.path}?${PERIOD}`);
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
-      assert.equal(await page.isChecked('#flexible'), true);
-      assert.equal(await page.isVisible('#nights'), true);
-      assert.equal(await page.isVisible('#checkIn'), false);
+      assert.equal(await blankText(page, 'dates'), t.period);
       const [first, second] = await page.locator('#results > li').all();
       const links = async card => card.locator('.windows a').evaluateAll(as => as.map(a => new URL(a.href).search));
       assert.deepEqual(await links(first), ['?checkIn=2027-07-01&checkOut=2027-07-04&guests=2', '?checkIn=2027-07-04&checkOut=2027-07-07&guests=2']); // prettier-ignore
@@ -521,16 +601,20 @@ for (const t of FLEX) {
   test(`${t.path} turns the dates flexible from the form, and says what is missing before asking`, async () => {
     const { page, context } = await open(`${t.path}?city=Lisbon`, { device: PHONE });
     try {
-      // On a phone the form of a search already asked is folded into one line: touching it opens it.
-      await page.locator('#search-summary').click();
-      await page.locator('label.flexible-toggle').click();
-      assert.equal(await page.isVisible('#from'), true);
-      await page.fill('#from', '2027-07-01');
-      await page.fill('#to', '2027-07-08');
-      await page.locator('.search-fields button[type="submit"]').click();
-      assert.equal((await page.locator('#search-status').textContent()).trim(), t.nightsNeeded);
-      await page.fill('#nights', '3');
-      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      await openBlank(page, 'dates');
+      await page.locator('#ask-edit input[name="flexible"]').check();
+      assert.equal(await page.isVisible('#ask-edit input[name="from"]'), true);
+      assert.equal(await page.isVisible('#ask-edit input[name="checkIn"]'), false);
+      await page.fill('#ask-edit input[name="from"]', '2027-07-01');
+      await page.fill('#ask-edit input[name="to"]', '2027-07-08');
+      await page.press('#ask-edit input[name="to"]', 'Enter');
+      // The nights are missing: the editor stays, on them.
+      assert.equal(await page.evaluate(() => document.activeElement.name), 'nights');
+      await page.fill('#ask-edit input[name="nights"]', '3');
+      await page.press('#ask-edit input[name="nights"]', 'Enter');
+      assert.equal(await blankText(page, 'dates'), t.period);
+      await askAkoste(page);
       await page.waitForFunction(() => /nights=3/.test(location.search));
       await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length === 3);
       await fits(page);
@@ -551,8 +635,11 @@ for (const t of [
     });
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
-      assert.equal(await page.isVisible('#search-form'), false);
+      assert.equal(await page.isVisible('#ask'), false);
       assert.equal((await page.textContent('#search-summary .what')).trim(), t.summary);
+      // The results start on the first screen.
+      const top = await page.$eval('#results li', li => li.getBoundingClientRect().top);
+      assert.ok(top < 812, `the first result starts ${top}px down`);
       assert.equal((await page.textContent('#search-summary .edit')).trim(), t.edit);
       assert.equal(await page.getAttribute('#search-summary', 'aria-expanded'), 'false');
       // A home is a row, its picture beside its words, not a picture a screen high.
@@ -562,10 +649,12 @@ for (const t of [
       ]);
       assert.ok(cover <= 120 && card < 200, `cover ${cover}px, card ${card}px`);
       await page.click('#search-summary');
-      assert.equal(await page.isVisible('#search-form'), true);
+      assert.equal(await page.isVisible('#ask'), true);
       assert.equal(await page.getAttribute('#search-summary', 'aria-expanded'), 'true');
-      await page.locator('.search-fields button[type="submit"]').click();
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('#search-form')).display === 'none');
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
+      await askAkoste(page);
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('#search-ask')).display === 'none');
       assert.deepEqual(await axe(page), []);
     } finally {
       await context.close();
@@ -576,7 +665,7 @@ for (const t of [
     const { page, context } = await open(`${t.path}?city=Lisbon&checkIn=2027-03-12&checkOut=2027-03-14&guests=2`);
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
-      assert.equal(await page.isVisible('#search-form'), true);
+      assert.equal(await page.isVisible('#ask'), true);
       assert.equal(await page.isVisible('#search-summary'), false);
     } finally {
       await context.close();
@@ -602,8 +691,18 @@ for (const t of [
 }
 
 for (const t of [
-  { path: '/search/', title: '4 résultats à Lisbonne, Porto', notFound: /Nous n'avons pas trouvé « Atlantis »/ },
-  { path: '/en/search/', title: '4 results in Lisbon, Porto', notFound: /We could not find “Atlantis”/ },
+  {
+    path: '/search/',
+    towns: 'à Lisbon ou Porto',
+    title: '4 résultats à Lisbonne, Porto',
+    notFound: /Nous n'avons pas trouvé « Atlantis »/,
+  },
+  {
+    path: '/en/search/',
+    towns: 'in Lisbon or Porto',
+    title: '4 results in Lisbon, Porto',
+    notFound: /We could not find “Atlantis”/,
+  },
 ]) {
   test(`${t.path} searches several towns at once, one result from each in turn, each once`, async () => {
     // The rooms of a hotel are searched for nights (GET /room-types requires them): the stay has its dates.
@@ -618,7 +717,7 @@ for (const t of [
         .filter(a => a.startsWith('/listings?'))
         .map(a => new URLSearchParams(a.split('?')[1]).get('city'));
       assert.deepEqual(cities, ['Lisbon', 'Porto']);
-      assert.equal(await page.inputValue('#city'), 'Lisbon, Porto');
+      assert.equal(await blankText(page, 'place'), t.towns);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -646,6 +745,7 @@ for (const t of [
   test(`${t.path} suggests the towns of the world as one types, picked with the keyboard, and searches around the one picked`, async () => {
     const { page, context, w, errors } = await open(`${t.path}?guests=2`);
     try {
+      await openBlank(page, 'place');
       await page.locator('#city').fill('Lisbon, Ly');
       await page.locator('#city-suggestions li').nth(1).waitFor();
       assert.equal(await page.getAttribute('#city', 'aria-expanded'), 'true');
@@ -659,13 +759,15 @@ for (const t of [
       await page.keyboard.press('Enter');
       assert.equal(await page.inputValue('#city'), 'Lisbon, Lyon');
       assert.equal(await page.isVisible('#city-suggestions'), false);
+      assert.equal(await page.isVisible('#ask-edit'), true, 'Enter picked the town, it did not close the editor');
       assert.equal(await page.getAttribute('#city', 'aria-expanded'), 'false');
 
       await page.locator('#city').fill('Lyon');
       await page.locator('#city-suggestions li').first().waitFor();
       await page.locator('#city-suggestions li').first().click();
-      await page.selectOption('#radius', '20');
-      await page.locator('.search-fields button[type="submit"]').click();
+      await page.selectOption('#ask-edit select[name="radius"]', '20');
+      await okBlank(page);
+      await askAkoste(page);
       await page.waitForFunction(() => document.querySelectorAll('#results li').length === 2);
       assert.match(
         (await page.locator('#results-title').textContent()).replace(/\s/g, ' '),
@@ -681,6 +783,7 @@ for (const t of [
   test(`${t.path} closes the suggestions with Escape, and suggests nothing for one letter`, async () => {
     const { page, context, w } = await open(`${t.path}?guests=2`);
     try {
+      await openBlank(page, 'place');
       await page.locator('#city').fill('L');
       await page.waitForTimeout(400);
       assert.deepEqual(w.suggested, []);
@@ -689,6 +792,7 @@ for (const t of [
       await page.keyboard.press('Escape');
       assert.equal(await page.isVisible('#city-suggestions'), false);
       assert.equal(await page.inputValue('#city'), 'Lyo');
+      assert.equal(await page.isVisible('#ask-edit'), true, 'Escape closed the suggestions, not the editor');
     } finally {
       await context.close();
     }
@@ -696,8 +800,20 @@ for (const t of [
 }
 
 for (const t of [
-  { path: '/search/', region: 'Bretagne', title: '2 résultats en Bretagne' },
-  { path: '/en/search/', region: 'Brittany', title: '2 results in Brittany' },
+  {
+    path: '/search/',
+    region: 'Bretagne',
+    said: 'en Bretagne',
+    pets: 'animaux acceptés',
+    title: '2 résultats en Bretagne',
+  },
+  {
+    path: '/en/search/',
+    region: 'Brittany',
+    said: 'in Brittany',
+    pets: 'pets welcome',
+    title: '2 results in Brittany',
+  },
 ]) {
   test(`${t.path} finds the free weeks of a month in a region by its code, as the home page's Brittany example asks, and says the region`, async () => {
     const { page, context, w, errors } = await open(
@@ -705,9 +821,10 @@ for (const t of [
     );
     try {
       await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length > 0);
-      assert.equal(await page.isChecked('#flexible'), true);
+      assert.match(await blankText(page, 'dates'), /7/);
       assert.equal((await page.locator('#results-title').textContent()).replace(/\s/g, ' ').trim(), t.title);
-      assert.equal(await page.inputValue('#city'), t.region, 'the region is the destination');
+      assert.equal(await blankText(page, 'place'), t.said, 'the region is the destination');
+      assert.equal(await blankText(page, 'options'), t.pets);
       assert.equal(await page.isVisible('#area-note'), false, 'a region is not the map’s zone');
       const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
       assert.equal(
@@ -721,9 +838,11 @@ for (const t of [
       assert.deepEqual(w.geocoded, [], 'a region is no town to find');
       assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a hotel has no postal code yet');
       assert.deepEqual(errors, []);
-      // Searched again from the form, the region stays a region: its area, its name.
-      await page.fill('#nights', '5');
-      await page.locator('.search-fields button[type="submit"]').click();
+      // Searched again from the sentence, the region stays a region: its area, its name.
+      await openBlank(page, 'dates');
+      await page.fill('#ask-edit input[name="nights"]', '5');
+      await page.press('#ask-edit input[name="nights"]', 'Enter');
+      await askAkoste(page);
       await page.waitForFunction(() => /nights=5/.test(location.search));
       const again = new URL(page.url()).searchParams;
       assert.equal(again.get('region'), t.region);
@@ -744,12 +863,15 @@ for (const t of [
   test(`${t.path} suggests a département as one types its name, and searches it by its code`, async () => {
     const { page, context, w, errors } = await open(`${t.path}?guests=2`);
     try {
+      await openBlank(page, 'place');
       await page.locator('#city').fill('Finist');
       await page.locator('#city-suggestions li').first().waitFor();
       assert.equal(await page.locator('#city-suggestions li').first().textContent(), 'Finistère (29)');
       await page.locator('#city-suggestions li').first().click();
       assert.equal(await page.inputValue('#city'), 'Finistère (29)');
-      await page.locator('.search-fields button[type="submit"]').click();
+      await okBlank(page);
+      await page.keyboard.press('Escape');
+      await askAkoste(page);
       await page.waitForFunction(() => /region=/.test(location.search));
       // The title says « Recherche en cours… » until the listings are in: wait for the search's own title.
       await page.waitForFunction(
@@ -768,7 +890,7 @@ for (const t of [
       w.asked.length = 0;
       await page.goto(page.url().replace(/region=[^&]*/, 'region=29'));
       await page.waitForFunction(() => document.querySelector('#results-title')?.textContent.trim());
-      assert.equal(await page.inputValue('#city'), 'Finistère (29)');
+      assert.match(await blankText(page, 'place'), /Finistère \(29\)/);
       const again = new URLSearchParams(w.asked.findLast(a => a.startsWith('/listings?')).split('?')[1]);
       assert.equal(again.get('region'), 'FR-29');
     } finally {
@@ -789,3 +911,106 @@ test('/search/ searches a region that is no region of France (the Alps) by its a
     await context.close();
   }
 });
+
+// ---- The request's sentence: every filter a clause, an assistant, a phone. ----
+const EVERY = 'city=Lisbon&checkIn=2027-03-12&checkOut=2027-03-14&guests=3&maxPrice=120&minRating=4.5&amenities=wifi,kitchen,parking&settings=seaside&pets=true&cancellation=flexible&instant=true&writtenIn=en'; // prettier-ignore
+for (const t of [
+  {
+    path: '/search/',
+    said: 'Je cherche un logement à Lisbon du 12/03/2027 au 14/03/2027 pour 3 voyageurs, à 120 € max la nuit, noté 4,5 et plus, avec Wi-Fi, cuisine et parking, au bord de la mer, animaux acceptés, réservation instantanée et annulation flexible, annonce en anglais.', // prettier-ignore
+    claude: 'Avec Akoste : Je cherche un logement à Lisbon',
+  },
+  {
+    path: '/en/search/',
+    said: "I'm looking for a place to stay in Lisbon from 12 to 14 Mar for 3 guests, at €120 max a night, rated 4.5 and up, with Wi-Fi, a kitchen and parking, by the sea, pets welcome, instant booking and flexible cancellation, a listing in English.", // prettier-ignore
+    claude: "With Akoste: I'm looking for a place to stay in Lisbon",
+  },
+]) {
+  test(`${t.path} says every filter of the address in its sentence, and searches them again as they were`, async () => {
+    const { page, context, w, errors } = await open(`${t.path}?${EVERY}`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      assert.equal((await sentenceText(page)).replace(/\u00a0|\u202f/g, ' '), t.said.replace(/\u00a0|\u202f/g, ' '));
+      const first = new URL(page.url()).searchParams;
+      w.asked.length = 0;
+      await askAkoste(page);
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      const again = new URL(page.url()).searchParams;
+      for (const k of [
+        'city',
+        'checkIn',
+        'checkOut',
+        'guests',
+        'maxPrice',
+        'minRating',
+        'amenities',
+        'settings',
+        'pets',
+        'cancellation',
+        'instant',
+        'writtenIn',
+      ])
+        // prettier-ignore
+        assert.equal(again.get(k), first.get(k), k);
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(search.get('amenities'), 'wifi,kitchen,parking');
+      assert.equal(search.get('minRating'), '4.5');
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} hands the whole sentence, every clause in it, to the assistant chosen`, async () => {
+    const { page, context, w } = await open(`${t.path}?${EVERY}`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      await page.evaluate(() => {
+        window.opened = [];
+        window.open = url => void window.opened.push(url);
+      });
+      w.asked.length = 0;
+      await page.click('#ask-go');
+      await page.click('#ask-menu [data-dest="claude"]');
+      const [url] = await page.evaluate(() => window.opened);
+      assert.ok(url.startsWith('https://claude.ai/new?q='), url);
+      const q = decodeURIComponent(url.split('?q=')[1]).replace(/\u00a0|\u202f/g, ' ');
+      assert.ok(q.startsWith(t.claude), q);
+      assert.ok(
+        q.endsWith(
+          t.said
+            .replace(/\u00a0|\u202f/g, ' ')
+            .split(', ')
+            .at(-1),
+        ),
+        q,
+      );
+      assert.ok(!w.asked.some(a => a.startsWith('/listings')), 'Akoste is not searched');
+      // Remembered: Enter now sends there too.
+      assert.equal(await page.getAttribute('#ask-menu [data-dest="claude"]', 'aria-checked'), 'true');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${t.path} keeps the request short on a phone: the results start on the first screen, even with every filter`, async () => {
+    const { page, context } = await open(`${t.path}?${EVERY}`, { device: PHONE });
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      const title = await page.$eval('#results-title', h => h.getBoundingClientRect().top);
+      assert.ok(title < 300, `the results' title starts ${title}px down`);
+      await fits(page);
+      // Before a search: the sentence, open, with examples that fill it.
+      await page.goto(`${origin}${t.path}`);
+      assert.equal(await page.isVisible('#ask'), true);
+      assert.equal(await page.locator('#search-summary').count(), 0);
+      await page.locator('.search-top .chip').first().click();
+      assert.notEqual(await blankText(page, 'place'), t.path === '/search/' ? 'où ?' : 'where?');
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
+    } finally {
+      await context.close();
+    }
+  });
+}

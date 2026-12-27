@@ -1,4 +1,12 @@
-import { clausesOf, moreSaid, sentenceOf, type AskMoreWords, type Blanks, type ClauseWords, type Clauses } from '@web/lib/askSearch';
+import {
+  clausesOf,
+  moreSaid,
+  sentenceOf,
+  type AskMoreWords,
+  type Blanks,
+  type ClauseWords,
+  type Clauses,
+} from '@web/lib/askSearch';
 import { U } from '@web/lib/searchQuery';
 
 /**
@@ -112,7 +120,8 @@ export function keepDestination(dest: Destination): void {
 /** What the place blank changes in the criteria: a whole request typed there is read all, as the person said it. */
 export function placeSaid(q: Criteria, said: string, language: string): Criteria {
   const next = { ...q };
-  if (/\d/.test(said) || said.split(/\s+/).length > 4) {
+  // A département picked among the suggestions carries its number (« Finistère (29) »): a place, not a request to understand.
+  if (!understood().regionCode(said) && (/\d/.test(said) || said.split(/\s+/).length > 4)) {
     const r = understood().understand(said, { lang: language, today, towns: towns() });
     for (const [k, x] of Object.entries(r))
       if (x !== null && x !== false && !(Array.isArray(x) && !x.length)) next[k] = x;
@@ -162,8 +171,7 @@ export const clauses = (q: Criteria, words: AskWords): Clauses =>
   clausesOf(q, words.clauses, understood().blanks(q, words.lang).extras);
 
 /** The sentence the blanks and the clauses say, for an assistant: every filter is in it. */
-export const sentence = (q: Criteria, words: AskWords): string =>
-  sentenceOf(said(q, words), clauses(q, words), words);
+export const sentence = (q: Criteria, words: AskWords): string => sentenceOf(said(q, words), clauses(q, words), words);
 
 /** The words of the destination menu, and how each assistant is told the request comes with Akoste. */
 export type AskMenuCopy = {

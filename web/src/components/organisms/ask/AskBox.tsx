@@ -26,7 +26,8 @@ export function askExample(text: string, words: AskWords): void {
   const ask = useAsk.getState();
   ask.set(suggested(text, words.lang));
   ask.closeEditor(false);
-  if (ask.destination !== 'akoste') return void (document.getElementById('ask') as HTMLFormElement | null)?.requestSubmit();
+  if (ask.destination !== 'akoste')
+    return void (document.getElementById('ask') as HTMLFormElement | null)?.requestSubmit();
   ask.focusOn('#ask-go');
 }
 
@@ -91,6 +92,8 @@ export function AskBox({
       const ask = useAsk.getState();
       if (ask.menu && !target.closest('.ask-send')) ask.openMenu(false);
       if (ask.opened && !target.closest('#ask-edit, .blank, .ask-send, .hp-way')) ask.closeEditor(false);
+      // Opening « Demander » closes the editor, which would lie over its menu.
+      else if (ask.opened && target.closest('#ask-go')) ask.closeEditor(false);
     };
     const bound: [Element, string, EventListener][] = [
       [form, 'submit', submit],

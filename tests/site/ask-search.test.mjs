@@ -61,11 +61,14 @@ test('each filter is a clause, in French, with several values', () => {
 });
 
 test('each filter is a clause, in English, one value and several', () => {
-  assert.deepEqual(texts(clausesOf({ ...EMPTY, amenities: ['pool'], flexibleCancellation: true, writtenIn: 'fr' }, EN.clauses)), {
-    amenities: 'with a pool',
-    options: 'flexible cancellation',
-    language: 'a listing in French',
-  });
+  assert.deepEqual(
+    texts(clausesOf({ ...EMPTY, amenities: ['pool'], flexibleCancellation: true, writtenIn: 'fr' }, EN.clauses)),
+    {
+      amenities: 'with a pool',
+      options: 'flexible cancellation',
+      language: 'a listing in French',
+    },
+  );
   const c = { ...EMPTY, minRating: '4.5', amenities: ['wifi', 'kitchen'], settings: ['seaside', 'city-centre'], pets: true, instant: true }; // prettier-ignore
   assert.deepEqual(texts(clausesOf(c, EN.clauses)), {
     rating: 'rated 4.5 and up',
@@ -78,7 +81,10 @@ test('each filter is a clause, in English, one value and several', () => {
 test('a setting a sentence said that the clause does not offer is said as understand.js says it', () => {
   const c = { ...EMPTY, settings: ['beachfront'] };
   const extras = U.blanks(c, 'fr').extras;
-  assert.equal(clausesOf(c, FR.clauses, here(extras)).setting.text, extras[0].text.replace(/^./, ch => ch.toLowerCase()));
+  assert.equal(
+    clausesOf(c, FR.clauses, here(extras)).setting.text,
+    extras[0].text.replace(/^./, ch => ch.toLowerCase()),
+  );
 });
 
 test('the sentence an assistant receives says every clause, and is understand.js’s without them', () => {
@@ -102,7 +108,15 @@ test('every filter of the address is in the sentence’s criteria, and searched 
   assert.deepEqual(queryOf(criteriaOf(QUERY), { today }), QUERY);
   const journey = { ...QUERY, radius: '', travel: 'transit-120' };
   assert.deepEqual(queryOf(criteriaOf(journey), { today }), journey);
-  const period = { ...QUERY, checkIn: '', checkOut: '', flexible: true, from: '2027-07-01', to: '2027-07-08', nights: 3 };
+  const period = {
+    ...QUERY,
+    checkIn: '',
+    checkOut: '',
+    flexible: true,
+    from: '2027-07-01',
+    to: '2027-07-08',
+    nights: 3,
+  };
   assert.deepEqual(queryOf(criteriaOf(period), { today }), period);
   const region = { ...QUERY, city: '', region: 'Bretagne', area: { south: '47', west: '-5', north: '49', east: '-1' }, radius: '' }; // prettier-ignore
   assert.deepEqual(queryOf(criteriaOf(region), { today }), region);
@@ -128,7 +142,15 @@ test('a month and its nights are searched as a period, from today in this month'
 
 test('the search page says a journey, a period and the map’s zone; the home page says what understand.js says', () => {
   const more = { inArea: 'dans la zone de la carte', journey: 'à {t} de {p}', between: 'entre le {a} et le {b}', or: 'ou', night: ['{n} nuit', '{n} nuits'], suggested: '', around: '', radii: [['transit-60', '1 h en train']], flexible: '', from: '', to: '', nights: '' }; // prettier-ignore
-  const c = { ...EMPTY, city: 'Annecy', travel: 'transit-60', flexible: true, from: '2027-07-01', to: '2027-07-08', nights: 3 };
+  const c = {
+    ...EMPTY,
+    city: 'Annecy',
+    travel: 'transit-60',
+    flexible: true,
+    from: '2027-07-01',
+    to: '2027-07-08',
+    nights: 3,
+  };
   const b = here(U.blanks(c, 'fr'));
   const said = moreSaid(b, c, more, 'fr');
   assert.equal(said.place.text, "à 1 h en train d'Annecy");

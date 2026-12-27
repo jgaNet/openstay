@@ -364,3 +364,8 @@ ul.cards {
 .search-top .chip {
   min-height: 44px;
 }
+
+/* While a blank's editor is open over them, the examples are out of reach: they step aside rather than lie half under it. */
+.search-ask:has(.ask-edit:not([hidden])) > .chips {
+  visibility: hidden;
+}

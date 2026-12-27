@@ -130,11 +130,7 @@ export function criteriaOf(q: Query): SearchCriteria {
     travel: q.travel || '',
     checkIn: !flexible && q.checkIn ? q.checkIn : null,
     checkOut: !flexible && q.checkOut ? q.checkOut : null,
-    nights: flexible
-      ? q.nights || null
-      : q.checkIn && q.checkOut
-        ? nightsBetween(q.checkIn, q.checkOut)
-        : null,
+    nights: flexible ? q.nights || null : q.checkIn && q.checkOut ? nightsBetween(q.checkIn, q.checkOut) : null,
     month: null,
     guests: q.guests || 2,
     maxPrice: q.maxPrice && Number(q.maxPrice) > 0 ? Number(q.maxPrice) : null,
@@ -175,10 +171,12 @@ export function periodOf(month: number, nights: number, today: string): { from: 
  * The search the criteria ask, as the page's address and the API read it (the former form's `read`). `area` is the map's, once it
  * was moved: a region is kept only while the map shows its own area; a radius and a journey are a town's, never an area's.
  */
-export function queryOf(c: Partial<SearchCriteria> & Criteria, { area = null, today }: { area?: Area | null; today: string }): Query {
+export function queryOf(
+  c: Partial<SearchCriteria> & Criteria,
+  { area = null, today }: { area?: Area | null; today: string },
+): Query {
   const regionArea = (c.region && (c.area as Area | null)) || null;
-  const region =
-    c.region && (!area || (regionArea && AREA.every(k => area[k] === regionArea[k]))) ? c.region : null;
+  const region = c.region && (!area || (regionArea && AREA.every(k => area[k] === regionArea[k]))) ? c.region : null;
   const zone: Area | null = region ? regionArea : area || ((c.area as Area | null) ?? null);
   const period =
     !c.flexible && !c.checkIn && c.month !== null && c.month !== undefined && c.nights
@@ -239,7 +237,12 @@ function days(a: string, b: string, lang: string): [string, string] {
  * The blanks understand.js says, and what the search page says beyond them: the map's zone, a journey from the towns, a period and
  * its nights. Without the page's words (the home page), the blanks are understand.js's, unchanged.
  */
-export function moreSaid(b: Blanks, c: Partial<SearchCriteria> & Criteria, more: AskMoreWords | undefined, lang: string): Blanks {
+export function moreSaid(
+  b: Blanks,
+  c: Partial<SearchCriteria> & Criteria,
+  more: AskMoreWords | undefined,
+  lang: string,
+): Blanks {
   if (!more) return b;
   const out = { ...b };
   if (c.area && !c.region) out.place = { text: more.inArea };

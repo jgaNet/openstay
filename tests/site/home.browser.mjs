@@ -280,7 +280,12 @@ for (const [path, chip, place, dates] of [
       await page.locator('#ask-sentence [data-blank="dates"].loose').waitFor({ state: 'attached' });
       const there = (await page.locator('#ask-sentence').textContent()).replace(/\s+/g, ' ');
       assert.ok(there.includes(place), there);
-      assert.match(there, path === '/' ? /entre le 01\/07\/\d{4} et le 01\/08\/\d{4} \(4 nuits\)/ : /between 1 Jul and 1 Aug \(4 nights\)/);
+      assert.match(
+        there,
+        path === '/'
+          ? /entre le 01\/07\/\d{4} et le 01\/08\/\d{4} \(4 nuits\)/
+          : /between 1 Jul and 1 Aug \(4 nights\)/,
+      );
     } finally {
       await close();
     }

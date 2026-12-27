@@ -68,6 +68,7 @@ function AskFields({
           key={v}
           type="button"
           role="radio"
+          data-value={v}
           aria-checked={v === current ? 'true' : 'false'}
           onClick={() => {
             set(v);
@@ -106,7 +107,7 @@ function AskFields({
       {name === 'more' && (
         <div class="ask-kinds" role="group" aria-label={words.names.more}>
           {offered.map(([k, text]) => (
-            <button key={k + text} type="button" onClick={() => useAsk.getState().openEditor(k)}>
+            <button key={k + text} type="button" data-clause={k} onClick={() => useAsk.getState().openEditor(k)}>
               {text}
             </button>
           ))}
@@ -121,7 +122,11 @@ function AskFields({
       {name === 'language' && choice(W.languages, q.writtenIn, v => change({ writtenIn: v }))}
       {name === 'amenities' && picks(W.amenities, q.amenities)}
       {name === 'setting' && picks(W.settings, q.settings)}
-      {name === 'options' && picks(W.options, OPTIONS.filter(k => q[k]))}
+      {name === 'options' &&
+        picks(
+          W.options,
+          OPTIONS.filter(k => q[k]),
+        )}
       {name === 'kind' && (
         <div class="ask-kinds" role="radiogroup" aria-label={words.names.kind}>
           {Object.entries(words.kinds).map(([k, text]) => (

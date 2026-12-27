@@ -15,7 +15,13 @@ import { search } from './search';
 const RADII_FR: [string, string][] = [['', 'Sans élargir'], ['20', '20 km'], ['50', '50 km'], ['100', '100 km'], ['driving-30', '30 min en voiture'], ['driving-60', '1 h en voiture'], ['transit-60', '1 h en train'], ['transit-120', '2 h en train'], ['cycling-30', '30 min à vélo'], ['walking-15', '15 min à pied']]; // prettier-ignore
 const RADII_EN: [string, string][] = [['', 'No wider'], ['20', '20 km'], ['50', '50 km'], ['100', '100 km'], ['driving-30', '30 min by car'], ['driving-60', '1 h by car'], ['transit-60', '1 h by train'], ['transit-120', '2 h by train'], ['cycling-30', '30 min by bike'], ['walking-15', '15 min on foot']]; // prettier-ignore
 
-type SummaryCopy = { edit: string; anyDates: string; guests: [string, string]; nights: string; details: [string, string] };
+type SummaryCopy = {
+  edit: string;
+  anyDates: string;
+  guests: [string, string];
+  nights: string;
+  details: [string, string];
+};
 
 const COPY: Record<
   'fr' | 'en',
@@ -219,7 +225,9 @@ export default function SearchPage() {
             <svg aria-hidden="true">
               <use href="#ic-search" />
             </svg>
-            <span class="what">{summaryOf(query, copy.summary, copy.more.inArea, Object.keys(clauses(criteriaOf(query), words)).length)}</span>
+            <span class="what">
+              {summaryOf(query, copy.summary, copy.more.inArea, Object.keys(clauses(criteriaOf(query), words)).length)}
+            </span>
             <span class="edit">{copy.summary.edit}</span>
           </button>
         )}

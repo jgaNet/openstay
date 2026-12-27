@@ -27,7 +27,10 @@ export const ASK_WORDS: Record<'fr' | 'en', AskWords> = {
       anything: 'Peu importe',
       and: 'et',
       rated: 'noté {r} et plus',
-      ratings: [['4', '4'], ['4.5', '4,5']],
+      ratings: [
+        ['4', '4'],
+        ['4.5', '4,5'],
+      ],
       with: 'avec {list}',
       amenities: [['wifi', 'Wi-Fi'], ['kitchen', 'cuisine'], ['parking', 'parking'], ['washer', 'lave-linge'], ['air-conditioning', 'climatisation'], ['heating', 'chauffage'], ['pool', 'piscine'], ['garden', 'jardin'], ['workspace', 'espace de travail']], // prettier-ignore
       settings: [['seaside', 'au bord de la mer'], ['mountains', 'à la montagne'], ['countryside', 'à la campagne'], ['city-centre', 'en centre-ville'], ['lakeside', "au bord d'un lac"], ['sea-view', 'avec vue sur la mer'], ['ski-slopes-nearby', 'près des pistes de ski'], ['unusual', 'insolite']], // prettier-ignore
@@ -58,7 +61,10 @@ export const ASK_WORDS: Record<'fr' | 'en', AskWords> = {
       anything: 'Any',
       and: 'and',
       rated: 'rated {r} and up',
-      ratings: [['4', '4'], ['4.5', '4.5']],
+      ratings: [
+        ['4', '4'],
+        ['4.5', '4.5'],
+      ],
       with: 'with {list}',
       amenities: [['wifi', 'Wi-Fi'], ['kitchen', 'a kitchen'], ['parking', 'parking'], ['washer', 'a washing machine'], ['air-conditioning', 'air conditioning'], ['heating', 'heating'], ['pool', 'a pool'], ['garden', 'a garden'], ['workspace', 'a workspace']], // prettier-ignore
       settings: [['seaside', 'by the sea'], ['mountains', 'in the mountains'], ['countryside', 'in the countryside'], ['city-centre', 'in the city centre'], ['lakeside', 'by a lake'], ['sea-view', 'with a sea view'], ['ski-slopes-nearby', 'near ski slopes'], ['unusual', 'somewhere unusual']], // prettier-ignore
