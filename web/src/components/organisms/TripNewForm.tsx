@@ -6,7 +6,7 @@ import { useCommand } from '@web/hooks/useCommand';
 import { useAlert } from '@web/stores/alert';
 import { useTrip } from '@web/stores/trip';
 
-export type TripNewFormCopy = { title: string; name: string; from: string; to: string; submit: string };
+export type TripNewFormCopy = { title: string; name: string; from: string; to: string; submit: string; close?: string };
 export type TripDraft = { name: string; from: string; to: string };
 
 /**
@@ -17,16 +17,19 @@ export function TripNewForm({
   auth,
   copy,
   draft,
+  onClose,
 }: {
   auth: string | null;
   copy: TripNewFormCopy;
   draft?: TripDraft | null;
+  /** In a sheet (TripNewSheet): the form has no card of its own, a button closes it, and the sheet focuses its draft. */
+  onClose?: () => void;
 }) {
   const [busy, run] = useBusy();
   const command = useCommand();
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (!draft || !form.current) return;
+    if (!draft || !form.current || onClose) return;
     form.current.scrollIntoView({ block: 'center' });
     form.current
       .querySelector<HTMLElement>(draft.name && draft.from && draft.to ? '[type="submit"]' : '#trip-name')
@@ -45,14 +48,30 @@ export function TripNewForm({
       });
       if (!outcome) return;
       form.reset();
+      onClose?.();
       const id = (outcome.result as { id: string }).id;
       useTrip.setState({ fresh: id });
       location.hash = id;
     });
   };
   return (
-    <form id="new-trip" ref={form} class="auth-card trip-form" aria-labelledby="new-trip-title" onSubmit={submit}>
-      <h2 id="new-trip-title">{copy.title}</h2>{' '}
+    <form
+      id="new-trip"
+      ref={form}
+      class={onClose ? 'trip-form' : 'auth-card trip-form'}
+      aria-labelledby="new-trip-title"
+      onSubmit={submit}
+    >
+      {onClose ? (
+        <div class="trip-sheet-head">
+          <h2 id="new-trip-title">{copy.title}</h2>
+          <button type="button" class="link-btn" data-action="close-new-trip" onClick={onClose}>
+            {copy.close}
+          </button>
+        </div>
+      ) : (
+        <h2 id="new-trip-title">{copy.title}</h2>
+      )}{' '}
       <div class="field">
         <label for="trip-name">{copy.name}</label>
         <input type="text" id="trip-name" name="name" required maxLength={120} defaultValue={draft?.name} />
@@ -71,5 +90,56 @@ export function TripNewForm({
         {copy.submit}
       </Button>
     </form>
+  );
+}
+
+/**
+ * A new trip from the list (Préparer): a « + » at the bottom right opens the form in a sheet, as the other « + » of the trips do;
+ * a trip said on the home page opens it at once, filled in, its button focused.
+ */
+export function TripNewSheet({
+  auth,
+  copy,
+  draft,
+  add,
+}: {
+  auth: string | null;
+  copy: TripNewFormCopy;
+  draft?: TripDraft | null;
+  add: string;
+}) {
+  const sheet = useRef<HTMLDialogElement>(null);
+  const close = () => sheet.current?.close();
+  useEffect(() => {
+    const box = sheet.current;
+    if (!draft || !box) return;
+    box.showModal();
+    box.querySelector<HTMLElement>(draft.name && draft.from && draft.to ? '[type="submit"]' : '#trip-name')?.focus();
+  }, [draft]);
+  return (
+    <>
+      <button
+        type="button"
+        class="trip-fab"
+        data-action="new-trip"
+        aria-haspopup="dialog"
+        onClick={() => {
+          useAlert.getState().hide();
+          sheet.current?.showModal();
+        }}
+      >
+        + {add}
+      </button>{' '}
+      <dialog
+        ref={sheet}
+        class="trip-sheet"
+        aria-labelledby="new-trip-title"
+        onClick={e => e.target === sheet.current && close()}
+      >
+        <div class="trip-sheet-body">
+          <TripNewForm auth={auth} copy={copy} draft={draft} onClose={close} />
+        </div>
+      </dialog>
+    </>
   );
 }
