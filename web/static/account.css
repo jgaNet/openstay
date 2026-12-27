@@ -4802,23 +4802,6 @@ html :where(.fold, .subfold) p {
   border-radius: 999px;
   background: var(--teal-soft);
 }
-.tt-credit {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-.tt-credit a {
-  color: inherit;
-}
-.tt-link-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
 .tt-write {
   display: flex;
   flex-direction: column;
@@ -5422,5 +5405,80 @@ html :where(.fold, .subfold) p {
   .tt-for select {
     flex: 1;
     min-width: 0;
+  }
+}
+
+/* The sideways lists of cards and chips scroll with a finger or a trackpad, without a scroll bar under them. */
+.tt-things,
+.tt-scopes,
+.tt-chips,
+.deck-chips,
+.today-coming,
+.trip-stay-list {
+  scrollbar-width: none;
+}
+.tt-things::-webkit-scrollbar,
+.tt-scopes::-webkit-scrollbar,
+.tt-chips::-webkit-scrollbar,
+.deck-chips::-webkit-scrollbar,
+.today-coming::-webkit-scrollbar,
+.trip-stay-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* « Mon voyage » on a phone: each tab an icon, the one shown with its name beside it, a count a small badge on its icon. */
+.tt-tabs [role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  transition: flex-grow 0.2s;
+}
+.tt-tabs [aria-selected='true'] {
+  flex-grow: 2.4;
+}
+.tt-tab-icon {
+  position: relative;
+  display: inline-flex;
+}
+.tt-tab-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tt-tab-count {
+  position: absolute;
+  top: -6px;
+  right: -9px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--sun, #f2b705);
+  color: #1a1a1a;
+  font: 700 0.68rem/17px var(--body);
+  text-align: center;
+}
+.tt-tabs [aria-selected='false'] .tt-tab-name {
+  display: none;
+}
+/* On a phone, the trip shown takes the whole line: its name whole, the label said to a screen reader only. */
+@media (max-width: 760px) {
+  .tt-switch label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .tt-switch select {
+    width: 100%;
+    text-overflow: ellipsis;
   }
 }

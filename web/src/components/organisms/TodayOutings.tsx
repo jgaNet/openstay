@@ -1,5 +1,4 @@
 import { TodayThing } from '@web/components/molecules/TodayThing';
-import { S } from '@web/lib/akoste';
 import type { Stage, Trip, TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { useTravellerToday } from '@web/stores/travellerToday';
@@ -48,17 +47,6 @@ export function TodayOutings({ stage, trip, now }: { stage: Stage | null; trip: 
             <TodayThing key={thing.id} thing={thing} stage={stage} trip={trip} today={now.today} variant="card" />
           ))}
         </ul>
-      )}
-      {pack?.kind === 'read' && pack.source && things.length > 0 && (
-        <p class="tt-credit">
-          {S().followable(pack.source.url) ? (
-            <a href={S().followable(pack.source.url)!} target="_blank" rel="noopener">
-              {W.source(pack.source.name, pack.source.licence)}
-            </a>
-          ) : (
-            W.source(pack.source.name, pack.source.licence)
-          )}
-        </p>
       )}
     </section>
   );

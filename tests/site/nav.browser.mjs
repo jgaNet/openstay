@@ -184,9 +184,19 @@ test('an account that lets homes switches between the traveller’s space and th
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
     await switcher.getByText('Hôte').click();
-    await page.waitForURL(/\/host\/today\/$/);
+    await page.waitForURL(/\/host\/today\/\?space=host$/);
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
+    // The host's space is marked: a line of the sun's colour under the bar, the switch's host side filled with it.
+    assert.match(await page.$eval('header.bar', bar => getComputedStyle(bar).boxShadow), /rgb\(245, 184, 0\)/);
+    assert.equal(
+      await switcher.locator('[aria-current="true"]').evaluate(a => getComputedStyle(a).backgroundColor),
+      'rgb(245, 184, 0)',
+    );
+    // In the host's space the logo goes to their day, and the home page sends them on to it.
+    assert.equal(await page.getAttribute('header.bar a.brand', 'href'), '../../host/today/');
+    await page.goto(origin + '/');
+    await page.waitForURL(/\/host\/today\/$/);
     assert.deepEqual(await visible(page, '.nav > a'), ['Aujourd’hui', 'Réservations', 'Annonces', 'Messages']); // prettier-ignore
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
@@ -196,18 +206,39 @@ test('an account that lets homes switches between the traveller’s space and th
     assert.deepEqual(await visible(page, '.nav > a'), ['Aujourd’hui', 'Réservations', 'Annonces', 'Messages']); // prettier-ignore
     await page.goto(origin + '/search/');
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('space-host')), false);
+    // Back to the host's, then the switch's traveller side: the home page, its search, and not the host's day.
+    await page.goto(origin + '/host/today/');
+    await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
+    await switcher.getByText('Voyageur').click();
+    await page.waitForURL(/\/\?space=traveller$/);
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('space-host')), false);
+    await page.goto(origin + '/');
+    assert.equal(new URL(page.url()).pathname, '/');
   } finally {
     await context.close();
   }
 });
 
-test('on a phone, the host’s space has its own four shortcuts, and the menu its switch', async () => {
+test('on a phone, the host’s space has its own four shortcuts, and the bar its switch, two icons', async () => {
   const { page, context, errors } = await open('/host/', { device: PHONE, roles: ['host'] });
   try {
     await page.waitForFunction(() => document.documentElement.classList.contains('space-host'));
     assert.deepEqual(await visible(page, '.tabbar a'), ['Aujourd’hui', 'Annonces', 'Messages', 'Compte']);
     assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../host/');
-    assert.ok(await page.locator('header .space-badge').isVisible(), 'the bar says it is the host’s space');
+    // The switch stays in the bar on a phone, its two icons alone, the host's side filled with the sun's colour.
+    const inBar = page.locator('header .bar-actions .space-switch');
+    assert.ok(await inBar.isVisible(), 'the switch is in the bar');
+    assert.deepEqual(await inBar.locator('a').evaluateAll(links => links.map(a => a.getAttribute('aria-label'))), [
+      'Voyageur',
+      'Hôte',
+    ]);
+    assert.equal(await inBar.locator('a span').first().isVisible(), false, 'its icons alone');
+    assert.equal(
+      await page.$eval('.tabbar a[aria-current="page"]', a => getComputedStyle(a, '::before').backgroundColor),
+      'rgb(245, 184, 0)',
+    );
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `the bar fits a phone (${overflow}px too wide)`);
     await page.locator('.menu-btn').click();
     const switcher = page.locator('#nav-panel .space-switch');
     assert.ok(await switcher.isVisible());
@@ -246,14 +277,10 @@ test('on a phone, signed in: the menu button holds every link, and four shortcut
       assert.equal(await page.locator('.nav').isVisible(), false);
       const tabbar = page.locator('.tabbar');
       assert.ok(await tabbar.isVisible());
-      assert.deepEqual(await visible(page, '.tabbar a'), [
-        'Rechercher',
-        'Voyage',
-        'Réservations',
-        'Messages',
-        'Compte',
-      ]);
-      assert.equal(await page.getAttribute('.tabbar a[aria-current="page"]', 'href'), '../search/');
+      // A traveller's search is the home page, behind the logo, and in the menu: four shortcuts fit a phone's width.
+      assert.deepEqual(await visible(page, '.tabbar a'), ['Voyage', 'Réservations', 'Messages', 'Compte']);
+      assert.equal(await page.locator('.tabbar a[aria-current="page"]').count(), 0);
+      assert.equal(await page.getAttribute('header.bar a.brand', 'href'), '../');
       const box = await tabbar.boundingBox();
       assert.ok(Math.abs(box.y + box.height - 812) <= 1, `the shortcuts sit at the bottom (${box.y + box.height})`);
       const bar = await page.locator('header.bar').boundingBox();

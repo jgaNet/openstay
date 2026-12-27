@@ -195,7 +195,7 @@ const WORDS = {
       account: 'Compte',
     },
     space: { label: 'Espace', traveller: 'Voyageur', host: 'Hôte' },
-    // The host's links in the bar, short: the badge "Hôte" beside the logo says whose they are.
+    // The host's links in the bar, short: the switch beside them says whose they are.
     bar: { today: 'Aujourd’hui', hostBookings: 'Réservations', host: 'Annonces', payouts: 'Reversements' },
     entries: {
       account: 'Mon compte',
@@ -368,9 +368,11 @@ const ACCOUNT_TAB = (...others) => ({
   path: 'account/',
   current: ACCOUNT.filter(e => !others.includes(e.key)).flatMap(e => e.current),
 });
-/** The shortcuts at the bottom of a phone, in each space: five for a traveller (their trip among them), four for a host. */
+/**
+ * The shortcuts at the bottom of a phone, in each space: four for a traveller (their trip among them) and four for a host. A
+ * traveller's search is the home page, behind the logo: five shortcuts did not fit a phone's width.
+ */
 const TABS = [
-  { key: 'search', path: 'search/', current: SEARCH_PAGES, space: 'traveller' },
   { ...pick(entry('myTrip')), key: 'myTrip', space: 'traveller' },
   { ...pick(entry('bookings')), key: 'bookings', space: 'traveller' },
   { ...pick(entry('today')), key: 'today', space: 'host' },
@@ -422,13 +424,17 @@ function accountLinks(where, entries) {
   );
 }
 
-/** The switch between the two spaces, for an account that lets homes: each side opens its space's first page. */
+/**
+ * The switch between the two spaces, for an account that lets homes: each side opens its space's home, the traveller's the
+ * search on the home page and the host's their day, and says which space it chose (?space=), heard before the home page sends
+ * a host on to their day. On a phone it stays in the bar, its two icons alone.
+ */
 function spaceSwitch(where, extra = '') {
   const w = WORDS[where.lang];
   const space = spaceOf(where.page);
-  const side = (key, path) =>
-    `<a href="${where.up}${path}" data-nav-keep data-space-link="${key}"${space === key ? ' aria-current="true"' : ''}>${w.space[key]}</a>`;
-  return `<div class="space-switch${extra}" data-when="host" role="group" aria-label="${w.space.label}">${side('traveller', 'search/')}${side('host', 'host/today/')}</div>`;
+  const side = (key, path, glyph) =>
+    `<a href="${where.up}${path}?space=${key}" data-nav-keep data-space-link="${key}" aria-label="${w.space[key]}"${space === key ? ' aria-current="true"' : ''}>${icon(glyph, 18)}<span aria-hidden="true">${w.space[key]}</span></a>`;
+  return `<div class="space-switch${extra}" data-when="host" role="group" aria-label="${w.space.label}">${side('traveller', '', 'myTrip')}${side('host', 'host/today/', 'host')}</div>`;
 }
 
 function header(where, { lockup, install }) {
@@ -454,13 +460,12 @@ function header(where, { lockup, install }) {
   const otherLang = `href="${where.other}" lang="${w.other.lang}" hreflang="${w.other.lang}"`;
   const lines = [
     `<!-- nav:start: written by yarn nav:apply from nav/nav.mjs, never by hand -->`,
-    `<script src="${where.site}nav.js" data-space="${spaceOf(where.page)}"></script>`,
+    `<script src="${where.site}nav.js" data-space="${spaceOf(where.page)}"${where.page === '' ? ' data-home="yes"' : ''}></script>`,
     `<header class="bar" data-root="${where.up || './'}">`,
     `${i}<div class="wrap">`,
     `${i}${i}<a class="brand" href="${where.homeHref}" aria-label="${w.home}">`,
     `${i}${i}${i}${lockup}`,
     `${i}${i}</a>`,
-    `${i}${i}<span class="space-badge" data-when="host" data-space="host">${w.space.host}</span>`,
     `${i}${i}<nav class="nav" aria-label="${w.main}">`,
     `${i}${i}${i}${search}`,
     ...signedNav.map(link => `${i}${i}${i}${link}`),

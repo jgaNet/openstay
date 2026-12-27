@@ -279,15 +279,6 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
               {F.writeIt(query)}
             </button>
           )}
-          {pack?.kind === 'read' && pack.source && shown.length > 0 && (
-            <p class="tt-credit">{W.source(pack.source.name, pack.source.licence)}</p>
-          )}
-          <p class="tt-link-line">
-            <span>{F.linkHint}</span>{' '}
-            <button type="button" class="pill-btn" data-action="paste-link" onClick={() => pick('link')}>
-              {F.pasteLink}
-            </button>
-          </p>
         </div>
       )}
     </div>

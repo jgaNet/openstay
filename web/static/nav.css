@@ -258,6 +258,9 @@ html:not(.space-host) [data-space='host'] {
   background: var(--surface);
 }
 .space-switch a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 0.88rem;
@@ -283,9 +286,13 @@ html:not(.space-host) [data-space='host'] {
 .bar .nav-panel .space-switch.in-panel a {
   color: var(--muted);
 }
-.bar .nav-panel .space-switch.in-panel a[aria-current='true'] {
-  background: var(--ink);
+.bar .nav-panel .space-switch.in-panel a[data-space-link='traveller'][aria-current='true'] {
+  background: var(--teal);
   color: var(--surface);
+}
+.bar .nav-panel .space-switch.in-panel a[data-space-link='host'][aria-current='true'] {
+  background: var(--sun);
+  color: #1a1a1a;
 }
 .bar .space-switch.in-panel a {
   flex: 1;
@@ -293,23 +300,25 @@ html:not(.space-host) [data-space='host'] {
   text-align: center;
   padding: 10px 12px;
 }
-/* In a host's space, the bar says so: a line of the sun's colour under the bar and, once the switch has left the bar for the
-   menu, a badge beside the logo. */
-.space-badge {
-  display: none;
-  margin-right: auto;
-  align-self: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
+/* In a host's space, the bar says so: a line of the sun's colour under the bar, and its switch's host side filled in. */
 html.space-host .bar {
   box-shadow: inset 0 -3px 0 var(--sun);
+}
+/* Which space one is in, at a glance: a traveller's in the site's teal, a host's in the sun's colour — the line under the
+   bar, the switch's side filled, the shortcut shown marked. */
+.bar .space-switch a[data-space-link='traveller'][aria-current='true'] {
+  background: var(--teal);
+  color: var(--surface);
+}
+.bar .space-switch a[data-space-link='host'][aria-current='true'] {
+  background: var(--sun);
+  color: #1a1a1a;
+}
+html.space-host .tabbar a[aria-current='page'] {
+  color: var(--ink);
+}
+html.space-host .tabbar a[aria-current='page']::before {
+  background: var(--sun);
 }
 /* The account menu's headings: the traveller's entries, then the host's. */
 .menu-group {
@@ -532,12 +541,20 @@ html.space-host .bar {
   .bar .nav,
   .bar-actions > .lang-link,
   .bar-actions > .become-host,
-  .bar-actions > .space-switch,
   .bar-actions > .account {
     display: none !important;
   }
-  .space-badge {
-    display: inline-block;
+  /* The switch stays in the bar, its two icons alone, so that an account that travels and lets homes changes space in one
+     touch; the space shown is the one filled in. */
+  .bar-actions > .space-switch a {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 36px;
+    padding: 0;
+  }
+  .bar-actions > .space-switch a span {
+    display: none;
   }
   .menu-btn {
     display: inline-flex;
@@ -590,7 +607,7 @@ html.space-host .bar {
     bottom: 0;
     z-index: 9;
     display: grid;
-    /* One column per shortcut the space shows: four for a host, five for a traveller. */
+    /* One column per shortcut the space shows: four in each space. */
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     background: var(--surface);
@@ -878,4 +895,10 @@ html.has-avatar-photo .avatar {
 .page-toc a:focus-visible {
   color: var(--ink, var(--text));
   border-color: currentColor;
+}
+/* On a computer the switch says its two words, without icons, as wide as it was: the bar stays on one line. */
+@media (min-width: 1061px) {
+  .bar-actions > .space-switch svg {
+    display: none;
+  }
 }
