@@ -2,7 +2,6 @@ import { useEffect, useState } from 'preact/hooks';
 
 import { Alert } from '@web/components/molecules/Alert';
 import { AccountIdentity } from '@web/components/organisms/AccountIdentity';
-import { AccountShortcuts } from '@web/components/organisms/AccountShortcuts';
 import { AccountTermsCard } from '@web/components/organisms/AccountTermsCard';
 import { AssistantsCard } from '@web/components/organisms/AssistantsCard';
 import { ClosingCard, DataCard, SessionsCard } from '@web/components/organisms/AccountEndCards';
@@ -53,7 +52,6 @@ export default function AccountPage() {
     <div class="account-col">
       <h1>{copy.title}</h1>
       <p class="lede">{copy.lede}</p>
-      <AccountShortcuts />
       <Alert />
       <AccountIdentity configured={configured} />
       <EmailVerificationCard configured={configured} />

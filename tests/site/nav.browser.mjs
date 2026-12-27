@@ -250,20 +250,13 @@ test('on a phone, the host’s space has its own four shortcuts, and the bar its
   }
 });
 
-test('the account page’s shortcuts are the account menu’s entries, in its order and under its names', async () => {
-  for (const [path, lang] of [
-    ['/account/', 'fr'],
-    ['/en/account/', 'en'],
-  ]) {
+test('the account page names no page: they are all in the menu', async () => {
+  for (const path of ['/account/', '/en/account/']) {
     const { page, context } = await open(path, { roles: ['host'], admin: true });
     try {
       await page.waitForFunction(() => document.documentElement.classList.contains('is-admin'));
-      const menu = await page.$$eval('#account-menu > a', els => els.map(e => [e.getAttribute('href'), e.textContent.trim()])); // prettier-ignore
-      const shortcuts = await page.$$eval('.account-shortcuts > a', els => els.map(e => [e.getAttribute('href'), e.textContent.trim()])); // prettier-ignore
-      assert.deepEqual(shortcuts, menu.slice(1), 'the menu, less the account page itself');
-      assert.deepEqual(await visible(page, '.account-shortcuts > a'), MENU[lang].slice(1));
-      assert.equal(await page.locator('.account-shortcuts [data-signout]').isVisible(), true);
-      assert.deepEqual(await axe(page, ['.account-shortcuts']), []);
+      assert.equal(await page.locator('main nav, .account-shortcuts').count(), 0);
+      assert.ok((await page.locator('#account-menu > a').count()) > 5, 'the menu still holds the pages');
     } finally {
       await context.close();
     }
