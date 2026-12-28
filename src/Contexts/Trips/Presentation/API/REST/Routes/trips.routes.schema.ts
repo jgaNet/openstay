@@ -297,6 +297,12 @@ export const KeepSuggestionBodySchema = {
   anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
 export const ChangeVisitBodySchema = { type: 'object', properties: VisitChangeProperties } as const;
+/** A visit marked done, or not done again. */
+export const MarkVisitDoneBodySchema = {
+  type: 'object',
+  required: ['done'],
+  properties: { done: { type: 'boolean', description: 'Whether the visit is done' } },
+} as const;
 
 const PlaceView = {
   type: 'object',
@@ -319,6 +325,7 @@ const VisitView = {
     'reservation',
     'reservationRef',
     'window',
+    'done',
     'addedBy',
   ],
   properties: {
@@ -334,6 +341,7 @@ const VisitView = {
     reservation: { type: 'string' },
     reservationRef: { type: ['string', 'null'] },
     window: WindowView,
+    done: { type: 'boolean', description: 'Whether a member marked it done: a step of the day validated' },
     addedBy: { type: 'string' },
   },
 } as const;

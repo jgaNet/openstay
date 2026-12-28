@@ -41,6 +41,7 @@ import {
   TripCreatedEvent,
   TripDeletedEvent,
   VisitChangedEvent,
+  VisitMarkedDoneEvent,
   VisitDetachedEvent,
   VisitRemovedEvent,
   VisitsAddedEvent,
@@ -571,6 +572,29 @@ export class Trip extends AggregateRoot {
     this.#visits = sortVisits(this.#visits.map(v => (v.id === input.visitId ? { ...v, ...visit.data } : v)));
     this.record(
       VisitChangedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),
+    );
+    return Result.ok(input.visitId);
+  }
+
+  /**
+   * Marks a visit done, or not done again: any member, on any visit of the trip. Marked as it already is, it changes nothing and
+   * records nothing. Answers the visit's id.
+   */
+  markVisitDone(input: { by: string; visitId: string; done: boolean; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const current = this.#visits.find(v => v.id === input.visitId);
+    if (!current) return Result.fail(new NotFoundException('Trips', 'Visit not found'));
+    if ((current.done ?? false) === input.done) return Result.ok(input.visitId);
+    this.#visits = this.#visits.map(v => (v.id === input.visitId ? { ...v, done: input.done } : v));
+    this.record(
+      VisitMarkedDoneEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        visitId: input.visitId,
+        done: input.done,
+      }),
     );
     return Result.ok(input.visitId);
   }

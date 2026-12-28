@@ -755,3 +755,56 @@ describe('Trip: its calendar', () => {
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
   });
 });
+
+describe('Trip: a visit marked done', () => {
+  const withVisit = () => {
+    const trip = planned();
+    const [id] = trip.addVisits({ by: OWNER, visits: [{ title: 'Aquarium', day: '2027-07-11' }], at: AT }).data!;
+    trip.pullDomainEvents();
+    return { trip, id };
+  };
+  const doneOf = (trip: Trip, id: string) => trip.toSnapshot().visits.find(v => v.id === id)!.done ?? false;
+
+  it('is not done when added, marked done by a member and not done again, each recording VisitMarkedDone', () => {
+    const { trip, id } = withVisit();
+    expect(doneOf(trip, id)).toBe(false);
+    expect(trip.markVisitDone({ by: OWNER, visitId: id, done: true, at: AT }).data).toBe(id);
+    expect(doneOf(trip, id)).toBe(true);
+    const [marked] = trip.pullDomainEvents();
+    expect(marked.name).toBe('VisitMarkedDoneEvent');
+    expect(marked.payload).toEqual({ tripId: trip.id, by: OWNER, at: AT.toISOString(), visitId: id, done: true });
+    expect(trip.markVisitDone({ by: OWNER, visitId: id, done: false, at: AT }).isSuccess()).toBe(true);
+    expect(doneOf(trip, id)).toBe(false);
+    expect(names(trip)).toEqual(['VisitMarkedDoneEvent']);
+  });
+
+  it('marked as it already is, changes nothing and records nothing', () => {
+    const { trip, id } = withVisit();
+    expect(trip.markVisitDone({ by: OWNER, visitId: id, done: false, at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual([]);
+    trip.markVisitDone({ by: OWNER, visitId: id, done: true, at: AT });
+    trip.pullDomainEvents();
+    expect(trip.markVisitDone({ by: OWNER, visitId: id, done: true, at: AT }).isSuccess()).toBe(true);
+    expect(names(trip)).toEqual([]);
+    expect(doneOf(trip, id)).toBe(true);
+  });
+
+  it('stays done when the visit changes, and reads not done from a snapshot saved before visits could be marked', () => {
+    const { trip, id } = withVisit();
+    trip.markVisitDone({ by: OWNER, visitId: id, done: true, at: AT });
+    trip.changeVisit({ by: OWNER, visitId: id, changes: { time: '10:00' }, at: AT });
+    expect(doneOf(trip, id)).toBe(true);
+    const snapshot = trip.toSnapshot();
+    const old = Trip.fromSnapshot({ ...snapshot, visits: snapshot.visits.map(({ done: _, ...v }) => v) });
+    expect(old.markVisitDone({ by: OWNER, visitId: id, done: false, at: AT }).isSuccess()).toBe(true);
+    expect(names(old)).toEqual([]);
+  });
+
+  it('refuses a caller who is not a member, NotATripMember, and an unknown visit, NotFound', () => {
+    const { trip, id } = withVisit();
+    expect(refusal(trip.markVisitDone({ by: FRIEND, visitId: id, done: true, at: AT }))).toBe('NotATripMember');
+    expect(refusal(trip.markVisitDone({ by: OWNER, visitId: 'nope', done: true, at: AT }))).toBe('NotFound');
+    expect(names(trip)).toEqual([]);
+    expect(doneOf(trip, id)).toBe(false);
+  });
+});
