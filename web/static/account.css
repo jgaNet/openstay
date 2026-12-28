@@ -6319,47 +6319,410 @@ html :where(.fold, .subfold) p {
   gap: 8px;
 }
 
-/* Today's weather where the trip is: one small band, the sky's icon, the temperature, the sky, the low and high, the place. */
+/* Today's weather where the trip is, as a small scene: its colours follow the sky and whether the sun is up there, and what moves
+   in it (the sun's rays, the moon and stars, clouds, rain, snow, lightning) is what the sky does. Still for whoever asks for less motion. */
 .tt-weather {
+  --wx-a: #4fa3e3;
+  --wx-b: #9fd4f6;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  gap: 2px;
+  padding: 14px 16px;
+  min-height: 96px;
+  border: 0;
+  color: #fff;
+  background: linear-gradient(160deg, var(--wx-a), var(--wx-b));
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}
+.tt-weather.is-day.sky-partly {
+  --wx-a: #5a9bd6;
+  --wx-b: #b3d3ec;
+}
+.tt-weather.is-day.sky-cloud {
+  --wx-a: #74879d;
+  --wx-b: #aebbc8;
+}
+.tt-weather.is-day.sky-fog {
+  --wx-a: #8796a2;
+  --wx-b: #c3cbd1;
+}
+.tt-weather.is-day.sky-rain {
+  --wx-a: #46637e;
+  --wx-b: #7d95aa;
+}
+.tt-weather.is-day.sky-snow {
+  --wx-a: #6f93b6;
+  --wx-b: #bcd2e6;
+}
+.tt-weather.is-day.sky-storm {
+  --wx-a: #2c374b;
+  --wx-b: #59647d;
+}
+.tt-weather.is-night {
+  --wx-a: #0c1733;
+  --wx-b: #2a3772;
+}
+.tt-weather.is-night.sky-partly {
+  --wx-a: #111b36;
+  --wx-b: #343f63;
+}
+.tt-weather.is-night.sky-cloud,
+.tt-weather.is-night.sky-fog {
+  --wx-a: #1a222e;
+  --wx-b: #3b4757;
+}
+.tt-weather.is-night.sky-rain {
+  --wx-a: #101b29;
+  --wx-b: #2b3d51;
+}
+.tt-weather.is-night.sky-snow {
+  --wx-a: #1f2c42;
+  --wx-b: #4a5d78;
+}
+.tt-weather.is-night.sky-storm {
+  --wx-a: #0d111c;
+  --wx-b: #2a3044;
+}
+.tt-weather-place {
+  position: relative;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.92;
+  text-transform: capitalize;
+}
+.tt-weather-sun {
+  font-weight: 500;
+  text-transform: none;
+}
+.tt-weather-now {
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 4px 12px;
-  padding-block: 12px;
-}
-.tt-weather-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: color-mix(in srgb, #f5b800 20%, transparent);
-  color: #c99a1e;
-}
-.tt-weather-icon svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  gap: 12px;
+  max-width: 72%;
 }
 .tt-weather-temp {
-  font-size: 1.4rem;
+  font: 700 2.4rem/1 var(--body);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 .tt-weather-sky {
   display: grid;
   min-width: 0;
   line-height: 1.3;
 }
-.tt-weather-sky .muted {
+.tt-weather-sky > span {
   font-size: 0.85rem;
+  opacity: 0.9;
 }
-.tt-weather-place {
-  font-size: 0.85rem;
-  text-align: right;
+
+/* How warm it is tints the scene: icy and frosted below freezing, cool when cold, golden when warm, a shimmering heat when hot. */
+.tt-weather::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 0% 100%, var(--wx-tint, transparent), transparent 70%);
+}
+.tt-weather.feel-freezing {
+  --wx-tint: rgb(214 238 255 / 0.55);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.45),
+    inset 0 0 22px rgb(255 255 255 / 0.4);
+}
+.tt-weather.feel-cold {
+  --wx-tint: rgb(150 210 255 / 0.4);
+}
+.tt-weather.feel-warm {
+  --wx-tint: rgb(255 190 80 / 0.5);
+}
+.tt-weather.feel-hot {
+  --wx-tint: rgb(255 110 40 / 0.75);
+}
+.tt-weather.is-night.feel-warm {
+  --wx-tint: rgb(255 170 90 / 0.18);
+}
+.tt-weather.is-night.feel-hot {
+  --wx-tint: rgb(255 120 60 / 0.28);
+}
+.tt-weather.feel-hot::before {
+  animation: wx-heat 3.5s ease-in-out infinite;
+}
+@keyframes wx-heat {
+  50% {
+    opacity: 0.65;
+    transform: scale(1.04);
+  }
+}
+.wx-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.wx-sun,
+.wx-moon {
+  position: absolute;
+  top: 16px;
+  right: 22px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+.wx-sun {
+  background: radial-gradient(circle, #ffe680 0 45%, #ffc93c 70%);
+  box-shadow:
+    0 0 0 10px rgb(255 214 90 / 0.25),
+    0 0 40px 14px rgb(255 214 90 / 0.45);
+  animation: wx-glow 4s ease-in-out infinite;
+}
+.wx-moon {
+  background: #f3f1e6;
+  box-shadow:
+    inset -12px -6px 0 0 #d8d4c2,
+    0 0 30px 6px rgb(243 241 230 / 0.25);
+  animation: wx-float 7s ease-in-out infinite;
+}
+.wx-cloud {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  fill: rgb(255 255 255 / 0.85);
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.12));
+  animation: wx-drift 14s ease-in-out infinite alternate;
+}
+.wx-cloud.c1 {
+  top: 18px;
+  right: 4px;
+}
+.wx-cloud.c2 {
+  top: -6px;
+  right: 56px;
+  width: 64px;
+  height: 64px;
+  opacity: 0.7;
+  animation-duration: 19s;
+  animation-delay: -6s;
+}
+.is-night .wx-cloud {
+  fill: rgb(196 206 222 / 0.55);
+}
+.sky-rain .wx-cloud,
+.sky-storm .wx-cloud {
+  fill: rgb(225 232 240 / 0.75);
+}
+.wx-stars i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  animation: wx-twinkle 3s ease-in-out infinite;
+}
+.wx-stars i:nth-child(1) {
+  top: 14%;
+  right: 40%;
+}
+.wx-stars i:nth-child(2) {
+  top: 30%;
+  right: 30%;
+  animation-delay: -1s;
+}
+.wx-stars i:nth-child(3) {
+  top: 12%;
+  right: 12%;
+  animation-delay: -2s;
+}
+.wx-stars i:nth-child(4) {
+  top: 70%;
+  right: 22%;
+  animation-delay: -0.5s;
+}
+.wx-stars i:nth-child(5) {
+  top: 55%;
+  right: 46%;
+  width: 2px;
+  height: 2px;
+  animation-delay: -1.5s;
+}
+.wx-stars i:nth-child(6) {
+  top: 80%;
+  right: 6%;
+  width: 2px;
+  height: 2px;
+  animation-delay: -2.5s;
+}
+.wx-stars i:nth-child(7) {
+  top: 22%;
+  right: 58%;
+  width: 2px;
+  height: 2px;
+  animation-delay: -0.8s;
+}
+.wx-drops i,
+.wx-flakes i {
+  position: absolute;
+  top: -12px;
+  animation: wx-fall 0.9s linear infinite;
+}
+.wx-drops i {
+  width: 2px;
+  height: 12px;
+  border-radius: 2px;
+  background: rgb(220 235 255 / 0.75);
+  transform: rotate(12deg);
+}
+.wx-flakes i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  animation: wx-snow 4s linear infinite;
+}
+.wx-drops i:nth-child(1),
+.wx-flakes i:nth-child(1) {
+  right: 8%;
+  animation-delay: -0.1s;
+}
+.wx-drops i:nth-child(2),
+.wx-flakes i:nth-child(2) {
+  right: 16%;
+  animation-delay: -0.5s;
+}
+.wx-drops i:nth-child(3),
+.wx-flakes i:nth-child(3) {
+  right: 23%;
+  animation-delay: -0.3s;
+}
+.wx-drops i:nth-child(4),
+.wx-flakes i:nth-child(4) {
+  right: 31%;
+  animation-delay: -0.7s;
+}
+.wx-drops i:nth-child(5),
+.wx-flakes i:nth-child(5) {
+  right: 38%;
+  animation-delay: -0.2s;
+}
+.wx-drops i:nth-child(6),
+.wx-flakes i:nth-child(6) {
+  right: 12%;
+  animation-delay: -0.8s;
+}
+.wx-drops i:nth-child(7),
+.wx-flakes i:nth-child(7) {
+  right: 27%;
+  animation-delay: -0.4s;
+}
+.wx-drops i:nth-child(8),
+.wx-flakes i:nth-child(8) {
+  right: 4%;
+  animation-delay: -0.6s;
+}
+.wx-drops i:nth-child(9) {
+  right: 44%;
+  animation-delay: -0.15s;
+}
+.wx-flakes i:nth-child(odd) {
+  animation-duration: 5.5s;
+  width: 4px;
+  height: 4px;
+}
+.wx-flakes i:nth-child(3n) {
+  animation-delay: -2.4s;
+}
+.wx-fog i {
+  position: absolute;
+  right: -20%;
+  width: 55%;
+  height: 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.22);
+  animation: wx-drift 9s ease-in-out infinite alternate;
+}
+.wx-fog i:nth-child(1) {
+  top: 28%;
+}
+.wx-fog i:nth-child(2) {
+  top: 50%;
+  right: -5%;
+  animation-delay: -3s;
+}
+.wx-fog i:nth-child(3) {
+  top: 72%;
+  animation-delay: -6s;
+}
+.wx-bolt {
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.5);
+  opacity: 0;
+  animation: wx-flash 6s infinite;
+}
+@keyframes wx-glow {
+  50% {
+    box-shadow:
+      0 0 0 14px rgb(255 214 90 / 0.18),
+      0 0 50px 20px rgb(255 214 90 / 0.5);
+  }
+}
+@keyframes wx-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes wx-drift {
+  from {
+    transform: translateX(10px);
+  }
+  to {
+    transform: translateX(-26px);
+  }
+}
+@keyframes wx-twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes wx-fall {
+  to {
+    transform: translate(-14px, 130px) rotate(12deg);
+  }
+}
+@keyframes wx-snow {
+  50% {
+    transform: translate(-8px, 60px);
+  }
+  to {
+    transform: translate(4px, 130px);
+  }
+}
+@keyframes wx-flash {
+  0%,
+  90%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  92%,
+  96% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-weather .wx-scene *,
+  .tt-weather::before {
+    animation: none !important;
+  }
+  .wx-drops i {
+    top: 30%;
+  }
+  .wx-flakes i {
+    top: 40%;
+  }
 }
 /* A visit with no time says « Journée » where its time would be, smaller, so it stays in the time's column. */
 .trip-visit-time.all-day {
