@@ -161,6 +161,12 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       return json(200, { ...w.trip, id: path.slice(7), name: path.endsWith('2') ? 'Lisbonne' : 'Bretagne', stages: [], visits: [] }); // prettier-ignore
     if (path.match(/^\/trips\/T[012]\/now$/)) return json(200, { ...now(), trip: { id: path.split('/')[2] } });
     if (path === '/trips/T1/calendar-link') return json(200, { url: '/v1/trips/T1/calendar.ics?key=k' });
+    if (method === 'PUT' && (m = path.match(/^\/trips\/T1\/visits\/([^/]+)\/done$/))) {
+      w.sent.push({ path, body });
+      const visit = w.trip.visits.find(v => v.id === m[1]);
+      if (visit) visit.done = body.done;
+      return accept({ id: m[1] });
+    }
     if (method === 'POST' && path === '/trips/T1/visits') {
       w.sent.push({ path, body });
       w.trip.visits.push(...body.visits.map((v, i) => ({ ...v, id: `VN${i}`, addedBy: 'me' })));
@@ -783,6 +789,35 @@ for (const { prefix, lang, t } of LANGS) {
         1,
       );
       assert.equal(await page.locator('#panel-today #program [data-visit="V1"] .move-visit').count(), 1);
+      // A long press validates a visit, and a second one takes it back: the trip is told each time, the step says it, and a
+      // short touch still only opens it.
+      const hold = async id => {
+        const dot = await page.locator(`#panel-today [data-stop="visit:${id}"] .tt-step-dot`).boundingBox();
+        await page.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(800);
+        await page.mouse.up();
+      };
+      const whenOf = id => page.getAttribute(`#panel-today [data-stop="visit:${id}"]`, 'data-when');
+      const doneSent = () => w.sent.filter(x => x.path.endsWith('/done')).at(-1);
+      await hold('V2');
+      await page.waitForFunction(
+        () => document.querySelector('#panel-today [data-stop="visit:V2"]')?.dataset.when === 'done',
+      );
+      assert.deepEqual(doneSent(), { path: '/trips/T1/visits/V2/done', body: { done: true } });
+      assert.equal(await page.locator('#panel-today [data-stop="visit:V2"].open').count(), 0);
+      await hold('V2');
+      await page.waitForFunction(
+        () => document.querySelector('#panel-today [data-stop="visit:V2"]')?.dataset.when === 'day',
+      );
+      assert.deepEqual(doneSent().body, { done: false });
+      // A visit whose hour is past and that nobody validated is passed, without its check.
+      w.trip.visits.find(v => v.id === 'V1').done = false;
+      w.localTime = '12:30';
+      await page.reload();
+      await page.waitForSelector('#panel-today #program [data-stop="visit:V1"]');
+      assert.equal(await whenOf('V1'), 'past');
+      delete w.trip.visits.find(v => v.id === 'V1').done;
       // Nothing planned on a day: said, with what to do around one touch away.
       w.trip.visits = [];
       await page.reload();

@@ -7792,3 +7792,39 @@ body[data-scrolling] .tt-fab {
     color: #ffae7a;
   }
 }
+
+/* A long press validates a visit: the station fills as the finger stays, the page neither selects nor opens a menu. */
+.tt-step-head {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.tt-step.pressing .tt-step-dot {
+  animation: tt-press 0.55s ease-in forwards;
+}
+@keyframes tt-press {
+  to {
+    transform: scale(1.18);
+    background: var(--c);
+    color: #fff;
+  }
+}
+/* A visit whose hour is past and that nobody validated: passed, without its check. */
+.tt-step[data-when='past'] .tt-step-dot {
+  width: 28px;
+  height: 28px;
+  border-style: dashed;
+  opacity: 0.7;
+  box-shadow: none;
+}
+.tt-step[data-when='past'] .tt-step-dot svg {
+  width: 14px;
+  height: 14px;
+}
+.tt-step[data-when='past'] .tt-step-text {
+  opacity: 0.6;
+}
+.tt-step[data-when='past'] .tt-step-text small {
+  display: none;
+}

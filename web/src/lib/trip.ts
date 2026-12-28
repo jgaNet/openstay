@@ -31,6 +31,8 @@ export type Visit = {
   reservationRef?: string | null;
   /** The days and hours it can be moved within, as its source gave them; none: any day of the trip. */
   window?: { day: string; opens: string | null; closes: string | null }[] | null;
+  /** Whether a member validated it as done (a long press on the day's line); absent from an older server. */
+  done?: boolean;
 };
 export type Suggestion = {
   id: string;

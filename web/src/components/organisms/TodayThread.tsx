@@ -12,6 +12,7 @@ import { todayWords } from '@web/lib/travellerTodayWords';
 import { todoLine } from '@web/components/organisms/TodaySide';
 import { SKY_OF, skyPath } from '@web/lib/tripView';
 import { useTravellerToday } from '@web/stores/travellerToday';
+import { useTrip } from '@web/stores/trip';
 
 const ICONS = {
   due: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
@@ -151,7 +152,7 @@ function skyColours(at: number, rise: number | null, set: number | null, mood: s
   return out;
 }
 
-type When = 'done' | 'now' | 'next' | 'later' | 'day' | 'info';
+type When = 'done' | 'past' | 'now' | 'next' | 'later' | 'day' | 'info';
 type Step = {
   id: string;
   at: number;
@@ -215,6 +216,10 @@ export function TodayThread({
   const at = minutesOf(now.localTime) ?? 12 * 60;
   const [open, setOpen] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  // Validated or not with a long press, before the trip read again says so.
+  const [marks, setMarks] = useState<Record<string, boolean>>({});
+  const press = useRef<{ timer?: ReturnType<typeof setTimeout>; fired: boolean }>({ fired: false });
+  const [pressing, setPressing] = useState<string | null>(null);
   const forecastAt = (m: number) =>
     now.weather?.hours?.find(h => minutesOf(h.time.slice(11, 16)) === Math.floor(m / 60) * 60);
 
@@ -284,9 +289,12 @@ export function TodayThread({
   let nextSeen = false;
   for (const v of visits) {
     const start = minutesOf(v.time);
+    // A step is done when a member validated it (a long press); from a server that does not say, when its hour is past.
+    const done = v.id in marks ? marks[v.id] : v.done;
     let when: When = 'later';
-    if (start == null) when = 'day';
-    else if (start + (v.duration ?? 60) <= at) when = 'done';
+    if (done === true) when = 'done';
+    else if (start == null) when = 'day';
+    else if (start + (v.duration ?? 60) <= at) when = done === false ? 'past' : 'done';
     else if (start <= at) when = 'now';
     else if (!nextSeen) {
       nextSeen = true;
@@ -403,7 +411,12 @@ export function TodayThread({
       // A calm line from step to step, curving gently through each.
       const line = all;
       let walkedTo = 0;
-      for (let i = 1; i < all.length && (all[i].done === 'done' || all[i].done === 'now'); i++) walkedTo = i;
+      for (
+        let i = 1;
+        i < all.length && (all[i].done === 'done' || all[i].done === 'past' || all[i].done === 'now');
+        i++
+      )
+        walkedTo = i;
       const d = flowing(line);
       const walked = walkedTo > 0 ? flowing(line.slice(0, walkedTo + 1)) : '';
       setPath({ d, walked, h: H0, w: W0 });
@@ -434,6 +447,39 @@ export function TodayThread({
         ? ((hour - (set ?? 1200) + 1440) % 1440) / Math.max(1, 1440 - ((set ?? 1200) - (rise ?? 420)))
         : 0.5;
   const t = Math.max(0, Math.min(1, sunT));
+
+  // A long press on a visit validates it, or takes the validation back: a short buzz says it, the trip is told, and read again.
+  const toggle = async (s: Step) => {
+    const id = s.id.slice('visit:'.length);
+    const next = s.when !== 'done';
+    navigator.vibrate?.(next ? 18 : [8, 40, 8]);
+    setMarks(m => ({ ...m, [id]: next }));
+    const { trip: whole, command, auth, reread } = useTrip.getState();
+    if (!whole || !command) return;
+    const path = `/trips/${encodeURIComponent(whole.id)}/visits/${encodeURIComponent(id)}/done`;
+    if (await command(path, { method: 'PUT', body: { done: next }, auth })) await reread(null);
+    else
+      setMarks(m => {
+        const rest = { ...m };
+        delete rest[id];
+        return rest;
+      });
+  };
+  const holdStart = (s: Step) => {
+    if (!s.id.startsWith('visit:')) return;
+    press.current.fired = false;
+    clearTimeout(press.current.timer);
+    setPressing(s.id);
+    press.current.timer = setTimeout(() => {
+      press.current.fired = true;
+      setPressing(null);
+      void toggle(s);
+    }, 550);
+  };
+  const holdEnd = () => {
+    clearTimeout(press.current.timer);
+    setPressing(null);
+  };
 
   return (
     <>
@@ -485,7 +531,7 @@ export function TodayThread({
             return (
               <li
                 key={s.id}
-                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${s.id === live ? ' is-live' : ''}${s.wet ? ' is-wet' : ''}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
+                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${s.id === live ? ' is-live' : ''}${s.wet ? ' is-wet' : ''}${pressing === s.id ? ' pressing' : ''}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
                 data-stop={s.id}
                 data-when={s.when}
               >
@@ -494,7 +540,20 @@ export function TodayThread({
                   type="button"
                   class="tt-step-head"
                   aria-expanded={s.id === 'done' ? showDone : open === s.id}
-                  onClick={() => (s.id === 'done' ? setShowDone(!showDone) : setOpen(open === s.id ? null : s.id))}
+                  title={s.id.startsWith('visit:') ? (s.when === 'done' ? W.holdToUndo : W.holdToCheck) : undefined}
+                  onPointerDown={() => holdStart(s)}
+                  onPointerUp={holdEnd}
+                  onPointerLeave={holdEnd}
+                  onPointerCancel={holdEnd}
+                  onContextMenu={e => s.id.startsWith('visit:') && e.preventDefault()}
+                  onClick={() => {
+                    if (press.current.fired) {
+                      press.current.fired = false;
+                      return;
+                    }
+                    if (s.id === 'done') setShowDone(!showDone);
+                    else setOpen(open === s.id ? null : s.id);
+                  }}
                 >
                   <span class="tt-step-dot" aria-hidden="true">
                     <IconSvg path={s.when === 'done' ? ICONS.check : s.icon} />
