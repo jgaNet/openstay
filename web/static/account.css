@@ -6919,18 +6919,45 @@ html :where(.fold, .subfold) p {
 
 /* The day's page in the light of the moment where the trip is: dawn's gold, the day's blue, dusk's rose, the night's indigo with
    its stars, greyed under clouds, fog, rain or snow; the cards are frosted glass over it. */
+/* Its colours are registered, so that they glide from one sky to the next as the hour scrolled to changes: a gradient itself
+   does not, and jumped. */
+@property --atm-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a9d4f2;
+}
+@property --atm-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e3eef5;
+}
+@property --atm-grey {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8f9aa6;
+}
+@property --atm-veil {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 body[data-page='today'][data-daypart] {
   --atm-a: #a9d4f2;
   --atm-b: #e3eef5;
   --atm-grey: #8f9aa6;
+  --atm-veil: 0;
   background: linear-gradient(
       180deg,
-      var(--atm-a-final, var(--atm-a)) 0,
-      var(--atm-b-final, var(--atm-b)) 380px,
+      color-mix(in srgb, var(--atm-a) calc(100% - var(--atm-veil) * 60%), var(--atm-grey)) 0,
+      color-mix(in srgb, var(--atm-b) calc(100% - var(--atm-veil) * 45%), var(--atm-grey)) 380px,
       var(--bg) 820px
     )
     no-repeat var(--bg);
-  transition: background 1.2s ease;
+  transition:
+    --atm-a 1.2s ease,
+    --atm-b 1.2s ease,
+    --atm-grey 1.2s ease,
+    --atm-veil 1.2s ease;
 }
 body[data-page='today'][data-daypart='dawn'] {
   --atm-a: #f7c9a3;
@@ -6949,8 +6976,7 @@ body[data-page='today'][data-sky-mood='fog'],
 body[data-page='today'][data-sky-mood='rain'],
 body[data-page='today'][data-sky-mood='snow'],
 body[data-page='today'][data-sky-mood='storm'] {
-  --atm-a-final: color-mix(in srgb, var(--atm-a) 40%, var(--atm-grey));
-  --atm-b-final: color-mix(in srgb, var(--atm-b) 55%, var(--atm-grey));
+  --atm-veil: 1;
 }
 @media (prefers-color-scheme: dark) {
   body[data-page='today'][data-daypart] {
@@ -6972,10 +6998,10 @@ body[data-page='today'][data-sky-mood='storm'] {
   }
 }
 /* The night's stars over the page's top. */
-body[data-page='today'][data-daypart='night'] .tt-page {
+body[data-page='today'][data-daypart] .tt-page {
   position: relative;
 }
-body[data-page='today'][data-daypart='night'] .tt-page::before {
+body[data-page='today'][data-daypart] .tt-page::before {
   content: '';
   position: absolute;
   inset: -24px 0 auto;
@@ -6992,11 +7018,16 @@ body[data-page='today'][data-daypart='night'] .tt-page::before {
     radial-gradient(1.8px 1.8px at 93% 9%, #fff 50%, transparent 52%),
     radial-gradient(1.2px 1.2px at 15% 62%, #fff 50%, transparent 52%),
     radial-gradient(1.2px 1.2px at 74% 66%, #fff 50%, transparent 52%);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+body[data-page='today'][data-daypart='night'] .tt-page::before {
+  opacity: 1;
   animation: atm-twinkle 5s ease-in-out infinite;
 }
 @keyframes atm-twinkle {
   50% {
-    opacity: 0.55;
+    filter: brightness(0.55);
   }
 }
 body[data-page='today'][data-daypart] .tt-page .today-card:not(.tt-weather, .tt-hero, .tt-due),
@@ -7052,10 +7083,33 @@ body[data-page='today'][data-daypart] .tt-tabs {
   height: 64px;
   margin: -32px 0 0 -32px;
   border-radius: 50%;
+  opacity: 0;
   transition:
     left 0.6s ease,
     top 0.6s ease,
-    background 0.6s ease;
+    opacity 1s ease,
+    box-shadow 1s ease;
+}
+.tt-orb.shown {
+  opacity: 1;
+}
+/* The sky's weather and its clouds fade in as the hour scrolled to brings them, and the clouds fade out. */
+.tt-sky-scene {
+  position: absolute;
+  inset: 0;
+  animation: tt-sky-in 1s ease both;
+}
+@keyframes tt-sky-in {
+  from {
+    opacity: 0;
+  }
+}
+.tt-sky-clouds {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.tt-sky-clouds.shown {
+  opacity: 1;
 }
 .tt-orb.sun {
   background: radial-gradient(circle, #fff6c9 0 35%, #ffd34d 60%, rgb(255 211 77 / 0) 72%);
@@ -7343,10 +7397,12 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 @media (prefers-reduced-motion: reduce) {
   .tt-step[data-when='now'] .tt-step-dot,
-  .tt-sky-clouds i {
+  .tt-sky-clouds i,
+  .tt-sky-scene {
     animation: none;
   }
-  .tt-orb {
+  .tt-orb,
+  .tt-sky-clouds {
     transition: none;
   }
 }

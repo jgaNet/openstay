@@ -331,6 +331,7 @@ export function TodayThread({
   const mood = forecast ? (SKY_OF[forecast.sky] ?? 'cloud') : (sky?.mood ?? 'sun');
   const daypart = daypartAt(hour, rise, set);
   const night = daypart === 'night';
+  const veiled = ['cloud', 'fog', 'rain', 'snow', 'storm'].includes(mood);
   useEffect(() => {
     if (!sky) return;
     document.body.dataset.daypart = daypart;
@@ -354,17 +355,17 @@ export function TodayThread({
           data-hour={hhmm(hour)}
           style={{ '--orb-x': `${8 + t * 84}%`, '--orb-y': `${150 - Math.sin(t * Math.PI) * 120}px` }}
         >
-          {!['cloud', 'fog', 'rain', 'snow', 'storm'].includes(mood) && (
-            <span class={night ? 'tt-orb moon' : 'tt-orb sun'} />
-          )}
-          <Scene mood={mood} night={night} bodies={false} />
-          {mood !== 'sun' && (
-            <span class="tt-sky-clouds">
-              <i />
-              <i />
-              <i />
-            </span>
-          )}
+          {/* Each body stays drawn and fades in or out as the hour scrolled to changes the sky: nothing jumps. */}
+          <span class={`tt-orb sun${!veiled && !night ? ' shown' : ''}`} />
+          <span class={`tt-orb moon${!veiled && night ? ' shown' : ''}`} />
+          <span key={`${mood}-${night}`} class="tt-sky-scene">
+            <Scene mood={mood} night={night} bodies={false} />
+          </span>
+          <span class={`tt-sky-clouds${mood !== 'sun' ? ' shown' : ''}`}>
+            <i />
+            <i />
+            <i />
+          </span>
         </div>
       )}
       {sky && (
