@@ -251,7 +251,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
       <>
         <Tabs todo={items.length} unread={unread} />
         <section id="panel-today" class="tt-panel" role="tabpanel" aria-labelledby="tab-today" hidden={tab !== 'today'}>
-          <TodayHero trip={trip} now={now} compact />
+          <TodayHero trip={trip} now={now} compact skyCard={<TodayRibbon trip={trip} now={now} />} />
           <TodayThread
             trip={trip}
             now={now}
@@ -259,7 +259,6 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
             tasks={items}
             arrival={arrival}
             focus={focus}
-            sky={<TodayRibbon trip={trip} now={now} />}
             dueCard={<TodayDue item={due} trip={trip} />}
             arrivalCard={<TodayArrival stage={arrival} now={now} />}
             outingsCard={<TodayOutings stage={focus} trip={trip} now={now} />}

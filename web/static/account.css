@@ -7725,3 +7725,70 @@ body[data-page='today'][data-daypart] .tt-tabs {
   justify-self: end;
   flex-direction: row-reverse;
 }
+/* The temperature now opens the day's sentence and the day's weather; no row of its own. */
+.tt-hero-sky {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  font: 700 0.9rem/1.3 var(--body, inherit);
+  font-style: normal;
+  vertical-align: 2px;
+  cursor: pointer;
+}
+.tt-hero-sky svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.tt-hero-sky[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+/* While the page scrolls, the magnifier makes itself small. */
+.tt-fab {
+  transition:
+    transform 0.25s ease,
+    opacity 0.25s ease;
+}
+body[data-scrolling] .tt-fab {
+  /* Still a 44px target to touch. */
+  transform: scale(0.78);
+  opacity: 0.5;
+}
+/* A step's line reads whole, on two lines at most (shown on the steps that show it). */
+.tt-step:is([data-when='now'], [data-when='next'], .k-due) .tt-step-text > span {
+  display: -webkit-box;
+}
+.tt-step-text > span {
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* The steps already done, folded into one station. */
+.tt-step.k-donegroup .tt-step-text > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+.tt-step.k-donegroup .tt-step-dot {
+  --c: var(--teal);
+}
+/* Rain to come on a visit outdoors: its line says so, in the colour of a warning. */
+.tt-step.is-wet .tt-step-text > span {
+  display: -webkit-box;
+  color: #c2571a;
+  font-weight: 700;
+}
+@media (prefers-color-scheme: dark) {
+  .tt-step.is-wet .tt-step-text > span {
+    color: #ffae7a;
+  }
+}

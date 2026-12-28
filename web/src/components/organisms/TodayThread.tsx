@@ -32,6 +32,9 @@ const hhmm = (m: number) => {
 
 /** What is important to do today, at the start of the path: a payment, nowhere to sleep, nights without a stage, a visit to book,
  * an arrival to prepare, a request awaiting its host. */
+/** The kinds of visit done outdoors, which rain spoils. */
+const OUTDOORS = ['nature', 'walk'];
+
 const IMPORTANT: TodoItem['kind'][] = ['pay', 'sleep', 'nights', 'book', 'arrival', 'waiting'];
 const TASK_ICONS: Partial<Record<TodoItem['kind'], string>> = {
   pay: 'M3 7h18v10H3zM3 11h18M7 15h3',
@@ -158,6 +161,7 @@ type Step = {
   time: string | null;
   title: string;
   line?: string | null;
+  wet?: boolean;
   body: ComponentChildren;
 };
 
@@ -183,7 +187,6 @@ export function TodayThread({
   tasks,
   arrival,
   focus,
-  sky: skyCard,
   dueCard,
   arrivalCard,
   outingsCard,
@@ -195,7 +198,6 @@ export function TodayThread({
   tasks: TodoItem[];
   arrival: Stage | null;
   focus: Stage | null;
-  sky: ComponentChildren;
   dueCard: ComponentChildren;
   arrivalCard: ComponentChildren;
   outingsCard: ComponentChildren;
@@ -212,7 +214,25 @@ export function TodayThread({
   const set = minutesOf(today?.sunset);
   const at = minutesOf(now.localTime) ?? 12 * 60;
   const [open, setOpen] = useState<string | null>(null);
-  const [skyOpen, setSkyOpen] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const forecastAt = (m: number) =>
+    now.weather?.hours?.find(h => minutesOf(h.time.slice(11, 16)) === Math.floor(m / 60) * 60);
+
+  // While the page scrolls, the floating magnifier shrinks and fades, so it hides no step's words as they pass under it.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      document.body.dataset.scrolling = '1';
+      clearTimeout(timer);
+      timer = setTimeout(() => delete document.body.dataset.scrolling, 700);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      clearTimeout(timer);
+      delete document.body.dataset.scrolling;
+    };
+  }, []);
 
   // The steps in the order of the day.
   const visits = during
@@ -273,6 +293,9 @@ export function TodayThread({
       when = 'next';
     }
     const kind = kindOf(v);
+    // Outdoors at an hour of rain (or snow, or storm) still to come: said on the step, the visit can be moved from it.
+    const wx = start != null && when !== 'done' && OUTDOORS.includes(kind) ? forecastAt(start) : undefined;
+    const wet = !!wx && ((wx.rainChance ?? 0) >= 50 || ['rain', 'storm', 'snow'].includes(SKY_OF[wx.sky] ?? ''));
     steps.push({
       id: `visit:${v.id}`,
       at: start ?? morning,
@@ -281,7 +304,8 @@ export function TodayThread({
       kind,
       time: v.time ?? W.allDayShort,
       title: v.title,
-      line: v.place?.name ?? null,
+      line: wet ? W.rainAhead : (v.place?.name ?? null),
+      wet,
       body: (
         <ul class="trip-visits">
           <TripVisitItem visit={v} when={when} />
@@ -291,14 +315,22 @@ export function TodayThread({
   }
   // The stay, only when its arrival has something to tell (a stay cancelled says so at the start of the line, not here).
   if (arrival && arrivalCard && arrivalToTell(arrival, bookings)) {
-    const atStay = arrival.checkIn === day ? 16 * 60 : Math.max(...steps.map(s => s.at), 18 * 60);
+    // On the day of check-in, at the hour the stay opens its doors, said like a visit's; otherwise at the end of the day.
+    const booking = arrival.booking ? bookings.find(b => b.id === arrival.booking!.id) : undefined;
+    const opens = arrival.checkIn === day ? (booking?.houseRules?.checkInFrom ?? null) : null;
+    const atStay =
+      opens && minutesOf(opens) != null
+        ? minutesOf(opens)!
+        : arrival.checkIn === day
+          ? 16 * 60
+          : Math.max(...steps.map(s => s.at), 18 * 60);
     steps.push({
       id: 'stay',
       at: atStay + 1,
       when: 'info',
       icon: ICONS.stay,
       kind: 'stay',
-      time: null,
+      time: opens && minutesOf(opens) != null ? opens.slice(0, 5) : null,
       title: W.arrivalTitle(arrival.place.name),
       line: arrival.booking?.listingTitle ?? null,
       body: arrivalCard,
@@ -317,6 +349,26 @@ export function TodayThread({
       body: outingsCard,
     });
   steps.sort((a, b) => a.at - b.at);
+  // The steps already done fold into one station, opened with a touch: the step of the hour comes up near the top.
+  const doneSteps = steps.filter(s => s.when === 'done');
+  const folded = doneSteps.length >= 2;
+  const shown: Step[] = [];
+  for (const s of steps) {
+    if (folded && s === doneSteps[0])
+      shown.push({
+        id: 'done',
+        at: s.at,
+        when: 'done',
+        icon: ICONS.check,
+        kind: 'donegroup',
+        time: null,
+        title: W.doneSteps(doneSteps.length),
+        line: doneSteps.map(d => d.title).join(' · '),
+        body: null,
+      });
+    if (folded && s.when === 'done' && !showDone) continue;
+    shown.push(s);
+  }
   // The step of the hour, when the hour is known: the one under way, or else the next one.
   const live = (steps.find(s => s.when === 'now') ?? steps.find(s => s.when === 'next'))?.id ?? null;
 
@@ -360,13 +412,11 @@ export function TodayThread({
     const ro = new ResizeObserver(draw);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [steps.map(s => s.id + s.when).join(), open, skyOpen]);
+  }, [steps.map(s => s.id + s.when).join(), open, showDone]);
 
   // The sky behind is the sky now where the trip is.
   const hour = at;
 
-  const forecastAt = (m: number) =>
-    now.weather?.hours?.find(h => minutesOf(h.time.slice(11, 16)) === Math.floor(m / 60) * 60);
   const forecast = forecastAt(hour);
   const mood = forecast ? (SKY_OF[forecast.sky] ?? 'cloud') : (sky?.mood ?? 'sun');
   const daypart = daypartAt(hour, rise, set);
@@ -404,21 +454,6 @@ export function TodayThread({
           <Scene mood={mood} night={night} bodies={false} />
         </div>
       )}
-      {sky && (
-        <div class="tt-sky-row">
-          <button
-            type="button"
-            class="tt-sky-chip"
-            data-stop="sky"
-            aria-expanded={skyOpen}
-            onClick={() => setSkyOpen(!skyOpen)}
-          >
-            <IconSvg path={sky.night && sky.mood === 'sun' ? ICONS.moon : skyPath(sky.mood)} />
-            <b>{sky.temp}°</b> {sky.name}
-          </button>
-        </div>
-      )}
-      {skyOpen && skyCard}
       <div class="tt-trail" ref={box}>
         <svg class="tt-trail-path" width={path.w} height={path.h} aria-hidden="true">
           <path class="tt-trail-ahead" d={path.d} />
@@ -442,7 +477,7 @@ export function TodayThread({
           </div>
         )}
         <ol class="tt-steps" id={during ? 'program' : undefined} aria-label={W.programTitle}>
-          {steps.map((s, i) => {
+          {shown.map((s, i) => {
             // A step with its hour takes the weather forecast for it as its decor: its sky's tint, its icon and temperature.
             const f = s.time && minutesOf(s.time) != null ? forecastAt(s.at) : undefined;
             const fMood = f ? (SKY_OF[f.sky] ?? 'cloud') : null;
@@ -450,7 +485,7 @@ export function TodayThread({
             return (
               <li
                 key={s.id}
-                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${s.id === live ? ' is-live' : ''}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
+                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${s.id === live ? ' is-live' : ''}${s.wet ? ' is-wet' : ''}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
                 data-stop={s.id}
                 data-when={s.when}
               >
@@ -458,8 +493,8 @@ export function TodayThread({
                 <button
                   type="button"
                   class="tt-step-head"
-                  aria-expanded={open === s.id}
-                  onClick={() => setOpen(open === s.id ? null : s.id)}
+                  aria-expanded={s.id === 'done' ? showDone : open === s.id}
+                  onClick={() => (s.id === 'done' ? setShowDone(!showDone) : setOpen(open === s.id ? null : s.id))}
                 >
                   <span class="tt-step-dot" aria-hidden="true">
                     <IconSvg path={s.when === 'done' ? ICONS.check : s.icon} />
@@ -480,12 +515,12 @@ export function TodayThread({
                     {s.line && <span>{s.line}</span>}
                   </span>
                 </button>
-                {open === s.id && <div class="tt-step-body">{s.body}</div>}
+                {open === s.id && s.body && <div class="tt-step-body">{s.body}</div>}
               </li>
             );
           })}
           <li
-            class={`tt-step tt-step-exit ${steps.length % 2 ? 'side-r' : 'side-l'}`}
+            class={`tt-step tt-step-exit ${shown.length % 2 ? 'side-r' : 'side-l'}`}
             data-stop="next-trip"
             data-when="end"
           >

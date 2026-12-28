@@ -1,11 +1,14 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { BusyButton } from '@web/components/atoms/BusyButton';
+import { IconSvg } from '@web/components/atoms/IconSvg';
 import { skyNow } from '@web/components/molecules/TodayWeather';
 import { longDay, shortDay } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import { copyText } from '@web/lib/clipboard';
 import { directions, pointOf, stayUrl } from '@web/lib/trip';
+import { skyPath } from '@web/lib/tripView';
 import {
   countdown,
   daysBetween,
@@ -185,7 +188,21 @@ function TripSettings({ trip }: { trip: Trip }) {
   );
 }
 
-export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: TripNow; compact?: boolean }) {
+const MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z';
+
+export function TodayHero({
+  trip,
+  now,
+  compact = false,
+  skyCard,
+}: {
+  trip: Trip;
+  now: TripNow;
+  compact?: boolean;
+  /** On a phone, the day's weather, opened from the temperature beside the day's sentence. */
+  skyCard?: ComponentChildren;
+}) {
+  const [skyOpen, setSkyOpen] = useState(false);
   const W = todayWords();
   const locale = words().locale;
   const bookings = useTravellerToday(state => state.bookings);
@@ -208,41 +225,63 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
     ? `${W.countdown(clock)} · ${longDay(trip.from, locale)}`
     : W.countdown(clock);
   // On a phone, a sentence for the day under the trip's name, from today's sky where it is (none without a forecast).
-  const line = compact ? (skyNow(now)?.line ?? null) : null;
+  const sky = compact ? skyNow(now) : null;
+  const line = sky?.line ?? null;
   if (compact)
     return (
-      <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
-        <p class="tt-eyebrow" data-countdown={clock.kind}>
-          <TripSettings trip={trip} />
-          {eyebrow}
-        </p>
-        <h2 id="trip-name-short">{trip.name}</h2>
-        {line && <p class="tt-hero-line">{line}</p>}
-        {stages.length > 0 && (
-          <ol class="tt-chips" aria-label={W.stageLabel}>
-            {stages.map(stage => {
-              const state = stageState(stage, bookings);
-              return (
-                <li
-                  key={stage.id}
-                  class={`tt-chip${focus?.id === stage.id ? ' focus' : ''}`}
-                  data-stage={stage.id}
-                  data-state={state.kind}
+      <>
+        <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
+          <p class="tt-eyebrow" data-countdown={clock.kind}>
+            <TripSettings trip={trip} />
+            {eyebrow}
+          </p>
+          <h2 id="trip-name-short">{trip.name}</h2>
+          {(line || (sky && skyCard)) && (
+            <p class="tt-hero-line">
+              {sky && skyCard && (
+                <button
+                  type="button"
+                  class="tt-hero-sky"
+                  data-stop="sky"
+                  aria-expanded={skyOpen}
+                  title={W.skyMore}
+                  onClick={() => setSkyOpen(!skyOpen)}
                 >
-                  <strong>{stage.place.name}</strong>
-                  <span class="tt-state" data-state={state.kind}>
-                    {state.kind === 'paid' || state.kind === 'booked' || state.kind === 'elsewhere'
-                      ? W.nights(stage.nights)
-                      : state.kind === 'toPay' && !state.action
-                        ? W.state.toPay(null)
-                        : stateWords(state)}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+                  <IconSvg path={sky.night && sky.mood === 'sun' ? MOON : skyPath(sky.mood)} />
+                  <b>{sky.temp}°</b>
+                  <span class="sr-only">{sky.name}</span>
+                </button>
+              )}
+              {line}
+            </p>
+          )}
+          {stages.length > 0 && (
+            <ol class="tt-chips" aria-label={W.stageLabel}>
+              {stages.map(stage => {
+                const state = stageState(stage, bookings);
+                return (
+                  <li
+                    key={stage.id}
+                    class={`tt-chip${focus?.id === stage.id ? ' focus' : ''}`}
+                    data-stage={stage.id}
+                    data-state={state.kind}
+                  >
+                    <strong>{stage.place.name}</strong>
+                    <span class="tt-state" data-state={state.kind}>
+                      {state.kind === 'paid' || state.kind === 'booked' || state.kind === 'elsewhere'
+                        ? W.nights(stage.nights)
+                        : state.kind === 'toPay' && !state.action
+                          ? W.state.toPay(null)
+                          : stateWords(state)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+        {skyOpen && skyCard}
+      </>
     );
   return (
     <section class="tt-hero" id="hero" aria-labelledby="hero-name">
