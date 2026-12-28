@@ -279,6 +279,14 @@ export function TodayThread({
 
   // Scrolling walks through the day: the hour of the point of the path in the middle of the screen sets the sky behind.
   const [hour, setHour] = useState(at);
+  // The pill says the time it is where the trip is, ticking on from the time Akoste answered; only the sky follows the scroll.
+  const [clockNow, setClockNow] = useState(at);
+  useEffect(() => {
+    const since = Date.now();
+    setClockNow(at);
+    const tick = window.setInterval(() => setClockNow((at + Math.floor((Date.now() - since) / 60000)) % 1440), 15000);
+    return () => window.clearInterval(tick);
+  }, [at]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -325,8 +333,12 @@ export function TodayThread({
     };
   }, [steps.map(s => s.id + s.at).join(), at, open]);
 
+  // The forecast of an hour of today, where the trip is: Akoste answers the hours from now on, so an hour already gone has none.
   const forecastAt = (m: number) =>
-    now.weather?.hours?.find(h => minutesOf(h.time.slice(11, 16)) === Math.floor(m / 60) * 60);
+    now.weather?.hours?.find(
+      h => h.time.slice(0, 10) === now.today && minutesOf(h.time.slice(11, 16)) === Math.floor(m / 60) * 60,
+    );
+  const todaySky = now.weather?.days?.find(d => d.day === now.today) ?? null;
   const forecast = forecastAt(hour);
   const mood = forecast ? (SKY_OF[forecast.sky] ?? 'cloud') : (sky?.mood ?? 'sun');
   const daypart = daypartAt(hour, rise, set);
@@ -381,7 +393,7 @@ export function TodayThread({
             <b>{sky.temp}°</b> {sky.name}
           </button>
           <span class="tt-sky-clock" aria-live="off">
-            {hhmm(hour)}
+            {hhmm(clockNow)}
           </span>
         </div>
       )}
@@ -410,9 +422,12 @@ export function TodayThread({
         )}
         <ol class="tt-steps" id={during ? 'program' : undefined} aria-label={W.programTitle}>
           {steps.map((s, i) => {
-            // A step with its hour takes the weather forecast for it as its decor: its sky's tint, its icon and temperature.
-            const f = s.time && minutesOf(s.time) != null ? forecastAt(s.at) : undefined;
-            const fMood = f ? (SKY_OF[f.sky] ?? 'cloud') : null;
+            // A step with its hour takes the weather forecast for it: its sky's icon and its temperature; an hour already gone, the
+            // day's sky alone.
+            const timed = !!s.time && minutesOf(s.time) != null;
+            const f = timed ? forecastAt(s.at) : undefined;
+            const fSky = f?.sky ?? (timed ? todaySky?.sky : undefined);
+            const fMood = fSky ? (SKY_OF[fSky] ?? 'cloud') : null;
             const fNight = daypartAt(s.at, rise, set) === 'night';
             return (
               <li
@@ -435,10 +450,10 @@ export function TodayThread({
                     {s.time && (
                       <small>
                         {s.time}
-                        {f && fMood && (
+                        {fMood && (
                           <span class="tt-step-wx" data-sky={fMood}>
                             <IconSvg path={fMood === 'sun' && fNight ? ICONS.moon : skyPath(fMood)} />
-                            {Math.round(f.temperatureC)}°
+                            {f ? `${Math.round(f.temperatureC)}°` : null}
                           </span>
                         )}
                       </small>

@@ -7582,9 +7582,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-step[data-when='done'] .tt-step-text {
   opacity: 0.6;
 }
-.tt-step[data-when='done'] .tt-step-text small {
-  display: none;
-}
+
 .tt-steps {
   gap: 18px;
 }

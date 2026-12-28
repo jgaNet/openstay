@@ -767,11 +767,17 @@ for (const { prefix, lang, t } of LANGS) {
       assert.match(await text(page, '#panel-today #weather'), /↑ 06:05/);
       // Rain: drops fall; the sun's course still runs behind them.
       w.localTime = '10:00';
-      w.weather.hours = [{ time: '10:00', sky: 'rain', temperatureC: 12, rainChance: 90 }];
+      w.weather.hours = [{ time: '2027-07-11T10:00', sky: 'rain', temperatureC: 12, rainChance: 90 }];
       await page.reload();
       await page.click('#panel-today [data-stop="sky"]');
       await page.waitForSelector('#panel-today #weather.sky-rain');
       assert.equal(await page.locator('#weather .wx-drops i').count(), 9);
+      // The pill says the time it is there, scrolled or not; only the sky behind follows the hour scrolled to.
+      assert.equal(await text(page, '.tt-sky-clock'), '10:00');
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.waitForTimeout(300);
+      assert.equal(await text(page, '.tt-sky-clock'), '10:00');
+      await page.evaluate(() => window.scrollTo(0, 0));
       assert.equal(await page.locator('#weather .rb-sun').count(), 1);
       // The day's steps on the winding path, in the order of the day: the day's own first, then by their time; at 10:00 the
       // visit of 10:00 is under way. A step touched opens on the visit, with « Jour par jour »'s actions.
@@ -782,6 +788,9 @@ for (const { prefix, lang, t } of LANGS) {
       );
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"]', 'data-when'), 'now');
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V2"]', 'data-when'), 'day');
+      // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.
+      assert.match(await text(page, '#panel-today [data-stop="visit:V1"] .tt-step-text small'), /^10:00\s*12°$/);
+      assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-wx', 'data-sky'), 'rain');
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       assert.match(await text(page, '#panel-today #program [data-visit="V1"]'), /10:00.*Arènes de Nîmes/s);
       assert.equal(
