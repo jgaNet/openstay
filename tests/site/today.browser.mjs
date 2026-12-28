@@ -793,15 +793,28 @@ for (const { prefix, lang, t } of LANGS) {
       );
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"]', 'data-when'), 'now');
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V2"]', 'data-when'), 'day');
-      // After today, the rest of the trip one touch away: « Voir la suite » brings the next stages on their days and the visits
-      // planned on them, reached by a dotted line; then the next trip.
+      // After today, the trip one day at a time: each touch brings the next day, or the next stage when one starts that day,
+      // with the visits planned on it, reached by a dotted line; past the trip's last day, the next trip.
       assert.equal(await page.locator('#panel-today #program [data-stop^="stage:"]').count(), 0);
-      await page.click('#panel-today [data-action="more-days"]');
-      assert.equal(await page.locator('#panel-today [data-action="more-days"]').count(), 0);
+      assert.equal(await page.locator('#panel-today [data-stop="next-trip"]').count(), 0);
+      const labels = [];
+      while (await page.locator('#panel-today [data-action="more-days"]').count()) {
+        labels.push(await text(page, '#panel-today [data-action="more-days"]'));
+        await page.click('#panel-today [data-action="more-days"]');
+      }
+      const [day, stage, trip] =
+        lang === 'fr'
+          ? ['Voir le prochain jour', 'Voir la prochaine étape', 'Voir le prochain voyage']
+          : ['See the next day', 'See the next stage', 'See the next trip'];
+      assert.deepEqual(labels, [day, stage, day, stage, day, day, trip]);
       assert.deepEqual(await page.$$eval('#panel-today #program [data-day]', lis => lis.map(li => li.dataset.stop)), [
+        'day:2027-07-12',
         'stage:S2',
+        'day:2027-07-14',
         'later-visit:V3',
         'stage:S3',
+        'day:2027-07-16',
+        'day:2027-07-17',
         'next-trip',
       ]);
       assert.match(

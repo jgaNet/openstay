@@ -20,6 +20,7 @@ const ICONS = {
   stay: 'M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z',
   outings: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   check: 'm5 12.5 4.5 4.5L19 7.5',
+  day: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 10h16M8 2v4M16 2v4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z',
 };
 
@@ -69,6 +70,7 @@ function flowing(p: { x: number; y: number }[]): string {
   return d;
 }
 
+const addDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 const daysApart = (from: string, to: string) =>
   Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000));
 
@@ -114,6 +116,7 @@ export function TodayThread({
   arrivalCard,
   outingsCard,
   end,
+  hasNextTrip = false,
 }: {
   trip: Trip;
   now: TripNow;
@@ -126,6 +129,8 @@ export function TodayThread({
   arrivalCard: ComponentChildren;
   outingsCard: ComponentChildren;
   end: ComponentChildren;
+  /** Whether a trip comes after this one: the path then ends on « Voir le prochain voyage ». */
+  hasNextTrip?: boolean;
 }) {
   const W = todayWords();
   const day = now.today;
@@ -138,7 +143,8 @@ export function TodayThread({
   const at = minutesOf(now.localTime) ?? 12 * 60;
   const [open, setOpen] = useState<string | null>(null);
   const [skyOpen, setSkyOpen] = useState(false);
-  const [more, setMore] = useState(false);
+  const [shown, setShown] = useState(0);
+  const [tripShown, setTripShown] = useState(false);
 
   // The steps in the order of the day.
   const visits = during
@@ -243,59 +249,71 @@ export function TodayThread({
     });
   steps.sort((a, b) => a.at - b.at);
   const tail = Math.max(...steps.map(s => s.at), 21 * 60, (set ?? 0) + 60);
-  // After today, behind « Voir la suite »: the days after, each next stage on its day and the visits planned on each, in the
-  // order of the trip; the path reaches them dotted, a day later.
+  // After today, one day at a time: each touch brings the next day of the trip (« Voir le prochain jour »), or the next stage
+  // when one starts that day (« Voir la prochaine étape »), with the visits planned on it; once the trip's last day is on the
+  // path, the next trip (« Voir le prochain voyage »). The path reaches them dotted, a day later.
   const locale = words().locale;
-  const after: (Step & { order: string })[] = [];
-  if (during) {
-    for (const st of trip.stages.filter(x => x.checkIn > day)) {
-      const planned = (whole?.visits ?? []).filter(v => v.day >= st.checkIn && v.day < st.checkOut).length;
-      after.push({
-        order: `${st.checkIn} 0`,
-        id: `stage:${st.id}`,
+  const groups: { stage: boolean; steps: Step[] }[] = [];
+  if (during)
+    for (let d = addDay(day); d <= trip.to; d = addDay(d)) {
+      const st = trip.stages.find(x => x.checkIn === d);
+      const onDay = (whole?.visits ?? [])
+        .filter(v => v.day === d)
+        .sort((x, y) => (x.time ?? '00:00').localeCompare(y.time ?? '00:00') || x.title.localeCompare(y.title));
+      const head: Step = {
+        id: st ? `stage:${st.id}` : `day:${d}`,
         at: tail,
         when: 'later',
-        icon: ICONS.outings,
-        kind: 'stage',
-        time: shortDay(st.checkIn, locale),
-        title: st.place.name,
-        line: [W.nights(st.nights), planned ? W.visitsPlanned(planned) : null].filter(Boolean).join(' · '),
-        day: st.checkIn,
+        icon: st ? ICONS.outings : ICONS.day,
+        kind: st ? 'stage' : 'day',
+        time: shortDay(d, locale),
+        title: st ? st.place.name : onDay.length ? W.visitsPlanned(onDay.length) : W.freeDay,
+        line: st
+          ? [W.nights(st.nights), onDay.length ? W.visitsPlanned(onDay.length) : null].filter(Boolean).join(' · ')
+          : null,
+        day: d,
         body: (
           <div class="tt-step-task">
-            <p>
-              {shortDay(st.checkIn, locale, false)} → {shortDay(st.checkOut, locale, false)}
-            </p>
+            {st && (
+              <p>
+                {shortDay(st.checkIn, locale, false)} → {shortDay(st.checkOut, locale, false)}
+              </p>
+            )}
             <a class="pill-btn" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
               {W.seeStage}
             </a>
           </div>
         ),
+      };
+      const visitSteps: Step[] = onDay.map(v => {
+        const kind = kindOf(v);
+        return {
+          id: `later-visit:${v.id}`,
+          at: tail,
+          when: 'later',
+          icon: KIND_ICONS[kind],
+          kind,
+          time: v.time ?? W.allDayShort,
+          title: v.title,
+          line: v.place?.name ?? null,
+          day: d,
+          body: (
+            <ul class="trip-visits">
+              <TripVisitItem visit={v} when="later" />
+            </ul>
+          ),
+        };
       });
+      groups.push({ stage: !!st, steps: [head, ...visitSteps] });
     }
-    for (const v of (whole?.visits ?? []).filter(x => x.day > day)) {
-      const kind = kindOf(v);
-      after.push({
-        order: `${v.day} 1 ${v.time ?? '00:00'} ${v.title}`,
-        id: `later-visit:${v.id}`,
-        at: tail,
-        when: 'later',
-        icon: KIND_ICONS[kind],
-        kind,
-        time: `${shortDay(v.day, locale)}${v.time ? ` · ${v.time}` : ''}`,
-        title: v.title,
-        line: v.place?.name ?? null,
-        day: v.day,
-        body: (
-          <ul class="trip-visits">
-            <TripVisitItem visit={v} when="later" />
-          </ul>
-        ),
-      });
-    }
-    after.sort((x, y) => x.order.localeCompare(y.order));
-  }
-  if (more) steps.push(...after);
+  for (const g of groups.slice(0, shown)) steps.push(...g.steps);
+  const nextGroup = groups[shown];
+  const more = nextGroup
+    ? { label: nextGroup.stage ? W.seeNextStage : W.seeNextDay, go: () => setShown(shown + 1) }
+    : hasNextTrip && !tripShown
+      ? { label: W.seeNextTrip, go: () => setTripShown(true) }
+      : null;
+  const exitShown = !nextGroup && (!hasNextTrip || tripShown);
 
   // The winding path through the buttons, measured once laid out.
   const box = useRef<HTMLDivElement>(null);
@@ -346,7 +364,7 @@ export function TodayThread({
     const ro = new ResizeObserver(draw);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [steps.map(s => s.id + s.when).join(), open, skyOpen, more]);
+  }, [steps.map(s => s.id + s.when).join(), open, skyOpen, tripShown]);
 
   // Scrolling walks through the day: the hour of the point of the path in the middle of the screen sets the sky behind.
   const [hour, setHour] = useState(at);
@@ -548,22 +566,24 @@ export function TodayThread({
               </li>
             );
           })}
-          {!more && after.length > 0 && (
+          {more && (
             <li class="tt-step-more">
-              <button type="button" class="pill-btn" data-action="more-days" onClick={() => setMore(true)}>
-                {W.seeMore}
+              <button type="button" class="pill-btn" data-action="more-days" onClick={more.go}>
+                {more.label}
               </button>
             </li>
           )}
-          <li
-            class={`tt-step tt-step-exit ${steps.length % 2 ? 'side-r' : 'side-l'}`}
-            data-stop="next-trip"
-            data-when="end"
-            data-day="after"
-            style={{ marginTop: '44px' }}
-          >
-            {end}
-          </li>
+          {exitShown && (
+            <li
+              class={`tt-step tt-step-exit ${steps.length % 2 ? 'side-r' : 'side-l'}`}
+              data-stop="next-trip"
+              data-when="end"
+              data-day="after"
+              style={{ marginTop: '44px' }}
+            >
+              {end}
+            </li>
+          )}
         </ol>
       </div>
     </>
