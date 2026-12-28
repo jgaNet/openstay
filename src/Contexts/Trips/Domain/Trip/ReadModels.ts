@@ -100,6 +100,11 @@ export interface TripWeatherView {
     sunset: string | null;
   }[];
   hours: { time: string; sky: string; temperatureC: number; rainChance: number | null }[];
+  /**
+   * The forecast where each next stage is, on its own days: a stage the trip reaches within the days a forecast covers, at its own
+   * place, for the days from its arrival to the day before it is left. A stage whose forecast could not be read is left out.
+   */
+  stages: { stageId: string; place: string; days: TripWeatherView['days'] }[];
 }
 
 /**

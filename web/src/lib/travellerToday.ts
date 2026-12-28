@@ -88,6 +88,8 @@ export type TripNow = {
       sunset?: string | null;
     }[];
     hours: { time: string; sky: string; temperatureC: number; rainChance: number | null }[];
+    /** The forecast where each next stage is, on its own days. */
+    stages?: { stageId: string; place: string; days: { day: string; sky: string; minC: number; maxC: number }[] }[];
   } | null;
   problems: Problem[];
 };

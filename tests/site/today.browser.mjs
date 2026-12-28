@@ -64,7 +64,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       ownerId: 'me',
       invitation: 'INV123',
       members: [
-        { accountId: 'me', name: 'Camille', owner: true },
+        { accountId: 'me', name: 'Camille', owner: true, endPlace: { name: 'Lyon', lat: 45.76, lng: 4.84 }, endMode: 'train', endTime: '18:00' }, // prettier-ignore
         { accountId: 'm2', name: 'Noé', owner: false },
       ],
       stages: [
@@ -729,6 +729,8 @@ for (const { prefix, lang, t } of LANGS) {
         },
       ],
       hours: [{ time: '10:00', sky: 'clear', temperatureC: 21.3, rainChance: 5 }],
+      // Where the next stage is, on its own days: snow at Arles, where Nîmes' clear sky must not stand in.
+      stages: [{ stageId: 'S2', place: 'Arles', days: [{ day: '2027-07-13', sky: 'snow', minC: -1, maxC: 2.6, rainChance: 80, windKmh: 9, sunrise: '06:06', sunset: '21:19' }] }], // prettier-ignore
     };
     const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
     try {
@@ -809,17 +811,42 @@ for (const { prefix, lang, t } of LANGS) {
       assert.deepEqual(labels, [day, stage, day, stage, day, day, trip]);
       assert.deepEqual(await page.$$eval('#panel-today #program [data-day]', lis => lis.map(li => li.dataset.stop)), [
         'day:2027-07-12',
+        'stay:leave:S1',
+        'journey:move:S2',
         'stage:S2',
         'day:2027-07-14',
         'later-visit:V3',
+        'stay:leave:S2',
+        'journey:move:S3',
         'stage:S3',
         'day:2027-07-16',
+        'stay:leave:S3',
         'day:2027-07-17',
+        'journey:back',
         'next-trip',
       ]);
+      // Each change of city is a step of its own, with the icon of the way there; the way back, the traveller's own: by train to
+      // Lyon at 18:00.
+      assert.match(await text(page, '#panel-today [data-stop="journey:move:S2"] .tt-step-text'), /Nîmes → Arles/);
+      assert.match(
+        await text(page, '#panel-today [data-stop="journey:back"] .tt-step-text'),
+        /18:00.*(Retour à Lyon|Back to Lyon).*Arles|18:00.*(Retour à Lyon|Back to Lyon)/s,
+      );
+      assert.match(
+        await page.getAttribute('#panel-today [data-stop="journey:back"] .tt-step-dot path', 'd'),
+        /^M6 3h12/,
+      );
+      // Leaving a place says by when, as its house rules give it, with the day it opens: before 11:00 on the 13th at Nîmes.
+      assert.match(
+        await text(page, '#panel-today [data-stop="stay:leave:S1"] .tt-step-text'),
+        /13 juil\. · 11:00.*Départ du logement à Nîmes|13 Jul · 11:00.*Leaving your place in Nîmes/s,
+      );
+      // A later stage's weather is its own place's: snow and 3° at Arles on the 13th.
+      assert.equal(await page.getAttribute('#panel-today [data-stop="stage:S2"] .tt-step-wx', 'data-sky'), 'snow');
+      assert.match(await text(page, '#panel-today [data-stop="stage:S2"] .tt-step-wx'), /^3°$/);
       assert.match(
         await text(page, '#panel-today [data-stop="stage:S2"] .tt-step-text'),
-        /13 juil.*Arles.*2 nuits|13 Jul.*Arles.*2 nights/s,
+        /Arles.*2 nuits|Arles.*2 nights/s,
       );
       assert.equal(await page.locator('#panel-today .tt-trail-later').count(), 1);
       // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.

@@ -7648,8 +7648,9 @@ body[data-page='today'][data-daypart] .tt-tabs {
   max-width: none;
   text-align: right;
 }
+/* « Départ » stands a little above the first step, clear of its round. */
 .tt-step-start {
-  margin: 0 auto 6px;
+  margin: 0 auto 18px;
 }
 .tt-steps {
   gap: 22px;

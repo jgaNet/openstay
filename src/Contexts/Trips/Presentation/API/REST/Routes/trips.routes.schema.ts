@@ -650,12 +650,26 @@ export const GetTripNowResSchema = {
         anyOf: [
           {
             type: 'object',
-            required: ['place', 'timeZone', 'days', 'hours'],
+            required: ['place', 'timeZone', 'days', 'hours', 'stages'],
             properties: {
               place: { type: 'string' },
               timeZone: { type: 'string' },
               days: { type: 'array', items: ForecastDayView },
               hours: { type: 'array', items: ForecastHourView },
+              stages: {
+                type: 'array',
+                description:
+                  'The forecast where each next stage is, on its own days, for the stages a forecast reaches',
+                items: {
+                  type: 'object',
+                  required: ['stageId', 'place', 'days'],
+                  properties: {
+                    stageId: { type: 'string' },
+                    place: { type: 'string' },
+                    days: { type: 'array', items: ForecastDayView },
+                  },
+                },
+              },
             },
           },
           { type: 'null' },

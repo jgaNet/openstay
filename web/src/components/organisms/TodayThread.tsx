@@ -8,11 +8,11 @@ import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
 import { shortDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { pageLink } from '@web/stores/travellerToday';
-import { KIND_ICONS, kindOf } from '@web/lib/trip';
+import { KIND_ICONS, MODE_ICONS, MODE_OF_ROUTE, kindOf } from '@web/lib/trip';
 import type { Stage, TodoItem, Trip, TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { todoLine } from '@web/components/organisms/TodaySide';
-import { SKY_OF, skyPath } from '@web/lib/tripView';
+import { ROUTE_ICON, SKY_OF, skyPath } from '@web/lib/tripView';
 import { useTravellerToday } from '@web/stores/travellerToday';
 
 const ICONS = {
@@ -144,6 +144,14 @@ export function TodayThread({
   const [open, setOpen] = useState<string | null>(null);
   const [skyOpen, setSkyOpen] = useState(false);
   const [shown, setShown] = useState(0);
+  // The traveller's own journey there and back (the storm journey-ends): where from, how and when, as they said it.
+  const mine = useTravellerToday(state => trip.members.find(m => m.accountId === state.me));
+  const home = useTravellerToday(state => state.home);
+  const leg = useTravellerToday(state => state.leg);
+  // A stage's arrival and departure hours: its Akoste booking's house rules, when the traveller's own booking holds it.
+  const myBookings = useTravellerToday(state => state.bookings);
+  const rulesOf = (stage: Stage | undefined) =>
+    stage?.booking ? (myBookings.find(b => b.id === stage.booking!.id)?.houseRules ?? null) : null;
   const [tripShown, setTripShown] = useState(false);
 
   // The steps in the order of the day.
@@ -222,14 +230,16 @@ export function TodayThread({
     });
   }
   if (arrival && arrivalCard) {
-    const atStay = arrival.checkIn === day ? 16 * 60 : Math.max(...steps.map(s => s.at), 18 * 60);
+    // On the day of arrival, the hour the place opens its doors, when its house rules say it.
+    const opens = arrival.checkIn === day ? (rulesOf(arrival)?.checkInFrom ?? null) : null;
+    const atStay = arrival.checkIn === day ? (minutesOf(opens) ?? 16 * 60) : Math.max(...steps.map(s => s.at), 18 * 60);
     steps.push({
       id: 'stay',
       at: atStay + 1,
       when: 'info',
       icon: ICONS.stay,
       kind: 'stay',
-      time: null,
+      time: opens,
       title: W.arrivalTitle(arrival.place.name),
       line: arrival.booking?.listingTitle ?? null,
       body: arrivalCard,
@@ -247,12 +257,112 @@ export function TodayThread({
       line: W.outingsLine,
       body: outingsCard,
     });
+  // The journey there on the trip's first day and the way back on its last, each with the icon of how the traveller goes.
+  const locale = words().locale;
+  const order = [...trip.stages].sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const journey = (d: string): Step[] => {
+    const out: Step[] = [];
+    const link = (
+      <div class="tt-step-task">
+        <a class="pill-btn" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
+          {W.seeStage}
+        </a>
+      </div>
+    );
+    const said = (mode: string | null | undefined) => (mode ? (W.modes[mode] ?? null) : null);
+    const timing = (time: string | null | undefined, until: number): When => {
+      const t = minutesOf(time);
+      if (d !== day) return 'later';
+      if (t == null) return 'day';
+      return t + until <= at ? 'done' : t <= at ? 'now' : 'next';
+    };
+    const first = order[0];
+    const last = order[order.length - 1];
+    // The departure from a place on the day it is left, by the hour its house rules give; the arrival at the next on a later day.
+    const left = order.find(x => x.checkOut === d);
+    const leaves = rulesOf(left)?.checkOutBefore ?? null;
+    if (left) {
+      out.push({
+        id: `stay:leave:${left.id}`,
+        at: minutesOf(leaves) ?? 10 * 60,
+        when: timing(leaves, 0),
+        icon: ICONS.stay,
+        kind: 'stay',
+        time: leaves,
+        title: W.leaveStay(left.place.name),
+        line: left.booking?.listingTitle ?? null,
+        body: link,
+      });
+    }
+    const arriving = d !== day ? order.find(x => x.checkIn === d) : undefined;
+    const opens = rulesOf(arriving)?.checkInFrom ?? null;
+    if (arriving && opens) {
+      out.push({
+        id: `stay:arrive:${arriving.id}`,
+        at: minutesOf(opens) ?? 16 * 60,
+        when: 'later',
+        icon: ICONS.stay,
+        kind: 'stay',
+        time: opens,
+        title: W.arrivalTitle(arriving.place.name),
+        line: arriving.booking?.listingTitle ?? null,
+        body: link,
+      });
+    }
+    // A change of city: the way from the stage left to the one reached, with how far and how long when Akoste measured it.
+    const reached = order.findIndex((x, i) => i > 0 && x.checkIn === d);
+    if (reached > 0) {
+      const to = order[reached];
+      const fromStage = order[reached - 1];
+      const measured = leg && leg.to.id === to.id && leg.from.id === fromStage.id ? leg : null;
+      const mode = measured ? (MODE_OF_ROUTE[measured.mode] ?? 'car') : 'car';
+      out.push({
+        id: `journey:move:${to.id}`,
+        at: (minutesOf(leaves) ?? 10 * 60) + 1,
+        when: d === day ? 'day' : 'later',
+        icon: MODE_ICONS[mode],
+        kind: 'journey',
+        time: null,
+        title: W.journeyMove(fromStage.place.name, to.place.name),
+        line: measured ? W.legFacts(measured.km, measured.minutes, measured.mode, measured.estimated) : null,
+        body: link,
+      });
+    }
+    if (d === trip.from && first) {
+      const from = mine?.startPlace?.name ?? home ?? null;
+      out.push({
+        id: 'journey:there',
+        at: minutesOf(mine?.startTime) ?? morning - 0.5,
+        when: timing(mine?.startTime, 60),
+        icon: (mine?.startMode && MODE_ICONS[mine.startMode]) || ROUTE_ICON,
+        kind: 'journey',
+        time: mine?.startTime ?? null,
+        title: W.journeyThere(first.place.name),
+        line: [from ? W.journeyFrom(from) : null, said(mine?.startMode)].filter(Boolean).join(' · ') || null,
+        body: link,
+      });
+    }
+    if (d === trip.to && last) {
+      out.push({
+        id: 'journey:back',
+        at: minutesOf(mine?.endTime) ?? 23 * 60,
+        when: timing(mine?.endTime, 60),
+        icon: (mine?.endMode && MODE_ICONS[mine.endMode]) || ROUTE_ICON,
+        kind: 'journey',
+        time: mine?.endTime ?? null,
+        title: W.journeyBack(mine?.endPlace?.name ?? home ?? null),
+        line: [W.journeyFrom(last.place.name), said(mine?.endMode)].filter(Boolean).join(' · '),
+        body: link,
+      });
+    }
+    return out;
+  };
+  if (during) steps.push(...journey(day));
   steps.sort((a, b) => a.at - b.at);
   const tail = Math.max(...steps.map(s => s.at), 21 * 60, (set ?? 0) + 60);
   // After today, one day at a time: each touch brings the next day of the trip (« Voir le prochain jour »), or the next stage
   // when one starts that day (« Voir la prochaine étape »), with the visits planned on it; once the trip's last day is on the
   // path, the next trip (« Voir le prochain voyage »). The path reaches them dotted, a day later.
-  const locale = words().locale;
   const groups: { stage: boolean; steps: Step[] }[] = [];
   if (during)
     for (let d = addDay(day); d <= trip.to; d = addDay(d)) {
@@ -304,7 +414,18 @@ export function TodayThread({
           ),
         };
       });
-      groups.push({ stage: !!st, steps: [head, ...visitSteps] });
+      // The way back takes its place among the day's visits by its time, last when it has none.
+      const ways = journey(d).map(j => ({ ...j, day: d }));
+      // The day opens on leaving the place and the way to the next city, then the stage reached; the rest by its hour.
+      const leading = ways.filter(j => j.id.startsWith('stay:leave:') || j.id.startsWith('journey:move:'));
+      const back = ways.filter(j => !leading.includes(j));
+      const key = (x: Step) => minutesOf(x.time) ?? (x.kind === 'journey' ? 24 * 60 : -1);
+      const dayOrder = [...visitSteps, ...back].sort((x, y) => key(x) - key(y));
+      // The day's date is said once, on its first step: the way there when the city changes.
+      const dated = leading.map((j, n) =>
+        n === 0 ? { ...j, time: j.time ? `${shortDay(d, locale)} · ${j.time}` : shortDay(d, locale) } : j,
+      );
+      groups.push({ stage: !!st, steps: [...dated, leading.length ? { ...head, time: null } : head, ...dayOrder] });
     }
   for (const g of groups.slice(0, shown)) steps.push(...g.steps);
   const nextGroup = groups[shown];
@@ -428,6 +549,13 @@ export function TodayThread({
       h => h.time.slice(0, 10) === now.today && minutesOf(h.time.slice(11, 16)) === Math.floor(m / 60) * 60,
     );
   const todaySky = now.weather?.days?.find(d => d.day === now.today) ?? null;
+  // The forecast of a later day where the trip is that day: its stage's own, or today's place's while the trip is still there.
+  const forecastOfDay = (d: string) => {
+    const stage = trip.stages.find(x => x.checkIn <= d && d < x.checkOut);
+    const ahead = now.weather?.stages?.find(x => x.stageId === stage?.id)?.days.find(x => x.day === d);
+    if (ahead) return ahead;
+    return stage && stage.checkIn <= day ? now.weather?.days?.find(x => x.day === d) : undefined;
+  };
   const forecast = forecastAt(hour);
   const mood = forecast ? (SKY_OF[forecast.sky] ?? 'cloud') : (sky?.mood ?? 'sun');
   const daypart = daypartAt(hour, rise, set);
@@ -523,7 +651,7 @@ export function TodayThread({
             const timed = !!s.time && minutesOf(s.time) != null;
             const f = timed ? forecastAt(s.at) : undefined;
             // A step of a later day takes that day's forecast, where Akoste answers it.
-            const onDay = s.day ? now.weather?.days?.find(d => d.day === s.day) : undefined;
+            const onDay = s.day ? forecastOfDay(s.day) : undefined;
             const fSky = f?.sky ?? onDay?.sky ?? (timed ? todaySky?.sky : undefined);
             const fMood = fSky ? (SKY_OF[fSky] ?? 'cloud') : null;
             const fNight = daypartAt(s.at, rise, set) === 'night';
@@ -536,7 +664,7 @@ export function TodayThread({
                 data-day={s.day}
                 style={space ? { marginTop: `${Math.round(space)}px` } : undefined}
               >
-                {i === 0 && s.kind === 'due' && <span class="tt-step-start">{W.startHere}</span>}
+                {i === 0 && <span class="tt-step-start">{W.startHere}</span>}
                 <button
                   type="button"
                   class="tt-step-head"
@@ -547,7 +675,7 @@ export function TodayThread({
                     <IconSvg path={s.when === 'done' ? ICONS.check : s.icon} />
                   </span>
                   <span class="tt-step-text">
-                    {s.time && (
+                    {(s.time || (s.day && fMood)) && (
                       <small>
                         {s.time}
                         {fMood && (
