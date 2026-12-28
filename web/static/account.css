@@ -7762,13 +7762,22 @@ body[data-page='today'][data-daypart] .tt-tabs {
   font-size: 0.85rem;
   opacity: 0.92;
 }
-.tt-hero.has-sky :is(.tt-chip, .tt-stage) {
+.tt-hero.has-sky .tt-chip {
   background: rgb(6 24 36 / 0.55);
   border-color: rgb(255 255 255 / 0.22);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   text-shadow: none;
 }
-.tt-hero.has-sky :is(.tt-chip, .tt-stage).focus {
+.tt-hero.has-sky .tt-chip.focus {
   border-color: #f5b800;
+}
+
+/* Under the sky, a stage on a phone stays on the card's rail, with no box around it; on a computer, each stage a frosted box. */
+@media (min-width: 561px) {
+  .tt-hero.has-sky .tt-stage {
+    background: rgb(6 24 36 / 0.45);
+    border-color: rgb(255 255 255 / 0.2);
+    text-shadow: none;
+  }
 }
