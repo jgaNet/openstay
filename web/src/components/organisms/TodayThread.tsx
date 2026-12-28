@@ -29,13 +29,6 @@ const hhmm = (m: number) => {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
 
-/** A number in [0, 1) drawn from a word, the same each time: the path's turns are free-looking but do not move between visits. */
-const drawn = (word: string, salt = 0) => {
-  let h = 2166136261 ^ salt;
-  for (let i = 0; i < word.length; i++) h = Math.imul(h ^ word.charCodeAt(i), 16777619);
-  return ((h >>> 0) % 10000) / 10000;
-};
-
 /** What is important to do today, at the start of the path: a payment, nowhere to sleep, nights without a stage, a visit to book,
  * an arrival to prepare, a request awaiting its host. */
 const IMPORTANT: TodoItem['kind'][] = ['pay', 'sleep', 'nights', 'book', 'arrival', 'waiting'];
@@ -266,7 +259,10 @@ export function TodayThread({
       const W0 = r.width;
       const H0 = r.height;
       if (!pts.length) return setPath({ d: '', walked: '', h: H0, w: W0 });
-      const all = [{ x: W0 / 2, y: 0, done: 'done' }, ...pts, { x: W0 / 2, y: H0, done: null }];
+      // The line runs on to the bottom of the page, past the last station.
+      const below = Math.max(0, document.documentElement.scrollHeight - (r.bottom + window.scrollY));
+      const last = pts[pts.length - 1];
+      const all = [{ x: W0 / 2, y: 0, done: 'done' }, ...pts, { x: last ? last.x : W0 / 2, y: H0 + below, done: null }];
       // A calm line from step to step, curving gently through each.
       const line = all;
       let walkedTo = 0;
@@ -423,7 +419,6 @@ export function TodayThread({
                 class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
                 data-stop={s.id}
                 data-when={s.when}
-                style={{ '--dx': `${Math.round(2 + drawn(s.id) * 24)}%` }}
               >
                 {i === 0 && s.kind === 'due' && <span class="tt-step-start">{W.startHere}</span>}
                 <button
@@ -459,7 +454,6 @@ export function TodayThread({
             class={`tt-step tt-step-exit ${steps.length % 2 ? 'side-r' : 'side-l'}`}
             data-stop="next-trip"
             data-when="end"
-            style={{ '--dx': '14%' }}
           >
             {end}
           </li>

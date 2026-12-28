@@ -7196,12 +7196,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
   flex-direction: row-reverse;
   text-align: right;
 }
-.side-l .tt-step-head {
-  padding-left: var(--dx, 8%);
-}
-.side-r .tt-step-head {
-  padding-right: var(--dx, 8%);
-}
 .tt-step-dot {
   --c: var(--teal);
   flex: none;
@@ -7538,9 +7532,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-steps {
   gap: 18px;
 }
-.tt-step-start {
-  margin-left: var(--dx, 8%);
-}
 /* A step's weather stays as its small badge, now that steps have no box to tint. */
 .tt-step-wx {
   padding: 0 5px;
@@ -7574,4 +7565,46 @@ body[data-page='today'][data-daypart] .tt-tabs {
   .tt-trail-walked {
     stroke: #e0896a;
   }
+}
+
+/* The day as a metro line: one line down the middle, drawn whole up to now and faint ahead, each step a station on it, its
+   words left and right in turn. */
+.tt-step-head,
+.side-r .tt-step-head {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 0;
+}
+.tt-step-dot {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+}
+.side-l .tt-step-text {
+  grid-column: 3;
+  grid-row: 1;
+  max-width: none;
+  text-align: left;
+}
+.side-r .tt-step-text {
+  grid-column: 1;
+  grid-row: 1;
+  max-width: none;
+  text-align: right;
+}
+.tt-step-start {
+  margin: 0 auto 6px;
+}
+.tt-steps {
+  gap: 22px;
+}
+.tt-trail-ahead {
+  stroke-width: 4;
+  stroke-dasharray: none;
+  opacity: 0.35;
+}
+.tt-trail-walked {
+  stroke-width: 5;
 }
