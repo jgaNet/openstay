@@ -28,6 +28,13 @@ const hhmm = (m: number) => {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
 
+/** A number in [0, 1) drawn from a word, the same each time: the path's turns are free-looking but do not move between visits. */
+const drawn = (word: string, salt = 0) => {
+  let h = 2166136261 ^ salt;
+  for (let i = 0; i < word.length; i++) h = Math.imul(h ^ word.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10000) / 10000;
+};
+
 type When = 'done' | 'now' | 'next' | 'later' | 'day' | 'info';
 type Step = {
   id: string;
@@ -196,9 +203,15 @@ export function TodayThread({
       });
       if (!pts.length) return setPath({ d: '', walked: '', h: r.height, w: r.width });
       const all = [{ x: r.width / 2, y: 0, done: 'done' }, ...pts, { x: r.width / 2, y: r.height, done: null }];
+      // Each turn its own: how far the path leans out of the step and into the next, and how much it swings past them.
+      let turn = 0;
       const seg = (a: { x: number; y: number }, b: { x: number; y: number }) => {
-        const k = (b.y - a.y) * 0.55;
-        return ` C ${a.x} ${a.y + k} ${b.x} ${b.y - k} ${b.x} ${b.y}`;
+        turn++;
+        const r1 = drawn(steps.map(s => s.id).join(), turn);
+        const r2 = drawn(steps.map(s => s.id).join(), turn + 97);
+        const dy = b.y - a.y;
+        const swing = (r1 - 0.5) * r.width * 0.5;
+        return ` C ${a.x + swing} ${a.y + dy * (0.25 + r1 * 0.5)} ${b.x - swing * (0.4 + r2)} ${b.y - dy * (0.2 + r2 * 0.55)} ${b.x} ${b.y}`;
       };
       let d = `M ${all[0].x} ${all[0].y}`;
       let walked = d;
@@ -356,6 +369,7 @@ export function TodayThread({
                 class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
                 data-stop={s.id}
                 data-when={s.when}
+                style={{ '--dx': `${Math.round(2 + drawn(s.id) * 24)}%` }}
               >
                 {i === 0 && s.kind === 'due' && <span class="tt-step-start">{W.startHere}</span>}
                 <button

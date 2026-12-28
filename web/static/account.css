@@ -7197,10 +7197,10 @@ body[data-page='today'][data-daypart] .tt-tabs {
   text-align: right;
 }
 .side-l .tt-step-head {
-  padding-left: 8%;
+  padding-left: var(--dx, 8%);
 }
 .side-r .tt-step-head {
-  padding-right: 8%;
+  padding-right: var(--dx, 8%);
 }
 .tt-step-dot {
   --c: var(--teal);
