@@ -87,7 +87,7 @@ const FR = {
   subscribe: 'S’abonner (Apple, Outlook…)',
   google: 'Google Agenda',
   calendarHint: 'Le voyage s’ajoute à votre agenda et s’y met à jour.',
-  openTrip: 'Ouvrir le voyage',
+  openTrip: 'Préparer le voyage',
   tripSettings: 'Gérer le voyage',
   editDates: 'Changer les dates du voyage',
   nextTrip: {
@@ -389,7 +389,7 @@ const EN: TodayWords = {
   subscribe: 'Subscribe (Apple, Outlook…)',
   google: 'Google Calendar',
   calendarHint: 'The trip is added to your calendar and kept up to date there.',
-  openTrip: 'Open the trip',
+  openTrip: 'Plan the trip',
   tripSettings: 'Manage the trip',
   editDates: "Change the trip's dates",
   nextTrip: {
