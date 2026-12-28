@@ -7781,3 +7781,11 @@ body[data-page='today'][data-daypart] .tt-tabs {
     text-shadow: none;
   }
 }
+
+/* From the last step of today on, the day changes: the line goes on dotted to the stages of the days after and the next trip. */
+.tt-trail-later {
+  stroke: #b0563a;
+  stroke-width: 3;
+  stroke-dasharray: 1 9;
+  opacity: 0.8;
+}

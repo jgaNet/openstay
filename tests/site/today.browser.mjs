@@ -792,6 +792,17 @@ for (const { prefix, lang, t } of LANGS) {
       );
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"]', 'data-when'), 'now');
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V2"]', 'data-when'), 'day');
+      // After today, the trip's next stages on their days, reached by a dotted line; then the next trip.
+      assert.deepEqual(await page.$$eval('#panel-today #program [data-day]', lis => lis.map(li => li.dataset.stop)), [
+        'stage:S2',
+        'stage:S3',
+        'next-trip',
+      ]);
+      assert.match(
+        await text(page, '#panel-today [data-stop="stage:S2"] .tt-step-text'),
+        /13 juil.*Arles.*2 nuits|13 Jul.*Arles.*2 nights/s,
+      );
+      assert.equal(await page.locator('#panel-today .tt-trail-later').count(), 1);
       // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.
       assert.match(await text(page, '#panel-today [data-stop="visit:V1"] .tt-step-text small'), /^10:00\s*12°$/);
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-wx', 'data-sky'), 'rain');

@@ -5,6 +5,9 @@ import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
 import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
+import { shortDay } from '@web/lib/agenda';
+import { words } from '@web/lib/akoste';
+import { pageLink } from '@web/stores/travellerToday';
 import { KIND_ICONS, kindOf } from '@web/lib/trip';
 import type { Stage, TodoItem, Trip, TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
@@ -77,6 +80,8 @@ type Step = {
   title: string;
   line?: string | null;
   body: ComponentChildren;
+  /** A step of a day after today: the path reaches it with a dotted line. */
+  day?: string;
 };
 
 /** The light of a moment where the trip is: night, dawn (the sun just up), dusk (the sun about to set) or day. */
@@ -233,13 +238,41 @@ export function TodayThread({
       body: outingsCard,
     });
   steps.sort((a, b) => a.at - b.at);
+  // After today, the trip's next stages, each on its day: the path reaches them dotted, a day later.
+  const locale = words().locale;
+  if (during)
+    for (const st of trip.stages.filter(x => x.checkIn > day).sort((a, b) => a.checkIn.localeCompare(b.checkIn))) {
+      const planned = (whole?.visits ?? []).filter(v => v.day >= st.checkIn && v.day < st.checkOut).length;
+      steps.push({
+        id: `stage:${st.id}`,
+        at: 24 * 60 - 1,
+        when: 'later',
+        icon: ICONS.outings,
+        kind: 'stage',
+        time: shortDay(st.checkIn, locale),
+        title: st.place.name,
+        line: [W.nights(st.nights), planned ? W.visitsPlanned(planned) : null].filter(Boolean).join(' · '),
+        day: st.checkIn,
+        body: (
+          <div class="tt-step-task">
+            <p>
+              {shortDay(st.checkIn, locale, false)} → {shortDay(st.checkOut, locale, false)}
+            </p>
+            <a class="pill-btn" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
+              {W.seeStage}
+            </a>
+          </div>
+        ),
+      });
+    }
   const tail = Math.max(...steps.map(s => s.at), 21 * 60, (set ?? 0) + 60);
 
   // The winding path through the buttons, measured once laid out.
   const box = useRef<HTMLDivElement>(null);
-  const [path, setPath] = useState<{ d: string; walked: string; h: number; w: number }>({
+  const [path, setPath] = useState<{ d: string; walked: string; later: string; h: number; w: number }>({
     d: '',
     walked: '',
+    later: '',
     h: 0,
     w: 0,
   });
@@ -254,22 +287,30 @@ export function TodayThread({
           x: d.left - r.left + d.width / 2,
           y: d.top - r.top + d.height / 2,
           done: dot.closest('[data-when]')?.getAttribute('data-when'),
+          later: !!dot.closest('[data-day]'),
         };
       });
       const W0 = r.width;
       const H0 = r.height;
-      if (!pts.length) return setPath({ d: '', walked: '', h: H0, w: W0 });
+      if (!pts.length) return setPath({ d: '', walked: '', later: '', h: H0, w: W0 });
       // The line runs on to the bottom of the page, past the last station.
       const below = Math.max(0, document.documentElement.scrollHeight - (r.bottom + window.scrollY));
       const last = pts[pts.length - 1];
-      const all = [{ x: W0 / 2, y: 0, done: 'done' }, ...pts, { x: last ? last.x : W0 / 2, y: H0 + below, done: null }];
+      const all = [
+        { x: W0 / 2, y: 0, done: 'done', later: false },
+        ...pts,
+        { x: last ? last.x : W0 / 2, y: H0 + below, done: null, later: !!last?.later },
+      ];
       // A calm line from step to step, curving gently through each.
       const line = all;
       let walkedTo = 0;
       for (let i = 1; i < all.length && (all[i].done === 'done' || all[i].done === 'now'); i++) walkedTo = i;
-      const d = flowing(line);
+      // Past the last step of today the day changes: from there on the line is dotted.
+      const k = line.findIndex(p => p.later);
+      const d = flowing(k > 0 ? line.slice(0, k) : line);
+      const later = k > 0 ? flowing(line.slice(k - 1)) : '';
       const walked = walkedTo > 0 ? flowing(line.slice(0, walkedTo + 1)) : '';
-      setPath({ d, walked, h: H0, w: W0 });
+      setPath({ d, walked, later, h: H0, w: W0 });
     };
     draw();
     const ro = new ResizeObserver(draw);
@@ -401,6 +442,7 @@ export function TodayThread({
       <div class="tt-trail" ref={box}>
         <svg class="tt-trail-path" width={path.w} height={path.h} aria-hidden="true">
           <path class="tt-trail-ahead" d={path.d} />
+          {path.later && <path class="tt-trail-later" d={path.later} />}
           {path.walked && <path class="tt-trail-walked" d={path.walked} />}
         </svg>
         {during && whole && visits.length === 0 && (
@@ -426,7 +468,9 @@ export function TodayThread({
             // day's sky alone.
             const timed = !!s.time && minutesOf(s.time) != null;
             const f = timed ? forecastAt(s.at) : undefined;
-            const fSky = f?.sky ?? (timed ? todaySky?.sky : undefined);
+            // A step of a later day takes that day's forecast, where Akoste answers it.
+            const onDay = s.day ? now.weather?.days?.find(d => d.day === s.day) : undefined;
+            const fSky = f?.sky ?? onDay?.sky ?? (timed ? todaySky?.sky : undefined);
             const fMood = fSky ? (SKY_OF[fSky] ?? 'cloud') : null;
             const fNight = daypartAt(s.at, rise, set) === 'night';
             return (
@@ -435,6 +479,7 @@ export function TodayThread({
                 class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
                 data-stop={s.id}
                 data-when={s.when}
+                data-day={s.day}
               >
                 {i === 0 && s.kind === 'due' && <span class="tt-step-start">{W.startHere}</span>}
                 <button
@@ -453,7 +498,7 @@ export function TodayThread({
                         {fMood && (
                           <span class="tt-step-wx" data-sky={fMood}>
                             <IconSvg path={fMood === 'sun' && fNight ? ICONS.moon : skyPath(fMood)} />
-                            {f ? `${Math.round(f.temperatureC)}°` : null}
+                            {f ? `${Math.round(f.temperatureC)}°` : onDay ? `${Math.round(onDay.maxC)}°` : null}
                           </span>
                         )}
                       </small>
@@ -470,6 +515,7 @@ export function TodayThread({
             class={`tt-step tt-step-exit ${steps.length % 2 ? 'side-r' : 'side-l'}`}
             data-stop="next-trip"
             data-when="end"
+            data-day="after"
           >
             {end}
           </li>
