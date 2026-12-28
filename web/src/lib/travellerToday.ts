@@ -24,7 +24,14 @@ export type Stage = {
   booking: StageBooking | null;
   bookedElsewhere?: Elsewhere | null;
 };
-export type Visit = { id: string; title: string; kind?: string; day: string; time: string | null };
+export type Visit = {
+  id: string;
+  title: string;
+  kind?: string;
+  day: string;
+  time: string | null;
+  place?: Place | null;
+};
 export type Member = { accountId: string; name: string | null; owner: boolean };
 export type Trip = {
   id: string;
@@ -57,6 +64,12 @@ export type TripNow = {
   stage: { id: string } | null;
   nextStage: { id: string } | null;
   leaving: { id: string } | null;
+  /** The weather where the trip is that day (GET /trips/{id}/now), when it is known. */
+  weather?: {
+    place: string;
+    days: { day: string; sky: string; minC: number; maxC: number; rainChance: number | null }[];
+    hours: { time: string; sky: string; temperatureC: number; rainChance: number | null }[];
+  } | null;
   problems: Problem[];
 };
 export type HouseRules = {
