@@ -103,7 +103,8 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
         },
       ],
       visits: [
-        { id: 'V1', title: 'Arènes de Nîmes', kind: 'culture', day: '2027-07-11', time: '10:00', addedBy: 'me' },
+        { id: 'V1', title: 'Arènes de Nîmes', kind: 'culture', day: '2027-07-11', time: '10:00', addedBy: 'me', place: { name: 'Nîmes', lat: 43.835, lng: 4.36 } }, // prettier-ignore
+        { id: 'V2', title: 'Marché des Halles', kind: 'shopping', day: '2027-07-11', time: null, addedBy: 'me' },
       ],
     },
   };
@@ -112,11 +113,13 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
     today: w.today,
     localTime: '18:20',
     timeZone: 'Europe/Paris',
-    phase: 'before',
-    stage: null,
+    phase: w.phase || 'before',
+    stage: w.phase === 'during' ? { id: 'S1' } : null,
     nextStage: { id: 'S1' },
     leaving: null,
     visits: [],
+    weather: w.weather || null,
+    weatherMissing: w.weather ? null : 'TourismNotConfigured',
     problems: [{ kind: 'stageNotBooked', stageId: 'S2', place: 'Arles', day: '2027-07-13' }],
   });
   w.answer = (method, url, body) => {
@@ -671,6 +674,62 @@ for (const { prefix, lang, t } of LANGS) {
       const said = await page.locator('.trip-deck-sheet[open] [data-deck-end]').boundingBox();
       assert.ok(said.y >= back.y + back.height, `the text (${said.y}) under the back button (${back.y + back.height})`);
       await page.click('[data-action="deck-close"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): on a day of the trip, what is planned today, by its time, each with the way there`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.weather = {
+      place: 'Nîmes',
+      timeZone: 'Europe/Paris',
+      days: [
+        {
+          day: '2027-07-11',
+          sky: 'clear',
+          minC: 14.2,
+          maxC: 27.4,
+          rainChance: 10,
+          windKmh: 12,
+          sunrise: '06:05',
+          sunset: '21:20',
+        },
+      ],
+      hours: [{ time: '10:00', sky: 'clear', temperatureC: 21.3, rainChance: 5 }],
+    };
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      // The day's weather where the trip is, in a small band.
+      await page.waitForSelector('#panel-today #weather');
+      assert.match(await text(page, '#panel-today #weather'), /21\s°C.*Ciel dégagé|21\s°C.*Clear sky/s);
+      assert.match(await text(page, '#panel-today #weather'), /14°\s\/\s27°/);
+      // The day's visits as « Jour par jour » draws them, by their time, with its actions.
+      await page.waitForSelector('#panel-today #program [data-visit]');
+      assert.deepEqual(
+        await page.$$eval('#panel-today #program [data-visit]', lis => lis.map(li => li.dataset.visit)),
+        ['V1', 'V2'],
+      );
+      assert.match(await text(page, '#panel-today #program [data-visit="V1"]'), /10:00.*Arènes de Nîmes/s);
+      assert.equal(
+        await page.locator('#panel-today #program [data-visit="V1"] [data-action="remove-visit"]').count(),
+        1,
+      );
+      assert.equal(await page.locator('#panel-today #program [data-visit="V1"] .move-visit').count(), 1);
+      // Nothing planned on a day: said, with what to do around one touch away.
+      w.trip.visits = [];
+      await page.reload();
+      await page.waitForSelector('#panel-today #program [data-action="program-find"]');
+      // Before the trip, no such card.
+      w.phase = 'before';
+      w.today = '2027-07-09';
+      await page.reload();
+      await page.waitForSelector('#panel-today .tt-hero');
+      assert.equal(await page.locator('#program').count(), 0);
+      assert.equal(await page.locator('#weather').count(), 0);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
