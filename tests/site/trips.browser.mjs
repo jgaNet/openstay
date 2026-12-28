@@ -944,9 +944,16 @@ test('a trip says how ready it is and its next gesture: a stage, a stay at each,
     assert.equal(await page.getAttribute('[data-stage="S2"] [data-line="stay"]', 'class'), 'trip-line todo');
     assert.equal(await page.getAttribute('[data-stage="S1"] [data-line="stay"]', 'class'), 'trip-line done');
     assert.match(await page.textContent('[data-stage="S1"] [data-line="visits"]'), /Rien de prévu/);
-    assert.match(await page.textContent('[data-stage="S2"] [data-line="visits"]'), /1 visite · Modifier.*Le lac/);
+    assert.match(await page.textContent('[data-stage="S2"] [data-line="visits"]'), /1 visite.*Le lac/);
+    // Two round icons beside its visits: a pencil to change them, a + to add one.
+    assert.equal(await page.getAttribute('[data-stage="S2"] [data-action="edit-visits"]', 'title'), 'Modifier');
+    assert.equal((await page.textContent('[data-stage="S2"] [data-action="add-to-stage"]')).trim(), '');
+    assert.match(
+      await page.getAttribute('[data-stage="S2"] [data-action="add-to-stage"]', 'aria-label'),
+      /Ajouter à Annecy/,
+    );
     assert.equal(await page.locator('[data-stage="S1"] [data-action="edit-visits"]').count(), 0);
-    // Its visits are changed on their day: the line opens « Jour par jour » there, and back.
+    // Its visits are changed on their day: the pencil opens « Jour par jour » there, and back.
     await page.click('[data-stage="S2"] [data-action="edit-visits"]');
     await page.waitForSelector('.trip-tabs [aria-selected="true"]:has-text("Jour par jour")');
     await page.waitForSelector('.trip-day [data-visit]');
