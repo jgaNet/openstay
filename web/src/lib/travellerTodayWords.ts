@@ -76,7 +76,7 @@ const FR = {
   google: 'Google Agenda',
   calendarHint: 'Le voyage s’ajoute à votre agenda et s’y met à jour.',
   openTrip: 'Ouvrir le voyage',
-  otherTrips: 'Mes autres voyages',
+  tripSettings: 'Gérer le voyage',
   nextTrip: {
     title: 'Le voyage d’après',
     none: 'Et après ?',
@@ -320,7 +320,7 @@ const EN: TodayWords = {
   google: 'Google Calendar',
   calendarHint: 'The trip is added to your calendar and kept up to date there.',
   openTrip: 'Open the trip',
-  otherTrips: 'My other trips',
+  tripSettings: 'Manage the trip',
   nextTrip: {
     title: 'The trip after',
     none: 'What next?',

@@ -163,15 +163,22 @@ function StageItem({ stage, state, focus }: { stage: Stage; state: StageState; f
  * phone's first part (`compact`), only the countdown, the name and the stages in a row.
  */
 /**
- * The way to the other trips, kept discreet: a small icon in the corner of the trip's card, to « Préparer » (every trip, and a new
- * one). « Mon voyage » shows one trip and has no choice of trip of its own.
+ * The trip's own page, to change it (its stages, its group, its calendar), kept discreet: a small gear in the corner of the trip's
+ * card. All the trips are one step further, from that page.
  */
-function OtherTrips() {
+function TripSettings({ trip }: { trip: Trip }) {
   const W = todayWords();
   return (
-    <a class="tt-others" href={pageLink('trips/')} aria-label={W.otherTrips} title={W.otherTrips} data-nav-keep>
+    <a
+      class="tt-others"
+      href={pageLink('trips/', {}, trip.id)}
+      aria-label={W.tripSettings}
+      title={W.tripSettings}
+      data-nav-keep
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M5 7h14M5 12h14M5 17h14" />
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
       </svg>
     </a>
   );
@@ -195,7 +202,7 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
     return (
       <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
         <p class="tt-eyebrow" data-countdown={clock.kind}>
-          <OtherTrips />
+          <TripSettings trip={trip} />
           {eyebrow}
         </p>
         <h2 id="trip-name-short">{trip.name}</h2>
@@ -228,7 +235,7 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
   return (
     <section class="tt-hero" id="hero" aria-labelledby="hero-name">
       <p class="tt-eyebrow" data-countdown={clock.kind}>
-        <OtherTrips />
+        <TripSettings trip={trip} />
         {eyebrow}
       </p>
       <h2 id="hero-name">{trip.name}</h2>

@@ -177,15 +177,19 @@ export function TripView({ trip, me }: { trip: Trip; me: string | null }) {
       </section>{' '}
       <button
         type="button"
-        class="trip-fab"
+        class="trip-fab trip-fab-plus"
         data-action="add"
         aria-haspopup="dialog"
+        aria-label={T.add}
+        title={T.add}
         onClick={() => {
           useAlert.getState().hide();
           useTrip.getState().openSheet({ day: null, stageId: null, mode: trip.stages.length ? 'menu' : 'stage' });
         }}
       >
-        + {T.add}
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
       </button>{' '}
       <TripAddSheet trip={trip} /> <TripDeckDialog trip={trip} />
     </div>

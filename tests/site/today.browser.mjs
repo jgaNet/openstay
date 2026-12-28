@@ -404,7 +404,8 @@ for (const { prefix, lang, t } of LANGS) {
         assert.equal(await page.textContent('h1'), t.h1);
         // One trip, the next one, its countdown on Akoste's day; the others a discreet icon away, in the corner of its card.
         assert.equal(await page.locator('#trip-switch').count(), 0);
-        assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/');
+        // The gear in the card's corner opens the trip's own page, to change it.
+        assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/#T1');
         // The ≡ centred on the eyebrow's first line.
         const [icon, eyebrowTop, lineHeight] = await page.evaluate(() => {
           const r = document.querySelector('#hero .tt-others').getBoundingClientRect();
@@ -576,6 +577,13 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(width <= 375, `nothing wider than the phone (${width}px)`);
       // Each part a screen or two (812px each): the first holds what is due, the arrival and the things to do.
       assert.ok((await height()) <= 812 * 2, `today: ${await height()}px`);
+      // The trip card's stages fade at the card's edge, as the things to do do; the gear opens the trip's own page.
+      const fade = await page.$eval(
+        '#panel-today .tt-chips',
+        e => getComputedStyle(e).maskImage || getComputedStyle(e).webkitMaskImage,
+      );
+      assert.match(fade, /gradient/);
+      assert.equal(await page.getAttribute('#panel-today .tt-others', 'href'), '../trips/#T1');
       for (const [tab, panel] of [
         ['trip', '#panel-trip #hero .tt-stage'],
         ['todo', '#panel-todo #todo li'],
