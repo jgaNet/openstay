@@ -511,6 +511,13 @@ for (const { root, lang, h1, program } of [
 test('a map scrolled under the bottom navigation stays under it, whatever the z-index of its layers (Leaflet’s go up to 1000)', async () => {
   const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-stage', device: PHONE });
   try {
+    // Each tab's name on one line, even in a large font.
+    await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
+    const tabs = await page.$$eval('.trip-tabs [role="tab"]', list =>
+      list.map(t => [t.textContent, t.getBoundingClientRect().height]),
+    );
+    for (const [name, height] of tabs) assert.ok(height < 48, `${name} on one line (${height}px)`);
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
     const hidden = await page.evaluate(() => {
       // A map as Leaflet draws one: its container, and inside it a pane and a control with Leaflet's own z-indexes.
       const map = document.createElement('div');

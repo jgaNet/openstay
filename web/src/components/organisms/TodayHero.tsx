@@ -171,7 +171,7 @@ function OtherTrips() {
   return (
     <a class="tt-others" href={pageLink('trips/')} aria-label={W.otherTrips} title={W.otherTrips} data-nav-keep>
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 7h16M4 12h16M4 17h10" />
+        <path d="M5 7h14M5 12h14M5 17h14" />
       </svg>
     </a>
   );
@@ -194,8 +194,8 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
   if (compact)
     return (
       <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
-        <OtherTrips />
         <p class="tt-eyebrow" data-countdown={clock.kind}>
+          <OtherTrips />
           {eyebrow}
         </p>
         <h2 id="trip-name-short">{trip.name}</h2>
@@ -227,8 +227,8 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
     );
   return (
     <section class="tt-hero" id="hero" aria-labelledby="hero-name">
-      <OtherTrips />
       <p class="tt-eyebrow" data-countdown={clock.kind}>
+        <OtherTrips />
         {eyebrow}
       </p>
       <h2 id="hero-name">{trip.name}</h2>

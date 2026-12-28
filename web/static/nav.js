@@ -233,9 +233,12 @@
       if (link.dataset.spaceLink === space) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     }
-    // In a host's space, the logo goes to their day.
+    // Signed in, the logo goes back to one's own space, as an app's home: a host's day in a host's space, the traveller's
+    // trip in a traveller's.
     const brand = header.querySelector('.brand');
+    const onHome = brand?.getAttribute('href') === '#top';
     if (brand && root.classList.contains('space-host')) brand.setAttribute('href', `${header.dataset.root}host/today/`);
+    else if (brand && root.classList.contains('signed-in')) brand.setAttribute('href', `${header.dataset.root}today/`);
     const closers = [];
     for (const button of header.querySelectorAll('.nav-more-btn, .account-btn, .menu-btn')) {
       const set = disclosure(button, () => closers);
@@ -243,7 +246,6 @@
     }
     // The page in the other language is the same page: it keeps what the address asks (a listing, a booking, the stay
     // the page opens on), but for the home page, whose sections are named in each language.
-    const onHome = header.querySelector('.brand')?.getAttribute('href') === '#top';
     for (const link of document.querySelectorAll('#other-lang, [data-other-lang]')) {
       link.setAttribute('href', link.getAttribute('href') + search + (onHome ? '' : location.hash));
     }
