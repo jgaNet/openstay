@@ -7608,3 +7608,47 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-trail-walked {
   stroke-width: 5;
 }
+
+/* The day's sky: one layer fixed behind the whole screen, its colours gliding with the hour; the sun or the moon small, high in
+   it, behind the header. */
+.tt-sky-bg {
+  inset: 0;
+  height: auto;
+  background: linear-gradient(var(--sky-light-a, #a9d4f2), var(--sky-light-b, #e3eef5) 55%, var(--bg) 100%);
+  transition: background 0.5s ease;
+}
+@media (prefers-color-scheme: dark) {
+  .tt-sky-bg {
+    background: linear-gradient(var(--sky-dark-a, #1c4466), var(--sky-dark-b, #123247) 55%, var(--bg) 100%);
+  }
+}
+.tt-orb.sun {
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  opacity: 0.9;
+  box-shadow: 0 0 40px 12px rgb(255 200 80 / 0.3);
+}
+.tt-orb.moon {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  opacity: 0.85;
+}
+.tt-sky-clouds i {
+  opacity: 0.6;
+}
+
+/* Titles on three lines at most, and room enough below the last station for the floating magnifier. */
+.tt-step-text b {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.tt-trail {
+  padding-bottom: 84px;
+}
+
+/* A station opened on nothing shows no empty box. */
+.tt-step-body:empty {
+  display: none;
+}

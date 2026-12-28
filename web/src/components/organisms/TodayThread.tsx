@@ -4,6 +4,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
+import { arrivalToTell } from '@web/components/organisms/TodayArrival';
 import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
 import { KIND_ICONS, kindOf } from '@web/lib/trip';
 import type { Stage, TodoItem, Trip, TripNow } from '@web/lib/travellerToday';
@@ -66,6 +67,87 @@ function flowing(p: { x: number; y: number }[]): string {
   return d;
 }
 
+type Rgb = [number, number, number];
+const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t)) as Rgb;
+const rgb = (c: Rgb) => `rgb(${c[0]} ${c[1]} ${c[2]})`;
+// The sky's two colours (top, horizon) at the turns of the day, in light and in dark.
+const LIGHTS: Record<'night' | 'dawn' | 'day' | 'dusk', { light: [Rgb, Rgb]; dark: [Rgb, Rgb] }> = {
+  night: {
+    light: [
+      [38, 52, 104],
+      [108, 122, 170],
+    ],
+    dark: [
+      [6, 12, 32],
+      [20, 32, 62],
+    ],
+  },
+  dawn: {
+    light: [
+      [246, 190, 150],
+      [250, 228, 208],
+    ],
+    dark: [
+      [64, 46, 82],
+      [40, 42, 72],
+    ],
+  },
+  day: {
+    light: [
+      [150, 202, 240],
+      [226, 238, 246],
+    ],
+    dark: [
+      [22, 58, 92],
+      [16, 42, 62],
+    ],
+  },
+  dusk: {
+    light: [
+      [236, 150, 120],
+      [236, 200, 214],
+    ],
+    dark: [
+      [78, 44, 70],
+      [40, 34, 64],
+    ],
+  },
+};
+const GREY: { light: Rgb; dark: Rgb } = { light: [176, 186, 196], dark: [40, 48, 58] };
+
+/**
+ * The sky behind the page at a time of the day, in both schemes: its colours glide from one turn of the day to the next (night,
+ * dawn, day, dusk, night) rather than jumping, and a grey sky (cloud, fog, rain, snow, storm) is greyed over them.
+ */
+function skyColours(at: number, rise: number | null, set: number | null, mood: string): Record<string, string> {
+  const r = rise ?? 7 * 60;
+  const s = set ?? 20 * 60;
+  const marks: [number, keyof typeof LIGHTS][] = [
+    [0, 'night'],
+    [r - 45, 'night'],
+    [r + 15, 'dawn'],
+    [r + 120, 'day'],
+    [s - 90, 'day'],
+    [s, 'dusk'],
+    [s + 50, 'night'],
+    [24 * 60, 'night'],
+  ];
+  let i = 1;
+  while (i < marks.length - 1 && at > marks[i][0]) i++;
+  const [t0, k0] = marks[i - 1];
+  const [t1, k1] = marks[i];
+  const f = Math.max(0, Math.min(1, (at - t0) / Math.max(1, t1 - t0)));
+  const grey = ['cloud', 'fog', 'rain', 'snow', 'storm'].includes(mood) ? 0.55 : mood === 'partly' ? 0.15 : 0;
+  const out: Record<string, string> = {};
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const n of [0, 1]) {
+      const c = mixRgb(mixRgb(LIGHTS[k0][scheme][n], LIGHTS[k1][scheme][n], f), GREY[scheme], grey);
+      out[`--sky-${scheme}-${n ? 'b' : 'a'}`] = rgb(c);
+    }
+  }
+  return out;
+}
+
 type When = 'done' | 'now' | 'next' | 'later' | 'day' | 'info';
 type Step = {
   id: string;
@@ -123,6 +205,7 @@ export function TodayThread({
   const day = now.today;
   const during = day >= trip.from && day <= trip.to;
   const whole = useWholeTrip(trip, during);
+  const bookings = useTravellerToday(state => state.bookings);
   const sky = skyNow(now);
   const today = now.weather?.days?.find(d => d.day === day);
   const rise = minutesOf(today?.sunrise);
@@ -206,7 +289,8 @@ export function TodayThread({
       ),
     });
   }
-  if (arrival && arrivalCard) {
+  // The stay, only when its arrival has something to tell (a stay cancelled says so at the start of the line, not here).
+  if (arrival && arrivalCard && arrivalToTell(arrival, bookings)) {
     const atStay = arrival.checkIn === day ? 16 * 60 : Math.max(...steps.map(s => s.at), 18 * 60);
     steps.push({
       id: 'stay',
@@ -233,7 +317,6 @@ export function TodayThread({
       body: outingsCard,
     });
   steps.sort((a, b) => a.at - b.at);
-  const tail = Math.max(...steps.map(s => s.at), 21 * 60, (set ?? 0) + 60);
 
   // The winding path through the buttons, measured once laid out.
   const box = useRef<HTMLDivElement>(null);
@@ -277,53 +360,8 @@ export function TodayThread({
     return () => ro.disconnect();
   }, [steps.map(s => s.id + s.when).join(), open, skyOpen]);
 
-  // Scrolling walks through the day: the hour of the point of the path in the middle of the screen sets the sky behind.
-  const [hour, setHour] = useState(at);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    let frame = 0;
-    const follow = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const mid = window.innerHeight * 0.55;
-        const rows = [...el.querySelectorAll<HTMLElement>('.tt-step')];
-        const marks = rows.map((row, i) => {
-          const rr = row.querySelector('.tt-step-dot')!.getBoundingClientRect();
-          return { y: rr.top + rr.height / 2, at: steps[i]?.at ?? tail };
-        });
-        const top = el.getBoundingClientRect();
-        const all = [
-          { y: top.top, at: Math.min(morning, ...steps.map(s => s.at)) - 30 },
-          ...marks,
-          { y: top.bottom, at: tail },
-        ];
-        let m = all[0].at;
-        if (mid >= all[all.length - 1].y) m = tail;
-        else
-          for (let i = 1; i < all.length; i++)
-            if (mid < all[i].y) {
-              const a = all[i - 1];
-              const b = all[i];
-              m = a.at + ((b.at - a.at) * (mid - a.y)) / Math.max(1, b.y - a.y);
-              break;
-            }
-        // At the top of the page the sky is the sky now; scrolling down blends it into the hour of the path in view.
-        const blend = Math.min(1, window.scrollY / 220);
-        if (top.top > mid) m = at;
-        m = at + (m - at) * blend;
-        setHour(Math.round(m / 5) * 5);
-      });
-    };
-    follow();
-    window.addEventListener('scroll', follow, { passive: true });
-    window.addEventListener('resize', follow);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', follow);
-      window.removeEventListener('resize', follow);
-    };
-  }, [steps.map(s => s.id + s.at).join(), at, open]);
+  // The sky behind is the sky now where the trip is.
+  const hour = at;
 
   const forecastAt = (m: number) =>
     now.weather?.hours?.find(h => minutesOf(h.time.slice(11, 16)) === Math.floor(m / 60) * 60);
@@ -352,19 +390,16 @@ export function TodayThread({
           class={`tt-sky-bg sky-${mood} is-${daypart}`}
           aria-hidden="true"
           data-hour={hhmm(hour)}
-          style={{ '--orb-x': `${8 + t * 84}%`, '--orb-y': `${150 - Math.sin(t * Math.PI) * 120}px` }}
+          style={{
+            '--orb-x': `${10 + t * 80}%`,
+            '--orb-y': `${110 - Math.sin(t * Math.PI) * 70}px`,
+            ...skyColours(hour, rise, set, mood),
+          }}
         >
           {!['cloud', 'fog', 'rain', 'snow', 'storm'].includes(mood) && (
             <span class={night ? 'tt-orb moon' : 'tt-orb sun'} />
           )}
           <Scene mood={mood} night={night} bodies={false} />
-          {mood !== 'sun' && (
-            <span class="tt-sky-clouds">
-              <i />
-              <i />
-              <i />
-            </span>
-          )}
         </div>
       )}
       {sky && (
@@ -379,9 +414,6 @@ export function TodayThread({
             <IconSvg path={sky.night && sky.mood === 'sun' ? ICONS.moon : skyPath(sky.mood)} />
             <b>{sky.temp}°</b> {sky.name}
           </button>
-          <span class="tt-sky-clock" aria-live="off">
-            {hhmm(hour)}
-          </span>
         </div>
       )}
       {skyOpen && skyCard}

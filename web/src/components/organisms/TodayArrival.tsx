@@ -32,6 +32,16 @@ function Rules({ rules }: { rules: HouseRules }) {
   );
 }
 
+/** Whether the arrival has anything to tell: a confirmed booking of the stage, or nights elsewhere the traveller noted. */
+export function arrivalToTell(stage: Stage | null, bookings: Parameters<typeof stageState>[1]): boolean {
+  if (!stage) return false;
+  const state = stageState(stage, bookings);
+  if (state.kind === 'elsewhere')
+    return !!(state.elsewhere.name || state.elsewhere.address || state.elsewhere.reference);
+  const booking = stage.booking ? bookings.find(b => b.id === stage.booking!.id) : undefined;
+  return !!booking && booking.status === 'confirmed';
+}
+
 /**
  * The arrival at the stay to come (or the stay under way): when to arrive and leave, the place, the host's instructions once the API
  * gives them (GET /bookings/{id}/arrival-instructions, from the day before), the way there, a word to the host, the house rules, and
