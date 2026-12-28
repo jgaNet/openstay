@@ -83,7 +83,7 @@ function MarkBooked({ visit }: { visit: Visit }) {
  * then « C'est réservé » when it is to book, or else its route, and a « ⋯ » menu for the rest: its link, its move, its removal
  * (and its route, when « C'est réservé » takes the button's place).
  */
-export function TripVisitItem({ visit }: { visit: Visit }) {
+export function TripVisitItem({ visit, when }: { visit: Visit; when?: string }) {
   const T = words();
   const copy = COPY[lang()];
   const menu = useRef<HTMLDetailsElement>(null);
@@ -111,7 +111,7 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
     if (await command!(path, { method: 'DELETE', auth })) await reread(T.visitRemoved);
   };
   return (
-    <li class={`trip-visit k-${kind}`} data-visit={visit.id} data-kind={kind}>
+    <li class={`trip-visit k-${kind}`} data-visit={visit.id} data-kind={kind} data-when={when}>
       <details class="trip-visit-fold">
         <summary>
           <span class={`trip-visit-time${visit.time ? '' : ' all-day'}`}>{visit.time || T.allDay}</span>{' '}

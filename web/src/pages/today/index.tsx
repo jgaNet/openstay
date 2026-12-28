@@ -6,7 +6,9 @@ import { TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
 import { TodayCardsDialog, TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
 import { TodayHero } from '@web/components/organisms/TodayHero';
-import { TodayWeather } from '@web/components/molecules/TodayWeather';
+import { skyNow } from '@web/components/molecules/TodayWeather';
+import { TodayRibbon } from '@web/components/organisms/TodayRibbon';
+import { TodayThread } from '@web/components/organisms/TodayThread';
 import { TodayProgram } from '@web/components/organisms/TodayProgram';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
 import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
@@ -85,10 +87,36 @@ function NoTrip({ auth, past }: { auth: string | null; past: boolean }) {
 /**
  * The end of « Aujourd'hui »: the trip after this one, to prepare on « Préparer » (trips/#<id>), else a new one to start there.
  */
-function NextTrip({ trips, trip, today }: { trips: TripSummary[]; trip: Trip; today: string }) {
+function NextTrip({
+  trips,
+  trip,
+  today,
+  round = false,
+}: {
+  trips: TripSummary[];
+  trip: Trip;
+  today: string;
+  round?: boolean;
+}) {
   const W = todayWords();
   const locale = words().locale;
   const after = comingTrips(trips, today).find(t => t.id !== trip.id && t.from >= trip.from) ?? null;
+  const href = after ? pageLink('trips/', {}, after.id) : pageLink('trips/');
+  const label = after ? W.nextTrip.title : W.nextTrip.none;
+  const name = after ? `${after.name} · ${shortDay(after.from, locale, false)}` : W.nextTrip.start;
+  // On the day's path, the way out: a round step like the others.
+  if (round)
+    return (
+      <a class="tt-step-head" id="next-trip" href={href} data-nav-keep>
+        <span class="tt-step-dot" aria-hidden="true">
+          <IconSvg path={after ? NEXT_TRIP_ICON : NEW_TRIP_ICON} />
+        </span>
+        <span class="tt-step-text">
+          <small>{label}</small>
+          <b>{name}</b>
+        </span>
+      </a>
+    );
   // One line to touch: an icon, what it is and the trip (or a new one), an arrow.
   return (
     <a
@@ -192,6 +220,19 @@ function Tabs({ todo, unread }: { todo: number; unread: number }) {
 /** The dashboard of one trip: the finder at the top and two columns on a computer; four parts and the sheet on a phone. */
 function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Trip; now: TripNow; phone: boolean }) {
   const W = todayWords();
+  // The whole page takes the light of the moment where the trip is (its dawn, day, dusk or night, greyed under clouds or rain).
+  const sky = skyNow(now);
+  useEffect(() => {
+    const body = document.body;
+    if (sky) {
+      body.dataset.daypart = sky.daypart;
+      body.dataset.skyMood = sky.mood;
+    }
+    return () => {
+      delete body.dataset.daypart;
+      delete body.dataset.skyMood;
+    };
+  }, [sky?.daypart, sky?.mood]);
   const bookings = useTravellerToday(state => state.bookings);
   const conversations = useTravellerToday(state => state.conversations);
   const listings = useTravellerToday(state => state.listings);
@@ -211,12 +252,19 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
         <Tabs todo={items.length} unread={unread} />
         <section id="panel-today" class="tt-panel" role="tabpanel" aria-labelledby="tab-today" hidden={tab !== 'today'}>
           <TodayHero trip={trip} now={now} compact />
-          <TodayWeather now={now} />
-          <TodayDue item={due} trip={trip} />
-          <TodayProgram trip={trip} now={now} stage={focus} />
-          <TodayArrival stage={arrival} now={now} />
-          <TodayOutings stage={focus} trip={trip} now={now} />
-          <NextTrip trips={trips} trip={trip} today={now.today} />
+          <TodayThread
+            trip={trip}
+            now={now}
+            due={due}
+            tasks={items}
+            arrival={arrival}
+            focus={focus}
+            sky={<TodayRibbon trip={trip} now={now} />}
+            dueCard={<TodayDue item={due} trip={trip} />}
+            arrivalCard={<TodayArrival stage={arrival} now={now} />}
+            outingsCard={<TodayOutings stage={focus} trip={trip} now={now} />}
+            end={<NextTrip trips={trips} trip={trip} today={now.today} round />}
+          />
         </section>
         <section id="panel-trip" class="tt-panel" role="tabpanel" aria-labelledby="tab-trip" hidden={tab !== 'trip'}>
           <TodayHero trip={trip} now={now} />
@@ -249,7 +297,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
       <div class="today-layout">
         <div class="today-main">
           <TodayHero trip={trip} now={now} />
-          <TodayWeather now={now} />
+          <TodayRibbon trip={trip} now={now} />
           <TodayDue item={due} trip={trip} />
           <TodayProgram trip={trip} now={now} stage={focus} />
           <TodayArrival stage={arrival} now={now} />

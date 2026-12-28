@@ -111,7 +111,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
   const now = () => ({
     trip: { id: 'T1' },
     today: w.today,
-    localTime: '18:20',
+    localTime: w.localTime ?? '18:20',
     timeZone: 'Europe/Paris',
     phase: w.phase || 'before',
     stage: w.phase === 'during' ? { id: 'S1' } : null,
@@ -533,6 +533,8 @@ for (const { prefix, lang, t } of LANGS) {
   test(`today (${lang}, phone): a tab chosen below the fold, or a trip chosen by the address, starts at the top`, async () => {
     const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
     try {
+      // The day's stops opened, so the page is taller than the phone.
+      for (const id of ['due', 'stay', 'outings']) await page.click(`#panel-today [data-stop="${id}"]  .tt-step-head`);
       await page.waitForSelector('#panel-today #outings .tt-thing');
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const row = page.locator('[role="tablist"]').first();
@@ -557,6 +559,7 @@ for (const { prefix, lang, t } of LANGS) {
   test(`today (${lang}, phone): four tabs, each short; the magnifier opens the finder in a sheet`, async () => {
     const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
     try {
+      await page.click('#panel-today [data-stop="outings"] .tt-step-head');
       await page.waitForSelector('#panel-today #outings .tt-thing');
       // Each tab an icon named by its whole label; only the one shown says its name beside it, a count a badge.
       assert.deepEqual(await page.$$eval('[role="tab"]', tabs => tabs.map(b => b.getAttribute('aria-label'))), t.tabs);
@@ -642,6 +645,7 @@ for (const { prefix, lang, t } of LANGS) {
   test(`today (${lang}, phone): « Ajouter au voyage » opens the stage's outings one card at a time, and a card kept is a visit`, async () => {
     const { page, context, errors, w } = await open(`${prefix}/today/`, { device: PHONE });
     try {
+      await page.click('#panel-today [data-stop="outings"] .tt-step-head');
       await page.waitForSelector('#panel-today #outings .tt-thing');
       await page.click('.tt-fab');
       // « Sorties » opens the outings, one card at a time.
@@ -723,16 +727,56 @@ for (const { prefix, lang, t } of LANGS) {
     };
     const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
     try {
-      // The day's weather where the trip is, in a small band.
+      // The day's weather where the trip is, as a scene: a clear, mild day before sunset, and when the sun sets.
+      // On a phone, the day's sky is a small stop on the day's thread, its ribbon one touch away.
+      await page.waitForSelector('#panel-today [data-stop="sky"]');
+      assert.match(await text(page, '#panel-today [data-stop="sky"]'), /21°\s*(Ciel dégagé|Clear sky)/);
+      await page.click('#panel-today [data-stop="sky"]');
       await page.waitForSelector('#panel-today #weather');
-      assert.match(await text(page, '#panel-today #weather'), /21\s°C.*Ciel dégagé|21\s°C.*Clear sky/s);
+      assert.match(await text(page, '#panel-today #weather'), /(Ciel dégagé|Clear sky).*21°/s);
       assert.match(await text(page, '#panel-today #weather'), /14°\s\/\s27°/);
-      // The day's visits as « Jour par jour » draws them, by their time, with its actions.
-      await page.waitForSelector('#panel-today #program [data-visit]');
+      assert.match(await text(page, '#panel-today #weather'), /↓ 21:20/);
+      assert.deepEqual(await page.$eval('#weather', el => [el.dataset.mood, el.dataset.time, el.dataset.feel]), [
+        'sun',
+        'day',
+        'warm',
+      ]);
+      assert.equal(await page.locator('#weather .rb-sun').count(), 1);
+      // The day's visits pinned on its ribbon at their time.
+      assert.equal(await page.locator('#weather [data-pin="V1"]').count(), 1);
+      // At night where the trip is, the moon and the stars, a starry night, and the next sunrise is not today's.
+      w.localTime = '22:40';
+      w.weather.hours = [{ time: '22:00', sky: 'clear', temperatureC: -2, rainChance: 0 }];
+      await page.reload();
+      await page.click('#panel-today [data-stop="sky"]');
+      await page.waitForSelector('#panel-today #weather.is-night');
+      assert.deepEqual(await page.$eval('#weather', el => [el.dataset.mood, el.dataset.time, el.dataset.feel]), [
+        'sun',
+        'night',
+        'freezing',
+      ]);
+      assert.equal(await page.locator('#weather .rb-moon').count(), 1);
+      assert.equal(await page.locator('#weather .wx-stars i').count(), 7);
+      assert.match(await text(page, '#panel-today #weather'), /Nuit étoilée|Starry night/);
+      assert.match(await text(page, '#panel-today #weather'), /↑ 06:05/);
+      // Rain: drops fall; the sun's course still runs behind them.
+      w.localTime = '10:00';
+      w.weather.hours = [{ time: '10:00', sky: 'rain', temperatureC: 12, rainChance: 90 }];
+      await page.reload();
+      await page.click('#panel-today [data-stop="sky"]');
+      await page.waitForSelector('#panel-today #weather.sky-rain');
+      assert.equal(await page.locator('#weather .wx-drops i').count(), 9);
+      assert.equal(await page.locator('#weather .rb-sun').count(), 1);
+      // The day's steps on the winding path, in the order of the day: the day's own first, then by their time; at 10:00 the
+      // visit of 10:00 is under way. A step touched opens on the visit, with « Jour par jour »'s actions.
+      await page.waitForSelector('#panel-today #program [data-stop^="visit:"]');
       assert.deepEqual(
-        await page.$$eval('#panel-today #program [data-visit]', lis => lis.map(li => li.dataset.visit)),
-        ['V1', 'V2'],
+        await page.$$eval('#panel-today #program [data-stop^="visit:"]', lis => lis.map(li => li.dataset.stop)),
+        ['visit:V2', 'visit:V1'],
       );
+      assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"]', 'data-when'), 'now');
+      assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V2"]', 'data-when'), 'day');
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       assert.match(await text(page, '#panel-today #program [data-visit="V1"]'), /10:00.*Arènes de Nîmes/s);
       assert.equal(
         await page.locator('#panel-today #program [data-visit="V1"] [data-action="remove-visit"]').count(),
@@ -742,7 +786,7 @@ for (const { prefix, lang, t } of LANGS) {
       // Nothing planned on a day: said, with what to do around one touch away.
       w.trip.visits = [];
       await page.reload();
-      await page.waitForSelector('#panel-today #program [data-action="program-find"]');
+      await page.waitForSelector('#panel-today [data-action="program-find"]');
       // Before the trip, no such card.
       w.phase = 'before';
       w.today = '2027-07-09';

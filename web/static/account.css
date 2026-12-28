@@ -6319,24 +6319,901 @@ html :where(.fold, .subfold) p {
   gap: 8px;
 }
 
-/* Today's weather where the trip is: one small band, the sky's icon, the temperature, the sky, the low and high, the place. */
+/* Today's weather where the trip is, as a small scene: its colours follow the sky and whether the sun is up there, and what moves
+   in it (the sun's rays, the moon and stars, clouds, rain, snow, lightning) is what the sky does. Still for whoever asks for less motion. */
 .tt-weather {
+  --wx-a: #4fa3e3;
+  --wx-b: #9fd4f6;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding-block: 12px;
+  gap: 2px;
+  padding: 14px 16px;
+  min-height: 96px;
+  border: 0;
+  color: #fff;
+  background: linear-gradient(160deg, var(--wx-a), var(--wx-b));
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
 }
-.tt-weather-icon {
+.tt-weather.is-day.sky-partly {
+  --wx-a: #5a9bd6;
+  --wx-b: #b3d3ec;
+}
+.tt-weather.is-day.sky-cloud {
+  --wx-a: #74879d;
+  --wx-b: #aebbc8;
+}
+.tt-weather.is-day.sky-fog {
+  --wx-a: #8796a2;
+  --wx-b: #c3cbd1;
+}
+.tt-weather.is-day.sky-rain {
+  --wx-a: #46637e;
+  --wx-b: #7d95aa;
+}
+.tt-weather.is-day.sky-snow {
+  --wx-a: #6f93b6;
+  --wx-b: #bcd2e6;
+}
+.tt-weather.is-day.sky-storm {
+  --wx-a: #2c374b;
+  --wx-b: #59647d;
+}
+.tt-weather.is-night {
+  --wx-a: #0c1733;
+  --wx-b: #2a3772;
+}
+.tt-weather.is-night.sky-partly {
+  --wx-a: #111b36;
+  --wx-b: #343f63;
+}
+.tt-weather.is-night.sky-cloud,
+.tt-weather.is-night.sky-fog {
+  --wx-a: #1a222e;
+  --wx-b: #3b4757;
+}
+.tt-weather.is-night.sky-rain {
+  --wx-a: #101b29;
+  --wx-b: #2b3d51;
+}
+.tt-weather.is-night.sky-snow {
+  --wx-a: #1f2c42;
+  --wx-b: #4a5d78;
+}
+.tt-weather.is-night.sky-storm {
+  --wx-a: #0d111c;
+  --wx-b: #2a3044;
+}
+.tt-weather-place {
+  position: relative;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.92;
+  text-transform: capitalize;
+}
+.tt-weather-sun {
+  font-weight: 500;
+  text-transform: none;
+}
+.tt-weather-now {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 72%;
+}
+.tt-weather-temp {
+  font: 700 2.4rem/1 var(--body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.tt-weather-sky {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.tt-weather-sky > span {
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+/* How warm it is tints the scene: icy and frosted below freezing, cool when cold, golden when warm, a shimmering heat when hot. */
+.tt-weather::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 0% 100%, var(--wx-tint, transparent), transparent 70%);
+}
+.tt-weather.feel-freezing {
+  --wx-tint: rgb(214 238 255 / 0.55);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.45),
+    inset 0 0 22px rgb(255 255 255 / 0.4);
+}
+.tt-weather.feel-cold {
+  --wx-tint: rgb(150 210 255 / 0.4);
+}
+.tt-weather.feel-warm {
+  --wx-tint: rgb(255 190 80 / 0.5);
+}
+.tt-weather.feel-hot {
+  --wx-tint: rgb(255 110 40 / 0.75);
+}
+.tt-weather.is-night.feel-warm {
+  --wx-tint: rgb(255 170 90 / 0.18);
+}
+.tt-weather.is-night.feel-hot {
+  --wx-tint: rgb(255 120 60 / 0.28);
+}
+.tt-weather.feel-hot::before {
+  animation: wx-heat 3.5s ease-in-out infinite;
+}
+@keyframes wx-heat {
+  50% {
+    opacity: 0.65;
+    transform: scale(1.04);
+  }
+}
+.wx-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.wx-sun,
+.wx-moon {
+  position: absolute;
+  top: 16px;
+  right: 22px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+.wx-sun {
+  background: radial-gradient(circle, #ffe680 0 45%, #ffc93c 70%);
+  box-shadow:
+    0 0 0 10px rgb(255 214 90 / 0.25),
+    0 0 40px 14px rgb(255 214 90 / 0.45);
+  animation: wx-glow 4s ease-in-out infinite;
+}
+.wx-moon {
+  background: #f3f1e6;
+  box-shadow:
+    inset -12px -6px 0 0 #d8d4c2,
+    0 0 30px 6px rgb(243 241 230 / 0.25);
+  animation: wx-float 7s ease-in-out infinite;
+}
+.wx-cloud {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  fill: rgb(255 255 255 / 0.85);
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.12));
+  animation: wx-drift 14s ease-in-out infinite alternate;
+}
+.wx-cloud.c1 {
+  top: 18px;
+  right: 4px;
+}
+.wx-cloud.c2 {
+  top: -6px;
+  right: 56px;
+  width: 64px;
+  height: 64px;
+  opacity: 0.7;
+  animation-duration: 19s;
+  animation-delay: -6s;
+}
+.is-night .wx-cloud {
+  fill: rgb(196 206 222 / 0.55);
+}
+.sky-rain .wx-cloud,
+.sky-storm .wx-cloud {
+  fill: rgb(225 232 240 / 0.75);
+}
+.wx-stars i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  animation: wx-twinkle 3s ease-in-out infinite;
+}
+.wx-stars i:nth-child(1) {
+  top: 14%;
+  right: 40%;
+}
+.wx-stars i:nth-child(2) {
+  top: 30%;
+  right: 30%;
+  animation-delay: -1s;
+}
+.wx-stars i:nth-child(3) {
+  top: 12%;
+  right: 12%;
+  animation-delay: -2s;
+}
+.wx-stars i:nth-child(4) {
+  top: 70%;
+  right: 22%;
+  animation-delay: -0.5s;
+}
+.wx-stars i:nth-child(5) {
+  top: 55%;
+  right: 46%;
+  width: 2px;
+  height: 2px;
+  animation-delay: -1.5s;
+}
+.wx-stars i:nth-child(6) {
+  top: 80%;
+  right: 6%;
+  width: 2px;
+  height: 2px;
+  animation-delay: -2.5s;
+}
+.wx-stars i:nth-child(7) {
+  top: 22%;
+  right: 58%;
+  width: 2px;
+  height: 2px;
+  animation-delay: -0.8s;
+}
+.wx-drops i,
+.wx-flakes i {
+  position: absolute;
+  top: -12px;
+  animation: wx-fall 0.9s linear infinite;
+}
+.wx-drops i {
+  width: 2px;
+  height: 12px;
+  border-radius: 2px;
+  background: rgb(220 235 255 / 0.75);
+  transform: rotate(12deg);
+}
+.wx-flakes i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  animation: wx-snow 4s linear infinite;
+}
+.wx-drops i:nth-child(1),
+.wx-flakes i:nth-child(1) {
+  right: 8%;
+  animation-delay: -0.1s;
+}
+.wx-drops i:nth-child(2),
+.wx-flakes i:nth-child(2) {
+  right: 16%;
+  animation-delay: -0.5s;
+}
+.wx-drops i:nth-child(3),
+.wx-flakes i:nth-child(3) {
+  right: 23%;
+  animation-delay: -0.3s;
+}
+.wx-drops i:nth-child(4),
+.wx-flakes i:nth-child(4) {
+  right: 31%;
+  animation-delay: -0.7s;
+}
+.wx-drops i:nth-child(5),
+.wx-flakes i:nth-child(5) {
+  right: 38%;
+  animation-delay: -0.2s;
+}
+.wx-drops i:nth-child(6),
+.wx-flakes i:nth-child(6) {
+  right: 12%;
+  animation-delay: -0.8s;
+}
+.wx-drops i:nth-child(7),
+.wx-flakes i:nth-child(7) {
+  right: 27%;
+  animation-delay: -0.4s;
+}
+.wx-drops i:nth-child(8),
+.wx-flakes i:nth-child(8) {
+  right: 4%;
+  animation-delay: -0.6s;
+}
+.wx-drops i:nth-child(9) {
+  right: 44%;
+  animation-delay: -0.15s;
+}
+.wx-flakes i:nth-child(odd) {
+  animation-duration: 5.5s;
+  width: 4px;
+  height: 4px;
+}
+.wx-flakes i:nth-child(3n) {
+  animation-delay: -2.4s;
+}
+.wx-fog i {
+  position: absolute;
+  right: -20%;
+  width: 55%;
+  height: 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.22);
+  animation: wx-drift 9s ease-in-out infinite alternate;
+}
+.wx-fog i:nth-child(1) {
+  top: 28%;
+}
+.wx-fog i:nth-child(2) {
+  top: 50%;
+  right: -5%;
+  animation-delay: -3s;
+}
+.wx-fog i:nth-child(3) {
+  top: 72%;
+  animation-delay: -6s;
+}
+.wx-bolt {
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.5);
+  opacity: 0;
+  animation: wx-flash 6s infinite;
+}
+@keyframes wx-glow {
+  50% {
+    box-shadow:
+      0 0 0 14px rgb(255 214 90 / 0.18),
+      0 0 50px 20px rgb(255 214 90 / 0.5);
+  }
+}
+@keyframes wx-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes wx-drift {
+  from {
+    transform: translateX(10px);
+  }
+  to {
+    transform: translateX(-26px);
+  }
+}
+@keyframes wx-twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes wx-fall {
+  to {
+    transform: translate(-14px, 130px) rotate(12deg);
+  }
+}
+@keyframes wx-snow {
+  50% {
+    transform: translate(-8px, 60px);
+  }
+  to {
+    transform: translate(4px, 130px);
+  }
+}
+@keyframes wx-flash {
+  0%,
+  90%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  92%,
+  96% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-weather .wx-scene *,
+  .tt-weather::before {
+    animation: none !important;
+  }
+  .wx-drops i {
+    top: 30%;
+  }
+  .wx-flakes i {
+    top: 40%;
+  }
+}
+/* A visit with no time says « Journée » where its time would be, smaller, so it stays in the time's column. */
+.trip-visit-time.all-day {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: -0.01em;
+}
+
+/* The day's ribbon where the trip is (an infographic of the day's journey): the sun's course over the horizon's road, now, the
+   day's visits pinned at their time, the coming hours' sky, temperature and rain, on the sky's own colours. */
+.tt-ribbon {
+  display: grid;
+  gap: 4px;
+  padding: 14px 12px 8px;
+}
+.tt-ribbon-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 4px;
+}
+.tt-ribbon-where {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.tt-ribbon-where b {
+  font-size: 1rem;
+  text-transform: capitalize;
+}
+.tt-ribbon-where span {
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+.tt-ribbon .tt-weather-temp {
+  font-size: 2.2rem;
+}
+.tt-ribbon-svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--body);
+}
+.tt-ribbon-svg text {
+  fill: currentColor;
+}
+.rb-course {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 1.5;
+  stroke-dasharray: 0.012 0.012;
+}
+.rb-run {
+  fill: none;
+  stroke: #ffd666;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.is-night .rb-run {
+  stroke: rgb(255 255 255 / 0.35);
+}
+.rb-sun-glow {
+  fill: rgb(255 214 90 / 0.35);
+  animation: rb-pulse 3s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rb-sun-disc {
+  fill: #ffd34d;
+  stroke: #fff3c4;
+  stroke-width: 1.5;
+}
+.rb-moon-disc {
+  fill: #f3f1e6;
+}
+.rb-moon-shade {
+  fill: rgb(0 0 0 / 0.18);
+}
+.rb-horizon {
+  stroke: rgb(255 255 255 / 0.7);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+  stroke-linecap: round;
+}
+.rb-sun-time,
+.rb-hour-time {
+  font-size: 10px;
+  opacity: 0.85;
+}
+.rb-now line {
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.8;
+}
+.rb-now text {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rb-pin {
+  --kind: #6b7c93;
+  cursor: pointer;
+}
+.rb-pin > path {
+  fill: var(--kind);
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.rb-pin svg path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rb-pin.k-meal {
+  --kind: #e07a3f;
+}
+.rb-pin.k-walk {
+  --kind: #3f9e5a;
+}
+.rb-pin.k-culture {
+  --kind: #9466d6;
+}
+.rb-pin.k-nature {
+  --kind: #2a9db5;
+}
+.rb-pin.k-activity {
+  --kind: #d94f70;
+}
+.rb-pin.k-shopping {
+  --kind: #c99a1e;
+}
+.rb-pin.k-transport {
+  --kind: #5b7bd5;
+}
+.rb-hour svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rb-temp {
+  font-size: 13px;
+  font-weight: 700;
+}
+.rb-rain {
+  fill: #9fd3ff;
+}
+.trip-visit.flash {
+  animation: rb-flash 1.2s ease;
+}
+@keyframes rb-pulse {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
+  }
+}
+@keyframes rb-flash {
+  30% {
+    box-shadow: 0 0 0 3px var(--teal);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-sun-glow,
+  .trip-visit.flash {
+    animation: none;
+  }
+}
+
+/* The day's page as a travel journal (phone): one dashed route runs behind the cards and shows between them like the road
+   between the stops of a journey, each section's title has a small stop marker, and a sentence for the day sits under the trip's
+   name. */
+.tt-hero-line {
+  margin: 0;
+  font: italic 500 1rem/1.45 var(--display);
+  opacity: 0.88;
+}
+.tt-panel {
+  position: relative;
+}
+.trip-visit-time.all-day {
+  white-space: nowrap;
+  font-size: 0.62rem;
+  letter-spacing: -0.02em;
+}
+
+/* The day's page in the light of the moment where the trip is: dawn's gold, the day's blue, dusk's rose, the night's indigo with
+   its stars, greyed under clouds, fog, rain or snow; the cards are frosted glass over it. */
+body[data-page='today'][data-daypart] {
+  --atm-a: #a9d4f2;
+  --atm-b: #e3eef5;
+  --atm-grey: #8f9aa6;
+  background: linear-gradient(
+      180deg,
+      var(--atm-a-final, var(--atm-a)) 0,
+      var(--atm-b-final, var(--atm-b)) 380px,
+      var(--bg) 820px
+    )
+    no-repeat var(--bg);
+  transition: background 1.2s ease;
+}
+body[data-page='today'][data-daypart='dawn'] {
+  --atm-a: #f7c9a3;
+  --atm-b: #f4e3d3;
+}
+body[data-page='today'][data-daypart='dusk'] {
+  --atm-a: #f2a27f;
+  --atm-b: #e9c6d4;
+}
+body[data-page='today'][data-daypart='night'] {
+  --atm-a: #16224a;
+  --atm-b: #4a5a8a;
+}
+body[data-page='today'][data-sky-mood='cloud'],
+body[data-page='today'][data-sky-mood='fog'],
+body[data-page='today'][data-sky-mood='rain'],
+body[data-page='today'][data-sky-mood='snow'],
+body[data-page='today'][data-sky-mood='storm'] {
+  --atm-a-final: color-mix(in srgb, var(--atm-a) 40%, var(--atm-grey));
+  --atm-b-final: color-mix(in srgb, var(--atm-b) 55%, var(--atm-grey));
+}
+@media (prefers-color-scheme: dark) {
+  body[data-page='today'][data-daypart] {
+    --atm-a: #1c4466;
+    --atm-b: #123247;
+    --atm-grey: #2c3540;
+  }
+  body[data-page='today'][data-daypart='dawn'] {
+    --atm-a: #4a3350;
+    --atm-b: #2a2d4a;
+  }
+  body[data-page='today'][data-daypart='dusk'] {
+    --atm-a: #5a3248;
+    --atm-b: #2a2442;
+  }
+  body[data-page='today'][data-daypart='night'] {
+    --atm-a: #050b1f;
+    --atm-b: #0d1a38;
+  }
+}
+/* The night's stars over the page's top. */
+body[data-page='today'][data-daypart='night'] .tt-page {
+  position: relative;
+}
+body[data-page='today'][data-daypart='night'] .tt-page::before {
+  content: '';
+  position: absolute;
+  inset: -24px 0 auto;
+  height: 360px;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.6px 1.6px at 8% 12%, #fff 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 22% 38%, #fff 50%, transparent 52%),
+    radial-gradient(1.8px 1.8px at 37% 8%, #fff 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 52% 30%, #fff 50%, transparent 52%),
+    radial-gradient(1.6px 1.6px at 68% 14%, #fff 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 81% 42%, #fff 50%, transparent 52%),
+    radial-gradient(1.8px 1.8px at 93% 9%, #fff 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 15% 62%, #fff 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 74% 66%, #fff 50%, transparent 52%);
+  animation: atm-twinkle 5s ease-in-out infinite;
+}
+@keyframes atm-twinkle {
+  50% {
+    opacity: 0.55;
+  }
+}
+body[data-page='today'][data-daypart] .tt-page .today-card:not(.tt-weather, .tt-hero, .tt-due),
+body[data-page='today'][data-daypart] .tt-tabs {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-color: color-mix(in srgb, #fff 35%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-page='today'][data-daypart='night'] .tt-page::before {
+    animation: none;
+  }
+}
+/* The ribbon's sky at dawn and at dusk, when the sun is out: the same gold and rose as the page around it. */
+.tt-weather.is-dawn:is(.sky-sun, .sky-partly) {
+  --wx-a: #e98e6a;
+  --wx-b: #f6d3a6;
+}
+.tt-weather.is-dusk:is(.sky-sun, .sky-partly) {
+  --wx-a: #5d4a8c;
+  --wx-b: #f0946c;
+}
+
+/* The day's thread on a phone: a winding dashed path, round steps on it zigzagging left and right in the order of the day; the path
+   walked so far drawn whole, past steps validated, the one under way pulsing; each step opens on what it holds. Behind, the day's
+   sky following the hour scrolled to. */
+.tt-sky-bg {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 70vh;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  isolation: isolate;
+}
+.tt-sky-bg .wx-scene {
+  z-index: 0;
+}
+.tt-page > * {
+  position: relative;
+  z-index: 1;
+}
+.tt-page > .tt-sky-bg {
+  position: fixed;
+  z-index: 0;
+}
+.tt-orb {
+  position: absolute;
+  left: var(--orb-x);
+  top: var(--orb-y);
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  transition:
+    left 0.6s ease,
+    top 0.6s ease,
+    background 0.6s ease;
+}
+.tt-orb.sun {
+  background: radial-gradient(circle, #fff6c9 0 35%, #ffd34d 60%, rgb(255 211 77 / 0) 72%);
+  box-shadow: 0 0 60px 20px rgb(255 200 80 / 0.35);
+}
+.is-dawn .tt-orb.sun,
+.is-dusk .tt-orb.sun {
+  background: radial-gradient(circle, #fff0d6 0 30%, #ff9e5e 60%, rgb(255 140 80 / 0) 72%);
+  box-shadow: 0 0 70px 26px rgb(255 130 80 / 0.4);
+}
+.tt-orb.moon {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  background: radial-gradient(circle at 35% 35%, #fffef2, #dfe4f2 70%);
+  box-shadow: 0 0 40px 10px rgb(220 230 255 / 0.25);
+}
+.tt-sky-clouds i {
+  position: absolute;
+  height: 34px;
+  border-radius: 40px;
+  background: color-mix(in srgb, #fff 70%, transparent);
+  filter: blur(2px);
+  animation: wx-drift 26s ease-in-out infinite alternate;
+}
+.is-night .tt-sky-clouds i {
+  background: color-mix(in srgb, #9aa6c8 35%, transparent);
+}
+.tt-sky-clouds i:nth-child(1) {
+  top: 70px;
+  left: 6%;
+  width: 120px;
+}
+.tt-sky-clouds i:nth-child(2) {
+  top: 150px;
+  left: 58%;
+  width: 150px;
+  animation-duration: 34s;
+}
+.tt-sky-clouds i:nth-child(3) {
+  top: 240px;
+  left: 22%;
+  width: 90px;
+  animation-duration: 40s;
+}
+.tt-sky-bg .wx-drops i,
+.tt-sky-bg .wx-flakes i {
+  top: -10px;
+}
+.tt-sky-row {
+  position: sticky;
+  top: 74px;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 -4px;
+}
+.tt-sky-chip,
+.tt-sky-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.tt-sky-chip {
+  cursor: pointer;
+}
+.tt-sky-chip svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.tt-sky-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.tt-trail {
+  position: relative;
+  padding: 18px 0 8px;
+}
+.tt-trail-path {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.tt-trail-path path {
+  fill: none;
+  stroke-linecap: round;
+}
+.tt-trail-ahead {
+  stroke: color-mix(in srgb, var(--teal) 70%, transparent);
+  stroke-width: 3;
+  stroke-dasharray: 2 9;
+}
+.tt-trail-walked {
+  stroke: var(--teal);
+  stroke-width: 4;
+}
+.tt-steps {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 26px;
+}
+.tt-step {
+  min-width: 0;
+}
+.tt-step-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.side-r .tt-step-head {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.tt-step-dot {
+  --c: var(--teal);
+  flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: color-mix(in srgb, #f5b800 20%, transparent);
-  color: #c99a1e;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 3px solid var(--c);
+  background: var(--surface);
+  color: var(--c);
+  box-shadow: 0 4px 14px rgb(11 36 51 / 0.18);
+  transition: transform 0.15s ease;
 }
-.tt-weather-icon svg {
+.tt-step-head:active .tt-step-dot {
+  transform: scale(0.94);
+}
+.tt-step-dot svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -6345,26 +7222,389 @@ html :where(.fold, .subfold) p {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tt-weather-temp {
-  font-size: 1.4rem;
+.k-meal .tt-step-dot {
+  --c: #e07a3f;
+}
+.k-culture .tt-step-dot {
+  --c: #8a63d2;
+}
+.k-nature .tt-step-dot {
+  --c: #2a9d8f;
+}
+.k-shop .tt-step-dot,
+.k-market .tt-step-dot {
+  --c: #d4a017;
+}
+.k-due .tt-step-dot {
+  --c: #e0a800;
+  background: #ffd34d;
+  color: #6b4a00;
+}
+.tt-step[data-when='done'] .tt-step-dot {
+  background: var(--c);
+  color: #fff;
+}
+.tt-step[data-when='done'] .tt-step-text {
+  opacity: 0.7;
+}
+.tt-step[data-when='now'] .tt-step-dot {
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 30%, transparent);
+  animation: route-now 2s ease-in-out infinite;
+}
+.tt-step[data-when='next'] .tt-step-dot {
+  outline: 2px dashed var(--c);
+  outline-offset: 4px;
+}
+.tt-step[data-when='later'] .tt-step-dot,
+.tt-step[data-when='day'] .tt-step-dot {
+  border-style: dashed;
+}
+@keyframes route-now {
+  50% {
+    box-shadow: 0 0 0 11px color-mix(in srgb, var(--c) 8%, transparent);
+  }
+}
+.tt-step-text {
+  min-width: 0;
+  max-width: 62%;
+  display: grid;
+  line-height: 1.25;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.tt-step-text small {
+  font-weight: 800;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.tt-weather-sky {
+.tt-step-text b {
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+.tt-step-text span {
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-step-body {
+  position: relative;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.tt-step-body > .trip-visits {
+  margin: 0;
+  padding: 0;
+}
+.tt-step-body > .today-card,
+.tt-step-body > .tt-due {
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.tt-step-body :is(#arrival-title, #outings-title, .tt-due-kicker) {
+  display: none;
+}
+.tt-step-body .tt-things {
+  margin: 0 -10px;
+  padding: 0 10px 4px;
+}
+.tt-trail-empty {
+  position: relative;
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
   display: grid;
-  min-width: 0;
-  line-height: 1.3;
+  gap: 8px;
+  justify-items: start;
 }
-.tt-weather-sky .muted {
-  font-size: 0.85rem;
+.tt-trail-end {
+  position: relative;
+  margin-top: 30px;
 }
-.tt-weather-place {
-  font-size: 0.85rem;
+.tt-trail-end > * {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-step[data-when='now'] .tt-step-dot,
+  .tt-sky-clouds i {
+    animation: none;
+  }
+  .tt-orb {
+    transition: none;
+  }
+}
+
+/* A step with its hour, dressed in the weather forecast for it. */
+.tt-step-wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.tt-step-wx svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.tt-step.fx-sun.fx-day .tt-step-text {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, #ffe58a 55%, var(--surface)),
+    color-mix(in srgb, var(--surface) 75%, transparent)
+  );
+}
+.tt-step.fx-partly.fx-day .tt-step-text {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, #bfe0f5 60%, var(--surface)),
+    color-mix(in srgb, var(--surface) 75%, transparent)
+  );
+}
+.tt-step:is(.fx-cloud, .fx-fog) .tt-step-text {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, #c5ccd4 55%, var(--surface)),
+    color-mix(in srgb, var(--surface) 75%, transparent)
+  );
+}
+.tt-step:is(.fx-rain, .fx-storm) .tt-step-text {
+  background:
+    repeating-linear-gradient(110deg, transparent 0 7px, color-mix(in srgb, #6f9fd0 22%, transparent) 7px 8px),
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, #9fb6cf 55%, var(--surface)),
+      color-mix(in srgb, var(--surface) 75%, transparent)
+    );
+}
+.tt-step.fx-snow .tt-step-text {
+  background:
+    radial-gradient(circle, #fff 0 1.5px, transparent 2px) 0 0 / 14px 14px,
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, #e6eef7 70%, var(--surface)),
+      color-mix(in srgb, var(--surface) 75%, transparent)
+    );
+}
+.tt-step.fx-night .tt-step-text {
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 3px 5px / 22px 18px,
+    linear-gradient(120deg, #1f2c57, #34467e);
+  color: #f3f5ff;
+}
+.tt-step.fx-night .tt-step-text :is(small, span) {
+  color: #c9d2ee;
+}
+.tt-step-wx[data-sky='sun'] {
+  color: #c98a00;
+}
+.tt-step-wx[data-sky='rain'],
+.tt-step-wx[data-sky='storm'] {
+  color: #3a72b0;
+}
+
+.tt-step-start {
+  display: block;
+  width: max-content;
+  margin: 0 0 6px 8%;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ffd34d;
+  color: #5a3d00;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* The day's sky stays behind everything on the page. */
+#panel-today > :not(.tt-sky-bg) {
+  position: relative;
+  z-index: 1;
+}
+#panel-today > .tt-sky-row {
+  position: sticky;
+  z-index: 3;
+}
+
+.tt-step-task {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.tt-step-task p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The way out of the day: the trip after, a round step at the end of the path. */
+.tt-step-exit .tt-step-head {
+  text-decoration: none;
+}
+.tt-step-exit .tt-step-dot {
+  background: var(--teal);
+  color: var(--on-teal, #fff);
+}
+/* Lighter steps: no box, the words laid on the sky with a soft halo; the step under way and the next one stand out with their
+   detail, past ones shrink to a small validated dot and a title, the others keep their hour and title; all the rest is one
+   touch away. */
+.tt-step-text {
+  max-width: 64%;
+  padding: 0;
+  border-radius: 0;
+  background: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--ink, inherit) !important;
+  text-shadow:
+    0 0 6px var(--bg),
+    0 0 12px var(--bg),
+    0 0 2px var(--bg);
+}
+.tt-step-text :is(small, span) {
+  color: var(--muted) !important;
+}
+.tt-step-text b {
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-step-text > span {
+  display: none;
+}
+.tt-step:is([data-when='now'], [data-when='next'], .k-due) .tt-step-text > span {
+  display: block;
+}
+.tt-step-dot {
+  width: 40px;
+  height: 40px;
+  border-width: 2px;
+  box-shadow: 0 2px 8px rgb(11 36 51 / 0.14);
+}
+.tt-step-dot svg {
+  width: 18px;
+  height: 18px;
+}
+.tt-step:is([data-when='now'], [data-when='next']) .tt-step-dot,
+.tt-step.k-due:first-child .tt-step-dot {
+  width: 50px;
+  height: 50px;
+  border-width: 3px;
+}
+.tt-step:is([data-when='now'], [data-when='next']) .tt-step-text b {
+  font-size: 1rem;
+}
+.tt-step[data-when='done'] .tt-step-dot {
+  width: 28px;
+  height: 28px;
+  box-shadow: none;
+}
+.tt-step[data-when='done'] .tt-step-dot svg {
+  width: 14px;
+  height: 14px;
+}
+.tt-step[data-when='done'] .tt-step-text {
+  opacity: 0.6;
+}
+.tt-step[data-when='done'] .tt-step-text small {
+  display: none;
+}
+.tt-steps {
+  gap: 18px;
+}
+/* A step's weather stays as its small badge, now that steps have no box to tint. */
+.tt-step-wx {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  text-shadow: none;
+}
+.tt-step.fx-night .tt-step-wx {
+  background: #1f2c57;
+  color: #f3f5ff;
+}
+.tt-step-text b {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* The path: an ink line, dotted ahead, drawn whole where walked. */
+.tt-trail-ahead {
+  stroke: #b0563a;
+  stroke-width: 2.5;
+  stroke-dasharray: 1 7;
+}
+.tt-trail-walked {
+  stroke: #b0563a;
+  stroke-width: 3;
+}
+@media (prefers-color-scheme: dark) {
+  .tt-trail-ahead,
+  .tt-trail-walked {
+    stroke: #e0896a;
+  }
+}
+
+/* The day as a metro line: one line down the middle, drawn whole up to now and faint ahead, each step a station on it, its
+   words left and right in turn. */
+.tt-step-head,
+.side-r .tt-step-head {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 0;
+}
+.tt-step-dot {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+}
+.side-l .tt-step-text {
+  grid-column: 3;
+  grid-row: 1;
+  max-width: none;
+  text-align: left;
+}
+.side-r .tt-step-text {
+  grid-column: 1;
+  grid-row: 1;
+  max-width: none;
   text-align: right;
 }
-/* A visit with no time says « Journée » where its time would be, smaller, so it stays in the time's column. */
-.trip-visit-time.all-day {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: -0.01em;
+.tt-step-start {
+  margin: 0 auto 6px;
+}
+.tt-steps {
+  gap: 22px;
+}
+.tt-trail-ahead {
+  stroke-width: 4;
+  stroke-dasharray: none;
+  opacity: 0.35;
+}
+.tt-trail-walked {
+  stroke-width: 5;
 }

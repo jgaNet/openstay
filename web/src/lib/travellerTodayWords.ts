@@ -90,11 +90,11 @@ const FR = {
   openTrip: 'Ouvrir le voyage',
   tripSettings: 'Gérer le voyage',
   nextTrip: {
-    title: 'Le voyage d’après',
+    title: 'La prochaine escapade',
     none: 'Et après ?',
     start: 'Préparer un nouveau voyage',
   },
-  due: 'À faire d’abord',
+  due: 'Avant tout',
   payTitle: (place: string) => `Payer ${place}`,
   payDetail: (amount: string, due: string | null) =>
     due
@@ -140,12 +140,49 @@ const FR = {
   weatherAt: (place: string) => `La météo du jour à ${place}`,
   weatherRange: (min: number, max: number) => `${min}° / ${max}°`,
   weatherRain: (p: number) => `pluie ${p} %`,
-  programTitle: 'Au programme aujourd’hui',
-  programNone: 'Rien de prévu aujourd’hui.',
+  sunsetAt: (t: string) => `coucher ${t}`,
+  sunriseAt: (t: string) => `lever ${t}`,
+  clearNight: 'Nuit étoilée',
+  /** A sentence for the day where the trip is, from its sky, whether it is night and how warm it is. */
+  skyLine: ({ mood, night, feel, place }: { mood: string; night: boolean; feel: string; place: string }): string => {
+    if (mood === 'sun')
+      return night
+        ? `Nuit claire sur ${place} : levez les yeux, les étoiles sont de sortie.`
+        : feel === 'hot'
+          ? `Le soleil cogne sur ${place} : l’ombre des ruelles et un glacier vous attendent.`
+          : feel === 'warm'
+            ? `Grand soleil sur ${place}, la journée s’ouvre en grand.`
+            : feel === 'mild'
+              ? `Un ciel limpide sur ${place}, parfait pour flâner.`
+              : `Ciel clair et air vif sur ${place} : une écharpe, et la lumière est à vous.`;
+    if (mood === 'partly')
+      return night
+        ? `Des nuages filent devant la lune, au-dessus de ${place}.`
+        : `Quelques nuages sur ${place}, le soleil joue à cache-cache.`;
+    if (mood === 'fog') return `${place} s’efface dans la brume : une ville à découvrir pas à pas.`;
+    if (mood === 'rain')
+      return night
+        ? `La pluie tambourine sur ${place}, une soirée pour se mettre au chaud.`
+        : `La pluie chante sur ${place} : un parapluie, et la ville est à vous.`;
+    if (mood === 'snow') return `La neige feutre ${place}, chaque pas craque doucement.`;
+    if (mood === 'storm') return `L’orage gronde sur ${place} : mieux vaut rester à l’abri un moment.`;
+    return night
+      ? `La nuit tombe, douce et voilée, sur ${place}.`
+      : feel === 'freezing' || feel === 'cold'
+        ? `Un ciel gris perle sur ${place}, le temps des musées et des chocolats chauds.`
+        : `Un ciel gris perle sur ${place}, le temps des musées et des terrasses abritées.`;
+  },
+  ribbonNow: 'maintenant',
+  ribbonVisits: (n: number) => (n > 1 ? `${n} visites au programme` : '1 visite au programme'),
+  programTitle: 'Le fil de la journée',
+  programNone: 'Une page blanche aujourd’hui : laissez-vous porter.',
   programFind: 'Trouver quoi faire',
   programAnyTime: 'Journée',
   programAll: 'Tout le programme',
-  outingsTitle: (place: string) => `À faire à ${place}`,
+  outingsTitle: (place: string) => `Flâner à ${place}`,
+  outingsLine: 'Des idées à ajouter au voyage',
+  allDayShort: 'Journée',
+  startHere: 'Départ',
   outingsLoading: (place: string) => `Les sorties et les lieux autour de ${place} se chargent…`,
   outingsEmpty: (place: string) => `Aucune proposition autour de ${place} pour l’instant.`,
   addYourself: 'Ajouter vous-même',
@@ -354,11 +391,11 @@ const EN: TodayWords = {
   openTrip: 'Open the trip',
   tripSettings: 'Manage the trip',
   nextTrip: {
-    title: 'The trip after',
+    title: 'Your next escape',
     none: 'What next?',
     start: 'Plan a new trip',
   },
-  due: 'Do this first',
+  due: 'First things first',
   payTitle: (place: string) => `Pay for ${place}`,
   payDetail: (amount: string, due: string | null) =>
     due
@@ -404,12 +441,48 @@ const EN: TodayWords = {
   weatherAt: (place: string) => `Today’s weather in ${place}`,
   weatherRange: (min: number, max: number) => `${min}° / ${max}°`,
   weatherRain: (p: number) => `${p}% rain`,
-  programTitle: 'Planned today',
-  programNone: 'Nothing planned today.',
+  sunsetAt: (t: string) => `sunset ${t}`,
+  sunriseAt: (t: string) => `sunrise ${t}`,
+  clearNight: 'Starry night',
+  skyLine: ({ mood, night, feel, place }: { mood: string; night: boolean; feel: string; place: string }): string => {
+    if (mood === 'sun')
+      return night
+        ? `A clear night over ${place}: look up, the stars are out.`
+        : feel === 'hot'
+          ? `The sun beats down on ${place}: shady lanes and an ice cream await.`
+          : feel === 'warm'
+            ? `Bright sunshine over ${place}, the day opens wide.`
+            : feel === 'mild'
+              ? `A crystal-clear sky over ${place}, made for wandering.`
+              : `Clear skies and crisp air over ${place}: a scarf, and the light is yours.`;
+    if (mood === 'partly')
+      return night
+        ? `Clouds drift across the moon above ${place}.`
+        : `A few clouds over ${place}, the sun playing hide and seek.`;
+    if (mood === 'fog') return `${place} fades into the mist: a town to find step by step.`;
+    if (mood === 'rain')
+      return night
+        ? `Rain drums on ${place}, an evening to stay somewhere warm.`
+        : `Rain sings over ${place}: an umbrella, and the town is yours.`;
+    if (mood === 'snow') return `Snow hushes ${place}, every step softly crunching.`;
+    if (mood === 'storm') return `Thunder rolls over ${place}: best to shelter for a while.`;
+    return night
+      ? `Night falls, soft and veiled, over ${place}.`
+      : feel === 'freezing' || feel === 'cold'
+        ? `A pearl-grey sky over ${place}, time for museums and hot chocolate.`
+        : `A pearl-grey sky over ${place}, time for museums and sheltered terraces.`;
+  },
+  ribbonNow: 'now',
+  ribbonVisits: (n: number) => (n > 1 ? `${n} visits planned` : '1 visit planned'),
+  programTitle: 'The thread of the day',
+  programNone: 'A blank page today: let the day carry you.',
   programFind: 'Find something to do',
   programAnyTime: 'All day',
   programAll: 'The whole plan',
-  outingsTitle: (place: string) => `Things to do in ${place}`,
+  outingsTitle: (place: string) => `Wander in ${place}`,
+  outingsLine: 'Ideas to add to the trip',
+  allDayShort: 'All day',
+  startHere: 'Start',
   outingsLoading: (place: string) => `The outings and places around ${place} are loading…`,
   outingsEmpty: (place: string) => `Nothing proposed around ${place} for now.`,
   addYourself: 'Add your own',

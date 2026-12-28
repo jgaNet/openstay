@@ -78,7 +78,15 @@ export type TripNow = {
   /** The weather where the trip is that day (GET /trips/{id}/now), when it is known. */
   weather?: {
     place: string;
-    days: { day: string; sky: string; minC: number; maxC: number; rainChance: number | null }[];
+    days: {
+      day: string;
+      sky: string;
+      minC: number;
+      maxC: number;
+      rainChance: number | null;
+      sunrise?: string | null;
+      sunset?: string | null;
+    }[];
     hours: { time: string; sky: string; temperatureC: number; rainChance: number | null }[];
   } | null;
   problems: Problem[];
