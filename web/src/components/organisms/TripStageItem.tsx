@@ -62,6 +62,10 @@ function ElsewhereForm({ trip, stage: s }: { trip: Trip; stage: Stage }) {
  * yet; what is done there, with the one button that adds to it. Its rarer gestures —
  * the booking detached, the nights booked elsewhere, its route, its removal — wait under « ⋯ ».
  */
+/** A pencil, to change; a plus, to add. */
+const PENCIL = 'M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z';
+const PLUS = 'M12 5v14M5 12h14';
+
 export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage: Stage; index: number }) {
   const T = words();
   const waitingFor = useTrip(state => state.waitingFor);
@@ -78,6 +82,15 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
   const visits = visitsAt(trip, s);
   const waiting = PACKS.reduce((n, pack) => n + waitingFor(s.id, pack).length, 0);
   const guests = Math.max(1, trip.members.length);
+  // « Jour par jour », at the first day the stage's visits fall on, where each can be moved, booked or removed.
+  const openDays = () => {
+    useAlert.getState().hide();
+    useTrip.getState().setTab('days');
+    const day = visits.map(v => v.day).sort()[0];
+    requestAnimationFrame(() =>
+      document.querySelector(`.trip-day[data-day="${day}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+    );
+  };
   const add = () => {
     hide();
     useTrip.getState().openSheet({ day: null, stageId: s.id, mode: 'menu' });
@@ -139,17 +152,45 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
             {waiting ? ` · ${plural(waiting, T.waitingCount)}` : ''}
           </span>
         </span>
-        <button
-          type="button"
-          class={`trip-line-btn${visits.length ? '' : ' fill'}`}
-          data-action="add-to-stage"
-          data-id={s.id}
-          aria-haspopup="dialog"
-          onClick={add}
-        >
-          {visits.length ? `+ ${T.add}` : T.discover}
-          <span class="sr-only"> · {s.place.name}</span>
-        </button>
+        {/* Kept visits are changed on their day: the pencil opens « Jour par jour » there; the + adds one. */}
+        {visits.length ? (
+          <span class="trip-line-actions">
+            <button
+              type="button"
+              class="trip-line-round"
+              data-action="edit-visits"
+              aria-label={`${T.editVisits} · ${s.place.name}`}
+              title={T.editVisits}
+              onClick={openDays}
+            >
+              <IconSvg path={PENCIL} />
+            </button>
+            <button
+              type="button"
+              class="trip-line-round"
+              data-action="add-to-stage"
+              data-id={s.id}
+              aria-haspopup="dialog"
+              aria-label={T.addToPlace.replace('{place}', s.place.name)}
+              title={T.add}
+              onClick={add}
+            >
+              <IconSvg path={PLUS} />
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            class="trip-line-btn fill"
+            data-action="add-to-stage"
+            data-id={s.id}
+            aria-haspopup="dialog"
+            onClick={add}
+          >
+            {T.discover}
+            <span class="sr-only"> · {s.place.name}</span>
+          </button>
+        )}
       </div>{' '}
       <details class="trip-more">
         <summary aria-label={T.moreFor.replace('{place}', s.place.name)}>⋯</summary>

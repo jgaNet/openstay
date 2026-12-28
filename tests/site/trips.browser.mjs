@@ -234,6 +234,14 @@ function answer(w, method, url, body) {
   if (method === 'GET' && path === '/trips/T1/stages/S1/events') {
     w.sent.push({ path, query: url.split('?')[1] || '' });
     if (w.eventsRefused) return json(400, { error: w.eventsRefused, message: 'no' });
+    if (w.noEvents)
+      return json(200, {
+        stage: { id: 'S1', place: 'Lyon', checkIn: '2027-07-05', checkOut: '2027-07-07' },
+        from: '2027-07-05',
+        to: '2027-07-07',
+        source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' },
+        events: [],
+      });
     return json(200, {
       stage: { id: 'S1', place: 'Lyon', checkIn: '2027-07-05', checkOut: '2027-07-07' },
       from: '2027-07-05',
@@ -937,6 +945,20 @@ test('a trip says how ready it is and its next gesture: a stage, a stay at each,
     assert.equal(await page.getAttribute('[data-stage="S1"] [data-line="stay"]', 'class'), 'trip-line done');
     assert.match(await page.textContent('[data-stage="S1"] [data-line="visits"]'), /Rien de prévu/);
     assert.match(await page.textContent('[data-stage="S2"] [data-line="visits"]'), /1 visite.*Le lac/);
+    // Two round icons beside its visits: a pencil to change them, a + to add one.
+    assert.equal(await page.getAttribute('[data-stage="S2"] [data-action="edit-visits"]', 'title'), 'Modifier');
+    assert.equal((await page.textContent('[data-stage="S2"] [data-action="add-to-stage"]')).trim(), '');
+    assert.match(
+      await page.getAttribute('[data-stage="S2"] [data-action="add-to-stage"]', 'aria-label'),
+      /Ajouter à Annecy/,
+    );
+    assert.equal(await page.locator('[data-stage="S1"] [data-action="edit-visits"]').count(), 0);
+    // Its visits are changed on their day: the pencil opens « Jour par jour » there, and back.
+    await page.click('[data-stage="S2"] [data-action="edit-visits"]');
+    await page.waitForSelector('.trip-tabs [aria-selected="true"]:has-text("Jour par jour")');
+    await page.waitForSelector('.trip-day [data-visit]');
+    await page.click('.trip-tabs [role="tab"]:has-text("Itinéraire")');
+    await page.waitForSelector('[data-stage="S2"]');
     // The group, from the faces of the header: the invitation link, focused.
     await page.click('[data-action="invite"]');
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'invitation');
@@ -1320,6 +1342,34 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     );
     assert.equal(await page.locator('[data-deck="S1"]').isHidden(), true);
     assert.match(await page.textContent('#alert'), /1\svisite gardée au programme/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a stage with no outing says so in the middle of the window, with the places to visit to see instead, or back', async () => {
+  const w = world();
+  w.noEvents = true;
+  const { page, context, errors } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-stage' });
+  try {
+    await deckOf(page, 'S1', 'events');
+    await page.waitForSelector('.deck-empty [data-deck-end]');
+    assert.match(await page.textContent('[data-deck-end]'), /Rien de prévu autour de Lyon/);
+    const other = page.locator('.deck-empty [data-action="deck-other"]');
+    assert.equal(await other.textContent(), 'À visiter à Lyon');
+    // The words in the middle of the window, the source small under them.
+    const [said, sheet] = await page.evaluate(() =>
+      [
+        document.querySelector('[data-deck-end]').getBoundingClientRect(),
+        document.querySelector('.trip-deck-sheet[open]').getBoundingClientRect(),
+      ].map(r => r.left + r.width / 2),
+    );
+    assert.ok(Math.abs(said - sheet) < 2, 'centred');
+    // The places to visit instead: the same window, on the stage's sights.
+    await other.click();
+    await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+    assert.ok(w.sent.some(x => x.path === '/trips/T1/stages/S1/sights'));
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
