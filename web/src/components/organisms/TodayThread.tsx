@@ -69,6 +69,9 @@ function flowing(p: { x: number; y: number }[]): string {
   return d;
 }
 
+const daysApart = (from: string, to: string) =>
+  Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000));
+
 type When = 'done' | 'now' | 'next' | 'later' | 'day' | 'info';
 type Step = {
   id: string;
@@ -464,6 +467,12 @@ export function TodayThread({
         )}
         <ol class="tt-steps" id={during ? 'program' : undefined} aria-label={W.programTitle}>
           {steps.map((s, i) => {
+            // The path is longer where more time passes: an hour between two timed steps, a day between two days.
+            const prev = steps[i - 1];
+            const clock = (x?: Step) => (x?.time && !x.day ? minutesOf(x.time) : null);
+            const dayGap = s.day ? daysApart(prev?.day ?? day, s.day) : 0;
+            const minGap = clock(s) != null && clock(prev) != null ? clock(s)! - clock(prev)! : 0;
+            const space = s.day ? Math.min(160, dayGap * 44) : Math.min(120, Math.max(0, minGap) * 0.25);
             // A step with its hour takes the weather forecast for it: its sky's icon and its temperature; an hour already gone, the
             // day's sky alone.
             const timed = !!s.time && minutesOf(s.time) != null;
@@ -480,6 +489,7 @@ export function TodayThread({
                 data-stop={s.id}
                 data-when={s.when}
                 data-day={s.day}
+                style={space ? { marginTop: `${Math.round(space)}px` } : undefined}
               >
                 {i === 0 && s.kind === 'due' && <span class="tt-step-start">{W.startHere}</span>}
                 <button
@@ -516,6 +526,7 @@ export function TodayThread({
             data-stop="next-trip"
             data-when="end"
             data-day="after"
+            style={{ marginTop: '44px' }}
           >
             {end}
           </li>
