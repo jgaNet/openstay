@@ -3158,6 +3158,51 @@ html :where(.fold, .subfold) p {
 .deck-credit {
   text-align: center;
 }
+/* The deck with nothing (more) to show: its words in the middle under a quiet icon, the way on below them, the source small. */
+.deck-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-block: auto;
+  padding: 32px 8px 20px;
+  text-align: center;
+}
+.deck-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--teal) 18%, transparent);
+  color: var(--teal);
+}
+.deck-empty-icon svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.deck-empty-text {
+  margin: 0;
+  max-width: 28ch;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.deck-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.deck-empty ~ .deck-credit {
+  font-size: 0.8rem;
+}
+.deck-empty ~ .deck-credit a {
+  color: var(--muted);
+}
 @media (prefers-reduced-motion: reduce) {
   .deck-card,
   .deck-stamp,
@@ -6114,6 +6159,38 @@ html :where(.fold, .subfold) p {
   padding-right: 22px;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+
+/* A stage's visits on the itinerary: a pencil opens « Jour par jour » at their day, a + adds one; two round icons. */
+.trip-line-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.trip-line-round {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid var(--teal);
+  border-radius: 999px;
+  background: none;
+  color: var(--teal-ink);
+  cursor: pointer;
+}
+.trip-line-round:hover,
+.trip-line-round:focus-visible {
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+}
+.trip-line-round svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* Where the traveller sets out from, at the head of the itinerary, and where they go after, at its end: their own (journey-ends). */

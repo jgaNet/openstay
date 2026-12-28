@@ -125,6 +125,11 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
  * The deck's window closed (what was kept goes to the plan): a round « ‹ » floating at the top left, over the card, so that the
  * card starts at the top of the screen; the deck's title is said to a screen reader, not shown.
  */
+const DONE_ICON = 'M20 6 9 17l-5-5';
+const NO_EVENT_ICON =
+  'M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5zM4 10h16M8 3v4M16 3v4M10 13.5l4 4M14 13.5l-4 4';
+const NO_SIGHT_ICON = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z';
+
 function CloseDeck() {
   const T = words();
   return (
@@ -207,10 +212,40 @@ function DeckView({ deck, stage, decide }: { deck: Deck; stage: Stage; decide: (
     return (
       <>
         {head}
-        <p class="muted" data-deck-end>
-          {(cards.length ? T.deckEnd : pack === 'events' ? T.deckEmpty : T.sightsEmpty).replace('{place}', place)}{' '}
-          {cards.length ? T.noneKept : ''}
-        </p>
+        {/* Nothing (more) to show: said plainly in the middle, with the way on — the other kind of cards, or back. */}
+        <div class="deck-empty">
+          <span class="deck-empty-icon" aria-hidden="true">
+            <IconSvg path={cards.length ? DONE_ICON : pack === 'events' ? NO_EVENT_ICON : NO_SIGHT_ICON} />
+          </span>
+          <p class="deck-empty-text" data-deck-end>
+            {(cards.length ? T.deckEnd : pack === 'events' ? T.deckEmpty : T.sightsEmpty).replace('{place}', place)}{' '}
+            {cards.length ? T.noneKept : ''}
+          </p>
+          <div class="deck-empty-actions">
+            <button
+              type="button"
+              class="pill-btn primary"
+              data-action="deck-other"
+              onClick={() => {
+                useAlert.getState().hide();
+                void useTrip.getState().openDeck(stage.id, pack === 'events' ? 'sights' : 'events');
+              }}
+            >
+              {(pack === 'events' ? T.sightsAt : T.outingsAt).replace('{place}', place)}
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              data-action="deck-done"
+              onClick={() => {
+                useAlert.getState().hide();
+                useTrip.getState().dismissDeck();
+              }}
+            >
+              {T.close}
+            </button>
+          </div>
+        </div>
         {credit}
       </>
     );
