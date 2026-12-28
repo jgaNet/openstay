@@ -2655,7 +2655,6 @@ html :where(.fold, .subfold) p {
 }
 .trip-form input[type='date'],
 .trip-form input[type='time'],
-.trip-dates-form .field input:not([data-figures='picker']),
 .trip-copy input {
   width: 100%;
   border: 1px solid var(--line);
@@ -5302,7 +5301,7 @@ html :where(.fold, .subfold) p {
   justify-content: center;
 }
 /* On a phone the trip's card reads as a line: its stages one under the other on a rail, one dot each (the stage under way
-   in the sun's colour), the place and its dates on one line, where it sleeps and its state under it; the actions small, then the
+   in the sun's colour), the place across the line, its dates, where it sleeps and its state under it; the actions small, then the
    trip's page and the calendar each across the card. */
 @media (max-width: 560px) {
   .tt-hero:not(.compact) {
@@ -5322,8 +5321,7 @@ html :where(.fold, .subfold) p {
   .tt-hero .tt-stage {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 2px;
     padding: 8px 0 12px 24px;
     border: 0;
@@ -5359,13 +5357,12 @@ html :where(.fold, .subfold) p {
   }
   .tt-hero .tt-stage-place {
     grid-row: 1;
-    grid-column: 1;
+    overflow-wrap: anywhere;
   }
   .tt-hero .tt-stage-dates {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: center;
-    font-size: 0.8rem;
+    grid-row: 2;
+    font-size: 0.82rem;
+    white-space: nowrap;
   }
   .tt-hero .tt-stage-where,
   .tt-hero .tt-stage .tt-state,
@@ -7610,48 +7607,37 @@ body[data-page='today'][data-daypart] .tt-tabs {
   stroke-width: 5;
 }
 
-/* The trip's dates, touched to change them: a start or an end earlier or later. */
+/* A trip's dates, each touched to open its calendar: the trip starts or ends earlier or later. */
 .trip-dates {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  white-space: nowrap;
+}
+.trip-date-pick {
+  position: relative;
+  display: inline-block;
+}
+.trip-date {
   border: 0;
   background: none;
-  padding: 4px 0;
+  padding: 6px 0;
+  min-height: 24px;
   font: inherit;
   color: inherit;
   cursor: pointer;
-  text-align: left;
-}
-.trip-dates:hover,
-.trip-dates[aria-expanded='true'] {
-  color: var(--ink);
-}
-.trip-dates-pen {
-  flex: none;
-  opacity: 0.7;
-}
-.trip-dates-form {
-  margin: 10px 0 4px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-}
-.trip-dates-form .field {
-  margin-bottom: 0;
-}
-.trip-dates-form .hint {
-  display: block;
-  margin: 8px 0 10px;
-}
-.trip-dates-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-/* The trip's dates on « Mon voyage », touched to change them on the trip's page. */
-.tt-dates {
-  color: inherit;
   text-decoration: underline dotted;
   text-underline-offset: 4px;
+}
+.trip-date:hover,
+.trip-date:focus-visible {
+  color: var(--ink);
+}
+.trip-date-field {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+  padding: 0;
 }

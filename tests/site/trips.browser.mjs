@@ -1146,59 +1146,54 @@ test('the homes of a stage with nowhere to sleep are proposed in the trip: free 
   }
 });
 
-test('the trip is made longer or shorter from its dates; a start after its first stage is refused in the page’s words', async () => {
+test('the trip is made longer or shorter by touching its dates: each opens its calendar, a day chosen is sent at once', async () => {
   const w = world();
   const { page, context } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-stage' });
   try {
-    const dates = page.locator('[data-action="edit-dates"]');
-    assert.match(await dates.textContent(), /5 juil\. → 9 juil\. · 4 nuits/);
-    await dates.click();
-    await page.waitForSelector('form[data-form="trip-dates"]');
-    assert.equal(await dates.getAttribute('aria-expanded'), 'true');
-    // The fields keep the days the stages and visits take: from the 5th to the 9th.
-    assert.equal(await page.getAttribute('#trip-dates-from', 'max'), '2027-07-05');
-    assert.equal(await page.getAttribute('#trip-dates-to', 'min'), '2027-07-09');
+    const head = page.locator('.trip-head');
     assert.match(
-      await page.textContent('.trip-dates-form .hint'),
-      /4 nuits · Étapes et visites\s:\sdu 5 juil\. au 9 juil\./u,
+      (await head.locator('.trip-meta').textContent()).replace(/\s+/gu, ' '),
+      /5 juil\. · Changer le début du voyage → 9 juil\. · Changer la fin du voyage · 4 nuits/,
     );
-    if (SHOTS) await page.locator('.trip-head').screenshot({ path: `${SHOTS}/trip-dates.png` });
-    assert.deepEqual(await axe(page), []);
-    // Three days longer at its end.
-    await page.fill('#trip-dates-to', '2027-07-12');
-    assert.match(await page.textContent('.trip-dates-form .hint'), /^7 nuits/);
-    await page.click('[data-action="save-dates"]');
-    await page.waitForSelector('form[data-form="trip-dates"]', { state: 'detached' });
-    assert.deepEqual(w.sent.at(-1), {
-      path: '/trips/T1',
-      method: 'PATCH',
-      body: { from: '2027-07-05', to: '2027-07-12' },
+    // Each date opens the browser's own calendar, kept to the days the stages and visits take (the 5th to the 9th).
+    const field = end => head.locator(`[data-date="${end}"]`);
+    assert.equal(await field('from').getAttribute('max'), '2027-07-05');
+    assert.equal(await field('to').getAttribute('min'), '2027-07-09');
+    assert.equal(await field('from').getAttribute('type'), 'date', 'the French page writes no figures over it');
+    await page.evaluate(() => {
+      window.__picked = [];
+      HTMLInputElement.prototype.showPicker = function () {
+        window.__picked.push(this.dataset.date);
+      };
     });
+    await head.locator('[data-action="pick-to"]').click();
+    assert.deepEqual(await page.evaluate(() => window.__picked), ['to']);
+    if (SHOTS) await head.screenshot({ path: `${SHOTS}/trip-dates.png` });
+    assert.deepEqual(await axe(page), []);
+    const choose = (end, day) =>
+      field(end).evaluate((input, d) => {
+        input.value = d;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }, day);
+    // Three days longer at its end: sent at once.
+    await choose('to', '2027-07-12');
     await page.waitForSelector('#alert:not([hidden])');
     assert.match(await page.textContent('#alert'), /Dates du voyage changées/);
-    assert.match(await dates.textContent(), /5 juil\. → 12 juil\. · 7 nuits/);
-    // A start after Lyon's arrival: the trip refuses it, said in the page's words; the form stays open.
-    await dates.click();
-    await page.fill('#trip-dates-from', '2027-07-06');
-    await page.click('[data-action="save-dates"]');
+    assert.deepEqual(w.sent.at(-1), { path: '/trips/T1', method: 'PATCH', body: { to: '2027-07-12' } });
+    await page.waitForFunction(() => /12 juil\./.test(document.querySelector('.trip-meta')?.textContent || ''));
+    assert.match(
+      (await head.locator('.trip-meta').textContent()).replace(/\s+/gu, ' '),
+      /→ 12 juil\. · Changer la fin du voyage · 7 nuits/,
+    );
+    // A start after Lyon's arrival: the trip refuses it, said in the page's words; the dates stay.
+    await choose('from', '2027-07-06');
     await page.waitForFunction(() => /dates du voyage/.test(document.querySelector('#alert')?.textContent || ''));
     assert.match(await page.textContent('#alert'), /L’étape doit tenir dans les dates du voyage/);
-    assert.equal(await page.locator('form[data-form="trip-dates"]').count(), 1);
     assert.equal(w.trip.from, '2027-07-05');
-    // Cancelled: the form goes, the dates as they were.
-    await page.click('[data-action="cancel-dates"]');
-    assert.equal(await page.locator('form[data-form="trip-dates"]').count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
   } finally {
     await context.close();
-  }
-  // The dates touched on « Mon voyage » open the page on them, and the address forgets it.
-  const touched = await open('/trips/?dates=edit#T1', { w, device: PHONE, wait: 'form[data-form="trip-dates"]' });
-  try {
-    assert.equal(await touched.page.evaluate(() => document.activeElement.id), 'trip-dates-from');
-    assert.equal(await touched.page.evaluate(() => location.search + location.hash), '#T1');
-  } finally {
-    await touched.context.close();
   }
 });
 
