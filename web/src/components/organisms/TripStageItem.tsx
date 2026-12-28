@@ -78,6 +78,15 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
   const visits = visitsAt(trip, s);
   const waiting = PACKS.reduce((n, pack) => n + waitingFor(s.id, pack).length, 0);
   const guests = Math.max(1, trip.members.length);
+  // « Jour par jour », at the first day the stage's visits fall on, where each can be moved, booked or removed.
+  const openDays = () => {
+    useAlert.getState().hide();
+    useTrip.getState().setTab('days');
+    const day = visits.map(v => v.day).sort()[0];
+    requestAnimationFrame(() =>
+      document.querySelector(`.trip-day[data-day="${day}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+    );
+  };
   const add = () => {
     hide();
     useTrip.getState().openSheet({ day: null, stageId: s.id, mode: 'menu' });
@@ -125,8 +134,28 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
         <span class="trip-line-icon" aria-hidden="true">
           <IconSvg path={SPARKLE} />
         </span>
-        <span class="trip-line-text">
-          <b>{visits.length ? plural(visits.length, T.visitsCount) : T.nothingPlanned}</b>
+        {/* Kept visits are changed on their day: a touch on the line opens « Jour par jour » there. */}
+        <span
+          class={`trip-line-text${visits.length ? ' trip-line-open' : ''}`}
+          {...(visits.length
+            ? {
+                role: 'button',
+                tabIndex: 0,
+                'data-action': 'edit-visits',
+                onClick: openDays,
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openDays();
+                  }
+                },
+              }
+            : {})}
+        >
+          <b>
+            {visits.length ? plural(visits.length, T.visitsCount) : T.nothingPlanned}
+            {visits.length ? <span class="trip-line-edit"> · {T.editVisits}</span> : null}
+          </b>
           <span class="muted">
             {visits.length
               ? visits
