@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 
 import { BusyButton } from '@web/components/atoms/BusyButton';
+import { skyNow } from '@web/components/molecules/TodayWeather';
 import { longDay, shortDay } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import { copyText } from '@web/lib/clipboard';
@@ -206,6 +207,8 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
   const eyebrow = ['today', 'tomorrow', 'in'].includes(clock.kind)
     ? `${W.countdown(clock)} · ${longDay(trip.from, locale)}`
     : W.countdown(clock);
+  // On a phone, a sentence for the day under the trip's name, from today's sky where it is (none without a forecast).
+  const line = compact ? (skyNow(now)?.line ?? null) : null;
   if (compact)
     return (
       <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
@@ -214,6 +217,7 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
           {eyebrow}
         </p>
         <h2 id="trip-name-short">{trip.name}</h2>
+        {line && <p class="tt-hero-line">{line}</p>}
         {stages.length > 0 && (
           <ol class="tt-chips" aria-label={W.stageLabel}>
             {stages.map(stage => {

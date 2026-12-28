@@ -70,6 +70,8 @@ export type SkyNow = {
   name: string;
   facts: string;
   next: string | null;
+  /** A sentence for the day, from the sky, the hour and how warm it is. */
+  line: string;
   /** The classes the scene's colours and motion are drawn from. */
   classes: string;
 };
@@ -103,6 +105,7 @@ export function skyNow(now: TripNow): SkyNow | null {
     facts:
       W.weatherRange(Math.round(day.minC), Math.round(day.maxC)) + (rain != null ? ` · ${W.weatherRain(rain)}` : ''),
     next,
+    line: W.skyLine({ mood, night, feel, place: now.weather.place }),
     classes: `sky-${mood} ${night ? 'is-night' : 'is-day'} feel-${feel}`,
   };
 }

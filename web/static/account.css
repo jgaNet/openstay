@@ -6814,7 +6814,7 @@ html :where(.fold, .subfold) p {
 }
 .rb-sun-time,
 .rb-hour-time {
-  font-size: 8.5px;
+  font-size: 10px;
   opacity: 0.85;
 }
 .rb-now line {
@@ -6824,7 +6824,7 @@ html :where(.fold, .subfold) p {
   opacity: 0.8;
 }
 .rb-now text {
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -6874,7 +6874,7 @@ html :where(.fold, .subfold) p {
   stroke-linejoin: round;
 }
 .rb-temp {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 .rb-rain {
@@ -6899,4 +6899,49 @@ html :where(.fold, .subfold) p {
   .trip-visit.flash {
     animation: none;
   }
+}
+
+/* The day's page as a travel journal (phone): one dashed route runs behind the cards and shows between them like the road
+   between the stops of a journey, each section's title has a small stop marker, and a sentence for the day sits under the trip's
+   name. */
+.tt-hero-line {
+  margin: 0;
+  font: italic 500 1rem/1.45 var(--display);
+  opacity: 0.88;
+}
+.tt-panel {
+  position: relative;
+}
+#panel-today::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  left: 30px;
+  border-left: 2px dashed color-mix(in srgb, var(--teal) 55%, transparent);
+}
+#panel-today > * {
+  position: relative;
+}
+:is(#program-title, #arrival-title, #outings-title) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-style: italic;
+  font-weight: 500;
+}
+:is(#program-title, #arrival-title, #outings-title)::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--teal);
+  background: var(--bg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 18%, transparent);
+}
+.trip-visit-time.all-day {
+  white-space: nowrap;
+  font-size: 0.62rem;
+  letter-spacing: -0.02em;
 }

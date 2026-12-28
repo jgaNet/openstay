@@ -126,10 +126,10 @@ export function TodayRibbon({ trip, now }: { trip: Trip; now: TripNow }) {
                 style={{ strokeDasharray: `${u} 1` }}
               />
             )}
-            <text class="rb-sun-time" x={arc.a} y={HORIZON + 12} text-anchor="middle">
+            <text class="rb-sun-time" x={arc.a} y={HORIZON + 13} text-anchor="middle">
               ↑ {hhmm(rise!)}
             </text>
-            <text class="rb-sun-time" x={arc.b} y={HORIZON + 12} text-anchor="middle">
+            <text class="rb-sun-time" x={arc.b} y={HORIZON + 13} text-anchor="middle">
               ↓ {hhmm(set!)}
             </text>
           </>
@@ -179,14 +179,14 @@ export function TodayRibbon({ trip, now }: { trip: Trip; now: TripNow }) {
             <svg x="-7" y={HORIZON + 18} width="14" height="14" viewBox="0 0 24 24">
               <path d={skyPath(SKY_OF[h.sky])} />
             </svg>
-            <text class="rb-temp" y={HORIZON + 44} text-anchor="middle">
+            <text class="rb-temp" y={HORIZON + 46} text-anchor="middle">
               {Math.round(h.temperatureC)}°
             </text>
-            <text class="rb-hour-time" y={HORIZON + 55} text-anchor="middle">
+            <text class="rb-hour-time" y={HORIZON + 58} text-anchor="middle">
               {hhmm(h.min)}
             </text>
             {h.rainChance != null && h.rainChance > 0 && (
-              <rect class="rb-rain" x="-9" y={HORIZON + 57} width={(18 * h.rainChance) / 100} height="2.5" rx="1.2" />
+              <rect class="rb-rain" x="-9" y={HORIZON + 61} width={(18 * h.rainChance) / 100} height="2.5" rx="1.2" />
             )}
           </g>
         ))}
