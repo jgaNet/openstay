@@ -363,7 +363,8 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
       )}
       <div class="tt-hero-actions">
         <a class="pill-btn primary tt-open" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
-          {W.openTrip}
+          {/* A trip under way (from its first day) is changed; one still to come is prepared. */}
+          {clock.kind === 'today' || clock.kind === 'day' ? W.editTrip : W.openTrip}
         </a>
         <CalendarLink trip={trip} />
       </div>
