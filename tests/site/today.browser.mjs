@@ -422,6 +422,8 @@ for (const { prefix, lang, t } of LANGS) {
         assert.ok((await text(page, '#next-trip')).includes('Lisbonne'));
         assert.equal(await page.getAttribute('a#next-trip', 'href'), '../trips/#T2');
         assert.ok((await text(page, '.tt-eyebrow')).startsWith(t.countdown));
+        // A trip still to come is prepared from its card.
+        assert.match(await text(page, '#hero .tt-open'), /^(Préparer le voyage|Plan the trip)$/);
         assert.equal(await page.textContent('#hero-name'), 'Provence en famille');
         const stages = await page.$$eval('#hero .tt-stage', lis => lis.map(li => [li.dataset.stage, li.dataset.state, li.textContent])); // prettier-ignore
         assert.deepEqual(
@@ -772,6 +774,8 @@ for (const { prefix, lang, t } of LANGS) {
       await page.click('#panel-today [data-stop="sky"]');
       await page.waitForSelector('#panel-today #weather.sky-rain');
       assert.equal(await page.locator('#weather .wx-drops i').count(), 9);
+      // A trip under way is changed from its card.
+      assert.match(await page.locator('#hero .tt-open').textContent(), /^(Modifier le voyage|Edit the trip)$/);
       // The pill says the time it is there, scrolled or not; only the sky behind follows the hour scrolled to.
       assert.equal(await text(page, '.tt-sky-clock'), '10:00');
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
