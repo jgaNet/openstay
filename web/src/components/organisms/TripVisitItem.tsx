@@ -114,7 +114,7 @@ export function TripVisitItem({ visit }: { visit: Visit }) {
     <li class={`trip-visit k-${kind}`} data-visit={visit.id} data-kind={kind}>
       <details class="trip-visit-fold">
         <summary>
-          <span class="trip-visit-time">{visit.time || ''}</span>{' '}
+          <span class={`trip-visit-time${visit.time ? '' : ' all-day'}`}>{visit.time || T.allDay}</span>{' '}
           <span class="trip-visit-kind" role="img" aria-label={T.kinds[kind]}>
             <IconSvg path={KIND_ICONS[kind]} />
           </span>{' '}

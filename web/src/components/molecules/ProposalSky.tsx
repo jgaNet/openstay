@@ -47,6 +47,10 @@ const COPY = {
   },
 };
 
+/** The sky's name in the page's words (clear, rain…), as the forecast says it. */
+export const skyName = (sky: string, locale: string): string =>
+  (locale.startsWith('fr') ? COPY.fr : COPY.en).skies[sky] || '';
+
 /**
  * A proposal's day as Akoste knows it (the storm fresh-proposals): « En cours » when it has started and is not over, the forecast of
  * its day where it is (its sky, its temperatures, its chance of rain), and a word when it is out of doors under rain. Nothing when
