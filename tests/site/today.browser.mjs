@@ -336,7 +336,7 @@ const LANGS = [
     lang: 'fr',
     t: {
       h1: 'Mon voyage',
-      countdown: 'Demain, on part\u202f!',
+      countdown: 'Demain, on part !', // as text() reads it: its narrow space a space
       toPay: 'À payer avant le',
       none: 'Pas encore de logement',
       elsewhere: 'Réservé ailleurs',
@@ -759,6 +759,10 @@ for (const { prefix, lang, t } of LANGS) {
       ]);
       assert.equal(await page.locator('#weather .rb-moon').count(), 1);
       assert.equal(await page.locator('#weather .wx-stars i').count(), 7);
+      // The trip's card takes the same sky: a freezing starry night, its temperature beside the sky's name.
+      assert.ok((await page.getAttribute('#hero-short', 'class')).includes('feel-freezing'));
+      assert.match(await text(page, '#hero-short .tt-hero-sky'), /-2°\s*(Nuit étoilée|Starry night)/);
+      assert.equal(await page.locator('#hero-short .wx-moon').count(), 1);
       assert.match(await text(page, '#panel-today #weather'), /Nuit étoilée|Starry night/);
       assert.match(await text(page, '#panel-today #weather'), /↑ 06:05/);
       // Rain: drops fall; the sun's course still runs behind them.

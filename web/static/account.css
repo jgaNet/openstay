@@ -6334,52 +6334,52 @@ html :where(.fold, .subfold) p {
   background: linear-gradient(160deg, var(--wx-a), var(--wx-b));
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
 }
-.tt-weather.is-day.sky-partly {
+:is(.tt-weather, .tt-hero.has-sky).is-day.sky-partly {
   --wx-a: #5a9bd6;
   --wx-b: #b3d3ec;
 }
-.tt-weather.is-day.sky-cloud {
+:is(.tt-weather, .tt-hero.has-sky).is-day.sky-cloud {
   --wx-a: #74879d;
   --wx-b: #aebbc8;
 }
-.tt-weather.is-day.sky-fog {
+:is(.tt-weather, .tt-hero.has-sky).is-day.sky-fog {
   --wx-a: #8796a2;
   --wx-b: #c3cbd1;
 }
-.tt-weather.is-day.sky-rain {
+:is(.tt-weather, .tt-hero.has-sky).is-day.sky-rain {
   --wx-a: #46637e;
   --wx-b: #7d95aa;
 }
-.tt-weather.is-day.sky-snow {
+:is(.tt-weather, .tt-hero.has-sky).is-day.sky-snow {
   --wx-a: #6f93b6;
   --wx-b: #bcd2e6;
 }
-.tt-weather.is-day.sky-storm {
+:is(.tt-weather, .tt-hero.has-sky).is-day.sky-storm {
   --wx-a: #2c374b;
   --wx-b: #59647d;
 }
-.tt-weather.is-night {
+:is(.tt-weather, .tt-hero.has-sky).is-night {
   --wx-a: #0c1733;
   --wx-b: #2a3772;
 }
-.tt-weather.is-night.sky-partly {
+:is(.tt-weather, .tt-hero.has-sky).is-night.sky-partly {
   --wx-a: #111b36;
   --wx-b: #343f63;
 }
-.tt-weather.is-night.sky-cloud,
-.tt-weather.is-night.sky-fog {
+:is(.tt-weather, .tt-hero.has-sky).is-night.sky-cloud,
+:is(.tt-weather, .tt-hero.has-sky).is-night.sky-fog {
   --wx-a: #1a222e;
   --wx-b: #3b4757;
 }
-.tt-weather.is-night.sky-rain {
+:is(.tt-weather, .tt-hero.has-sky).is-night.sky-rain {
   --wx-a: #101b29;
   --wx-b: #2b3d51;
 }
-.tt-weather.is-night.sky-snow {
+:is(.tt-weather, .tt-hero.has-sky).is-night.sky-snow {
   --wx-a: #1f2c42;
   --wx-b: #4a5d78;
 }
-.tt-weather.is-night.sky-storm {
+:is(.tt-weather, .tt-hero.has-sky).is-night.sky-storm {
   --wx-a: #0d111c;
   --wx-b: #2a3044;
 }
@@ -6425,25 +6425,25 @@ html :where(.fold, .subfold) p {
   pointer-events: none;
   background: radial-gradient(120% 90% at 0% 100%, var(--wx-tint, transparent), transparent 70%);
 }
-.tt-weather.feel-freezing {
+:is(.tt-weather, .tt-hero.has-sky).feel-freezing {
   --wx-tint: rgb(214 238 255 / 0.55);
   box-shadow:
     inset 0 0 0 2px rgb(255 255 255 / 0.45),
     inset 0 0 22px rgb(255 255 255 / 0.4);
 }
-.tt-weather.feel-cold {
+:is(.tt-weather, .tt-hero.has-sky).feel-cold {
   --wx-tint: rgb(150 210 255 / 0.4);
 }
-.tt-weather.feel-warm {
+:is(.tt-weather, .tt-hero.has-sky).feel-warm {
   --wx-tint: rgb(255 190 80 / 0.5);
 }
-.tt-weather.feel-hot {
+:is(.tt-weather, .tt-hero.has-sky).feel-hot {
   --wx-tint: rgb(255 110 40 / 0.75);
 }
-.tt-weather.is-night.feel-warm {
+:is(.tt-weather, .tt-hero.has-sky).is-night.feel-warm {
   --wx-tint: rgb(255 170 90 / 0.18);
 }
-.tt-weather.is-night.feel-hot {
+:is(.tt-weather, .tt-hero.has-sky).is-night.feel-hot {
   --wx-tint: rgb(255 120 60 / 0.28);
 }
 .tt-weather.feel-hot::before {
@@ -6712,6 +6712,7 @@ html :where(.fold, .subfold) p {
 }
 @media (prefers-reduced-motion: reduce) {
   .tt-weather .wx-scene *,
+  .tt-hero.has-sky .wx-scene *,
   .tt-weather::before {
     animation: none !important;
   }
@@ -7011,11 +7012,11 @@ body[data-page='today'][data-daypart] .tt-tabs {
   }
 }
 /* The ribbon's sky at dawn and at dusk, when the sun is out: the same gold and rose as the page around it. */
-.tt-weather.is-dawn:is(.sky-sun, .sky-partly) {
+:is(.tt-weather, .tt-hero.has-sky).is-dawn:is(.sky-sun, .sky-partly) {
   --wx-a: #e98e6a;
   --wx-b: #f6d3a6;
 }
-.tt-weather.is-dusk:is(.sky-sun, .sky-partly) {
+:is(.tt-weather, .tt-hero.has-sky).is-dusk:is(.sky-sun, .sky-partly) {
   --wx-a: #5d4a8c;
   --wx-b: #f0946c;
 }
@@ -7640,4 +7641,79 @@ body[data-page='today'][data-daypart] .tt-tabs {
   pointer-events: none;
   border: 0;
   padding: 0;
+}
+
+/* The trip's card under the sky of the moment where the trip is: its light (dawn, day, dusk, night), its weather drawn behind
+   (the sun or the moon, clouds, rain, snow), tinted by how warm it is; a veil keeps the words readable on the brightest skies. */
+.tt-hero.has-sky {
+  --wx-a: #4fa3e3;
+  --wx-b: #9fd4f6;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: transparent;
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgb(4 18 30 / 0.12), rgb(4 18 30 / 0.5)), linear-gradient(160deg, var(--wx-a), var(--wx-b));
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.tt-hero.has-sky::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 0% 100%, var(--wx-tint, transparent), transparent 70%);
+}
+.tt-hero.has-sky.feel-hot::before {
+  animation: wx-heat 3.5s ease-in-out infinite;
+}
+.tt-hero.has-sky .wx-sun,
+.tt-hero.has-sky .wx-moon {
+  top: 58px;
+  right: 18px;
+}
+.tt-hero.has-sky .wx-cloud.c1 {
+  top: 62px;
+}
+.tt-hero.has-sky .wx-cloud.c2 {
+  top: 40px;
+}
+.tt-hero.has-sky .tt-eyebrow {
+  color: #fff;
+}
+.tt-hero.has-sky .tt-eyebrow .tt-others {
+  color: rgb(255 255 255 / 0.85);
+}
+.tt-hero.has-sky .tt-meta {
+  color: rgb(255 255 255 / 0.92);
+}
+.tt-hero-sky {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+}
+.tt-hero-sky strong {
+  font: 700 1.9rem/1 var(--body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.tt-hero-sky span {
+  font-weight: 600;
+}
+.tt-hero-sky .tt-hero-sky-facts {
+  font-weight: 400;
+  font-size: 0.85rem;
+  opacity: 0.92;
+}
+.tt-hero.has-sky :is(.tt-chip, .tt-stage) {
+  background: rgb(6 24 36 / 0.55);
+  border-color: rgb(255 255 255 / 0.22);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  text-shadow: none;
+}
+.tt-hero.has-sky :is(.tt-chip, .tt-stage).focus {
+  border-color: #f5b800;
 }

@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 
 import { BusyButton } from '@web/components/atoms/BusyButton';
-import { skyNow } from '@web/components/molecules/TodayWeather';
+import { Scene, skyNow, type SkyNow } from '@web/components/molecules/TodayWeather';
 import { TripDatePicks } from '@web/components/molecules/TripDatePicks';
 import { shortDay } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
@@ -165,6 +165,15 @@ function StageItem({ stage, state, focus }: { stage: Stage; state: StageState; f
  * invitation, each stage with where it sleeps, the next journey when it is known, and the trip in the traveller's calendar. On a
  * phone's first part (`compact`), only the countdown, the name and the stages in a row.
  */
+/** The weather on the trip's card: the temperature now, the sky in words, the day's low and high. */
+function HeroSky({ sky }: { sky: SkyNow }) {
+  return (
+    <p class="tt-hero-sky">
+      <strong>{sky.temp}°</strong> <span>{sky.name}</span> <span class="tt-hero-sky-facts">{sky.facts}</span>
+    </p>
+  );
+}
+
 /** A date of the trip chosen in its calendar, sent at once (PATCH /trips/{id}): said changed, or the trip's refusal said. */
 async function changeDates(tripId: string, change: { from?: string; to?: string }) {
   const { command, auth, reread } = useTravellerToday.getState();
@@ -230,17 +239,26 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
       · {W.nights(nights)}
     </p>
   );
-  // On a phone, a sentence for the day under the trip's name, from today's sky where it is (none without a forecast).
-  const line = compact ? (skyNow(now)?.line ?? null) : null;
+  // The card takes the sky of the moment where the trip is (its light, its weather, how warm it is); on a phone, a sentence for the
+  // day under the trip's name. Without a forecast, the card as it is.
+  const sky = skyNow(now);
+  const line = compact ? (sky?.line ?? null) : null;
   if (compact)
     return (
-      <section class="tt-hero compact" id="hero-short" aria-labelledby="trip-name-short">
+      <section
+        class={`tt-hero compact${sky ? ` has-sky ${sky.classes}` : ''}`}
+        id="hero-short"
+        aria-labelledby="trip-name-short"
+        data-mood={sky?.mood}
+      >
+        {sky && <Scene mood={sky.mood} night={sky.night} />}
         <p class="tt-eyebrow" data-countdown={clock.kind}>
           <TripSettings trip={trip} />
           {eyebrow}
         </p>
         <h2 id="trip-name-short">{trip.name}</h2>
         {dates}
+        {sky && <HeroSky sky={sky} />}
         {line && <p class="tt-hero-line">{line}</p>}
         {stages.length > 0 && (
           <ol class="tt-chips" aria-label={W.stageLabel}>
@@ -269,7 +287,13 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
       </section>
     );
   return (
-    <section class="tt-hero" id="hero" aria-labelledby="hero-name">
+    <section
+      class={`tt-hero${sky ? ` has-sky ${sky.classes}` : ''}`}
+      id="hero"
+      aria-labelledby="hero-name"
+      data-mood={sky?.mood}
+    >
+      {sky && <Scene mood={sky.mood} night={sky.night} />}
       <p class="tt-eyebrow" data-countdown={clock.kind}>
         <TripSettings trip={trip} />
         {eyebrow}
@@ -284,6 +308,7 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
         />{' '}
         · {W.nights(nights)} · {W.stages(trip.stages.length)} · {W.travellers(trip.members.length)}
       </p>
+      {sky && <HeroSky sky={sky} />}
       <Group trip={trip} />
       {stages.length > 0 && (
         <ol class="tt-stages" aria-label={W.stageLabel}>
