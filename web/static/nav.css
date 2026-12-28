@@ -658,7 +658,11 @@ html.space-host .tabbar a[aria-current='page']::before {
   }
   /* The menu ends above the shortcuts, which would otherwise cover its last links and the sign-out button. */
   html.signed-in .nav-panel {
-    max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px) - 64px - env(safe-area-inset-bottom, 0px));
+    /* The menu runs down under the shortcuts, which are drawn over it: no gap between them whatever their height; its
+       end scrolls clear of them. */
+    max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px));
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (max-width: 760px) and (display-mode: standalone) {

@@ -97,8 +97,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Messages', 'Notifications', 'Mon voyage', 'Mes réservations', 'Préparer', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Aujourd’hui', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
-  en: ['My account', 'Messages', 'Notifications', 'My trip', 'My bookings', 'Plan', 'My calendar', 'My passport', 'My donations', 'Today', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Messages', 'Notifications', 'Tableau de bord', 'Mes voyages', 'Mes réservations', 'Mon calendrier', 'Mon passeport', 'Mes dons', 'Aujourd’hui', 'Réservations reçues', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Administration'], // prettier-ignore
+  en: ['My account', 'Messages', 'Notifications', 'Dashboard', 'My trips', 'My bookings', 'My calendar', 'My passport', 'My donations', 'Today', 'Bookings received', 'My listings', 'My establishments', 'My payouts', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -159,7 +159,7 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Messages', 'Notifications', 'Mon voyage', 'Mes réservations', 'Préparer', 'Mon calendrier', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Messages', 'Notifications', 'Tableau de bord', 'Mes voyages', 'Mes réservations', 'Mon calendrier', 'Mon passeport', 'Mes dons']); // prettier-ignore
     assert.deepEqual(await visible(page, '#account-menu .menu-group'), [], 'one space: no headings');
     assert.equal(await page.locator('header .bar-actions .space-switch').isVisible(), false, 'and no switch');
     // What was learnt is kept for the next page, which draws its header in its final state at once.
@@ -180,7 +180,7 @@ test('an account that lets homes switches between the traveller’s space and th
     const switcher = page.locator('header .bar-actions .space-switch');
     assert.ok(await switcher.isVisible());
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Voyageur');
-    assert.deepEqual(await visible(page, '.nav > a'), ['Rechercher', 'Mes réservations', 'Préparer', 'Messages']);
+    assert.deepEqual(await visible(page, '.nav > a'), ['Rechercher', 'Mes réservations', 'Mes voyages', 'Messages']);
     assert.deepEqual(await axe(page, ['header.bar']), []);
 
     await switcher.getByText('Hôte').click();
@@ -243,6 +243,15 @@ test('on a phone, the host’s space has its own four shortcuts, and the bar its
     const switcher = page.locator('#nav-panel .space-switch');
     assert.ok(await switcher.isVisible());
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
+    // The menu runs down to the shortcuts, with no gap between them, and its last button scrolls clear of them.
+    const [panelEnd, tabsTop] = await page.evaluate(() => [
+      document.querySelector('#nav-panel').getBoundingClientRect().bottom,
+      document.querySelector('.tabbar').getBoundingClientRect().top,
+    ]);
+    assert.ok(panelEnd >= tabsTop, `the menu ends at ${panelEnd}px, the shortcuts start at ${tabsTop}px`);
+    await page.locator('#nav-panel').evaluate(panel => panel.scrollTo(0, panel.scrollHeight));
+    const signOut = await page.locator('#nav-panel [data-signout]').boundingBox();
+    assert.ok(signOut.y + signOut.height <= tabsTop, 'the sign-out button above the shortcuts');
     // Signed in on a phone, no footer, as an app has none: help and the legal texts are in the menu.
     assert.equal(await page.locator('.site-foot').isVisible(), false);
     assert.deepEqual(await visible(page, '#nav-panel .panel-legal a'), [

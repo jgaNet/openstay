@@ -362,7 +362,7 @@ const tab = async (page, name) => {
   await page.click(`[data-tab="${name}"]`);
   await page.waitForSelector(`#panel-${name}:not([hidden])`);
 };
-/** The sheet of what to add, opened on a stage (or by the « + Ajouter » that stays at hand), at its choices. */
+/** The sheet of what to add, opened on a stage (or by the round + that stays at hand), at its choices. */
 const sheetOn = async (page, stage) => {
   await page.click(stage ? `[data-stage="${stage}"] [data-action="add-to-stage"]` : '[data-action="add"]');
   await page.waitForSelector('.trip-sheet[open]');
@@ -900,6 +900,11 @@ test('a trip says how ready it is and its next gesture: a stage, a stay at each,
     assert.equal(await page.locator('.trip-progress').count(), 0);
     assert.equal(await page.inputValue('#stage-in'), '05/07/2027');
     assert.equal(await page.inputValue('#stage-out'), '09/07/2027');
+    // The « Ajouter » at hand is a round + alone, named for a screen reader.
+    assert.equal((await page.textContent('.trip-fab[data-action="add"]')).trim(), '');
+    assert.equal(await page.getAttribute('.trip-fab[data-action="add"]', 'aria-label'), 'Ajouter');
+    const fab = await page.locator('.trip-fab[data-action="add"]').boundingBox();
+    assert.ok(Math.abs(fab.width - fab.height) < 1, 'round');
     // The « + Ajouter » at hand opens the sheet at the stage too.
     await sheetOn(page);
     assert.equal(await page.textContent('#sheet-title'), 'Ajouter l’étape');

@@ -4333,6 +4333,26 @@ html :where(.fold, .subfold) p {
   box-shadow: 0 6px 16px rgb(11 36 51 / 0.3);
   cursor: pointer;
 }
+/* The trip's « Ajouter » is a round + alone, its name for whoever reads it aloud. */
+.trip-fab-plus {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+}
+.trip-fab-plus svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.trip-fab:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 3px;
+}
 @media (max-width: 760px) {
   html.signed-in .trip-fab {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
@@ -6086,4 +6106,12 @@ html :where(.fold, .subfold) p {
     min-height: 0;
     padding-block-end: 16px;
   }
+}
+/* The trip card's stages run to the card's edge and fade there, as the things to do do: more to swipe, never a tile cut
+   short. */
+.tt-chips {
+  margin-right: -22px;
+  padding-right: 22px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
