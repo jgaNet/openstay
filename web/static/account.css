@@ -7678,3 +7678,50 @@ body[data-page='today'][data-daypart] .tt-tabs {
   font-size: 0.74rem;
   font-weight: 700;
 }
+
+/* The step of the hour stands out: its station breathes, two rings rippling out of it. */
+.tt-step.is-live .tt-step-dot {
+  position: relative;
+  transform: scale(1.06);
+}
+.tt-step.is-live .tt-step-dot::before,
+.tt-step.is-live .tt-step-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  animation: tt-live-ripple 2.4s ease-out infinite;
+  pointer-events: none;
+}
+.tt-step.is-live .tt-step-dot::after {
+  animation-delay: 1.2s;
+}
+.tt-step.is-live .tt-step-text b {
+  font-size: 1.05rem;
+}
+@keyframes tt-live-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-step.is-live .tt-step-dot::before,
+  .tt-step.is-live .tt-step-dot::after {
+    animation: none;
+  }
+}
+/* A step's time sits by the line, on either side alike: left of the words on the right, right of the words on the left,
+   with its weather on the far side. */
+.side-l .tt-step-text small {
+  justify-self: start;
+}
+.side-r .tt-step-text small {
+  justify-self: end;
+  flex-direction: row-reverse;
+}

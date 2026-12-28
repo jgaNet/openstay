@@ -317,6 +317,8 @@ export function TodayThread({
       body: outingsCard,
     });
   steps.sort((a, b) => a.at - b.at);
+  // The step of the hour, when the hour is known: the one under way, or else the next one.
+  const live = (steps.find(s => s.when === 'now') ?? steps.find(s => s.when === 'next'))?.id ?? null;
 
   // The winding path through the buttons, measured once laid out.
   const box = useRef<HTMLDivElement>(null);
@@ -448,7 +450,7 @@ export function TodayThread({
             return (
               <li
                 key={s.id}
-                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
+                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${s.id === live ? ' is-live' : ''}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
                 data-stop={s.id}
                 data-when={s.when}
               >
