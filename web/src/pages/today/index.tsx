@@ -264,6 +264,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
             arrivalCard={<TodayArrival stage={arrival} now={now} />}
             outingsCard={<TodayOutings stage={focus} trip={trip} now={now} />}
             end={<NextTrip trips={trips} trip={trip} today={now.today} round />}
+            hasNextTrip={comingTrips(trips, now.today).some(t => t.id !== trip.id && t.from >= trip.from)}
           />
         </section>
         <section id="panel-trip" class="tt-panel" role="tabpanel" aria-labelledby="tab-trip" hidden={tab !== 'trip'}>
