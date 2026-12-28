@@ -7559,46 +7559,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-/* The drawn map under the stroll, a page of a travel notebook: paper, a river, two roads and a hill in a fine ink line. The path
-   is ink too: dotted ahead, drawn whole where walked. */
-.tt-trail {
-  margin-top: 6px;
-  padding: 24px 0 18px;
-  border-radius: 22px;
-  background:
-    radial-gradient(120% 60% at 20% 0%, rgb(255 255 255 / 0.5), transparent 60%),
-    color-mix(in srgb, #f3ead6 88%, transparent);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.6) inset,
-    0 6px 20px rgb(60 40 10 / 0.12);
-}
-.tt-trail-map {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  border-radius: 22px;
-}
-.tt-trail-map path {
-  fill: none;
-  stroke-linecap: round;
-}
-.map-river {
-  stroke: color-mix(in srgb, #7fb3d1 40%, transparent);
-  stroke-width: 12;
-}
-.map-river-edge {
-  stroke: color-mix(in srgb, #4e86a8 55%, transparent);
-  stroke-width: 1;
-}
-.map-road {
-  stroke: color-mix(in srgb, #8a7457 45%, transparent);
-  stroke-width: 1.4;
-}
-.map-contour {
-  stroke: color-mix(in srgb, #9a8a62 40%, transparent);
-  stroke-width: 1;
-}
+/* The path: an ink line, dotted ahead, drawn whole where walked. */
 .tt-trail-ahead {
   stroke: #b0563a;
   stroke-width: 2.5;
@@ -7608,40 +7569,9 @@ body[data-page='today'][data-daypart] .tt-tabs {
   stroke: #b0563a;
   stroke-width: 3;
 }
-.tt-trail .tt-step-text {
-  text-shadow:
-    0 0 5px #f3ead6,
-    0 0 10px #f3ead6;
-  color: #2d2418 !important;
-}
-.tt-trail .tt-step-text :is(small, span) {
-  color: #6b5d48 !important;
-}
 @media (prefers-color-scheme: dark) {
-  .tt-trail {
-    background:
-      radial-gradient(120% 60% at 20% 0%, rgb(255 255 255 / 0.05), transparent 60%),
-      color-mix(in srgb, #1e2733 92%, transparent);
-    box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
-  }
-  .map-road,
-  .map-contour {
-    stroke: color-mix(in srgb, #c9b896 30%, transparent);
-  }
-  .map-river {
-    stroke: color-mix(in srgb, #4e86a8 30%, transparent);
-  }
   .tt-trail-ahead,
   .tt-trail-walked {
     stroke: #e0896a;
-  }
-  .tt-trail .tt-step-text {
-    text-shadow:
-      0 0 5px #1e2733,
-      0 0 10px #1e2733;
-    color: #f1ebe0 !important;
-  }
-  .tt-trail .tt-step-text :is(small, span) {
-    color: #b9ad98 !important;
   }
 }

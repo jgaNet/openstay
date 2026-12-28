@@ -48,21 +48,6 @@ const TASK_ICONS: Partial<Record<TodoItem['kind'], string>> = {
   waiting: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9',
 };
 
-/** A smooth line through points (Catmull-Rom, as cubic curves). */
-function smooth(p: { x: number; y: number }[]): string {
-  let d = `M ${p[0].x.toFixed(1)} ${p[0].y.toFixed(1)}`;
-  for (let i = 0; i < p.length - 1; i++) {
-    const p0 = p[i - 1] ?? p[i];
-    const p1 = p[i];
-    const p2 = p[i + 1];
-    const p3 = p[i + 2] ?? p2;
-    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
-    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
-    d += ` C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)} ${c2.x.toFixed(1)} ${c2.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
-}
-
 /**
  * The path through points in right angles with rounded corners, as a line on a transit map: down from a point, a soft turn, across
  * between the two rows, a soft turn, and down into the next point.
@@ -86,35 +71,6 @@ function flowing(p: { x: number; y: number }[]): string {
     d += ` L ${f(b.x - sx * r)} ${f(ym)} Q ${f(b.x)} ${f(ym)} ${f(b.x)} ${f(ym + r)} L ${f(b.x)} ${f(b.y)}`;
   }
   return d;
-}
-
-type FakeMap = { roads: string[]; river: string; contours: string[] };
-
-/**
- * A drawn map under the path, as in a travel notebook: a river winding down, two roads in a fine line and a few contour lines,
- * drawn from the steps so it keeps its shape; a backdrop for the stroll, not a place.
- */
-function fakeMap(w: number, h: number, rnd: (k: number) => number): FakeMap {
-  const across = (k: number) => {
-    const y0 = h * (0.2 + rnd(k) * 0.6);
-    const y1 = y0 + (rnd(k + 1) - 0.5) * h * 0.3;
-    return `M -10 ${y0.toFixed(0)} C ${(w * 0.35).toFixed(0)} ${(y0 + (rnd(k + 2) - 0.5) * 120).toFixed(0)} ${(w * 0.65).toFixed(0)} ${(y1 + (rnd(k + 3) - 0.5) * 120).toFixed(0)} ${w + 10} ${y1.toFixed(0)}`;
-  };
-  const roads = [across(10), across(20)];
-  const rx = (k: number) => (w * (0.15 + rnd(800 + k) * 0.7)).toFixed(0);
-  const river = `M ${rx(0)} -20 C ${rx(1)} ${(h * 0.3).toFixed(0)} ${rx(2)} ${(h * 0.5).toFixed(0)} ${rx(3)} ${(h * 0.65).toFixed(0)} S ${rx(4)} ${(h * 0.95).toFixed(0)} ${rx(5)} ${h + 20}`;
-  // Contour lines: a hill drawn as three rings, off to one side.
-  const cx = rnd(900) < 0.5 ? w * 0.12 : w * 0.88;
-  const cy = h * (0.25 + rnd(901) * 0.5);
-  const contours = [1, 2, 3].map(n => {
-    const p = Array.from({ length: 8 }, (_, j) => {
-      const a = (j / 8) * Math.PI * 2;
-      const rr = n * 26 * (0.85 + rnd(910 + n * 10 + j) * 0.3);
-      return { x: cx + Math.cos(a) * rr * 1.3, y: cy + Math.sin(a) * rr };
-    });
-    return smooth([...p, p[0], p[1], p[2]]);
-  });
-  return { roads, river, contours };
 }
 
 type When = 'done' | 'now' | 'next' | 'later' | 'day' | 'info';
@@ -288,7 +244,7 @@ export function TodayThread({
 
   // The winding path through the buttons, measured once laid out.
   const box = useRef<HTMLDivElement>(null);
-  const [path, setPath] = useState<{ d: string; walked: string; h: number; w: number; map?: FakeMap }>({
+  const [path, setPath] = useState<{ d: string; walked: string; h: number; w: number }>({
     d: '',
     walked: '',
     h: 0,
@@ -309,10 +265,7 @@ export function TodayThread({
       });
       const W0 = r.width;
       const H0 = r.height;
-      const seed = steps.map(s => s.id).join();
-      const rnd = (k: number) => drawn(seed, k);
-      const map = fakeMap(W0, H0, rnd);
-      if (!pts.length) return setPath({ d: '', walked: '', h: H0, w: W0, map });
+      if (!pts.length) return setPath({ d: '', walked: '', h: H0, w: W0 });
       const all = [{ x: W0 / 2, y: 0, done: 'done' }, ...pts, { x: W0 / 2, y: H0, done: null }];
       // A calm line from step to step, curving gently through each.
       const line = all;
@@ -320,7 +273,7 @@ export function TodayThread({
       for (let i = 1; i < all.length && (all[i].done === 'done' || all[i].done === 'now'); i++) walkedTo = i;
       const d = flowing(line);
       const walked = walkedTo > 0 ? flowing(line.slice(0, walkedTo + 1)) : '';
-      setPath({ d, walked, h: H0, w: W0, map });
+      setPath({ d, walked, h: H0, w: W0 });
     };
     draw();
     const ro = new ResizeObserver(draw);
@@ -437,18 +390,6 @@ export function TodayThread({
       )}
       {skyOpen && skyCard}
       <div class="tt-trail" ref={box}>
-        {path.map && (
-          <svg class="tt-trail-map" width={path.w} height={path.h} aria-hidden="true">
-            {path.map.contours.map((d, i) => (
-              <path key={`c${i}`} class="map-contour" d={d} />
-            ))}
-            <path class="map-river" d={path.map.river} />
-            <path class="map-river-edge" d={path.map.river} />
-            {path.map.roads.map((d, i) => (
-              <path key={`r${i}`} class="map-road" d={d} />
-            ))}
-          </svg>
-        )}
         <svg class="tt-trail-path" width={path.w} height={path.h} aria-hidden="true">
           <path class="tt-trail-ahead" d={path.d} />
           {path.walked && <path class="tt-trail-walked" d={path.walked} />}
