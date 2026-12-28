@@ -6,7 +6,9 @@ import { TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
 import { TodayCardsDialog, TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
 import { TodayHero } from '@web/components/organisms/TodayHero';
+import { skyNow } from '@web/components/molecules/TodayWeather';
 import { TodayRibbon } from '@web/components/organisms/TodayRibbon';
+import { TodayThread } from '@web/components/organisms/TodayThread';
 import { TodayProgram } from '@web/components/organisms/TodayProgram';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
 import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
@@ -192,6 +194,19 @@ function Tabs({ todo, unread }: { todo: number; unread: number }) {
 /** The dashboard of one trip: the finder at the top and two columns on a computer; four parts and the sheet on a phone. */
 function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Trip; now: TripNow; phone: boolean }) {
   const W = todayWords();
+  // The whole page takes the light of the moment where the trip is (its dawn, day, dusk or night, greyed under clouds or rain).
+  const sky = skyNow(now);
+  useEffect(() => {
+    const body = document.body;
+    if (sky) {
+      body.dataset.daypart = sky.daypart;
+      body.dataset.skyMood = sky.mood;
+    }
+    return () => {
+      delete body.dataset.daypart;
+      delete body.dataset.skyMood;
+    };
+  }, [sky?.daypart, sky?.mood]);
   const bookings = useTravellerToday(state => state.bookings);
   const conversations = useTravellerToday(state => state.conversations);
   const listings = useTravellerToday(state => state.listings);
@@ -211,12 +226,18 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
         <Tabs todo={items.length} unread={unread} />
         <section id="panel-today" class="tt-panel" role="tabpanel" aria-labelledby="tab-today" hidden={tab !== 'today'}>
           <TodayHero trip={trip} now={now} compact />
-          <TodayRibbon trip={trip} now={now} />
-          <TodayDue item={due} trip={trip} />
-          <TodayProgram trip={trip} now={now} stage={focus} />
-          <TodayArrival stage={arrival} now={now} />
-          <TodayOutings stage={focus} trip={trip} now={now} />
-          <NextTrip trips={trips} trip={trip} today={now.today} />
+          <TodayThread
+            trip={trip}
+            now={now}
+            due={due}
+            arrival={arrival}
+            focus={focus}
+            sky={<TodayRibbon trip={trip} now={now} />}
+            dueCard={<TodayDue item={due} trip={trip} />}
+            arrivalCard={<TodayArrival stage={arrival} now={now} />}
+            outingsCard={<TodayOutings stage={focus} trip={trip} now={now} />}
+            end={<NextTrip trips={trips} trip={trip} today={now.today} />}
+          />
         </section>
         <section id="panel-trip" class="tt-panel" role="tabpanel" aria-labelledby="tab-trip" hidden={tab !== 'trip'}>
           <TodayHero trip={trip} now={now} />

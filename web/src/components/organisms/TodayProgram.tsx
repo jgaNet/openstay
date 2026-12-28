@@ -6,6 +6,21 @@ import { todayWords } from '@web/lib/travellerTodayWords';
 import { pageLink, useTravellerToday } from '@web/stores/travellerToday';
 import { useTrip } from '@web/stores/trip';
 
+/** The trip read whole on a day of it, for its visits and their actions (the dashboard keeps its own title); null until read. */
+export function useWholeTrip(trip: Trip, during: boolean) {
+  const whole = useTrip(state => (state.trip?.id === trip.id ? state.trip : null));
+  useEffect(() => {
+    if (!during) return;
+    const { auth, command } = useTravellerToday.getState();
+    if (!auth || !command) return;
+    const trips = useTrip.getState();
+    trips.setup(auth, command);
+    const title = document.title;
+    if (trips.trip?.id !== trip.id) void trips.open(trip.id).then(() => (document.title = title));
+  }, [trip.id, during]);
+  return whole;
+}
+
 /**
  * What is planned today, on a day of the trip (Akoste's today, never the device's): the day's visits as « Jour par jour » shows
  * them, by their time, with the same actions (the way there, move, booked, remove); the trip is read whole for them, and the
@@ -16,17 +31,7 @@ export function TodayProgram({ trip, now, stage }: { trip: Trip; now: TripNow; s
   const W = todayWords();
   const day = now.today;
   const during = day >= trip.from && day <= trip.to;
-  const whole = useTrip(state => (state.trip?.id === trip.id ? state.trip : null));
-  useEffect(() => {
-    if (!during) return;
-    const { auth, command } = useTravellerToday.getState();
-    if (!auth || !command) return;
-    const trips = useTrip.getState();
-    trips.setup(auth, command);
-    // Read for its visits only: the dashboard keeps its own title.
-    const title = document.title;
-    if (trips.trip?.id !== trip.id) void trips.open(trip.id).then(() => (document.title = title));
-  }, [trip.id, during]);
+  const whole = useWholeTrip(trip, during);
   if (!during) return null;
   const visits = (whole?.visits ?? [])
     .filter(v => v.day === day)

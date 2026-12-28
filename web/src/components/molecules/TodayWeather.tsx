@@ -70,6 +70,8 @@ export type SkyNow = {
   name: string;
   facts: string;
   next: string | null;
+  /** The light of the moment there: dawn (the first hour of sun), day, dusk (its last hour) or night. */
+  daypart: 'dawn' | 'day' | 'dusk' | 'night';
   /** A sentence for the day, from the sky, the hour and how warm it is. */
   line: string;
   /** The classes the scene's colours and motion are drawn from. */
@@ -93,6 +95,14 @@ export function skyNow(now: TripNow): SkyNow | null {
   const rise = clock(day.sunrise);
   const set = clock(day.sunset);
   const night = !!at && ((!!rise && at < rise) || (!!set && at >= set));
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const daypart = night
+    ? 'night'
+    : at && rise && mins(at) - mins(rise) < 75
+      ? 'dawn'
+      : at && set && mins(set) - mins(at) <= 75
+        ? 'dusk'
+        : 'day';
   // The next turn of the sun: its setting by day; by night its rising (today's, near enough tomorrow's after sunset).
   const next = night ? (rise ? W.sunriseAt(rise) : null) : set ? W.sunsetAt(set) : null;
   return {
@@ -105,8 +115,9 @@ export function skyNow(now: TripNow): SkyNow | null {
     facts:
       W.weatherRange(Math.round(day.minC), Math.round(day.maxC)) + (rain != null ? ` · ${W.weatherRain(rain)}` : ''),
     next,
+    daypart,
     line: W.skyLine({ mood, night, feel, place: now.weather.place }),
-    classes: `sky-${mood} ${night ? 'is-night' : 'is-day'} feel-${feel}`,
+    classes: `sky-${mood} ${night ? 'is-night' : 'is-day'} is-${daypart} feel-${feel}`,
   };
 }
 
