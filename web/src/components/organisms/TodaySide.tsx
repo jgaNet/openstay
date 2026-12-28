@@ -6,7 +6,7 @@ import { todayWords } from '@web/lib/travellerTodayWords';
 import { pageLink, useTravellerToday } from '@web/stores/travellerToday';
 
 /** What a thing to do says, where it leads, and the word of its button. */
-function todoLine(item: TodoItem, trip: Trip): { text: string; detail: string | null; href: string } {
+export function todoLine(item: TodoItem, trip: Trip): { text: string; detail: string | null; href: string } {
   const W = todayWords();
   const locale = words().locale;
   const day = (d: string | null | undefined) => (d ? longDay(d.slice(0, 10), locale) : '');

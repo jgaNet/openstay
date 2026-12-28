@@ -8,6 +8,7 @@ import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
 import { KIND_ICONS, kindOf } from '@web/lib/trip';
 import type { Stage, TodoItem, Trip, TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
+import { todoLine } from '@web/components/organisms/TodaySide';
 import { SKY_OF, skyPath } from '@web/lib/tripView';
 import { useTravellerToday } from '@web/stores/travellerToday';
 
@@ -34,6 +35,84 @@ const drawn = (word: string, salt = 0) => {
   for (let i = 0; i < word.length; i++) h = Math.imul(h ^ word.charCodeAt(i), 16777619);
   return ((h >>> 0) % 10000) / 10000;
 };
+
+/** What is important to do today, at the start of the path: a payment, nowhere to sleep, nights without a stage, a visit to book,
+ * an arrival to prepare, a request awaiting its host. */
+const IMPORTANT: TodoItem['kind'][] = ['pay', 'sleep', 'nights', 'book', 'arrival', 'waiting'];
+const TASK_ICONS: Partial<Record<TodoItem['kind'], string>> = {
+  pay: 'M3 7h18v10H3zM3 11h18M7 15h3',
+  sleep: 'M3 18v-8M3 14h18v4M21 18v-4a3 3 0 0 0-3-3h-7v3M7 12.5a1.5 1.5 0 1 0 0-.01',
+  nights: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z',
+  book: 'M4 8a2 2 0 0 0 0 4v4h16v-4a2 2 0 0 1 0-4V4H4zM10 4v12',
+  arrival: 'M14 10a4 4 0 1 0-3.5 4L4 20.5V22h3v-2h2v-2h2l1.5-1.5',
+  waiting: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9',
+};
+
+/** A smooth line through points (Catmull-Rom, as cubic curves). */
+function smooth(p: { x: number; y: number }[]): string {
+  let d = `M ${p[0].x.toFixed(1)} ${p[0].y.toFixed(1)}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] ?? p[i];
+    const p1 = p[i];
+    const p2 = p[i + 1];
+    const p3 = p[i + 2] ?? p2;
+    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+    d += ` C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)} ${c2.x.toFixed(1)} ${c2.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+type FakeMap = { roads: string[]; river: string; parks: string[]; blocks: string[] };
+
+/**
+ * A make-believe map under the path, drawn from the steps so it stays the same: streets and a few larger roads crossing at odd
+ * angles, a river winding down, parks, and blocks of houses; a backdrop for the stroll, not a place.
+ */
+function fakeMap(w: number, h: number, rnd: (k: number) => number): FakeMap {
+  const roads: string[] = [];
+  const rows = Math.max(3, Math.round(h / 110));
+  for (let i = 0; i < rows; i++) {
+    const y0 = (i + rnd(100 + i)) * (h / rows);
+    const y1 = y0 + (rnd(200 + i) - 0.5) * 160;
+    const ym = (y0 + y1) / 2 + (rnd(300 + i) - 0.5) * 80;
+    roads.push(
+      `M -20 ${y0.toFixed(0)} Q ${(w * (0.3 + rnd(400 + i) * 0.4)).toFixed(0)} ${ym.toFixed(0)} ${w + 20} ${y1.toFixed(0)}`,
+    );
+  }
+  const cols = 3;
+  for (let i = 0; i < cols; i++) {
+    const x0 = (i + 0.2 + rnd(500 + i) * 0.6) * (w / cols);
+    const x1 = x0 + (rnd(600 + i) - 0.5) * w * 0.5;
+    roads.push(
+      `M ${x0.toFixed(0)} -20 Q ${((x0 + x1) / 2 + (rnd(700 + i) - 0.5) * 120).toFixed(0)} ${(h / 2).toFixed(0)} ${x1.toFixed(0)} ${h + 20}`,
+    );
+  }
+  // The river: from one side to the other, down the page.
+  const rx = (k: number) => (w * (0.1 + rnd(800 + k) * 0.8)).toFixed(0);
+  const river = `M ${rx(0)} -30 C ${rx(1)} ${(h * 0.25).toFixed(0)} ${rx(2)} ${(h * 0.45).toFixed(0)} ${rx(3)} ${(h * 0.6).toFixed(0)} S ${rx(4)} ${(h * 0.9).toFixed(0)} ${rx(5)} ${h + 30}`;
+  const parks: string[] = [];
+  const blob = (cx: number, cy: number, r: number, k: number) => {
+    const n = 7;
+    const p = Array.from({ length: n }, (_, j) => {
+      const a = (j / n) * Math.PI * 2;
+      const rr = r * (0.7 + rnd(k * 31 + j) * 0.5);
+      return { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr * 0.8 };
+    });
+    return smooth([...p, p[0], p[1]]) + ' Z';
+  };
+  for (let i = 0; i < Math.max(2, Math.round(h / 320)); i++)
+    parks.push(blob(w * (0.1 + rnd(900 + i) * 0.8), h * (0.1 + rnd(950 + i) * 0.8), 30 + rnd(990 + i) * 40, 40 + i));
+  const blocks: string[] = [];
+  for (let i = 0; i < Math.round(h / 45); i++) {
+    const x = rnd(1000 + i) * w;
+    const y = rnd(1100 + i) * h;
+    const bw = 18 + rnd(1200 + i) * 40;
+    const bh = 14 + rnd(1300 + i) * 30;
+    blocks.push(`M ${x.toFixed(0)} ${y.toFixed(0)} h ${bw.toFixed(0)} v ${bh.toFixed(0)} h ${(-bw).toFixed(0)} Z`);
+  }
+  return { roads, river, parks, blocks };
+}
 
 type When = 'done' | 'now' | 'next' | 'later' | 'day' | 'info';
 type Step = {
@@ -67,6 +146,7 @@ export function TodayThread({
   trip,
   now,
   due,
+  tasks,
   arrival,
   focus,
   sky: skyCard,
@@ -78,6 +158,7 @@ export function TodayThread({
   trip: Trip;
   now: TripNow;
   due: TodoItem | null;
+  tasks: TodoItem[];
   arrival: Stage | null;
   focus: Stage | null;
   sky: ComponentChildren;
@@ -106,23 +187,45 @@ export function TodayThread({
     : [];
   const morning = Math.min(rise ?? 8 * 60, 8 * 60);
   const steps: Step[] = [];
-  if (due) {
-    const title =
-      due.kind === 'pay'
-        ? W.payTitle(due.title)
-        : W.sleepTitle(trip.stages.find(s => s.id === due.stageId)?.place.name ?? '');
+  // The start of the path: every important thing to do today, the most urgent first — the first one with its card, the others
+  // with what they are about and the page that does it.
+  const important = tasks.filter(t => IMPORTANT.includes(t.kind));
+  important.forEach((t, n) => {
+    const first = t === due;
+    const line = todoLine(t, trip);
+    steps.push({
+      id: first ? 'due' : `task:${t.kind}:${t.bookingId ?? t.stageId ?? n}`,
+      at: Math.min(at, morning) - (important.length - n),
+      when: 'info',
+      icon: TASK_ICONS[t.kind] ?? ICONS.due,
+      kind: 'due',
+      time: null,
+      title: line.text,
+      line: first ? W.due : line.detail,
+      body: first ? (
+        dueCard
+      ) : (
+        <div class="tt-step-task" data-todo={t.kind}>
+          {line.detail && <p>{line.detail}</p>}
+          <a class={`pill-btn${t.kind === 'pay' ? ' primary' : ''}`} href={line.href} data-nav-keep>
+            {W.todoAction[t.kind]}
+          </a>
+        </div>
+      ),
+    });
+  });
+  if (due && !important.includes(due))
     steps.push({
       id: 'due',
-      at: Math.min(at, morning),
+      at: Math.min(at, morning) - important.length - 1,
       when: 'info',
       icon: ICONS.due,
       kind: 'due',
       time: null,
-      title,
+      title: todoLine(due, trip).text,
       line: W.due,
       body: dueCard,
     });
-  }
   let nextSeen = false;
   for (const v of visits) {
     const start = minutesOf(v.time);
@@ -177,12 +280,12 @@ export function TodayThread({
       line: W.outingsLine,
       body: outingsCard,
     });
-  steps.sort((a, b) => a.at - b.at || (a.id === 'due' ? -1 : b.id === 'due' ? 1 : 0));
+  steps.sort((a, b) => a.at - b.at);
   const tail = Math.max(...steps.map(s => s.at), 21 * 60, (set ?? 0) + 60);
 
   // The winding path through the buttons, measured once laid out.
   const box = useRef<HTMLDivElement>(null);
-  const [path, setPath] = useState<{ d: string; walked: string; h: number; w: number }>({
+  const [path, setPath] = useState<{ d: string; walked: string; h: number; w: number; map?: FakeMap }>({
     d: '',
     walked: '',
     h: 0,
@@ -201,27 +304,36 @@ export function TodayThread({
           done: dot.closest('[data-when]')?.getAttribute('data-when'),
         };
       });
-      if (!pts.length) return setPath({ d: '', walked: '', h: r.height, w: r.width });
-      const all = [{ x: r.width / 2, y: 0, done: 'done' }, ...pts, { x: r.width / 2, y: r.height, done: null }];
-      // Each turn its own: how far the path leans out of the step and into the next, and how much it swings past them.
-      let turn = 0;
-      const seg = (a: { x: number; y: number }, b: { x: number; y: number }) => {
-        turn++;
-        const r1 = drawn(steps.map(s => s.id).join(), turn);
-        const r2 = drawn(steps.map(s => s.id).join(), turn + 97);
-        const dy = b.y - a.y;
-        const swing = (r1 - 0.5) * r.width * 0.5;
-        return ` C ${a.x + swing} ${a.y + dy * (0.25 + r1 * 0.5)} ${b.x - swing * (0.4 + r2)} ${b.y - dy * (0.2 + r2 * 0.55)} ${b.x} ${b.y}`;
-      };
-      let d = `M ${all[0].x} ${all[0].y}`;
-      let walked = d;
+      const W0 = r.width;
+      const H0 = r.height;
+      const seed = steps.map(s => s.id).join();
+      const rnd = (k: number) => drawn(seed, k);
+      const map = fakeMap(W0, H0, rnd);
+      if (!pts.length) return setPath({ d: '', walked: '', h: H0, w: W0, map });
+      const all = [{ x: W0 / 2, y: 0, done: 'done' }, ...pts, { x: W0 / 2, y: H0, done: null }];
+      // A stroll, not a road: between two steps the path wanders by one or two bends of its own, each drawn from the steps.
+      const line: { x: number; y: number }[] = [all[0]];
+      let walkedTo = 0;
       let walking = true;
       for (let i = 1; i < all.length; i++) {
-        d += seg(all[i - 1], all[i]);
-        if (walking && (all[i].done === 'done' || all[i].done === 'now')) walked += seg(all[i - 1], all[i]);
+        const a = all[i - 1];
+        const b = all[i];
+        const bends = 1 + Math.floor(rnd(i * 7) * 2);
+        for (let k = 1; k <= bends; k++) {
+          const t = k / (bends + 1);
+          const out = (rnd(i * 13 + k) - 0.5) * W0 * 0.7;
+          line.push({
+            x: Math.max(14, Math.min(W0 - 14, a.x + (b.x - a.x) * t + out)),
+            y: a.y + (b.y - a.y) * (t + (rnd(i * 17 + k) - 0.5) * 0.18),
+          });
+        }
+        line.push(b);
+        if (walking && (b.done === 'done' || b.done === 'now')) walkedTo = line.length - 1;
         else walking = false;
       }
-      setPath({ d, walked: walked.includes('C') ? walked : '', h: r.height, w: r.width });
+      const d = smooth(line);
+      const walked = walkedTo > 0 ? smooth(line.slice(0, walkedTo + 1)) : '';
+      setPath({ d, walked, h: H0, w: W0, map });
     };
     draw();
     const ro = new ResizeObserver(draw);
@@ -242,7 +354,7 @@ export function TodayThread({
         const rows = [...el.querySelectorAll<HTMLElement>('.tt-step')];
         const marks = rows.map((row, i) => {
           const rr = row.querySelector('.tt-step-dot')!.getBoundingClientRect();
-          return { y: rr.top + rr.height / 2, at: steps[i]?.at ?? at };
+          return { y: rr.top + rr.height / 2, at: steps[i]?.at ?? tail };
         });
         const top = el.getBoundingClientRect();
         const all = [
@@ -260,8 +372,10 @@ export function TodayThread({
               m = a.at + ((b.at - a.at) * (mid - a.y)) / Math.max(1, b.y - a.y);
               break;
             }
-        // Before the path is reached, the sky is the sky now.
+        // At the top of the page the sky is the sky now; scrolling down blends it into the hour of the path in view.
+        const blend = Math.min(1, window.scrollY / 220);
         if (top.top > mid) m = at;
+        m = at + (m - at) * blend;
         setHour(Math.round(m / 5) * 5);
       });
     };
@@ -336,6 +450,20 @@ export function TodayThread({
       )}
       {skyOpen && skyCard}
       <div class="tt-trail" ref={box}>
+        {path.map && (
+          <svg class="tt-trail-map" width={path.w} height={path.h} aria-hidden="true">
+            {path.map.blocks.map((d, i) => (
+              <path key={`b${i}`} class="map-block" d={d} />
+            ))}
+            {path.map.parks.map((d, i) => (
+              <path key={`p${i}`} class="map-park" d={d} />
+            ))}
+            <path class="map-river" d={path.map.river} />
+            {path.map.roads.map((d, i) => (
+              <path key={`r${i}`} class={i % 3 ? 'map-street' : 'map-road'} d={d} />
+            ))}
+          </svg>
+        )}
         <svg class="tt-trail-path" width={path.w} height={path.h} aria-hidden="true">
           <path class="tt-trail-ahead" d={path.d} />
           {path.walked && <path class="tt-trail-walked" d={path.walked} />}
@@ -401,8 +529,15 @@ export function TodayThread({
               </li>
             );
           })}
+          <li
+            class={`tt-step tt-step-exit ${steps.length % 2 ? 'side-r' : 'side-l'}`}
+            data-stop="next-trip"
+            data-when="end"
+            style={{ '--dx': '14%' }}
+          >
+            {end}
+          </li>
         </ol>
-        <div class="tt-trail-end">{end}</div>
       </div>
     </>
   );

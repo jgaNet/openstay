@@ -87,10 +87,36 @@ function NoTrip({ auth, past }: { auth: string | null; past: boolean }) {
 /**
  * The end of « Aujourd'hui »: the trip after this one, to prepare on « Préparer » (trips/#<id>), else a new one to start there.
  */
-function NextTrip({ trips, trip, today }: { trips: TripSummary[]; trip: Trip; today: string }) {
+function NextTrip({
+  trips,
+  trip,
+  today,
+  round = false,
+}: {
+  trips: TripSummary[];
+  trip: Trip;
+  today: string;
+  round?: boolean;
+}) {
   const W = todayWords();
   const locale = words().locale;
   const after = comingTrips(trips, today).find(t => t.id !== trip.id && t.from >= trip.from) ?? null;
+  const href = after ? pageLink('trips/', {}, after.id) : pageLink('trips/');
+  const label = after ? W.nextTrip.title : W.nextTrip.none;
+  const name = after ? `${after.name} · ${shortDay(after.from, locale, false)}` : W.nextTrip.start;
+  // On the day's path, the way out: a round step like the others.
+  if (round)
+    return (
+      <a class="tt-step-head" id="next-trip" href={href} data-nav-keep>
+        <span class="tt-step-dot" aria-hidden="true">
+          <IconSvg path={after ? NEXT_TRIP_ICON : NEW_TRIP_ICON} />
+        </span>
+        <span class="tt-step-text">
+          <small>{label}</small>
+          <b>{name}</b>
+        </span>
+      </a>
+    );
   // One line to touch: an icon, what it is and the trip (or a new one), an arrow.
   return (
     <a
@@ -230,13 +256,14 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
             trip={trip}
             now={now}
             due={due}
+            tasks={items}
             arrival={arrival}
             focus={focus}
             sky={<TodayRibbon trip={trip} now={now} />}
             dueCard={<TodayDue item={due} trip={trip} />}
             arrivalCard={<TodayArrival stage={arrival} now={now} />}
             outingsCard={<TodayOutings stage={focus} trip={trip} now={now} />}
-            end={<NextTrip trips={trips} trip={trip} today={now.today} />}
+            end={<NextTrip trips={trips} trip={trip} today={now.today} round />}
           />
         </section>
         <section id="panel-trip" class="tt-panel" role="tabpanel" aria-labelledby="tab-trip" hidden={tab !== 'trip'}>

@@ -7414,13 +7414,9 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .tt-step.fx-night .tt-step-text {
   background:
-    radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 3px 5px / 22px 18px,
-    linear-gradient(
-      120deg,
-      color-mix(in srgb, #2b3a6b 70%, var(--surface)),
-      color-mix(in srgb, var(--surface) 75%, transparent)
-    );
-  color: #eef2ff;
+    radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 3px 5px / 22px 18px,
+    linear-gradient(120deg, #1f2c57, #34467e);
+  color: #f3f5ff;
 }
 .tt-step.fx-night .tt-step-text :is(small, span) {
   color: #c9d2ee;
@@ -7454,4 +7450,155 @@ body[data-page='today'][data-daypart] .tt-tabs {
 #panel-today > .tt-sky-row {
   position: sticky;
   z-index: 3;
+}
+
+.tt-step-task {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.tt-step-task p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The way out of the day: the trip after, a round step at the end of the path. */
+.tt-step-exit .tt-step-head {
+  text-decoration: none;
+}
+.tt-step-exit .tt-step-dot {
+  background: var(--teal);
+  color: var(--on-teal, #fff);
+}
+/* Lighter steps: no box, the words laid on the sky with a soft halo; the step under way and the next one stand out with their
+   detail, past ones shrink to a small validated dot and a title, the others keep their hour and title; all the rest is one
+   touch away. */
+.tt-step-text {
+  max-width: 64%;
+  padding: 0;
+  border-radius: 0;
+  background: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--ink, inherit) !important;
+  text-shadow:
+    0 0 6px var(--bg),
+    0 0 12px var(--bg),
+    0 0 2px var(--bg);
+}
+.tt-step-text :is(small, span) {
+  color: var(--muted) !important;
+}
+.tt-step-text b {
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-step-text > span {
+  display: none;
+}
+.tt-step:is([data-when='now'], [data-when='next'], .k-due) .tt-step-text > span {
+  display: block;
+}
+.tt-step-dot {
+  width: 40px;
+  height: 40px;
+  border-width: 2px;
+  box-shadow: 0 2px 8px rgb(11 36 51 / 0.14);
+}
+.tt-step-dot svg {
+  width: 18px;
+  height: 18px;
+}
+.tt-step:is([data-when='now'], [data-when='next']) .tt-step-dot,
+.tt-step.k-due:first-child .tt-step-dot {
+  width: 50px;
+  height: 50px;
+  border-width: 3px;
+}
+.tt-step:is([data-when='now'], [data-when='next']) .tt-step-text b {
+  font-size: 1rem;
+}
+.tt-step[data-when='done'] .tt-step-dot {
+  width: 28px;
+  height: 28px;
+  box-shadow: none;
+}
+.tt-step[data-when='done'] .tt-step-dot svg {
+  width: 14px;
+  height: 14px;
+}
+.tt-step[data-when='done'] .tt-step-text {
+  opacity: 0.6;
+}
+.tt-step[data-when='done'] .tt-step-text small {
+  display: none;
+}
+.tt-steps {
+  gap: 18px;
+}
+.tt-step-start {
+  margin-left: var(--dx, 8%);
+}
+/* A step's weather stays as its small badge, now that steps have no box to tint. */
+.tt-step-wx {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  text-shadow: none;
+}
+.tt-step.fx-night .tt-step-wx {
+  background: #1f2c57;
+  color: #f3f5ff;
+}
+.tt-step-text b {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* The make-believe map under the stroll: pale blocks, parks, a river, roads and streets, faded at the edges so the sky shows. */
+.tt-trail-map {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image:
+    linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent),
+    linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent);
+  opacity: 0.55;
+}
+.tt-trail-map path {
+  fill: none;
+}
+.map-block {
+  fill: color-mix(in srgb, var(--muted) 14%, transparent) !important;
+}
+.map-park {
+  fill: color-mix(in srgb, #5fb36b 26%, transparent) !important;
+}
+.map-river {
+  stroke: color-mix(in srgb, #5aa7d8 45%, transparent);
+  stroke-width: 16;
+  stroke-linecap: round;
+}
+.map-road {
+  stroke: color-mix(in srgb, var(--surface) 90%, transparent);
+  stroke-width: 9;
+}
+.map-street {
+  stroke: color-mix(in srgb, var(--surface) 75%, transparent);
+  stroke-width: 4;
+}
+@media (prefers-color-scheme: dark) {
+  .map-road,
+  .map-street {
+    stroke: color-mix(in srgb, #9fb3c8 22%, transparent);
+  }
+  .tt-trail-map {
+    opacity: 0.7;
+  }
 }
