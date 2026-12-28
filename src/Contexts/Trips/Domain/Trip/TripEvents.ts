@@ -81,6 +81,10 @@ export class InvitationRenewedEvent extends DomainEvent<TripFact> {}
 export class CompanionInvitedEvent extends DomainEvent<
   TripFact & { id: string; email: string; tripName: string; invitation: string }
 > {}
+/** A member said where they set out from and where they go after the trip, each their own, as they are now. */
+export class JourneyEndsSetEvent extends DomainEvent<
+  TripFact & { startPlace: string | null; endPlace: string | null }
+> {}
 /** A member renewed their own calendar link of a trip: the old one answers no more. */
 export class TripCalendarLinkRenewedEvent extends DomainEvent<TripFact> {}
 /** A member detached a visit from the trip (ADR 193): it went back to their own agenda, with the same id. */

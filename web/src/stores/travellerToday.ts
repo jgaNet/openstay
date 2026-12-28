@@ -85,6 +85,10 @@ type TodayState = {
   auth: string | null;
   command: Command | null;
   read: Read;
+  /** The signed-in traveller's account, to find their own start place among the trip's members. */
+  me: string | null;
+  /** The city of the traveller's passport: where they set out from until they say otherwise (the storm journey-ends). */
+  home: string | null;
   bookings: MyBooking[];
   conversations: Conversation[];
   listings: Record<string, Listing>;
@@ -201,12 +205,13 @@ export const useTravellerToday = create<TodayState>((set, get) => {
     const [bookings, conversations, passport] = await Promise.all([
       call<MyBooking[]>('/bookings/mine'),
       call<Conversation[]>('/conversations/mine'),
-      call<{ stamps?: unknown[] }>('/accounts/me/passport'),
+      call<{ stamps?: unknown[]; city?: string }>('/accounts/me/passport'),
     ]);
     set({
       bookings: list<MyBooking>(bookings),
       conversations: list<Conversation>(conversations).filter(c => Number(c.unread) > 0),
       stamps: passport.status === 200 && passport.data && Array.isArray(passport.data.stamps) ? passport.data.stamps.length : null, // prettier-ignore
+      home: passport.status === 200 && passport.data && typeof passport.data.city === 'string' && passport.data.city.trim() ? passport.data.city.trim() : null, // prettier-ignore
     });
   }
 
@@ -214,6 +219,8 @@ export const useTravellerToday = create<TodayState>((set, get) => {
     auth: null,
     command: null,
     read: { kind: 'loading' },
+    me: null,
+    home: null,
     bookings: [],
     conversations: [],
     listings: {},
@@ -231,8 +238,13 @@ export const useTravellerToday = create<TodayState>((set, get) => {
       const serial = ++reads;
       const again = get().read.kind === 'read';
       if (!again) set({ read: { kind: 'loading' } });
-      const [trips] = await Promise.all([call<TripSummary[]>('/trips/mine'), readMine()]);
+      const [trips, account] = await Promise.all([
+        call<TripSummary[]>('/trips/mine'),
+        call<{ id: string }>('/accounts/me'),
+        readMine(),
+      ]);
       if (serial !== reads) return;
+      if (account.status === 200 && account.data) set({ me: account.data.id });
       if (trips.status === 401) return toLogin();
       if (trips.status !== 200 || !Array.isArray(trips.data)) return set({ read: { kind: 'failed' } });
       const all = trips.data;

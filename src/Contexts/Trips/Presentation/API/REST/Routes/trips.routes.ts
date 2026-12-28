@@ -19,6 +19,7 @@ import {
   CalendarLinkResSchema,
   CalendarParamsSchema,
   ChangeStageBodySchema,
+  SetJourneyEndsBodySchema,
   PreviewStageMoveQuerySchema,
   PreviewStageMoveResSchema,
   RescheduleStageBodySchema,
@@ -204,6 +205,11 @@ export const tripRoutes = function (
     '/trips/:id/calendar-link',
     { schema: { tags, params: TripParamsSchema, response: CalendarLinkResSchema } },
     trips.getCalendarLink.bind(trips),
+  );
+  fastify.patch(
+    '/trips/:id/members/me',
+    { schema: { tags, params: TripParamsSchema, body: SetJourneyEndsBodySchema } },
+    trips.setJourneyEnds.bind(trips),
   );
   fastify.post(
     '/trips/:id/calendar-link/renew',

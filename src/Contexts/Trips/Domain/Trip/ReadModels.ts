@@ -1,4 +1,4 @@
-import { StageBookedElsewhere, TripPlace, TripStage, TripSuggestion, TripVisit, VisitKind } from './DTOs';
+import { JourneyMode, StageBookedElsewhere, TripPlace, TripStage, TripSuggestion, TripVisit, VisitKind } from './DTOs';
 import { TripPhase, TripProblem } from './TripNow';
 
 /** A trip in a member's list. */
@@ -19,6 +19,14 @@ export interface TripMemberView {
   name: string | null;
   owner: boolean;
   joinedAt: string;
+  /** Where they set out from to reach the first stage, and where they go after the last: their own, null until they say it. */
+  startPlace: TripPlace | null;
+  /** How they travel each way and at what time they set off (HH:MM): null until they say it. */
+  startMode: JourneyMode | null;
+  startTime: string | null;
+  endPlace: TripPlace | null;
+  endMode: JourneyMode | null;
+  endTime: string | null;
 }
 
 /** The booking of a stage as the trip shows it, from Booking's and Listings' read models; null fields when they are not read. */

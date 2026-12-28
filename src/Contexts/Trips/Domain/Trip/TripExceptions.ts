@@ -40,6 +40,19 @@ export class InvalidStage extends Exception {
   }
 }
 
+/** Where a member sets out from, or goes after the trip, is a place named in 1 to 120 characters, with real coordinates if any. */
+export class InvalidJourneyEnd extends Exception {
+  constructor(reason: string) {
+    super(
+      refusal(
+        'InvalidJourneyEnd',
+        `Where you set out from and where you go after the trip are named places: ${reason}`,
+        { reason },
+      ),
+    );
+  }
+}
+
 /** Two stages of a trip do not share a night. */
 export class StagesOverlap extends Exception {
   constructor(checkIn: string, checkOut: string) {

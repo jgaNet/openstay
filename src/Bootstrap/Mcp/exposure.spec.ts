@@ -281,6 +281,7 @@ describe('the exposure fragments', () => {
       'set_seasonal_price_in_listings',
       'set_stay_limits',
       'set_travel_preferences',
+      'set_trip_journey_ends',
       'show_activity_search',
       'show_availability',
       'show_booking',

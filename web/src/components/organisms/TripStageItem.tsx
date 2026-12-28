@@ -7,7 +7,7 @@ import { TripStayOptions } from '@web/components/organisms/TripStayOptions';
 import { useBusy } from '@web/hooks/useBusy';
 import { shortDay } from '@web/lib/agenda';
 import { fill, words } from '@web/lib/akoste';
-import { directions, housed, located, plural, pointOf, visitsAt, type Stage, type Trip } from '@web/lib/trip';
+import { directions, endsOf, housed, located, plural, pointOf, visitsAt, type Stage, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { PACKS, useTrip } from '@web/stores/trip';
 
@@ -77,6 +77,8 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
     if (await command!(path, { ...options, auth })) await reread(message);
   };
   const before = i > 0 ? trip.stages[i - 1] : null;
+  // The first stage is reached from where the one reading sets out, when they said it (the storm journey-ends).
+  const setOut = useTrip(state => (i === 0 ? endsOf(trip, state.me, state.home ?? null).startPlace : null));
   const stagePath = `${base}/stages/${encodeURIComponent(s.id)}`;
   const sleeps = housed(s);
   const visits = visitsAt(trip, s);
@@ -217,8 +219,14 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
             </BusyButton>
           ) : null}{' '}
           <RouteLink
-            href={directions(before ? pointOf(before.place) : null, pointOf(s.place) as string)}
-            text={before ? T.routeFrom.replace('{place}', before.place.name) : T.route}
+            href={directions(pointOf((before ?? { place: setOut }).place), pointOf(s.place) as string)}
+            text={
+              before
+                ? T.routeFrom.replace('{place}', before.place.name)
+                : setOut
+                  ? T.routeFrom.replace('{place}', setOut.name)
+                  : T.route
+            }
           />{' '}
           <BusyButton
             class="link-btn danger"

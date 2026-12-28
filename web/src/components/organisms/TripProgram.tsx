@@ -5,7 +5,7 @@ import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
 import { formatDay, longDay } from '@web/lib/agenda';
 import { lang, words } from '@web/lib/akoste';
 import { akosteMap } from '@web/lib/akosteMap';
-import { arrivals, dayPlan, daysOf, departures, stageOn, through, type Trip } from '@web/lib/trip';
+import { arrivals, dayPlan, daysOf, departures, endsOf, journeyOf, stageOn, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { useTrip } from '@web/stores/trip';
 
@@ -172,9 +172,13 @@ export function TripDaysTab({ trip }: { trip: Trip }) {
 /** The trip on maps: its whole route, then each day whose visits are placed, with its map and its route. */
 export function TripMapTab({ trip }: { trip: Trip }) {
   const T = words();
-  const journey = trip.stages.length > 1 ? through(trip.stages.map(stage => stage.place)) : null;
+  // Where the one reading sets out from and goes after (the storm journey-ends): the first day starts there, the last ends there.
+  const me = useTrip(state => state.me);
+  const home = useTrip(state => state.home ?? null);
+  const ends = endsOf(trip, me, home);
+  const journey = trip.stages.length > 1 ? journeyOf(trip, ends) : null;
   const days = daysOf(trip.from, trip.to)
-    .map(d => ({ d, plan: dayPlan(trip, d) }))
+    .map(d => ({ d, plan: dayPlan(trip, d, ends) }))
     .filter(({ plan }) => plan.points.length > 0);
   return (
     <>

@@ -71,6 +71,9 @@ export function checkSpan(from: string, to: string): IResult<{ from: string; to:
   return Result.ok({ from, to });
 }
 
+/** A time of day, HH:MM. */
+export const isTimeOfDay = (time: unknown): time is string => typeof time === 'string' && TIME.test(time);
+
 /** A place: a name of 1 to 120 characters, and coordinates that are real, both or neither. */
 export function checkPlace(
   place: PlaceInput | null | undefined,

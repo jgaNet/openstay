@@ -26,6 +26,7 @@ import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands
 import { InviteCompanionCommandEvent } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
+import { SetJourneyEndsCommandEvent } from '@Contexts/Trips/Application/Commands/SetJourneyEnds/SetJourneyEndsCommandEvent';
 import { AddAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandEvent';
 import { AttachAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AttachAgendaEntry/AttachAgendaEntryCommandEvent';
 import { ChangeAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeAgendaEntry/ChangeAgendaEntryCommandEvent';
@@ -56,6 +57,7 @@ import {
   AttachBookingBodySchema,
   CalendarLinkResSchema,
   ChangeStageBodySchema,
+  SetJourneyEndsBodySchema,
   PreviewStageMoveQuerySchema,
   PreviewStageMoveResSchema,
   RescheduleStageBodySchema,
@@ -178,6 +180,9 @@ export const tripOperations: Operation[] = [
   ),
   onTrip('ChangeStage', underPath(['tripId', 'stageId'], schema(ChangeStageBodySchema)), input =>
     ChangeStageCommandEvent.set(input as never),
+  ),
+  onTrip('SetJourneyEnds', underPath(['tripId'], schema(SetJourneyEndsBodySchema)), input =>
+    SetJourneyEndsCommandEvent.set(input as never),
   ),
   // A stage moved in one call, the rest following as asked (ADR 228); the dates are those it is to have, so asked again it moves nothing.
   {

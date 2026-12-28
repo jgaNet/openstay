@@ -176,6 +176,63 @@ describe('Trip: members', () => {
   });
 });
 
+describe('Trip: where each member sets out from and goes after (the storm journey-ends)', () => {
+  it('keeps each member their own start and end places, replaced, kept or forgotten, and records JourneyEndsSet', () => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: 'c', at: AT });
+    trip.pullDomainEvents();
+    const set = trip.setJourneyEnds({
+      by: OWNER,
+      startPlace: { name: ' Rennes ', lat: 48.11, lng: -1.68 },
+      endPlace: { name: 'Nantes' },
+      at: AT,
+    });
+    expect(set.data).toEqual({
+      startPlace: { name: 'Rennes', lat: 48.11, lng: -1.68 },
+      startMode: null,
+      startTime: null,
+      endPlace: { name: 'Nantes', lat: null, lng: null },
+      endMode: null,
+      endTime: null,
+    });
+    const events = trip.pullDomainEvents();
+    expect(events.map(e => e.name)).toEqual(['JourneyEndsSetEvent']);
+    expect(events[0].payload).toMatchObject({ by: OWNER, startPlace: 'Rennes', endPlace: 'Nantes' });
+    // Left out keeps it, null forgets it; the companion's stay theirs.
+    trip.setJourneyEnds({ by: FRIEND, startPlace: { name: 'Lille' }, at: AT });
+    expect(
+      trip.setJourneyEnds({ by: OWNER, endPlace: null, startMode: 'train', startTime: '07:45', at: AT }).data,
+    ).toEqual({
+      startPlace: { name: 'Rennes', lat: 48.11, lng: -1.68 },
+      startMode: 'train',
+      startTime: '07:45',
+      endPlace: null,
+      endMode: null,
+      endTime: null,
+    });
+    const members = trip.toSnapshot().members;
+    expect(members.find(m => m.accountId === FRIEND)).toMatchObject({ startPlace: { name: 'Lille' }, endPlace: null });
+    // A snapshot round trip keeps them.
+    expect(Trip.fromSnapshot(trip.toSnapshot()).toSnapshot().members).toEqual(members);
+  });
+
+  it('refuses a place with no name or half a point, InvalidJourneyEnd, and a stranger, NotATripMember', () => {
+    const trip = planned();
+    expect(trip.setJourneyEnds({ by: OWNER, startPlace: { name: '  ' }, at: AT }).error?.type).toBe(
+      'InvalidJourneyEnd',
+    );
+    expect(trip.setJourneyEnds({ by: OWNER, endPlace: { name: 'Nantes', lat: 47 }, at: AT }).error?.type).toBe(
+      'InvalidJourneyEnd',
+    );
+    expect(trip.setJourneyEnds({ by: 'stranger', startPlace: { name: 'Rennes' }, at: AT }).error?.type).toBe(
+      'NotATripMember',
+    );
+    expect(trip.setJourneyEnds({ by: OWNER, startMode: 'rocket', at: AT }).error?.type).toBe('InvalidJourneyEnd');
+    expect(trip.setJourneyEnds({ by: OWNER, endTime: '25:00', at: AT }).error?.type).toBe('InvalidJourneyEnd');
+    expect(trip.pullDomainEvents()).toEqual([]);
+  });
+});
+
 describe('Trip: companions invited by email (ADR 237)', () => {
   it('lets a member invite, ten a day, keeping when and not whom; a stranger, NotATripMember; a full trip, TripFull', () => {
     const trip = planned();

@@ -205,8 +205,9 @@ window.AkosteMap = (() => {
         String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
       for (const p of placed) {
         const icon = L.divIcon({
-          className: `day-pin ${p.n ? `k-${p.kind}` : 'stage'}`,
-          html: `<span>${p.n ? p.n : '⌂'}</span>`,
+          // A visit its number; a stage its house; where the traveller sets out from a dot, where they go after a flag.
+          className: `day-pin ${p.n ? `k-${p.kind}` : p.kind === 'start' || p.kind === 'end' ? p.kind : 'stage'}`,
+          html: `<span>${p.n ? p.n : p.kind === 'start' ? '●' : p.kind === 'end' ? '⚑' : '⌂'}</span>`,
           iconSize: [26, 26],
         });
         L.marker([p.latitude, p.longitude], { icon, title: p.label }).addTo(map).bindPopup(esc(p.label));

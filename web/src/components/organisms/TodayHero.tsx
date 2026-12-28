@@ -190,6 +190,14 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
   const bookings = useTravellerToday(state => state.bookings);
   const leg = useTravellerToday(state => state.leg);
   const first = inOrder(trip)[0] ?? null;
+  // Where the traveller sets out from, when they said it (the storm journey-ends): the first journey starts there.
+  // Until they say it, their passport's city.
+  const mine = useTravellerToday(state => trip.members.find(m => m.accountId === state.me));
+  const home = useTravellerToday(state => state.home);
+  const setOut = mine?.startPlace ?? (home ? { name: home } : null);
+  const how = [mine?.startMode ? W.modes[mine.startMode] : null, mine?.startTime ? W.setOffAt(mine.startTime) : null]
+    .filter(Boolean)
+    .join(' · ');
   const focus = focusStage(trip, now);
   const stages = inOrder(trip);
   const nights = Math.max(0, daysBetween(trip.from, trip.to));
@@ -261,10 +269,19 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
       {now.phase === 'before' && first ? (
         <p class="tt-leg" data-leg="first">
           <span>
-            <strong>{W.firstLeg(first.place.name, shortDay(first.checkIn, locale))}</strong>
-            <span>{W.firstLegFacts}</span>
+            <strong>
+              {setOut
+                ? W.firstLegFrom(setOut.name, first.place.name, shortDay(first.checkIn, locale))
+                : W.firstLeg(first.place.name, shortDay(first.checkIn, locale))}
+            </strong>
+            <span>{setOut ? how || W.firstLegFromFacts : W.firstLegFacts}</span>
           </span>
-          <a class="tt-route" href={directions(null, String(pointOf(first.place)))} target="_blank" rel="noopener">
+          <a
+            class="tt-route"
+            href={directions(setOut ? pointOf(setOut) : null, String(pointOf(first.place)))}
+            target="_blank"
+            rel="noopener"
+          >
             {W.route}
           </a>
         </p>
