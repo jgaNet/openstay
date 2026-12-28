@@ -1,14 +1,14 @@
 import { useEffect } from 'preact/hooks';
 
 import { BusyButton } from '@web/components/atoms/BusyButton';
+import { TripDatePicks } from '@web/components/molecules/TripDatePicks';
 import { TripAddSheet } from '@web/components/organisms/TripAddSheet';
 import { TripDeckDialog } from '@web/components/organisms/TripDeck';
 import { TripCalendarLink } from '@web/components/organisms/TripCalendarLink';
 import { TripGroup } from '@web/components/organisms/TripGroup';
 import { TripDaysTab, TripMapTab } from '@web/components/organisms/TripProgram';
 import { TripRouteTab } from '@web/components/organisms/TripStages';
-import { shortDay } from '@web/lib/agenda';
-import { fill, S, words } from '@web/lib/akoste';
+import { fill, words } from '@web/lib/akoste';
 import { daysOf, plural, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { useTrip, type TripTab } from '@web/stores/trip';
@@ -49,6 +49,13 @@ function TripHeader({ trip, me }: { trip: Trip; me: string | null }) {
   const open = useTrip(state => state.groupOpen);
   const invite = useTrip(state => state.inviteAsked);
   const nights = Math.max(0, daysOf(trip.from, trip.to).length - 1);
+  // A date chosen in its calendar is sent at once: the trip starts or ends then, unless it refuses (StageOutsideTrip…).
+  const changeDates = async (change: { from?: string; to?: string }) => {
+    useAlert.getState().hide();
+    const { command, auth, reread } = useTrip.getState();
+    if (await command!(`/trips/${encodeURIComponent(trip.id)}`, { method: 'PATCH', body: change, auth }))
+      await reread(T.datesChanged);
+  };
   useEffect(() => {
     // The invitation link asked for (the « + », the progress's last gesture): focused once its panel is shown.
     if (!open || !invite) return;
@@ -63,12 +70,14 @@ function TripHeader({ trip, me }: { trip: Trip; me: string | null }) {
     <header class="trip-head">
       <h1>{trip.name}</h1>{' '}
       <div class="trip-meta">
-        <span
-          class="muted"
-          title={fill(T.dates, { from: S().day(trip.from, T.locale), to: S().day(trip.to, T.locale) })}
-        >
-          {shortDay(trip.from, T.locale, false)} → {shortDay(trip.to, T.locale, false)} ·{' '}
-          {plural(nights, T.nightsCount)}
+        <span class="muted">
+          <TripDatePicks
+            trip={trip}
+            locale={T.locale}
+            labels={{ from: T.datesFrom, to: T.datesTo }}
+            onPick={change => void changeDates(change)}
+          />{' '}
+          · {plural(nights, T.nightsCount)}
         </span>{' '}
         <button
           type="button"

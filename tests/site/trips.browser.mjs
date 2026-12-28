@@ -223,6 +223,18 @@ function answer(w, method, url, body) {
   }
   if (method === 'GET' && path === '/accounts/me/passport')
     return json(200, { city: w.passportCity ?? '', stamps: [] });
+  if (method === 'PATCH' && path === '/trips/T1') {
+    w.sent.push({ path, method, body });
+    // As the trip decides: its stages must still fall within its days.
+    const { from = w.trip.from, to = w.trip.to } = body;
+    if (w.trip.stages.some(st => st.checkIn < from || st.checkOut > to)) {
+      const id = 'op-' + Object.keys(w.operations).length;
+      w.operations[id] = { status: 'ERROR', error: 'StageOutsideTrip' };
+      return json(202, { operationId: id });
+    }
+    Object.assign(w.trip, { from, to });
+    return accept({ id: 'T1' });
+  }
   if (method === 'PATCH' && path === '/trips/T1/members/me') {
     w.sent.push({ path, method, body });
     w.trip.members = w.trip.members.map(mb => (mb.accountId === 'me' ? { ...mb, ...body } : mb));
@@ -1131,6 +1143,57 @@ test('the homes of a stage with nowhere to sleep are proposed in the trip: free 
     assert.match(await second.page.textContent('[data-stays="S2"]'), /No home free in Annecy those nights/);
   } finally {
     await second.context.close();
+  }
+});
+
+test('the trip is made longer or shorter by touching its dates: each opens its calendar, a day chosen is sent at once', async () => {
+  const w = world();
+  const { page, context } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-stage' });
+  try {
+    const head = page.locator('.trip-head');
+    assert.match(
+      (await head.locator('.trip-meta').textContent()).replace(/\s+/gu, ' '),
+      /5 juil\. · Changer le début du voyage → 9 juil\. · Changer la fin du voyage · 4 nuits/,
+    );
+    // Each date opens the browser's own calendar, kept to the days the stages and visits take (the 5th to the 9th).
+    const field = end => head.locator(`[data-date="${end}"]`);
+    assert.equal(await field('from').getAttribute('max'), '2027-07-05');
+    assert.equal(await field('to').getAttribute('min'), '2027-07-09');
+    assert.equal(await field('from').getAttribute('type'), 'date', 'the French page writes no figures over it');
+    await page.evaluate(() => {
+      window.__picked = [];
+      HTMLInputElement.prototype.showPicker = function () {
+        window.__picked.push(this.dataset.date);
+      };
+    });
+    await head.locator('[data-action="pick-to"]').click();
+    assert.deepEqual(await page.evaluate(() => window.__picked), ['to']);
+    if (SHOTS) await head.screenshot({ path: `${SHOTS}/trip-dates.png` });
+    assert.deepEqual(await axe(page), []);
+    const choose = (end, day) =>
+      field(end).evaluate((input, d) => {
+        input.value = d;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }, day);
+    // Three days longer at its end: sent at once.
+    await choose('to', '2027-07-12');
+    await page.waitForSelector('#alert:not([hidden])');
+    assert.match(await page.textContent('#alert'), /Dates du voyage changées/);
+    assert.deepEqual(w.sent.at(-1), { path: '/trips/T1', method: 'PATCH', body: { to: '2027-07-12' } });
+    await page.waitForFunction(() => /12 juil\./.test(document.querySelector('.trip-meta')?.textContent || ''));
+    assert.match(
+      (await head.locator('.trip-meta').textContent()).replace(/\s+/gu, ' '),
+      /→ 12 juil\. · Changer la fin du voyage · 7 nuits/,
+    );
+    // A start after Lyon's arrival: the trip refuses it, said in the page's words; the dates stay.
+    await choose('from', '2027-07-06');
+    await page.waitForFunction(() => /dates du voyage/.test(document.querySelector('#alert')?.textContent || ''));
+    assert.match(await page.textContent('#alert'), /L’étape doit tenir dans les dates du voyage/);
+    assert.equal(w.trip.from, '2027-07-05');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  } finally {
+    await context.close();
   }
 });
 

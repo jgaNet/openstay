@@ -336,7 +336,7 @@ const LANGS = [
     lang: 'fr',
     t: {
       h1: 'Mon voyage',
-      countdown: 'Départ demain',
+      countdown: 'Demain, on part !', // as text() reads it: its narrow space a space
       toPay: 'À payer avant le',
       none: 'Pas encore de logement',
       elsewhere: 'Réservé ailleurs',
@@ -367,7 +367,7 @@ const LANGS = [
     lang: 'en',
     t: {
       h1: 'My trip',
-      countdown: 'You leave tomorrow',
+      countdown: 'Tomorrow we’re off!',
       toPay: 'To pay before',
       none: 'Nowhere to sleep yet',
       elsewhere: 'Booked elsewhere',
@@ -409,6 +409,8 @@ for (const { prefix, lang, t } of LANGS) {
         assert.equal(await page.locator('#trip-switch').count(), 0);
         // The gear in the card's corner opens the trip's own page, to change it.
         assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/#T1');
+        // Its dates, each touched, open their calendar.
+        assert.deepEqual(await page.locator('#hero [data-action^="pick-"]').count(), 2);
         // The ≡ centred on the eyebrow's first line.
         const [icon, eyebrowTop, lineHeight] = await page.evaluate(() => {
           const r = document.querySelector('#hero .tt-others').getBoundingClientRect();
@@ -757,6 +759,10 @@ for (const { prefix, lang, t } of LANGS) {
       ]);
       assert.equal(await page.locator('#weather .rb-moon').count(), 1);
       assert.equal(await page.locator('#weather .wx-stars i').count(), 7);
+      // The trip's card takes the same sky: a freezing starry night, its temperature beside the sky's name.
+      assert.ok((await page.getAttribute('#hero-short', 'class')).includes('feel-freezing'));
+      assert.match(await text(page, '#hero-short .tt-hero-sky'), /-2°\s*(Nuit étoilée|Starry night)/);
+      assert.equal(await page.locator('#hero-short .wx-moon').count(), 1);
       assert.match(await text(page, '#panel-today #weather'), /Nuit étoilée|Starry night/);
       assert.match(await text(page, '#panel-today #weather'), /↑ 06:05/);
       // Rain: drops fall; the sun's course still runs behind them.

@@ -27,11 +27,11 @@ const FR = {
   },
   countdown: (c: Countdown): string =>
     c.kind === 'today'
-      ? 'Départ aujourd’hui'
+      ? 'C’est parti\u202f!'
       : c.kind === 'tomorrow'
-        ? 'Départ demain'
+        ? 'Demain, on part\u202f!'
         : c.kind === 'in'
-          ? `Départ dans ${c.days} jours`
+          ? `Plus que ${c.days} jours`
           : c.kind === 'day'
             ? `Jour ${c.day} sur ${c.of}`
             : 'Voyage terminé',
@@ -87,8 +87,11 @@ const FR = {
   subscribe: 'S’abonner (Apple, Outlook…)',
   google: 'Google Agenda',
   calendarHint: 'Le voyage s’ajoute à votre agenda et s’y met à jour.',
-  openTrip: 'Ouvrir le voyage',
+  openTrip: 'Préparer le voyage',
   tripSettings: 'Gérer le voyage',
+  changeStart: 'Changer le début du voyage',
+  changeEnd: 'Changer la fin du voyage',
+  datesChanged: 'Dates du voyage changées.',
   nextTrip: {
     title: 'La prochaine escapade',
     none: 'Et après ?',
@@ -328,11 +331,11 @@ const EN: TodayWords = {
   },
   countdown: (c: Countdown): string =>
     c.kind === 'today'
-      ? 'You leave today'
+      ? 'Off we go!'
       : c.kind === 'tomorrow'
-        ? 'You leave tomorrow'
+        ? 'Tomorrow we’re off!'
         : c.kind === 'in'
-          ? `You leave in ${c.days} days`
+          ? `${c.days} days to go`
           : c.kind === 'day'
             ? `Day ${c.day} of ${c.of}`
             : 'Trip over',
@@ -388,8 +391,11 @@ const EN: TodayWords = {
   subscribe: 'Subscribe (Apple, Outlook…)',
   google: 'Google Calendar',
   calendarHint: 'The trip is added to your calendar and kept up to date there.',
-  openTrip: 'Open the trip',
+  openTrip: 'Plan the trip',
   tripSettings: 'Manage the trip',
+  changeStart: 'Change when the trip starts',
+  changeEnd: 'Change when the trip ends',
+  datesChanged: 'Trip dates changed.',
   nextTrip: {
     title: 'Your next escape',
     none: 'What next?',
