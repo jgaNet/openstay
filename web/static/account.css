@@ -7073,16 +7073,17 @@ body[data-page='today'][data-daypart] .tt-tabs {
   background: radial-gradient(circle at 35% 35%, #fffef2, #dfe4f2 70%);
   box-shadow: 0 0 40px 10px rgb(220 230 255 / 0.25);
 }
+/* The page's clouds stay behind the day's words as it scrolls under them: a faint haze, never a patch a word sits on. */
 .tt-sky-clouds i {
   position: absolute;
   height: 34px;
   border-radius: 40px;
-  background: color-mix(in srgb, #fff 70%, transparent);
-  filter: blur(2px);
+  background: color-mix(in srgb, #fff 14%, transparent);
+  filter: blur(10px);
   animation: wx-drift 26s ease-in-out infinite alternate;
 }
 .is-night .tt-sky-clouds i {
-  background: color-mix(in srgb, #9aa6c8 35%, transparent);
+  background: color-mix(in srgb, #9aa6c8 12%, transparent);
 }
 .tt-sky-clouds i:nth-child(1) {
   top: 70px;
