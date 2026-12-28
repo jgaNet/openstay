@@ -509,6 +509,12 @@ function header(where, { lockup, install }) {
     `${i}${i}${i}${i}<p class="panel-title">${w.myAccount}</p>`,
     ...accountLinks(where, ACCOUNT).map(line => `${i}${i}${i}${i}${line}`),
     `${i}${i}${i}</div>`,
+    // Signed in on a phone, the page has no footer, as an app has none: help and the legal texts are here.
+    `${i}${i}${i}<p class="panel-legal" data-when="in">`,
+    ...FOOTER_WORDS[where.lang].columns
+      .at(-1)[1]
+      .map(([label, path]) => `${i}${i}${i}${i}<a href="${escape((where.up || './') + path)}">${label}</a>`),
+    `${i}${i}${i}</p>`,
     `${i}${i}${i}<div class="panel-foot">`,
     `${i}${i}${i}${i}<a class="lang-link" data-other-lang ${otherLang}>${w.other.label}</a>`,
     `${i}${i}${i}${i}<a class="pill-btn" href="${where.up}signup/?role=host" data-when="out">${w.becomeHost}</a>`,

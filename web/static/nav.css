@@ -859,12 +859,6 @@ html.has-avatar-photo .avatar {
   outline: 3px solid var(--teal-soft);
   outline-offset: 2px;
 }
-/* On a phone, once signed in, the shortcuts at the bottom of the screen cover the end of the page: the footer ends above them. */
-@media (max-width: 760px) {
-  html.signed-in .site-foot {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-  }
-}
 
 /* A page's own sections, kept from the header it had before the common one: a row of links under the bar. */
 .page-toc {
@@ -894,6 +888,24 @@ html.has-avatar-photo .avatar {
 /* On a computer the switch says its two words, without icons, as wide as it was: the bar stays on one line. */
 @media (min-width: 1061px) {
   .bar-actions > .space-switch svg {
+    display: none;
+  }
+}
+
+/* Signed in on a phone, the pages read as an app: the tab bar below, no footer; help and the legal texts are in the menu. */
+.panel-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding-top: 6px;
+  font-size: 0.85rem;
+}
+.panel-legal a {
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  html.signed-in .site-foot {
     display: none;
   }
 }

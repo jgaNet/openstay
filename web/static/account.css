@@ -3978,7 +3978,10 @@ html :where(.fold, .subfold) p {
   background: color-mix(in srgb, var(--line) 70%, var(--bg));
 }
 .trip-tabs [role='tab'] {
-  flex: 1;
+  /* Each tab's name on one line, even in a large font: the longest takes the room it needs. */
+  flex: 1 1 auto;
+  padding: 0 12px;
+  white-space: nowrap;
   min-height: 40px;
   border: 0;
   border-radius: 999px;
@@ -5642,7 +5645,8 @@ html :where(.fold, .subfold) p {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
   .tt-page {
-    padding-bottom: 72px;
+    /* Room enough for the floating magnifier above the last card, and no more. */
+    padding-bottom: 32px;
   }
 }
 .tt-sheet .tt-finder {
@@ -5846,15 +5850,16 @@ html :where(.fold, .subfold) p {
   position: relative;
 }
 .tt-others {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+  float: right;
+  /* Centred on the eyebrow's first line, whatever its size: the box overflows that line equally above and below. */
+  margin: calc((1.5em - 36px) / 2) -9px calc((1.5em - 36px) / 2) 8px;
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   border-radius: 999px;
   color: color-mix(in srgb, #f3efe6 70%, transparent);
+  letter-spacing: 0;
 }
 .tt-others:hover,
 .tt-others:focus-visible {
@@ -5870,7 +5875,13 @@ html :where(.fold, .subfold) p {
   stroke-linecap: round;
 }
 .tt-hero .tt-eyebrow {
-  padding-right: 36px;
+  line-height: 1.5;
+}
+.tt-hero .tt-eyebrow .tt-others {
+  color: color-mix(in srgb, #f3efe6 70%, transparent);
+}
+.tt-hero .tt-eyebrow .tt-others:is(:hover, :focus-visible) {
+  color: #f3efe6;
 }
 /* « Mon voyage » has no visible title: on a phone its trip starts right under the header. */
 @media (max-width: 560px) {
@@ -6066,4 +6077,13 @@ html :where(.fold, .subfold) p {
 .trip-visit-menu .move-visit-form select {
   width: 100%;
   min-height: 40px;
+}
+
+/* Signed in on a phone, as an app: the page ends with its last card, just above the shortcuts, with no screen-high
+   page and no margin below it. */
+@media (max-width: 760px) {
+  html.signed-in .auth {
+    min-height: 0;
+    padding-block-end: 16px;
+  }
 }

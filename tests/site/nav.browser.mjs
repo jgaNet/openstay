@@ -243,6 +243,14 @@ test('on a phone, the host’s space has its own four shortcuts, and the bar its
     const switcher = page.locator('#nav-panel .space-switch');
     assert.ok(await switcher.isVisible());
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
+    // Signed in on a phone, no footer, as an app has none: help and the legal texts are in the menu.
+    assert.equal(await page.locator('.site-foot').isVisible(), false);
+    assert.deepEqual(await visible(page, '#nav-panel .panel-legal a'), [
+      'Aide',
+      'Conditions',
+      'Mentions légales',
+      'Confidentialité',
+    ]);
     assert.deepEqual(await axe(page, ['header.bar', '.tabbar']), []);
     assert.deepEqual(errors, []);
   } finally {
@@ -277,7 +285,8 @@ test('on a phone, signed in: the menu button holds every link, and four shortcut
       const named = await page.$eval('.menu-btn', b => [...b.querySelectorAll('.menu-name')].filter(s => getComputedStyle(s).display !== 'none').map(s => s.textContent)); // prettier-ignore
       assert.deepEqual(named, ['Mon compte'], 'the menu button is the account, by its name');
       assert.ok(await page.locator('.menu-btn .avatar').isVisible());
-      assert.equal(await page.getAttribute('header.bar a.brand', 'href'), '../');
+      // Signed in, the logo goes back to the traveller's own space, their trip, as an app's home.
+      assert.equal(await page.getAttribute('header.bar a.brand', 'href'), '../today/');
       const box = await tabbar.boundingBox();
       assert.ok(Math.abs(box.y + box.height - 812) <= 1, `the shortcuts sit at the bottom (${box.y + box.height})`);
       const bar = await page.locator('header.bar').boundingBox();
@@ -485,15 +494,17 @@ for (const [path, titles] of [
   });
 }
 
-test('on a phone, signed in, the footer ends above the shortcuts at the bottom of the screen', async () => {
+test('on a phone, signed in, the page has no footer, as an app has none: its end stays above the shortcuts', async () => {
   const { page, context } = await open('/privacy/', { device: PHONE, roles: ['traveller'] });
   try {
+    await page.waitForFunction(() => document.documentElement.classList.contains('signed-in'));
+    assert.equal(await page.locator('.site-foot').isVisible(), false);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const meta = await page.locator('.site-foot .foot-meta').boundingBox();
+    const main = await page.locator('main').boundingBox();
     const tabbar = await page.locator('.tabbar').boundingBox();
     assert.ok(
-      meta.y + meta.height <= tabbar.y,
-      `the footer ends at ${meta.y + meta.height}px, the shortcuts start at ${tabbar.y}px`,
+      main.y + main.height <= tabbar.y + 1,
+      `the page ends at ${main.y + main.height}px, the shortcuts start at ${tabbar.y}px`,
     );
   } finally {
     await context.close();

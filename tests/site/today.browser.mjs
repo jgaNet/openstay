@@ -405,6 +405,13 @@ for (const { prefix, lang, t } of LANGS) {
         // One trip, the next one, its countdown on Akoste's day; the others a discreet icon away, in the corner of its card.
         assert.equal(await page.locator('#trip-switch').count(), 0);
         assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/');
+        // The ≡ centred on the eyebrow's first line.
+        const [icon, eyebrowTop, lineHeight] = await page.evaluate(() => {
+          const r = document.querySelector('#hero .tt-others').getBoundingClientRect();
+          const e = document.querySelector('#hero .tt-eyebrow');
+          return [r.top + r.height / 2, e.getBoundingClientRect().top, parseFloat(getComputedStyle(e).lineHeight)];
+        });
+        assert.ok(Math.abs(icon - (eyebrowTop + lineHeight / 2)) <= 2, `${icon} vs ${eyebrowTop + lineHeight / 2}`);
         // At the end of the day's part: the trip after this one, to prepare.
         assert.ok((await text(page, '#next-trip')).includes('Lisbonne'));
         assert.equal(await page.getAttribute('a#next-trip', 'href'), '../trips/#T2');
@@ -575,6 +582,21 @@ for (const { prefix, lang, t } of LANGS) {
         ['messages', '#panel-messages #messages li'],
       ]) {
         await page.click(`[data-tab="${tab}"]`);
+        if (tab === 'trip') {
+          // As an app: the page ends with its last card, just above the shortcuts, with no margin left below it.
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          const gap = await page.evaluate(() => {
+            const cards = [...document.querySelectorAll('#panel-trip > *')].filter(
+              e => e.getBoundingClientRect().height,
+            );
+            return (
+              document.querySelector('.tabbar').getBoundingClientRect().top -
+              cards.at(-1).getBoundingClientRect().bottom
+            );
+          });
+          assert.ok(gap < 110, `the room left under the last card (${Math.round(gap)}px)`);
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
         await page.waitForSelector(panel);
         assert.equal(await page.getAttribute(`[data-tab="${tab}"]`, 'aria-selected'), 'true');
         assert.ok((await height()) <= 812 * 2, `${tab}: ${await height()}px`);
