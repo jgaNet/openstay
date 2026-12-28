@@ -243,6 +243,15 @@ test('on a phone, the host’s space has its own four shortcuts, and the bar its
     const switcher = page.locator('#nav-panel .space-switch');
     assert.ok(await switcher.isVisible());
     assert.equal(await switcher.locator('[aria-current="true"]').textContent(), 'Hôte');
+    // The menu runs down to the shortcuts, with no gap between them, and its last button scrolls clear of them.
+    const [panelEnd, tabsTop] = await page.evaluate(() => [
+      document.querySelector('#nav-panel').getBoundingClientRect().bottom,
+      document.querySelector('.tabbar').getBoundingClientRect().top,
+    ]);
+    assert.ok(panelEnd >= tabsTop, `the menu ends at ${panelEnd}px, the shortcuts start at ${tabsTop}px`);
+    await page.locator('#nav-panel').evaluate(panel => panel.scrollTo(0, panel.scrollHeight));
+    const signOut = await page.locator('#nav-panel [data-signout]').boundingBox();
+    assert.ok(signOut.y + signOut.height <= tabsTop, 'the sign-out button above the shortcuts');
     // Signed in on a phone, no footer, as an app has none: help and the legal texts are in the menu.
     assert.equal(await page.locator('.site-foot').isVisible(), false);
     assert.deepEqual(await visible(page, '#nav-panel .panel-legal a'), [
