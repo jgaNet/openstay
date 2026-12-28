@@ -6,7 +6,7 @@ import { TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
 import { TodayCardsDialog, TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
 import { TodayHero } from '@web/components/organisms/TodayHero';
-import { TodayWeather } from '@web/components/molecules/TodayWeather';
+import { TodayRibbon } from '@web/components/organisms/TodayRibbon';
 import { TodayProgram } from '@web/components/organisms/TodayProgram';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
 import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
@@ -211,7 +211,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
         <Tabs todo={items.length} unread={unread} />
         <section id="panel-today" class="tt-panel" role="tabpanel" aria-labelledby="tab-today" hidden={tab !== 'today'}>
           <TodayHero trip={trip} now={now} compact />
-          <TodayWeather now={now} />
+          <TodayRibbon trip={trip} now={now} />
           <TodayDue item={due} trip={trip} />
           <TodayProgram trip={trip} now={now} stage={focus} />
           <TodayArrival stage={arrival} now={now} />
@@ -249,7 +249,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
       <div class="today-layout">
         <div class="today-main">
           <TodayHero trip={trip} now={now} />
-          <TodayWeather now={now} />
+          <TodayRibbon trip={trip} now={now} />
           <TodayDue item={due} trip={trip} />
           <TodayProgram trip={trip} now={now} stage={focus} />
           <TodayArrival stage={arrival} now={now} />

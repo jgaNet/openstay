@@ -725,15 +725,17 @@ for (const { prefix, lang, t } of LANGS) {
     try {
       // The day's weather where the trip is, as a scene: a clear, mild day before sunset, and when the sun sets.
       await page.waitForSelector('#panel-today #weather');
-      assert.match(await text(page, '#panel-today #weather'), /21°.*(Ciel dégagé|Clear sky)/s);
+      assert.match(await text(page, '#panel-today #weather'), /(Ciel dégagé|Clear sky).*21°/s);
       assert.match(await text(page, '#panel-today #weather'), /14°\s\/\s27°/);
-      assert.match(await text(page, '#panel-today #weather'), /(coucher|sunset) 21:20/);
+      assert.match(await text(page, '#panel-today #weather'), /↓ 21:20/);
       assert.deepEqual(await page.$eval('#weather', el => [el.dataset.mood, el.dataset.time, el.dataset.feel]), [
         'sun',
         'day',
         'warm',
       ]);
-      assert.equal(await page.locator('#weather .wx-sun').count(), 1);
+      assert.equal(await page.locator('#weather .rb-sun').count(), 1);
+      // The day's visits pinned on its ribbon at their time.
+      assert.equal(await page.locator('#weather [data-pin="V1"]').count(), 1);
       // At night where the trip is, the moon and the stars, a starry night, and the next sunrise is not today's.
       w.localTime = '22:40';
       w.weather.hours = [{ time: '22:00', sky: 'clear', temperatureC: -2, rainChance: 0 }];
@@ -744,17 +746,17 @@ for (const { prefix, lang, t } of LANGS) {
         'night',
         'freezing',
       ]);
-      assert.equal(await page.locator('#weather .wx-moon').count(), 1);
+      assert.equal(await page.locator('#weather .rb-moon').count(), 1);
       assert.equal(await page.locator('#weather .wx-stars i').count(), 7);
       assert.match(await text(page, '#panel-today #weather'), /Nuit étoilée|Starry night/);
-      assert.match(await text(page, '#panel-today #weather'), /(lever|sunrise) 06:05/);
-      // Rain: drops fall and no sun shows.
+      assert.match(await text(page, '#panel-today #weather'), /↑ 06:05/);
+      // Rain: drops fall; the sun's course still runs behind them.
       w.localTime = '10:00';
       w.weather.hours = [{ time: '10:00', sky: 'rain', temperatureC: 12, rainChance: 90 }];
       await page.reload();
       await page.waitForSelector('#panel-today #weather.sky-rain');
       assert.equal(await page.locator('#weather .wx-drops i').count(), 9);
-      assert.equal(await page.locator('#weather .wx-sun').count(), 0);
+      assert.equal(await page.locator('#weather .rb-sun').count(), 1);
       // The day's visits as « Jour par jour » draws them, by their time, with its actions.
       await page.waitForSelector('#panel-today #program [data-visit]');
       assert.deepEqual(
