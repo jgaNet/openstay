@@ -105,6 +105,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       visits: [
         { id: 'V1', title: 'Arènes de Nîmes', kind: 'culture', day: '2027-07-11', time: '10:00', addedBy: 'me', place: { name: 'Nîmes', lat: 43.835, lng: 4.36 } }, // prettier-ignore
         { id: 'V2', title: 'Marché des Halles', kind: 'shopping', day: '2027-07-11', time: null, addedBy: 'me' },
+        { id: 'V3', title: 'Musée Réattu', kind: 'culture', day: '2027-07-14', time: '15:00', addedBy: 'me', place: { name: 'Arles', lat: 43.678, lng: 4.627 } }, // prettier-ignore
       ],
     },
   };
@@ -792,9 +793,14 @@ for (const { prefix, lang, t } of LANGS) {
       );
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"]', 'data-when'), 'now');
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V2"]', 'data-when'), 'day');
-      // After today, the trip's next stages on their days, reached by a dotted line; then the next trip.
+      // After today, the rest of the trip one touch away: « Voir la suite » brings the next stages on their days and the visits
+      // planned on them, reached by a dotted line; then the next trip.
+      assert.equal(await page.locator('#panel-today #program [data-stop^="stage:"]').count(), 0);
+      await page.click('#panel-today [data-action="more-days"]');
+      assert.equal(await page.locator('#panel-today [data-action="more-days"]').count(), 0);
       assert.deepEqual(await page.$$eval('#panel-today #program [data-day]', lis => lis.map(li => li.dataset.stop)), [
         'stage:S2',
+        'later-visit:V3',
         'stage:S3',
         'next-trip',
       ]);

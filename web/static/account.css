@@ -7789,3 +7789,14 @@ body[data-page='today'][data-daypart] .tt-tabs {
   stroke-dasharray: 1 9;
   opacity: 0.8;
 }
+
+/* « Voir la suite »: on the path, past the last step of today, the rest of the trip one touch away. */
+.tt-step-more {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+.tt-step-more .pill-btn {
+  background: var(--surface);
+}
