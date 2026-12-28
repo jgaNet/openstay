@@ -7652,3 +7652,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-step-body:empty {
   display: none;
 }
+/* The day's sky stays under everything of the page: the tabs and the panels stand above it. */
+#today > .tt-tabs {
+  position: relative;
+  z-index: 2;
+}
