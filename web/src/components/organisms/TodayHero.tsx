@@ -252,8 +252,11 @@ export function TodayHero({ trip, now, compact = false }: { trip: Trip; now: Tri
       </p>
       <h2 id="hero-name">{trip.name}</h2>
       <p class="tt-meta">
-        {shortDay(trip.from, locale, false)} → {shortDay(trip.to, locale, false)} · {W.nights(nights)} ·{' '}
-        {W.stages(trip.stages.length)} · {W.travellers(trip.members.length)}
+        <a class="tt-dates" href={pageLink('trips/', { dates: 'edit' }, trip.id)} title={W.editDates} data-nav-keep>
+          {shortDay(trip.from, locale, false)} → {shortDay(trip.to, locale, false)} · {W.nights(nights)}
+          <span class="sr-only"> · {W.editDates}</span>
+        </a>{' '}
+        · {W.stages(trip.stages.length)} · {W.travellers(trip.members.length)}
       </p>
       <Group trip={trip} />
       {stages.length > 0 && (

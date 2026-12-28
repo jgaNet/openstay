@@ -409,6 +409,8 @@ for (const { prefix, lang, t } of LANGS) {
         assert.equal(await page.locator('#trip-switch').count(), 0);
         // The gear in the card's corner opens the trip's own page, to change it.
         assert.equal(await page.getAttribute('#hero .tt-others', 'href'), '../trips/#T1');
+        // Its dates, touched, open the trip's page on them.
+        assert.equal(await page.getAttribute('#hero .tt-dates', 'href'), '../trips/?dates=edit#T1');
         // The ≡ centred on the eyebrow's first line.
         const [icon, eyebrowTop, lineHeight] = await page.evaluate(() => {
           const r = document.querySelector('#hero .tt-others').getBoundingClientRect();

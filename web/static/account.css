@@ -2655,6 +2655,7 @@ html :where(.fold, .subfold) p {
 }
 .trip-form input[type='date'],
 .trip-form input[type='time'],
+.trip-dates-form .field input:not([data-figures='picker']),
 .trip-copy input {
   width: 100%;
   border: 1px solid var(--line);
@@ -7607,4 +7608,50 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .tt-trail-walked {
   stroke-width: 5;
+}
+
+/* The trip's dates, touched to change them: a start or an end earlier or later. */
+.trip-dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.trip-dates:hover,
+.trip-dates[aria-expanded='true'] {
+  color: var(--ink);
+}
+.trip-dates-pen {
+  flex: none;
+  opacity: 0.7;
+}
+.trip-dates-form {
+  margin: 10px 0 4px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.trip-dates-form .field {
+  margin-bottom: 0;
+}
+.trip-dates-form .hint {
+  display: block;
+  margin: 8px 0 10px;
+}
+.trip-dates-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* The trip's dates on « Mon voyage », touched to change them on the trip's page. */
+.tt-dates {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
 }

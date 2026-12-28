@@ -223,6 +223,18 @@ function answer(w, method, url, body) {
   }
   if (method === 'GET' && path === '/accounts/me/passport')
     return json(200, { city: w.passportCity ?? '', stamps: [] });
+  if (method === 'PATCH' && path === '/trips/T1') {
+    w.sent.push({ path, method, body });
+    // As the trip decides: its stages must still fall within its days.
+    const { from = w.trip.from, to = w.trip.to } = body;
+    if (w.trip.stages.some(st => st.checkIn < from || st.checkOut > to)) {
+      const id = 'op-' + Object.keys(w.operations).length;
+      w.operations[id] = { status: 'ERROR', error: 'StageOutsideTrip' };
+      return json(202, { operationId: id });
+    }
+    Object.assign(w.trip, { from, to });
+    return accept({ id: 'T1' });
+  }
   if (method === 'PATCH' && path === '/trips/T1/members/me') {
     w.sent.push({ path, method, body });
     w.trip.members = w.trip.members.map(mb => (mb.accountId === 'me' ? { ...mb, ...body } : mb));
@@ -1131,6 +1143,62 @@ test('the homes of a stage with nowhere to sleep are proposed in the trip: free 
     assert.match(await second.page.textContent('[data-stays="S2"]'), /No home free in Annecy those nights/);
   } finally {
     await second.context.close();
+  }
+});
+
+test('the trip is made longer or shorter from its dates; a start after its first stage is refused in the page’s words', async () => {
+  const w = world();
+  const { page, context } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-stage' });
+  try {
+    const dates = page.locator('[data-action="edit-dates"]');
+    assert.match(await dates.textContent(), /5 juil\. → 9 juil\. · 4 nuits/);
+    await dates.click();
+    await page.waitForSelector('form[data-form="trip-dates"]');
+    assert.equal(await dates.getAttribute('aria-expanded'), 'true');
+    // The fields keep the days the stages and visits take: from the 5th to the 9th.
+    assert.equal(await page.getAttribute('#trip-dates-from', 'max'), '2027-07-05');
+    assert.equal(await page.getAttribute('#trip-dates-to', 'min'), '2027-07-09');
+    assert.match(
+      await page.textContent('.trip-dates-form .hint'),
+      /4 nuits · Étapes et visites\s:\sdu 5 juil\. au 9 juil\./u,
+    );
+    if (SHOTS) await page.locator('.trip-head').screenshot({ path: `${SHOTS}/trip-dates.png` });
+    assert.deepEqual(await axe(page), []);
+    // Three days longer at its end.
+    await page.fill('#trip-dates-to', '2027-07-12');
+    assert.match(await page.textContent('.trip-dates-form .hint'), /^7 nuits/);
+    await page.click('[data-action="save-dates"]');
+    await page.waitForSelector('form[data-form="trip-dates"]', { state: 'detached' });
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1',
+      method: 'PATCH',
+      body: { from: '2027-07-05', to: '2027-07-12' },
+    });
+    await page.waitForSelector('#alert:not([hidden])');
+    assert.match(await page.textContent('#alert'), /Dates du voyage changées/);
+    assert.match(await dates.textContent(), /5 juil\. → 12 juil\. · 7 nuits/);
+    // A start after Lyon's arrival: the trip refuses it, said in the page's words; the form stays open.
+    await dates.click();
+    await page.fill('#trip-dates-from', '2027-07-06');
+    await page.click('[data-action="save-dates"]');
+    await page.waitForFunction(() => /dates du voyage/.test(document.querySelector('#alert')?.textContent || ''));
+    assert.match(await page.textContent('#alert'), /L’étape doit tenir dans les dates du voyage/);
+    assert.equal(await page.locator('form[data-form="trip-dates"]').count(), 1);
+    assert.equal(w.trip.from, '2027-07-05');
+    // Cancelled: the form goes, the dates as they were.
+    await page.click('[data-action="cancel-dates"]');
+    assert.equal(await page.locator('form[data-form="trip-dates"]').count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  } finally {
+    await context.close();
+  }
+  // The dates touched on « Mon voyage » open the page on them, and the address forgets it.
+  const touched = await open('/trips/?dates=edit#T1', { w, device: PHONE, wait: 'form[data-form="trip-dates"]' });
+  try {
+    assert.equal(await touched.page.evaluate(() => document.activeElement.id), 'trip-dates-from');
+    assert.equal(await touched.page.evaluate(() => location.search + location.hash), '#T1');
+  } finally {
+    await touched.context.close();
   }
 });
 
