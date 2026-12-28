@@ -7559,46 +7559,89 @@ body[data-page='today'][data-daypart] .tt-tabs {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-/* The make-believe map under the stroll: pale blocks, parks, a river, roads and streets, faded at the edges so the sky shows. */
+/* The drawn map under the stroll, a page of a travel notebook: paper, a river, two roads and a hill in a fine ink line. The path
+   is ink too: dotted ahead, drawn whole where walked. */
+.tt-trail {
+  margin-top: 6px;
+  padding: 24px 0 18px;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 60% at 20% 0%, rgb(255 255 255 / 0.5), transparent 60%),
+    color-mix(in srgb, #f3ead6 88%, transparent);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.6) inset,
+    0 6px 20px rgb(60 40 10 / 0.12);
+}
 .tt-trail-map {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  -webkit-mask-image:
-    linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent),
-    linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
-  mask-image: linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent);
-  opacity: 0.55;
+  border-radius: 22px;
 }
 .tt-trail-map path {
   fill: none;
-}
-.map-block {
-  fill: color-mix(in srgb, var(--muted) 14%, transparent) !important;
-}
-.map-park {
-  fill: color-mix(in srgb, #5fb36b 26%, transparent) !important;
-}
-.map-river {
-  stroke: color-mix(in srgb, #5aa7d8 45%, transparent);
-  stroke-width: 16;
   stroke-linecap: round;
 }
-.map-road {
-  stroke: color-mix(in srgb, var(--surface) 90%, transparent);
-  stroke-width: 9;
+.map-river {
+  stroke: color-mix(in srgb, #7fb3d1 40%, transparent);
+  stroke-width: 12;
 }
-.map-street {
-  stroke: color-mix(in srgb, var(--surface) 75%, transparent);
-  stroke-width: 4;
+.map-river-edge {
+  stroke: color-mix(in srgb, #4e86a8 55%, transparent);
+  stroke-width: 1;
+}
+.map-road {
+  stroke: color-mix(in srgb, #8a7457 45%, transparent);
+  stroke-width: 1.4;
+}
+.map-contour {
+  stroke: color-mix(in srgb, #9a8a62 40%, transparent);
+  stroke-width: 1;
+}
+.tt-trail-ahead {
+  stroke: #b0563a;
+  stroke-width: 2.5;
+  stroke-dasharray: 1 7;
+}
+.tt-trail-walked {
+  stroke: #b0563a;
+  stroke-width: 3;
+}
+.tt-trail .tt-step-text {
+  text-shadow:
+    0 0 5px #f3ead6,
+    0 0 10px #f3ead6;
+  color: #2d2418 !important;
+}
+.tt-trail .tt-step-text :is(small, span) {
+  color: #6b5d48 !important;
 }
 @media (prefers-color-scheme: dark) {
-  .map-road,
-  .map-street {
-    stroke: color-mix(in srgb, #9fb3c8 22%, transparent);
+  .tt-trail {
+    background:
+      radial-gradient(120% 60% at 20% 0%, rgb(255 255 255 / 0.05), transparent 60%),
+      color-mix(in srgb, #1e2733 92%, transparent);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
   }
-  .tt-trail-map {
-    opacity: 0.7;
+  .map-road,
+  .map-contour {
+    stroke: color-mix(in srgb, #c9b896 30%, transparent);
+  }
+  .map-river {
+    stroke: color-mix(in srgb, #4e86a8 30%, transparent);
+  }
+  .tt-trail-ahead,
+  .tt-trail-walked {
+    stroke: #e0896a;
+  }
+  .tt-trail .tt-step-text {
+    text-shadow:
+      0 0 5px #1e2733,
+      0 0 10px #1e2733;
+    color: #f1ebe0 !important;
+  }
+  .tt-trail .tt-step-text :is(small, span) {
+    color: #b9ad98 !important;
   }
 }

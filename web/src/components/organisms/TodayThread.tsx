@@ -63,55 +63,58 @@ function smooth(p: { x: number; y: number }[]): string {
   return d;
 }
 
-type FakeMap = { roads: string[]; river: string; parks: string[]; blocks: string[] };
+/**
+ * The path through points in right angles with rounded corners, as a line on a transit map: down from a point, a soft turn, across
+ * between the two rows, a soft turn, and down into the next point.
+ */
+function flowing(p: { x: number; y: number }[]): string {
+  const f = (n: number) => n.toFixed(1);
+  let d = `M ${f(p[0].x)} ${f(p[0].y)}`;
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1];
+    const b = p[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    if (Math.abs(dx) < 2 || dy <= 0) {
+      d += ` L ${f(b.x)} ${f(b.y)}`;
+      continue;
+    }
+    const sx = Math.sign(dx);
+    const ym = a.y + dy / 2;
+    const r = Math.min(16, Math.abs(dx) / 2, dy / 4);
+    d += ` L ${f(a.x)} ${f(ym - r)} Q ${f(a.x)} ${f(ym)} ${f(a.x + sx * r)} ${f(ym)}`;
+    d += ` L ${f(b.x - sx * r)} ${f(ym)} Q ${f(b.x)} ${f(ym)} ${f(b.x)} ${f(ym + r)} L ${f(b.x)} ${f(b.y)}`;
+  }
+  return d;
+}
+
+type FakeMap = { roads: string[]; river: string; contours: string[] };
 
 /**
- * A make-believe map under the path, drawn from the steps so it stays the same: streets and a few larger roads crossing at odd
- * angles, a river winding down, parks, and blocks of houses; a backdrop for the stroll, not a place.
+ * A drawn map under the path, as in a travel notebook: a river winding down, two roads in a fine line and a few contour lines,
+ * drawn from the steps so it keeps its shape; a backdrop for the stroll, not a place.
  */
 function fakeMap(w: number, h: number, rnd: (k: number) => number): FakeMap {
-  const roads: string[] = [];
-  const rows = Math.max(3, Math.round(h / 110));
-  for (let i = 0; i < rows; i++) {
-    const y0 = (i + rnd(100 + i)) * (h / rows);
-    const y1 = y0 + (rnd(200 + i) - 0.5) * 160;
-    const ym = (y0 + y1) / 2 + (rnd(300 + i) - 0.5) * 80;
-    roads.push(
-      `M -20 ${y0.toFixed(0)} Q ${(w * (0.3 + rnd(400 + i) * 0.4)).toFixed(0)} ${ym.toFixed(0)} ${w + 20} ${y1.toFixed(0)}`,
-    );
-  }
-  const cols = 3;
-  for (let i = 0; i < cols; i++) {
-    const x0 = (i + 0.2 + rnd(500 + i) * 0.6) * (w / cols);
-    const x1 = x0 + (rnd(600 + i) - 0.5) * w * 0.5;
-    roads.push(
-      `M ${x0.toFixed(0)} -20 Q ${((x0 + x1) / 2 + (rnd(700 + i) - 0.5) * 120).toFixed(0)} ${(h / 2).toFixed(0)} ${x1.toFixed(0)} ${h + 20}`,
-    );
-  }
-  // The river: from one side to the other, down the page.
-  const rx = (k: number) => (w * (0.1 + rnd(800 + k) * 0.8)).toFixed(0);
-  const river = `M ${rx(0)} -30 C ${rx(1)} ${(h * 0.25).toFixed(0)} ${rx(2)} ${(h * 0.45).toFixed(0)} ${rx(3)} ${(h * 0.6).toFixed(0)} S ${rx(4)} ${(h * 0.9).toFixed(0)} ${rx(5)} ${h + 30}`;
-  const parks: string[] = [];
-  const blob = (cx: number, cy: number, r: number, k: number) => {
-    const n = 7;
-    const p = Array.from({ length: n }, (_, j) => {
-      const a = (j / n) * Math.PI * 2;
-      const rr = r * (0.7 + rnd(k * 31 + j) * 0.5);
-      return { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr * 0.8 };
-    });
-    return smooth([...p, p[0], p[1]]) + ' Z';
+  const across = (k: number) => {
+    const y0 = h * (0.2 + rnd(k) * 0.6);
+    const y1 = y0 + (rnd(k + 1) - 0.5) * h * 0.3;
+    return `M -10 ${y0.toFixed(0)} C ${(w * 0.35).toFixed(0)} ${(y0 + (rnd(k + 2) - 0.5) * 120).toFixed(0)} ${(w * 0.65).toFixed(0)} ${(y1 + (rnd(k + 3) - 0.5) * 120).toFixed(0)} ${w + 10} ${y1.toFixed(0)}`;
   };
-  for (let i = 0; i < Math.max(2, Math.round(h / 320)); i++)
-    parks.push(blob(w * (0.1 + rnd(900 + i) * 0.8), h * (0.1 + rnd(950 + i) * 0.8), 30 + rnd(990 + i) * 40, 40 + i));
-  const blocks: string[] = [];
-  for (let i = 0; i < Math.round(h / 45); i++) {
-    const x = rnd(1000 + i) * w;
-    const y = rnd(1100 + i) * h;
-    const bw = 18 + rnd(1200 + i) * 40;
-    const bh = 14 + rnd(1300 + i) * 30;
-    blocks.push(`M ${x.toFixed(0)} ${y.toFixed(0)} h ${bw.toFixed(0)} v ${bh.toFixed(0)} h ${(-bw).toFixed(0)} Z`);
-  }
-  return { roads, river, parks, blocks };
+  const roads = [across(10), across(20)];
+  const rx = (k: number) => (w * (0.15 + rnd(800 + k) * 0.7)).toFixed(0);
+  const river = `M ${rx(0)} -20 C ${rx(1)} ${(h * 0.3).toFixed(0)} ${rx(2)} ${(h * 0.5).toFixed(0)} ${rx(3)} ${(h * 0.65).toFixed(0)} S ${rx(4)} ${(h * 0.95).toFixed(0)} ${rx(5)} ${h + 20}`;
+  // Contour lines: a hill drawn as three rings, off to one side.
+  const cx = rnd(900) < 0.5 ? w * 0.12 : w * 0.88;
+  const cy = h * (0.25 + rnd(901) * 0.5);
+  const contours = [1, 2, 3].map(n => {
+    const p = Array.from({ length: 8 }, (_, j) => {
+      const a = (j / 8) * Math.PI * 2;
+      const rr = n * 26 * (0.85 + rnd(910 + n * 10 + j) * 0.3);
+      return { x: cx + Math.cos(a) * rr * 1.3, y: cy + Math.sin(a) * rr };
+    });
+    return smooth([...p, p[0], p[1], p[2]]);
+  });
+  return { roads, river, contours };
 }
 
 type When = 'done' | 'now' | 'next' | 'later' | 'day' | 'info';
@@ -311,28 +314,12 @@ export function TodayThread({
       const map = fakeMap(W0, H0, rnd);
       if (!pts.length) return setPath({ d: '', walked: '', h: H0, w: W0, map });
       const all = [{ x: W0 / 2, y: 0, done: 'done' }, ...pts, { x: W0 / 2, y: H0, done: null }];
-      // A stroll, not a road: between two steps the path wanders by one or two bends of its own, each drawn from the steps.
-      const line: { x: number; y: number }[] = [all[0]];
+      // A calm line from step to step, curving gently through each.
+      const line = all;
       let walkedTo = 0;
-      let walking = true;
-      for (let i = 1; i < all.length; i++) {
-        const a = all[i - 1];
-        const b = all[i];
-        const bends = 1 + Math.floor(rnd(i * 7) * 2);
-        for (let k = 1; k <= bends; k++) {
-          const t = k / (bends + 1);
-          const out = (rnd(i * 13 + k) - 0.5) * W0 * 0.7;
-          line.push({
-            x: Math.max(14, Math.min(W0 - 14, a.x + (b.x - a.x) * t + out)),
-            y: a.y + (b.y - a.y) * (t + (rnd(i * 17 + k) - 0.5) * 0.18),
-          });
-        }
-        line.push(b);
-        if (walking && (b.done === 'done' || b.done === 'now')) walkedTo = line.length - 1;
-        else walking = false;
-      }
-      const d = smooth(line);
-      const walked = walkedTo > 0 ? smooth(line.slice(0, walkedTo + 1)) : '';
+      for (let i = 1; i < all.length && (all[i].done === 'done' || all[i].done === 'now'); i++) walkedTo = i;
+      const d = flowing(line);
+      const walked = walkedTo > 0 ? flowing(line.slice(0, walkedTo + 1)) : '';
       setPath({ d, walked, h: H0, w: W0, map });
     };
     draw();
@@ -452,15 +439,13 @@ export function TodayThread({
       <div class="tt-trail" ref={box}>
         {path.map && (
           <svg class="tt-trail-map" width={path.w} height={path.h} aria-hidden="true">
-            {path.map.blocks.map((d, i) => (
-              <path key={`b${i}`} class="map-block" d={d} />
-            ))}
-            {path.map.parks.map((d, i) => (
-              <path key={`p${i}`} class="map-park" d={d} />
+            {path.map.contours.map((d, i) => (
+              <path key={`c${i}`} class="map-contour" d={d} />
             ))}
             <path class="map-river" d={path.map.river} />
+            <path class="map-river-edge" d={path.map.river} />
             {path.map.roads.map((d, i) => (
-              <path key={`r${i}`} class={i % 3 ? 'map-street' : 'map-road'} d={d} />
+              <path key={`r${i}`} class="map-road" d={d} />
             ))}
           </svg>
         )}
