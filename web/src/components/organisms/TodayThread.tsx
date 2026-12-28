@@ -465,7 +465,7 @@ export function TodayThread({
                   <span class="tt-step-text">
                     {s.time && (
                       <small>
-                        {s.time}
+                        <time class="tt-step-time">{s.time}</time>
                         {f && fMood && (
                           <span class="tt-step-wx" data-sky={fMood}>
                             <IconSvg path={fMood === 'sun' && fNight ? ICONS.moon : skyPath(fMood)} />

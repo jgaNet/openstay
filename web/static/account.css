@@ -7657,3 +7657,24 @@ body[data-page='today'][data-daypart] .tt-tabs {
   position: relative;
   z-index: 2;
 }
+
+/* A step's time reads at a glance, on a light sky as on the night: a small pill of its own. */
+.tt-step-text small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.tt-step-time {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.tt-step-wx {
+  font-size: 0.74rem;
+  font-weight: 700;
+}
