@@ -27,6 +27,7 @@ import {
   TravelLegsResSchema,
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
+  MarkVisitDoneBodySchema,
   CreateTripBodySchema,
   ExportTripCalendarResSchema,
   GetTripInvitationResSchema,
@@ -157,6 +158,11 @@ export const tripRoutes = function (
     '/trips/:id/visits/:visitId',
     { schema: { tags, params: VisitParamsSchema, body: ChangeVisitBodySchema } },
     trips.changeVisit.bind(trips),
+  );
+  fastify.put(
+    '/trips/:id/visits/:visitId/done',
+    { schema: { tags, params: VisitParamsSchema, body: MarkVisitDoneBodySchema } },
+    trips.markVisitDone.bind(trips),
   );
   fastify.delete(
     '/trips/:id/visits/:visitId',

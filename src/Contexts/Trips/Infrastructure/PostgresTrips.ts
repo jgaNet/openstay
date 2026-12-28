@@ -47,7 +47,7 @@ export type TripRow = {
 
 /**
  * The visits a row keeps; one kept before visits had a kind is `other`, before they had a reservation `none`, before they kept when
- * they can be done, no days and hours (the storm fresh-proposals).
+ * they can be done, no days and hours (the storm fresh-proposals), before they could be marked done, not done.
  */
 export function visitsOf(row: Pick<TripRow, 'visits'>): TripVisit[] {
   return row.visits.map(visit => ({
@@ -56,6 +56,7 @@ export function visitsOf(row: Pick<TripRow, 'visits'>): TripVisit[] {
     reservation: visit.reservation ?? 'none',
     reservationRef: visit.reservationRef ?? null,
     window: visit.window ?? null,
+    done: visit.done ?? false,
   }));
 }
 

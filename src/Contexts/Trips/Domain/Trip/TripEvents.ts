@@ -53,6 +53,8 @@ export class StageDatesFollowedEvent extends DomainEvent<{
 export class VisitsAddedEvent extends DomainEvent<TripFact & { visitIds: string[] }> {}
 /** A visit changed. */
 export class VisitChangedEvent extends DomainEvent<TripFact & { visitId: string }> {}
+/** A member marked a visit done, or not done again: the step of the day is validated or no more, for every member to see. */
+export class VisitMarkedDoneEvent extends DomainEvent<TripFact & { visitId: string; done: boolean }> {}
 /** A visit was removed. */
 export class VisitRemovedEvent extends DomainEvent<TripFact & { visitId: string }> {}
 /** Visits were proposed to a trip's members, in one go, by a member or an assistant for them (ADR 189). */

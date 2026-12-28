@@ -14,6 +14,7 @@ import { GetTravelLegsQueryHandler } from '@Contexts/Trips/Application/Queries/G
 import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
+import { MarkVisitDoneCommandEvent } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
 import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandEvent';
 import { DetachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/DetachBooking/DetachBookingCommandEvent';
@@ -182,6 +183,12 @@ export class FastifyTripsController {
   async changeVisit(req: FastifyRequest<VisitId & { Body: Partial<VisitInput> }>, reply: FastifyReply) {
     return reply.acceptCommand(
       ChangeVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId, changes: req.body ?? {} }),
+    );
+  }
+
+  async markVisitDone(req: FastifyRequest<VisitId & { Body: { done: boolean } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      MarkVisitDoneCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId, done: req.body.done }),
     );
   }
 

@@ -1399,6 +1399,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -1514,6 +1515,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -2168,6 +2173,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -2283,6 +2289,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -3717,6 +3727,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -3832,6 +3843,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -4305,6 +4320,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -4420,6 +4436,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -6414,6 +6434,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -6529,6 +6550,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -7007,6 +7032,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -7122,6 +7148,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -7673,6 +7703,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -7788,6 +7819,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -11328,6 +11363,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -11443,6 +11479,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -16321,6 +16361,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -16436,6 +16477,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -30576,6 +30621,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -30691,6 +30737,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -31240,6 +31290,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -31355,6 +31406,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -31986,6 +32041,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -32101,6 +32157,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -32571,6 +32631,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -32686,6 +32747,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -33166,6 +33231,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -33281,6 +33347,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -37184,6 +37254,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -37299,6 +37370,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -37779,6 +37854,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -37894,6 +37970,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -41446,6 +41526,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -41561,6 +41642,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -42034,6 +42119,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -42149,6 +42235,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -42622,6 +42712,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -42737,6 +42828,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -43304,6 +43399,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -43419,6 +43515,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -45035,6 +45135,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -45150,6 +45251,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -52733,6 +52838,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -52848,6 +52954,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"
@@ -66450,6 +66560,7 @@
                 "reservation",
                 "reservationRef",
                 "window",
+                "done",
                 "addedBy"
               ],
               "properties": {
@@ -66565,6 +66676,10 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
                 },
                 "addedBy": {
                   "type": "string"

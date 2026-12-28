@@ -39,6 +39,8 @@ import { AddVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/AddV
 import { AddVisitsCommandHandler } from '@Contexts/Trips/Application/Commands/AddVisits/AddVisitsCommandHandler';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
 import { ChangeVisitCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandHandler';
+import { MarkVisitDoneCommandEvent } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandEvent';
+import { MarkVisitDoneCommandHandler } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandHandler';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { RemoveVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandHandler';
 import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
@@ -150,6 +152,7 @@ export function tripsWiring(
       { event: DetachBookingCommandEvent, handlers: [new DetachBookingCommandHandler(trips, clock)] },
       { event: AddVisitsCommandEvent, handlers: [new AddVisitsCommandHandler(trips, clock)] },
       { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock)] },
+      { event: MarkVisitDoneCommandEvent, handlers: [new MarkVisitDoneCommandHandler(trips, clock)] },
       { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
       { event: SuggestVisitsCommandEvent, handlers: [new SuggestVisitsCommandHandler(trips, clock)] },
       { event: KeepSuggestionCommandEvent, handlers: [new KeepSuggestionCommandHandler(trips, clock)] },

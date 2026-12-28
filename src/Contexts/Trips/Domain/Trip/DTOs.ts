@@ -111,6 +111,8 @@ export interface TripVisit {
    * fresh-proposals). None for a visit written by hand, or kept before it was known: it moves to any day of the trip.
    */
   window?: VisitHours[] | null;
+  /** Whether a member marked it done (a step of the day validated); a visit saved before it could be marked is not done. */
+  done?: boolean;
   addedBy: string;
 }
 
