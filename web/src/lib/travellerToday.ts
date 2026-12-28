@@ -25,7 +25,18 @@ export type Stage = {
   bookedElsewhere?: Elsewhere | null;
 };
 export type Visit = { id: string; title: string; kind?: string; day: string; time: string | null };
-export type Member = { accountId: string; name: string | null; owner: boolean };
+export type Member = {
+  accountId: string;
+  name: string | null;
+  owner: boolean;
+  /** Where they set out from to reach the first stage, and where they go after the last (the storm journey-ends). */
+  startPlace?: Place | null;
+  startMode?: string | null;
+  startTime?: string | null;
+  endPlace?: Place | null;
+  endMode?: string | null;
+  endTime?: string | null;
+};
 export type Trip = {
   id: string;
   name: string;

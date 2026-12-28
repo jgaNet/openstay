@@ -221,6 +221,13 @@ function answer(w, method, url, body) {
     w.operations[id] = { status: 'ERROR', error: 'StagesOverlap' };
     return json(202, { operationId: id });
   }
+  if (method === 'GET' && path === '/accounts/me/passport')
+    return json(200, { city: w.passportCity ?? '', stamps: [] });
+  if (method === 'PATCH' && path === '/trips/T1/members/me') {
+    w.sent.push({ path, method, body });
+    w.trip.members = w.trip.members.map(mb => (mb.accountId === 'me' ? { ...mb, ...body } : mb));
+    return accept({ id: 'T1' });
+  }
   if (method === 'PATCH' && (m = path.match(/^\/trips\/T1\/stages\/(.+)$/))) {
     w.sent.push({ path, method, body });
     w.trip.stages = w.trip.stages.map(st => (st.id === m[1] ? { ...st, ...body } : st));
@@ -730,6 +737,85 @@ test('a visit is added in one call, shown on its day, and removed; a refused sta
     await page.waitForSelector('#alert:not([hidden])');
     assert.match(await page.textContent('#alert'), /Cette étape chevauche une autre étape/);
     assert.deepEqual(w.sent.at(-1).body.place, { name: 'Chamonix', lat: 45.9237, lng: 6.8694 });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('each traveller says where they set out from and go after: the itinerary, the first route and the day maps start and end there', async () => {
+  const w = world();
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-stage' });
+  try {
+    // Asked while unsaid, at the head of the thread and at its end.
+    assert.match(await page.textContent('[data-end="start"]'), /D’où partez-vous/);
+    assert.match(await page.textContent('[data-end="end"]'), /Où allez-vous après/);
+    const lis = await page.$$eval('.trip-rail > li', all => all.map(li => li.dataset.end || li.dataset.stage || 'gap'));
+    assert.deepEqual(lis, ['start', 'S1', 'S2', 'gap', 'end']);
+    // Said: found on the map by its name, sent as the caller's own.
+    await page.click('[data-action="end-start"]');
+    await page.fill('#end-start', 'Chamonix');
+    await page.click('[data-end="start"] button[type=submit]');
+    await page.waitForSelector('[data-end="start"].set');
+    assert.deepEqual(w.sent.at(-1), {
+      path: '/trips/T1/members/me',
+      method: 'PATCH',
+      body: { startPlace: { name: 'Chamonix', lat: 45.9237, lng: 6.8694 }, startMode: null, startTime: null },
+    });
+    assert.match(await page.textContent('[data-end="start"]'), /Départ de Chamonix/);
+    assert.equal(
+      await page.getAttribute('[data-end="start"] [data-end-route]', 'href'),
+      'https://www.google.com/maps/dir/?api=1&origin=45.9237%2C6.8694&destination=45.76%2C4.84',
+    );
+    // The first stage is reached from there.
+    assert.match(await page.getAttribute('[data-stage="S1"] a.trip-route', 'href'), /origin=45\.9237%2C6\.8694/);
+    await page.click('[data-action="end-end"]');
+    await page.fill('#end-end', 'Halles de Lyon');
+    // How they travel back, and at what time they set off.
+    await page.selectOption('#end-end-mode', 'train');
+    await page.fill('#end-end-time', '18:30');
+    await page.click('[data-end="end"] button[type=submit]');
+    await page.waitForSelector('[data-end="end"].set');
+    assert.deepEqual(w.sent.at(-1).body, {
+      endPlace: { name: 'Halles de Lyon', lat: 45.7631, lng: 4.8506 },
+      endMode: 'train',
+      endTime: '18:30',
+    });
+    assert.match(await page.textContent('[data-end="end"]'), /Retour à Halles de Lyon/);
+    assert.equal(await page.textContent('[data-end="end"] [data-end-how]'), 'Train · départ à 18:30');
+    assert.match(
+      await page.getAttribute('[data-journey-route]', 'href'),
+      /origin=45\.9237%2C6\.8694.*destination=45\.7631%2C4\.8506/,
+    );
+    // The first day's map starts there, the last's ends there, even with no visit.
+    await tab(page, 'map');
+    await page.waitForFunction(() => (window.__maps || []).some(m => m.el === '2027-07-05' && m.markers.length));
+    const first = await page.evaluate(() => window.__maps.find(m => m.el === '2027-07-05'));
+    assert.deepEqual(
+      first.markers.map(m => m.className),
+      ['day-pin start', 'day-pin stage'],
+    );
+    await page.waitForFunction(() => (window.__maps || []).some(m => m.el === '2027-07-09' && m.markers.length));
+    const last = await page.evaluate(() => window.__maps.find(m => m.el === '2027-07-09'));
+    assert.equal(last.markers.at(-1).className, 'day-pin end');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('until a traveller says where they set out from and go back to, their passport’s city stands in, said as such', async () => {
+  const w = world();
+  w.passportCity = 'Chamonix';
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-stage' });
+  try {
+    await page.waitForSelector('[data-end="start"].set');
+    assert.match(await page.textContent('[data-end="start"]'), /Départ de Chamonix\s*\(votre passeport\)/);
+    assert.match(await page.textContent('[data-end="end"]'), /Retour à Chamonix\s*\(votre passeport\)/);
+    // Nothing is stored until they say it; the form starts from it.
+    assert.equal(w.sent.filter(x => x.path === '/trips/T1/members/me').length, 0);
+    await page.click('[data-action="end-start"]');
+    assert.equal(await page.inputValue('#end-start'), 'Chamonix');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

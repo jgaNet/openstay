@@ -5,11 +5,45 @@ export interface TripPlace {
   lng: number | null;
 }
 
-/** A member of a trip: the account, when it joined, and its own calendar link's secret. */
+/**
+ * A member of a trip: the account, when it joined, and its own calendar link's secret; where they set out from to reach the
+ * first stage and where they go after the last (`startPlace`, `endPlace`), each their own and unknown until they say it.
+ */
 export interface TripMember {
   accountId: string;
   joinedAt: string;
   calendarSecret: string;
+  startPlace?: TripPlace | null;
+  endPlace?: TripPlace | null;
+  /** How they travel to the first stage and from the last, and at what time (HH:MM) they set off on each: their own too. */
+  startMode?: JourneyMode | null;
+  startTime?: string | null;
+  endMode?: JourneyMode | null;
+  endTime?: string | null;
+}
+
+/** How a member travels to the trip and back (the storm journey-ends). */
+export const JOURNEY_MODES = ['car', 'train', 'plane', 'bus', 'boat', 'bike', 'walk'] as const;
+export type JourneyMode = (typeof JOURNEY_MODES)[number];
+
+/** A member's way in and out of the trip, as they last said it: each part null until said. */
+export interface JourneyEnds {
+  startPlace: TripPlace | null;
+  startMode: JourneyMode | null;
+  startTime: string | null;
+  endPlace: TripPlace | null;
+  endMode: JourneyMode | null;
+  endTime: string | null;
+}
+
+/** A member's way in and out of the trip, as they say it: a part left out keeps it, null forgets it. */
+export interface JourneyEndsInput {
+  startPlace?: PlaceInput | null;
+  startMode?: string | null;
+  startTime?: string | null;
+  endPlace?: PlaceInput | null;
+  endMode?: string | null;
+  endTime?: string | null;
 }
 
 /**

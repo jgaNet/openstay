@@ -61,6 +61,8 @@ import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Command
 import { RenewInvitationCommandHandler } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandHandler';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
 import { RenewTripCalendarLinkCommandHandler } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandHandler';
+import { SetJourneyEndsCommandEvent } from '@Contexts/Trips/Application/Commands/SetJourneyEnds/SetJourneyEndsCommandEvent';
+import { SetJourneyEndsCommandHandler } from '@Contexts/Trips/Application/Commands/SetJourneyEnds/SetJourneyEndsCommandHandler';
 import { CompanionInvitedHandler } from '@Contexts/Trips/Application/Events/CompanionInvitedHandler';
 import { InviteCompanionCommandEvent } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandEvent';
 import { InviteCompanionCommandHandler } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandHandler';
@@ -161,6 +163,10 @@ export function tripsWiring(
       {
         event: RenewTripCalendarLinkCommandEvent,
         handlers: [new RenewTripCalendarLinkCommandHandler(trips, secrets, clock)],
+      },
+      {
+        event: SetJourneyEndsCommandEvent,
+        handlers: [new SetJourneyEndsCommandHandler(trips, clock)],
       },
       { event: AddAgendaEntryCommandEvent, handlers: [new AddAgendaEntryCommandHandler(agendas, secrets, clock)] },
       { event: PassActivityCommandEvent, handlers: [new PassActivityCommandHandler(agendas, secrets, clock)] },

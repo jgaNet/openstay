@@ -1,0 +1,44 @@
+# Each traveller's own way in and out of a trip, as the owner asked on 28 December 2026: « Il faut une ville de départ et une
+# ville d'arrivée qui dépend du voyageur ».
+schemaVersion: 1
+feature: journey-ends
+intent: >-
+  Each member of a trip says where they set out from to reach its first stage and where they go after its last, how they travel
+  each way and at what time they set off; each is their own, since the group's members do not all come from or go back to the
+  same place. The trip's map, its first route and its last
+  start and end there for them.
+done: true
+hotSpots:
+  - question: Is it the trip's, or each member's?
+    decision: >-
+      Each member's (the owner, 28 December 2026): the trip keeps, for each member, a start place and an end place, unknown until
+      they say it, and a member sets only their own. The group reads them, as it reads the members' names.
+  - question: What is a start or an end place?
+    decision: >-
+      A place like a stage's: a name of 1 to 120 characters, and its point when one is known, both coordinates or neither;
+      anything else is refused InvalidJourneyEnd. A place given replaces the member's, null forgets it, left out keeps it, so the
+      same call asked twice changes nothing more.
+  - question: Does the member say how and when they travel?
+    decision: >-
+      Yes (the owner, 28 December 2026): for each way, how they travel (car, train, plane, bus, boat, bike or walk) and the time
+      they set off (HH:MM), each optional and refused InvalidJourneyEnd otherwise. The day is the trip's first for the way in and
+      its last for the way out.
+  - question: What is known before the member says it?
+    decision: >-
+      The city of their passport, offered by the page as where they set out from and go back to, until they say otherwise; the
+      trip stores nothing until they do, and no other context is asked.
+  - question: Is it a new fact?
+    decision: >-
+      Yes, JourneyEndsSet, recorded by the trip with the places' names as they now are; no other context listens to it.
+contexts:
+  - id: Trips
+    commands:
+      - name: SetJourneyEnds
+        actor: a signed-in account
+        route: PATCH /trips/{param}/members/me
+        aggregate: Trip
+        events: [JourneyEndsSet]
+    queries: []
+    events: [JourneyEndsSet]
+    policies: []
+links: []

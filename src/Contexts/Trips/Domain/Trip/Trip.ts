@@ -3,11 +3,17 @@ import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architec
 import {
   AgendaOrigin,
   BookedElsewhereInput,
+  JOURNEY_MODES,
+  JourneyEnds,
+  JourneyEndsInput,
+  JourneyMode,
+  PlaceInput,
   EntrySource,
   StageInput,
   PassedProposal,
   TRIP_LIMITS,
   TripMember,
+  TripPlace,
   TripSnapshot,
   SuggestionInput,
   TripStage,
@@ -20,6 +26,7 @@ import {
   BookingDetachedEvent,
   CompanionInvitedEvent,
   InvitationRenewedEvent,
+  JourneyEndsSetEvent,
   MemberJoinedEvent,
   MemberLeftEvent,
   TripMemberRemovedEvent,
@@ -46,6 +53,7 @@ import {
   BookingAlreadyAttached,
   BookingDatesDiffer,
   TooManyInvitations,
+  InvalidJourneyEnd,
   InvalidSuggestion,
   InvalidVisit,
   NotATripMember,
@@ -67,6 +75,8 @@ import {
   addDays,
   checkBookedElsewhere,
   checkName,
+  checkPlace,
+  isTimeOfDay,
   checkProposalId,
   checkSpan,
   checkStage,
@@ -854,6 +864,70 @@ export class Trip extends AggregateRoot {
       }),
     );
     return Result.ok(id);
+  }
+
+  /**
+   * A member says how they come to the trip and leave it, each part their own: where they set out from to reach the first stage and
+   * where they go after the last, how they travel each way and at what time they set off. A part given replaces theirs, null forgets
+   * it, left out keeps it. Refused InvalidJourneyEnd (a place unnamed, a mode not among JOURNEY_MODES, a time not HH:MM),
+   * NotATripMember.
+   */
+  setJourneyEnds(input: JourneyEndsInput & { by: string; at: Date }): IResult<JourneyEnds> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const m = member.data;
+    const refuse = (reason: string): IResult<never> => Result.fail(new InvalidJourneyEnd(reason));
+    const placeOf = (given: PlaceInput | null | undefined, kept: TripPlace | null): IResult<TripPlace | null> =>
+      given === undefined
+        ? Result.ok(kept)
+        : given === null
+          ? Result.ok(null)
+          : checkPlace(given, r => new InvalidJourneyEnd(r));
+    const modeOf = (given: string | null | undefined, kept: JourneyMode | null): IResult<JourneyMode | null> =>
+      given === undefined
+        ? Result.ok(kept)
+        : given === null
+          ? Result.ok(null)
+          : (JOURNEY_MODES as readonly string[]).includes(given)
+            ? Result.ok(given as JourneyMode)
+            : refuse(`a way to travel is one of ${JOURNEY_MODES.join(', ')}`);
+    const timeOf = (given: string | null | undefined, kept: string | null): IResult<string | null> =>
+      given === undefined
+        ? Result.ok(kept)
+        : given === null
+          ? Result.ok(null)
+          : isTimeOfDay(given)
+            ? Result.ok(given)
+            : refuse('a time to set off is HH:MM');
+    const parts = [
+      placeOf(input.startPlace, m.startPlace ?? null),
+      modeOf(input.startMode, m.startMode ?? null),
+      timeOf(input.startTime, m.startTime ?? null),
+      placeOf(input.endPlace, m.endPlace ?? null),
+      modeOf(input.endMode, m.endMode ?? null),
+      timeOf(input.endTime, m.endTime ?? null),
+    ] as const;
+    const failed = parts.find(part => part.isFailure());
+    if (failed) return Result.fail(failed.error!);
+    const ends: JourneyEnds = {
+      startPlace: parts[0].data as TripPlace | null,
+      startMode: parts[1].data as JourneyMode | null,
+      startTime: parts[2].data as string | null,
+      endPlace: parts[3].data as TripPlace | null,
+      endMode: parts[4].data as JourneyMode | null,
+      endTime: parts[5].data as string | null,
+    };
+    this.#members = this.#members.map(each => (each.accountId === input.by ? { ...each, ...ends } : each));
+    this.record(
+      JourneyEndsSetEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        startPlace: ends.startPlace?.name ?? null,
+        endPlace: ends.endPlace?.name ?? null,
+      }),
+    );
+    return Result.ok(ends);
   }
 
   /** A member renews their own calendar link: the old one answers no more. Answers the new one. */

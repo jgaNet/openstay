@@ -677,6 +677,26 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): before the trip, the first journey starts from the traveller's own starting city`, async () => {
+    const w = world();
+    w.trip.members[0].startPlace = { name: 'Rennes', lat: 48.11, lng: -1.68 };
+    w.trip.members[0].startMode = 'train';
+    w.trip.members[0].startTime = '07:45';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w });
+    try {
+      await page.waitForSelector('[data-leg="first"]');
+      assert.match(
+        await text(page, '[data-leg="first"]'),
+        lang === 'fr' ? /de Rennes à Nîmes/ : /from Rennes to Nîmes/,
+      );
+      assert.match(await text(page, '[data-leg="first"]'), /Train · (départ à|leaving at) 07:45/);
+      assert.match(await page.getAttribute('[data-leg="first"] a', 'href'), /origin=48\.11%2C-1\.68&destination=/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): the messages name the hosts of the trip's stays, to write to with no conversation yet`, async () => {
     const { page, context, errors } = await open(`${prefix}/today/`, { w: world({ conversations: false }) });
     try {

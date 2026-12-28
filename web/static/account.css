@@ -6115,3 +6115,120 @@ html :where(.fold, .subfold) p {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
+
+/* Where the traveller sets out from, at the head of the itinerary, and where they go after, at its end: their own (journey-ends). */
+.trip-rail-end {
+  position: relative;
+  list-style: none;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+}
+.trip-rail-end.set {
+  border-style: solid;
+  background: var(--surface);
+}
+.trip-end-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.trip-end-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.trip-rail-end.unset .trip-end-text b {
+  font-weight: 600;
+  color: var(--muted);
+}
+.trip-end-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid var(--teal);
+  border-radius: 999px;
+  background: none;
+  color: var(--teal-ink);
+  cursor: pointer;
+}
+.trip-end-btn:hover,
+.trip-end-btn:focus-visible {
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+}
+.trip-end-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trip-end-form {
+  display: grid;
+  gap: 8px;
+}
+.trip-end-form > .field > label {
+  font-weight: 600;
+}
+.trip-end-row {
+  display: flex;
+  gap: 8px;
+}
+.trip-end-form .link-btn {
+  justify-self: start;
+}
+/* Where the traveller sets out from, a dot; where they go after, a flag (the day maps). */
+.day-pin.start span {
+  --kind: #3f9e5a;
+  font-size: 0.7rem;
+}
+.day-pin.end span {
+  --kind: #c0392b;
+}
+.trip-rail > .trip-rail-end::before {
+  top: 20px;
+  border-radius: 4px;
+}
+.trip-rail > .trip-rail-end.unset::before {
+  background: var(--bg);
+  border: 2px dashed var(--teal);
+}
+.trip-end-row > .field {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.trip-end-row > .field label {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.trip-end-row select,
+.trip-end-row input {
+  width: 100%;
+  min-width: 0;
+}
+.trip-end-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.trip-end-passport {
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+.trip-end-row input[type='time'] {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 10px 12px;
+  min-height: 46px;
+}

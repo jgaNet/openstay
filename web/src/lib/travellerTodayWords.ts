@@ -61,6 +61,18 @@ const FR = {
   leg: (from: string, to: string, day: string) => `Prochain trajet, ${day} : ${from} → ${to}`,
   firstLeg: (to: string, day: string) => `Prochain trajet, ${day} : jusqu’à ${to}`,
   firstLegFacts: 'Le chemin depuis là où vous êtes.',
+  firstLegFrom: (from: string, to: string, day: string) => `Prochain trajet, ${day} : de ${from} à ${to}`,
+  firstLegFromFacts: 'Depuis votre ville de départ.',
+  setOffAt: (time: string) => `départ à ${time}`,
+  modes: {
+    car: 'Voiture',
+    train: 'Train',
+    plane: 'Avion',
+    bus: 'Bus',
+    boat: 'Bateau',
+    bike: 'Vélo',
+    walk: 'À pied',
+  } as Record<string, string>,
   legFacts: (km: number | null, minutes: number | null, mode: string, estimated: boolean) =>
     [
       km !== null ? `${Math.round(km)} km` : null,
@@ -305,6 +317,18 @@ const EN: TodayWords = {
   leg: (from: string, to: string, day: string) => `Next journey, ${day}: ${from} → ${to}`,
   firstLeg: (to: string, day: string) => `Next journey, ${day}: to ${to}`,
   firstLegFacts: 'The way from wherever you are.',
+  firstLegFrom: (from: string, to: string, day: string) => `Next journey, ${day}: from ${from} to ${to}`,
+  firstLegFromFacts: 'From your starting city.',
+  setOffAt: (time: string) => `leaving at ${time}`,
+  modes: {
+    car: 'Car',
+    train: 'Train',
+    plane: 'Plane',
+    bus: 'Bus',
+    boat: 'Boat',
+    bike: 'Bike',
+    walk: 'On foot',
+  } as Record<string, string>,
   legFacts: (km: number | null, minutes: number | null, mode: string, estimated: boolean) =>
     [
       km !== null ? `${Math.round(km)} km` : null,

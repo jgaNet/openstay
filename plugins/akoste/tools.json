@@ -1135,7 +1135,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -1152,6 +1158,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -1814,7 +1904,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -1831,6 +1927,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -3273,7 +3453,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -3290,6 +3476,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -3771,7 +4041,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -3788,6 +4064,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -5790,7 +6150,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -5807,6 +6173,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -6293,7 +6743,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -6310,6 +6766,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -6869,7 +7409,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -6886,6 +7432,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -10434,7 +11064,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -10451,6 +11087,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -15337,7 +16057,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -15354,6 +16080,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -30166,7 +30976,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -30183,6 +30999,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -30822,7 +31722,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -30839,6 +31745,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -31317,7 +32307,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -31334,6 +32330,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -31822,7 +32902,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -31839,6 +32925,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -35750,7 +36920,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -35767,6 +36943,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -36255,7 +37515,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -36272,6 +37538,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -39832,7 +41182,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -39849,6 +41205,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -40330,7 +41770,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -40347,6 +41793,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -40828,7 +42358,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -40845,6 +42381,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -41420,7 +43040,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -41437,6 +43063,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -43061,7 +44771,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -43078,6 +44794,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -50513,6 +52313,678 @@
         "openai/toolInvocation/invoked": "Set free hosting: done",
         "akoste/context": "Listings",
         "akoste/operation": "SetFreeHosting",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "set_trip_journey_ends",
+      "title": "set trip journey ends",
+      "description": "Says how the signed-in member comes to the trip and leaves it, their own: startPlace (where they set out for the first stage), endPlace (where they go after the last), startMode/endMode (car, train, plane, bus, boat, bike, walk), startTime/endTime (HH:MM, when they set off). Given replaces, null forgets, left out keeps. Refused InvalidJourneyEnd, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "startPlace": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startMode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "car, train, plane, bus, boat, bike or walk"
+          },
+          "startTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HH:MM, when they set off for the first stage"
+          },
+          "endPlace": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endMode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "car, train, plane, bus, boat, bike or walk"
+          },
+          "endTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HH:MM, when they set off from the last stage"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits",
+          "suggestions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "bookedElsewhere",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "window",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "addedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Set trip journey ends…",
+        "openai/toolInvocation/invoked": "Set trip journey ends: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "SetJourneyEnds",
         "akoste/risk": "L2",
         "akoste/approval": "none"
       }
@@ -63714,7 +66186,13 @@
                 "accountId",
                 "name",
                 "owner",
-                "joinedAt"
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
               ],
               "properties": {
                 "accountId": {
@@ -63731,6 +66209,90 @@
                 },
                 "joinedAt": {
                   "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }

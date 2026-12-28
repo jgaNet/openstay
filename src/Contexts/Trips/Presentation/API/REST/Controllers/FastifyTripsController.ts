@@ -30,6 +30,7 @@ import { PassActivityCommandEvent } from '@Contexts/Trips/Application/Commands/P
 import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands/PassSuggestion/PassSuggestionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
+import { SetJourneyEndsCommandEvent } from '@Contexts/Trips/Application/Commands/SetJourneyEnds/SetJourneyEndsCommandEvent';
 import { AddAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandEvent';
 import { AttachAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AttachAgendaEntry/AttachAgendaEntryCommandEvent';
 import { ChangeAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeAgendaEntry/ChangeAgendaEntryCommandEvent';
@@ -51,6 +52,7 @@ import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queri
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
 import {
   BookedElsewhereInput,
+  JourneyEndsInput,
   PlaceInput,
   StageInput,
   SuggestionInput,
@@ -248,6 +250,11 @@ export class FastifyTripsController {
     return reply.awaitCommand(RenewInvitationCommandEvent.set({ tripId: req.params.id }), {
       present: result => ({ invitation: (result as { invitation: string }).invitation }),
     });
+  }
+
+  /** Where the caller sets out from and goes after the trip, each their own; the outcome is read later. */
+  async setJourneyEnds(req: FastifyRequest<Id & { Body: JourneyEndsInput }>, reply: FastifyReply) {
+    return reply.acceptCommand(SetJourneyEndsCommandEvent.set({ tripId: req.params.id, ...req.body }));
   }
 
   /** Answered at once with the caller's new calendar address; the old one reads nothing from then on. */

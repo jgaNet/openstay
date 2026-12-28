@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import type { useCommand } from '@web/hooks/useCommand';
 import { S, words } from '@web/lib/akoste';
+import { locate } from '@web/lib/akosteMap';
 import { daysOf, housed, located, type Place, type Stage, type Suggestion, type Trip } from '@web/lib/trip';
 import { daysOfEvent } from '@web/components/molecules/TimeChoice';
 import { useAlert } from '@web/stores/alert';
@@ -63,6 +64,9 @@ type TripState = {
   auth: string | null;
   command: Command | null;
   me: string | null;
+  /** The city of the signed-in traveller's passport, found on the map when it can be: where they set out from and go back to
+   * until they say otherwise (the storm journey-ends). Undefined until read. */
+  home: Place | null | undefined;
   one: { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'read' } | null;
   trip: Trip | null;
   boxes: Record<string, DeckBox>;
@@ -84,6 +88,7 @@ type TripState = {
   closeSheet(): void;
   setup(auth: string, command: Command): void;
   whoAmI(): Promise<string | null>;
+  readHome(): Promise<void>;
   open(id: string): Promise<void>;
   /** The trip read again, then a message said in the alert box. */
   reread(message?: string | null): Promise<void>;
@@ -114,6 +119,7 @@ export const useTrip = create<TripState>((set, get) => ({
   auth: null,
   command: null,
   me: null,
+  home: undefined,
   one: null,
   trip: null,
   boxes: {},
@@ -141,6 +147,19 @@ export const useTrip = create<TripState>((set, get) => ({
     return get().me;
   },
 
+  async readHome() {
+    if (get().home !== undefined) return;
+    set({ home: null });
+    const { status, data } = await S()
+      .call<{ city?: string }>('/accounts/me/passport', { auth: get().auth })
+      .catch(() => ({ status: 0, data: null }));
+    const city = status === 200 && data && typeof data.city === 'string' ? data.city.trim() : '';
+    if (!city) return;
+    set({ home: { name: city, lat: null, lng: null } });
+    // Its point is looked for after, without holding the trip's page.
+    void locate(city).then(at => at && set({ home: { name: city, lat: at.latitude, lng: at.longitude } }));
+  },
+
   async open(id) {
     const T = words();
     // The trip read again stays on the page while it is read: what is open in it (a visit, a stage's « ⋯ ») stays open.
@@ -151,6 +170,7 @@ export const useTrip = create<TripState>((set, get) => ({
         .call<Trip>('/trips/' + encodeURIComponent(id), { auth: get().auth })
         .catch(() => ({ status: 0, data: null })),
       get().whoAmI(),
+      get().readHome(),
     ]);
     if (status === 401) return toLoginAgain();
     if (status === 403 || status === 404)

@@ -135,6 +135,21 @@ export const AddStageBodySchema = {
   required: ['place', 'checkIn', 'checkOut'],
   properties: StageBodyProperties,
 } as const;
+/**
+ * How the caller comes to the trip and leaves it (each part optional, null to forget it): the shape only; which ways to travel
+ * and which times are allowed is the trip's to decide.
+ */
+export const SetJourneyEndsBodySchema = {
+  type: 'object',
+  properties: {
+    startPlace: { anyOf: [PlaceSchema, { type: 'null' }] },
+    startMode: { type: ['string', 'null'], description: 'car, train, plane, bus, boat, bike or walk' },
+    startTime: { type: ['string', 'null'], description: 'HH:MM, when they set off for the first stage' },
+    endPlace: { anyOf: [PlaceSchema, { type: 'null' }] },
+    endMode: { type: ['string', 'null'], description: 'car, train, plane, bus, boat, bike or walk' },
+    endTime: { type: ['string', 'null'], description: 'HH:MM, when they set off from the last stage' },
+  },
+} as const;
 export const ChangeStageBodySchema = {
   type: 'object',
   properties: { ...StageBodyProperties, bookedElsewhere: BookedElsewhereSchema },
@@ -451,12 +466,29 @@ export const GetTripResSchema = {
         type: 'array',
         items: {
           type: 'object',
-          required: ['accountId', 'name', 'owner', 'joinedAt'],
+          required: [
+            'accountId',
+            'name',
+            'owner',
+            'joinedAt',
+            'startPlace',
+            'startMode',
+            'startTime',
+            'endPlace',
+            'endMode',
+            'endTime',
+          ],
           properties: {
             accountId: { type: 'string' },
             name: { type: ['string', 'null'] },
             owner: { type: 'boolean' },
             joinedAt: { type: 'string' },
+            startPlace: { anyOf: [PlaceSchema, { type: 'null' }] },
+            startMode: { type: ['string', 'null'] },
+            startTime: { type: ['string', 'null'] },
+            endPlace: { anyOf: [PlaceSchema, { type: 'null' }] },
+            endMode: { type: ['string', 'null'] },
+            endTime: { type: ['string', 'null'] },
           },
         },
       },

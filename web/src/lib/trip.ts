@@ -46,7 +46,54 @@ export type Suggestion = {
   suggestedBy: string;
   assistant: string | null;
 };
-export type Member = { accountId: string; name: string | null; owner: boolean };
+export type Member = {
+  accountId: string;
+  name: string | null;
+  owner: boolean;
+  /** Where they set out from to reach the first stage, and where they go after the last: their own (the storm journey-ends). */
+  startPlace?: Place | null;
+  startMode?: string | null;
+  startTime?: string | null;
+  endPlace?: Place | null;
+  endMode?: string | null;
+  endTime?: string | null;
+};
+/** How a member travels to the trip and back (the storm journey-ends). */
+export const JOURNEY_MODES = ['car', 'train', 'plane', 'bus', 'boat', 'bike', 'walk'] as const;
+/**
+ * How the one reading comes to the trip and leaves it, as they said it, each part null until then; a place they have not said is
+ * their passport's city (`home`), marked as such, until they say otherwise.
+ */
+export type JourneyEnds = {
+  startPlace: Place | null;
+  startMode: string | null;
+  startTime: string | null;
+  startFromPassport: boolean;
+  endPlace: Place | null;
+  endMode: string | null;
+  endTime: string | null;
+  endFromPassport: boolean;
+};
+export const endsOf = (trip: Trip, me: string | null, home: Place | null = null): JourneyEnds => {
+  const member = me ? trip.members.find(m => m.accountId === me) : undefined;
+  const start = member?.startPlace ?? null;
+  const end = member?.endPlace ?? null;
+  return {
+    startPlace: start ?? home,
+    startMode: member?.startMode ?? null,
+    startTime: member?.startTime ?? null,
+    startFromPassport: !start && !!home,
+    endPlace: end ?? home,
+    endMode: member?.endMode ?? null,
+    endTime: member?.endTime ?? null,
+    endFromPassport: !end && !!home,
+  };
+};
+/** The whole trip's route, from where the one reading sets out, through its stages, to where they go after; null under two places. */
+export const journeyOf = (trip: Trip, ends: Pick<JourneyEnds, 'startPlace' | 'endPlace'>): string | null => {
+  const places = [ends.startPlace, ...trip.stages.map(stage => stage.place), ends.endPlace].filter(Boolean);
+  return places.length > 1 ? through(places) : null;
+};
 export type Trip = {
   id: string;
   name: string;
@@ -129,20 +176,33 @@ export const departures = (trip: Trip, d: string) => trip.stages.filter(stage =>
 /**
  * A day of the trip, as plan_trip answers it to the assistant's view (ADR 187): its route, from the stage it starts at (the one
  * left that day, else the one slept at) through its visits in the day's order (by their time, those with none after) to the
- * stage it ends at (the one slept at that night, else its last visit), and the points of its map whose coordinates are known.
+ * stage it ends at (the one slept at that night, else its last visit), and the points of its map whose coordinates are known. On
+ * its first day, the one reading sets out from their own start place; on its last, they go on to their own end place (the storm
+ * journey-ends): the day then has its route and its map even with no visit.
  */
-export const dayPlan = (trip: Trip, d: string): { route: string | null; points: ItineraryPoint[] } => {
+export const dayPlan = (
+  trip: Trip,
+  d: string,
+  ends: Pick<JourneyEnds, 'startPlace' | 'endPlace'> = { startPlace: null, endPlace: null },
+): { route: string | null; points: ItineraryPoint[] } => {
   const stops = trip.visits
     .filter(v => v.day === d && pointOf(v.place))
     .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || '').localeCompare(b.time || ''));
-  if (!stops.length) return { route: null, points: [] };
+  const from = d === trip.from ? ends.startPlace : null;
+  const to = d === trip.to ? ends.endPlace : null;
+  if (!stops.length && !from && !to) return { route: null, points: [] };
   const left = trip.stages.find(s => s.checkOut === d);
   const slept = trip.stages.find(s => s.checkIn <= d && d < s.checkOut);
   const start = left || slept;
-  const route = through([start && start.place, ...stops.map(v => v.place), slept && slept.place].filter(Boolean));
-  const ends = [start, slept].filter((s, i, all): s is Stage => !!s && all.indexOf(s) === i);
+  const route = through(
+    [from || (start && start.place), ...stops.map(v => v.place), to || (slept && slept.place)].filter(Boolean),
+  );
+  const atStages = [from ? null : start, slept].filter((s, i, all): s is Stage => !!s && all.indexOf(s) === i);
+  const pin = (place: Place | null, kind: 'start' | 'end'): ItineraryPoint[] =>
+    place && located(place) ? [{ n: null, label: place.name, kind, latitude: place.lat, longitude: place.lng }] : [];
   const points: ItineraryPoint[] = [
-    ...ends
+    ...pin(from, 'start'),
+    ...atStages
       .filter(s => located(s.place))
       .map(s => ({
         n: null,
@@ -156,8 +216,9 @@ export const dayPlan = (trip: Trip, d: string): { route: string | null; points: 
         ? [{ n: i + 1, label: v.title, kind: kindOf(v), latitude: v.place.lat, longitude: v.place.lng }]
         : [],
     ),
+    ...pin(to, 'end'),
   ];
-  return { route, points };
+  return { route: points.length || route ? route : null, points };
 };
 
 /** A stage has where to sleep: an Akoste booking that holds, or nights said booked elsewhere. */

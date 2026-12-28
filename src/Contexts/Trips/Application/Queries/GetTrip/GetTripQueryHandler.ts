@@ -55,6 +55,12 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
         name: names.get(m.accountId) ?? null,
         owner: m.accountId === trip.ownerId,
         joinedAt: m.joinedAt,
+        startPlace: m.startPlace ?? null,
+        startMode: m.startMode ?? null,
+        startTime: m.startTime ?? null,
+        endPlace: m.endPlace ?? null,
+        endMode: m.endMode ?? null,
+        endTime: m.endTime ?? null,
       })),
       stages: trip.stages.map(s => {
         const booking = s.bookingId ? bookings.get(s.bookingId) : undefined;
