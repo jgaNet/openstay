@@ -922,8 +922,8 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
       // Its sources, on demand; within the phone's width.
       // The line touched near its start goes back to the first step.
-      const line = await player.locator('.visit-guide-line').boundingBox();
-      await page.mouse.click(line.x + 4, line.y + 1);
+      // Touched where it is, scrolled into view first: a point read off the screen may lie outside it.
+      await player.locator('.visit-guide-line').click({ position: { x: 4, y: 1 } });
       assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
       await player.locator('[data-action="guide-more"]').click();
       assert.equal(
