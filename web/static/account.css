@@ -7826,3 +7826,23 @@ body[data-page='today'][data-daypart] .tt-tabs {
   stroke-width: 2;
   vertical-align: -3px;
 }
+
+/* A visit held down to mark it done: no selection, no callout, the dot pressed in while held. */
+.tt-step-head[data-done] {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.tt-step-head[data-done]:active .tt-step-dot {
+  transform: scale(0.92);
+  transition: transform 0.45s ease-out;
+}
+.tt-step-head[data-done='true'] .tt-step-dot {
+  background: #2a9d8f;
+  border-color: #2a9d8f;
+  color: #fff;
+}
+.tt-step-done {
+  margin-top: 10px;
+}

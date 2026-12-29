@@ -9,12 +9,16 @@ import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
 import { shortDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { pageLink } from '@web/stores/travellerToday';
-import { KIND_ICONS, MODE_ICONS, MODE_OF_ROUTE, kindOf } from '@web/lib/trip';
+import { KIND_ICONS, MODE_ICONS, MODE_OF_ROUTE, directions, kindOf, pointOf } from '@web/lib/trip';
 import type { Stage, TodoItem, Trip, TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { todoLine } from '@web/components/organisms/TodaySide';
 import { ROUTE_ICON, SKY_OF, skyPath } from '@web/lib/tripView';
 import { useTravellerToday } from '@web/stores/travellerToday';
+import { useTrip } from '@web/stores/trip';
+
+/** How long a step is held down to mark its visit done. */
+const HOLD_MS = 500;
 
 const ICONS = {
   due: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
@@ -90,6 +94,10 @@ type Step = {
   day?: string;
   /** Something lost to put right (a stay cancelled, nothing in its place): a warning, not a mere thing to do. */
   warn?: boolean;
+  /** Touched, it does this instead of opening: a stage ahead opens the search for what to do there. */
+  action?: () => void;
+  /** A visit of the trip: held down (or « Fait » in it), it is marked done, or not done again. */
+  visit?: { id: string; done: boolean };
 };
 
 /** The light of a moment where the trip is: night, dawn (the sun just up), dusk (the sun about to set) or day. */
@@ -145,6 +153,30 @@ export function TodayThread({
   const set = minutesOf(today?.sunset);
   const at = minutesOf(now.localTime) ?? 12 * 60;
   const [open, setOpen] = useState<string | null>(null);
+  // A visit held down is marked done, or not done again; the touch that ends the hold opens nothing.
+  const hold = useRef<{ timer: number; fired: boolean } | null>(null);
+  const toggle = (v: { id: string; done: boolean }) => {
+    navigator.vibrate?.(15);
+    void useTrip.getState().markDone(v.id, !v.done);
+  };
+  const press = (s: Step) =>
+    s.visit
+      ? {
+          onPointerDown: () => {
+            const v = s.visit!;
+            const h = { fired: false, timer: 0 };
+            h.timer = window.setTimeout(() => {
+              h.fired = true;
+              toggle(v);
+            }, HOLD_MS);
+            hold.current = h;
+          },
+          onPointerUp: () => hold.current && clearTimeout(hold.current.timer),
+          onPointerLeave: () => hold.current && clearTimeout(hold.current.timer),
+          onPointerCancel: () => hold.current && clearTimeout(hold.current.timer),
+          onContextMenu: (e: Event) => e.preventDefault(),
+        }
+      : {};
   const [skyOpen, setSkyOpen] = useState(false);
   const [shown, setShown] = useState(0);
   // The traveller's own journey there and back (the storm journey-ends): where from, how and when, as they said it.
@@ -217,10 +249,12 @@ export function TodayThread({
       when = 'next';
     }
     const kind = kindOf(v);
+    const marked = (v as { done?: boolean }).done === true;
     steps.push({
       id: `visit:${v.id}`,
       at: start ?? morning,
-      when,
+      when: marked ? 'done' : when,
+      visit: { id: v.id, done: marked },
       icon: KIND_ICONS[kind],
       kind,
       time: v.time ?? W.allDayShort,
@@ -306,6 +340,26 @@ export function TodayThread({
         </a>
       </div>
     );
+    // A journey's step opens on its route, from where it leaves to where it goes, by the way the traveller said they travel.
+    const TRAVEL: Record<string, string> = { car: 'driving', bike: 'bicycling', walk: 'walking' };
+    const route = (from: string | null | undefined, to: string | null | undefined, mode: string | null | undefined) => (
+      <div class="tt-step-task">
+        {to && (
+          <a
+            class="pill-btn primary"
+            href={`${directions(from, to)}&travelmode=${(mode && TRAVEL[mode]) || (mode ? 'transit' : 'driving')}`}
+            target="_blank"
+            rel="noopener"
+            data-route=""
+          >
+            {W.route}
+          </a>
+        )}{' '}
+        <a class="pill-btn" href={pageLink('trips/', {}, trip.id)} data-nav-keep>
+          {W.seeStage}
+        </a>
+      </div>
+    );
     const said = (mode: string | null | undefined) => (mode ? (W.modes[mode] ?? null) : null);
     const timing = (time: string | null | undefined, until: number): When => {
       const t = minutesOf(time);
@@ -326,8 +380,9 @@ export function TodayThread({
         icon: ICONS.stay,
         kind: 'stay',
         time: leaves,
-        title: W.leaveStay(left.place.name),
-        line: left.booking?.listingTitle ?? null,
+        // The title says what, in a few words that fit; the place is the line under it.
+        title: W.leaveStay,
+        line: left.place.name,
         body: link,
       });
     }
@@ -362,7 +417,7 @@ export function TodayThread({
         time: null,
         title: W.journeyMove(fromStage.place.name, to.place.name),
         line: measured ? W.legFacts(measured.km, measured.minutes, measured.mode, measured.estimated) : null,
-        body: link,
+        body: route(pointOf(fromStage.place), pointOf(to.place), mode),
       });
     }
     if (d === trip.from && first) {
@@ -376,7 +431,7 @@ export function TodayThread({
         time: mine?.startTime ?? null,
         title: W.journeyThere(first.place.name),
         line: [from ? W.journeyFrom(from) : null, said(mine?.startMode)].filter(Boolean).join(' · ') || null,
-        body: link,
+        body: route(pointOf(mine?.startPlace) ?? home, pointOf(first.place), mine?.startMode),
       });
     }
     if (d === trip.to && last) {
@@ -389,7 +444,7 @@ export function TodayThread({
         time: mine?.endTime ?? null,
         title: W.journeyBack(mine?.endPlace?.name ?? home ?? null),
         line: [W.journeyFrom(last.place.name), said(mine?.endMode)].filter(Boolean).join(' · '),
-        body: link,
+        body: route(pointOf(last.place), pointOf(mine?.endPlace) ?? home, mine?.endMode),
       });
     }
     return out;
@@ -407,6 +462,7 @@ export function TodayThread({
       const onDay = (whole?.visits ?? [])
         .filter(v => v.day === d)
         .sort((x, y) => (x.time ?? '00:00').localeCompare(y.time ?? '00:00') || x.title.localeCompare(y.title));
+      const sleptAt = order.find(x => x.checkIn <= d && d < x.checkOut) ?? null;
       const head: Step = {
         id: st ? `stage:${st.id}` : `day:${d}`,
         at: tail,
@@ -415,6 +471,12 @@ export function TodayThread({
         kind: st ? 'stage' : 'day',
         time: shortDay(d, locale),
         title: st ? st.place.name : onDay.length ? W.visitsPlanned(onDay.length) : W.freeDay,
+        // A stage ahead, or a day ahead, touched, opens the search for what to do there: at the stage slept at that night.
+        action:
+          (st ?? sleptAt)
+            ? () =>
+                useTravellerToday.getState().openSheet({ stageId: (st ?? sleptAt)!.id, mode: 'search', scope: 'all' })
+            : undefined,
         line: st
           ? [W.nights(st.nights), onDay.length ? W.visitsPlanned(onDay.length) : null].filter(Boolean).join(' · ')
           : null,
@@ -438,6 +500,7 @@ export function TodayThread({
           id: `later-visit:${v.id}`,
           at: tail,
           when: 'later',
+          visit: { id: v.id, done: v.done === true },
           icon: KIND_ICONS[kind],
           kind,
           time: v.time ?? W.allDayShort,
@@ -706,10 +769,17 @@ export function TodayThread({
                   type="button"
                   class="tt-step-head"
                   aria-expanded={open === s.id}
-                  onClick={() => setOpen(open === s.id ? null : s.id)}
+                  data-done={s.visit ? String(s.visit.done) : undefined}
+                  title={s.visit ? W.holdToMark : undefined}
+                  {...press(s)}
+                  onClick={() => {
+                    if (hold.current?.fired) return void (hold.current = null);
+                    if (s.action) return s.action();
+                    setOpen(open === s.id ? null : s.id);
+                  }}
                 >
                   <span class="tt-step-dot" aria-hidden="true">
-                    <IconSvg path={s.when === 'done' ? ICONS.check : s.icon} />
+                    <IconSvg path={(s.visit ? s.visit.done : s.when === 'done') ? ICONS.check : s.icon} />
                   </span>
                   <span class="tt-step-text">
                     {(s.time || (s.day && fMood)) && (
@@ -727,7 +797,22 @@ export function TodayThread({
                     {s.line && <span>{s.line}</span>}
                   </span>
                 </button>
-                {open === s.id && <div class="tt-step-body">{s.body}</div>}
+                {open === s.id && (
+                  <div class="tt-step-body">
+                    {s.body}
+                    {s.visit && (
+                      <button
+                        type="button"
+                        class={`pill-btn tt-step-done${s.visit.done ? '' : ' primary'}`}
+                        data-action="visit-done"
+                        aria-pressed={s.visit.done}
+                        onClick={() => toggle(s.visit!)}
+                      >
+                        {s.visit.done ? W.visitUndone : W.visitDone}
+                      </button>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

@@ -276,6 +276,12 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
         location: { latitude: 43.83, longitude: 4.37, withinMetres: 100 },
       });
     if (path === '/accounts/me/passport') return json(200, { stamps: [{ id: 'x' }, { id: 'y' }, { id: 'z' }] });
+    if (method === 'PUT' && (m = /^\/trips\/T1\/visits\/([^/]+)\/done$/.exec(path))) {
+      w.sent.push({ path, body });
+      const visit = w.trip.visits.find(v => v.id === m[1]);
+      if (visit) visit.done = body.done;
+      return accept({ id: m[1] });
+    }
     return json(404, { message: 'Not found' });
   };
   return w;
@@ -761,6 +767,73 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit held down is marked done, and « Pas encore fait » takes it back`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const head = '#panel-today [data-stop="visit:V1"] .tt-step-head';
+      await page.waitForSelector(head);
+      assert.equal(await page.getAttribute(head, 'data-done'), 'false');
+      // Held down half a second: marked done at once, sent to Akoste, and the step does not open.
+      const box = await page.locator(head).boundingBox();
+      await page.mouse.move(box.x + 20, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(700);
+      await page.mouse.up();
+      await page.waitForSelector(`${head}[data-done="true"]`);
+      assert.equal(await page.getAttribute(head, 'aria-expanded'), 'false');
+      await page.waitForTimeout(300);
+      assert.deepEqual(
+        w.sent.filter(x => x.path.endsWith('/done')).map(x => [x.path, x.body]),
+        [['/trips/T1/visits/V1/done', { done: true }]],
+      );
+      // A short touch opens it; « Pas encore fait » takes the mark back.
+      await page.click(head);
+      await page.click('#panel-today [data-stop="visit:V1"] [data-action="visit-done"]');
+      await page.waitForSelector(`${head}[data-done="false"]`);
+      assert.deepEqual(w.sent.filter(x => x.path.endsWith('/done')).at(-1).body, { done: false });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): a stage or a free day ahead, touched, opens the search for what to do at the stage slept at`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      for (const [stop, stage] of [
+        ['day:2027-07-12', 'S1'],
+        ['stage:S2', 'S2'],
+      ]) {
+        while (!(await page.locator(`#panel-today [data-stop="${stop}"]`).count()))
+          await page.click('#panel-today [data-action="more-days"]');
+        await page.click(`#panel-today [data-stop="${stop}"] .tt-step-head`);
+        await page.waitForSelector('#finder-sheet[open] .tt-tiles');
+        assert.equal(await page.getAttribute('#finder-sheet .tt-tiles', 'data-stage'), stage);
+        assert.equal(
+          await page.getAttribute(`#panel-today [data-stop="${stop}"] .tt-step-head`, 'aria-expanded'),
+          'false',
+        );
+        await page.click('#finder-sheet .tt-sheet-close');
+        await page.waitForSelector('#finder-sheet:not([open])', { state: 'attached' });
+      }
+      // The round button opens it at the stage under way again.
+      await page.click('[data-action="open-finder"]');
+      await page.waitForSelector('#finder-sheet[open] .tt-tiles');
+      assert.equal(await page.getAttribute('#finder-sheet .tt-tiles', 'data-stage'), 'S1');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): on a day of the trip, what is planned today, by its time, each with the way there`, async () => {
     const w = world();
     w.today = '2027-07-11';
@@ -888,10 +961,26 @@ for (const { prefix, lang, t } of LANGS) {
         await page.getAttribute('#panel-today [data-stop="journey:back"] .tt-step-dot path', 'd'),
         /^M6 3h12/,
       );
+      // Each journey opens on its route: from the place left to the place reached, by the way the traveller travels.
+      const routeOf = async stop => {
+        await page.click(`#panel-today [data-stop="${stop}"] .tt-step-head`);
+        return new URL(await page.getAttribute(`#panel-today [data-stop="${stop}"] a[data-route]`, 'href'))
+          .searchParams;
+      };
+      const move = await routeOf('journey:move:S2');
+      assert.deepEqual(
+        [move.get('origin'), move.get('destination'), move.get('travelmode')],
+        ['43.836,4.36', '43.677,4.63', 'driving'],
+      );
+      const back = await routeOf('journey:back');
+      assert.deepEqual(
+        [back.get('origin'), back.get('destination'), back.get('travelmode')],
+        ['43.296,5.37', '45.76,4.84', 'transit'],
+      );
       // Leaving a place says by when, as its house rules give it, with the day it opens: before 11:00 on the 13th at Nîmes.
       assert.match(
         await text(page, '#panel-today [data-stop="stay:leave:S1"] .tt-step-text'),
-        /13 juil\. · 11:00.*Départ du logement à Nîmes|13 Jul · 11:00.*Leaving your place in Nîmes/s,
+        /13 juil\. · 11:00.*Départ du logement.*Nîmes|13 Jul · 11:00.*Leaving your place.*Nîmes/s,
       );
       // A later stage's weather is its own place's: snow and 3° at Arles on the 13th.
       assert.equal(await page.getAttribute('#panel-today [data-stop="stage:S2"] .tt-step-wx', 'data-sky'), 'snow');
