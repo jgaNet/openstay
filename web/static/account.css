@@ -7974,3 +7974,68 @@ body[data-page='today'][data-daypart] .tt-tabs {
     transform: translateY(-6px) scaleY(0.92);
   }
 }
+
+/* A visit whose time has passed and that nobody marked done: a small orange sign on its round, said to a reader. */
+.tt-step-head[data-late] .tt-step-dot {
+  position: relative;
+}
+.tt-step-head[data-late] .tt-step-dot::after {
+  content: '!';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: #f4801f;
+  color: #fff;
+  font:
+    800 11px/1 system-ui,
+    sans-serif;
+  animation: tt-late-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.tt-step-late {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes tt-late-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* A step's note may hold more than words: moving a visit that was missed to another moment. */
+.tt-step-note > p {
+  margin: 0;
+}
+.tt-step-note > p + .move-visit {
+  margin-top: 8px;
+}
+
+/* Where « Aujourd'hui » sent the traveller to change something: lit a moment, so the eye finds it. */
+.trip-focus {
+  animation: trip-focus 2.4s ease-out;
+  border-radius: 14px;
+}
+@keyframes trip-focus {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--teal);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trip-focus {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--teal);
+  }
+}

@@ -535,6 +535,25 @@ for (const { root, lang, h1, program } of [
   }
 }
 
+test('sent from « Aujourd’hui » to change a stage or a visit, the trip opens there, and the address forgets it', async () => {
+  const { page, context, errors } = await open('/trips/?at=visit%3AV2#T1', { wait: '.trip-tabs', device: PHONE });
+  try {
+    // A visit: « Jour par jour », the visit opened, lit a moment.
+    await page.waitForSelector('.trip-visit[data-visit="V2"] details.trip-visit-fold[open]');
+    assert.equal(await page.getAttribute('.trip-tabs [data-tab="days"]', 'aria-selected'), 'true');
+    assert.equal(await page.locator('.trip-visit[data-visit="V2"].trip-focus').count(), 1);
+    assert.ok(!page.url().includes('at='), page.url());
+    assert.ok(page.url().endsWith('#T1'), page.url());
+    // A stage: « Itinéraire », the stage scrolled to and lit.
+    await page.goto(page.url().replace('/trips/#', '/trips/?at=stage%3AS2#'));
+    await page.waitForSelector('.trip-stage[data-stage="S2"].trip-focus');
+    assert.equal(await page.getAttribute('.trip-tabs [data-tab="route"]', 'aria-selected'), 'true');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a map scrolled under the bottom navigation stays under it, whatever the z-index of its layers (Leaflet’s go up to 1000)', async () => {
   const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-stage', device: PHONE });
   try {

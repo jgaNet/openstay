@@ -170,14 +170,24 @@ const TILE_ICONS: Record<string, string> = {
  * a visit on its day; its places to stay, on the search page at the stage's town and dates; and a link found elsewhere, after
  * « Lien », kept with the name, the day and the time given. At the top of the page on a computer (`inline`), in a sheet on a phone.
  */
+/** The stage the finder adds to: the one asked for (a stage or a day ahead touched on the path), else the one under way or the next. */
+export function finderStage(trip: Trip, now: TripNow, stageId: string | null | undefined) {
+  const stages = inOrder(trip);
+  return stages.find(s => s.id === stageId) ?? focusStage(trip, now) ?? stages[0] ?? null;
+}
+
+/** « Ajouter à … » names the stage things are added to, not the trip: the town is what the traveller is choosing for. */
+export function useFinderTitle(trip: Trip, now: TripNow): string {
+  const stageId = useTravellerToday(state => state.finder.stageId);
+  return todayWords().finder.titleTo(finderStage(trip, now, stageId)?.place.name ?? trip.name);
+}
+
 export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; inline: boolean }) {
   const W = todayWords();
   const F = W.finder;
   const finder = useTravellerToday(state => state.finder);
   const sheet = useTravellerToday(state => state.sheet);
-  const stages = inOrder(trip);
-  // The stage asked for (a stage or a day ahead touched on the path), else the one under way or the next.
-  const stage = stages.find(s => s.id === finder.stageId) ?? focusStage(trip, now) ?? stages[0] ?? null;
+  const stage = finderStage(trip, now, finder.stageId);
   const pack = useTravellerToday(state => (stage ? state.packs[stage.id] : undefined));
   const set = useTravellerToday.getState().setFinder;
   useEffect(() => {
@@ -254,6 +264,7 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
 export function TodayFinderSheet({ trip, now }: { trip: Trip; now: TripNow }) {
   const W = todayWords();
   const sheet = useTravellerToday(state => state.sheet);
+  const title = useFinderTitle(trip, now);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const box = dialog.current;
@@ -294,7 +305,7 @@ export function TodayFinderSheet({ trip, now }: { trip: Trip; now: TripNow }) {
         {sheet && (
           <div class="trip-sheet-body">
             <div class="trip-sheet-head">
-              <h2 id="finder-title">{W.finder.titleTo(trip.name)}</h2>
+              <h2 id="finder-title">{title}</h2>
               <button
                 type="button"
                 class="tt-sheet-close"

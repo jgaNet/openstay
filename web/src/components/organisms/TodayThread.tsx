@@ -3,6 +3,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
+import { MoveVisit } from '@web/components/molecules/MoveVisit';
 import { wanderHere } from '@web/components/molecules/WanderHere';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
 import { longDay, shortDay } from '@web/lib/agenda';
@@ -26,6 +27,9 @@ const ICONS = {
   stay: 'M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z',
   outings: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   check: 'm5 12.5 4.5 4.5L19 7.5',
+  cancel: 'M18 6 6 18M6 6l12 12',
+  settings:
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z',
   day: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 10h16M8 2v4M16 2v4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z',
   route: 'M3 11 22 2l-9 19-2-8-8-2Z',
@@ -117,10 +121,14 @@ type Step = {
   day?: string;
   /** Something lost to put right (a stay cancelled, nothing in its place): a warning, not a mere thing to do. */
   warn?: boolean;
+  /** A visit whose time has passed and that nobody marked done: a small sign on its round, until it is. */
+  late?: boolean;
   /** What the step does, as round buttons beside its round, on the free side of the line. */
   acts?: Act[];
   /** What is useful to know, shown under it when opened, with its round buttons. */
   note?: string | null;
+  /** More to do under it when opened, beside its round buttons: moving a visit to another moment. */
+  extra?: ComponentChildren;
   /** Touched, it does this instead of opening: a stage ahead opens the search for what to do there. */
   action?: () => void;
   /** A visit of the trip: held down (or « Fait » in it), it is marked done, or not done again. */
@@ -298,14 +306,17 @@ export function TodayThread({
       body: dueCard,
     });
   // A visit's round buttons: validate it (or take it back), the way to it when it has a place, and the trip where it is.
+  // Done, the round of the step and its button swap icons: the round says it is done (a check), the button gives back
+  // what it was (its own icon).
   const visitActs = (
     v: { id: string; place?: { lat?: number | null; lng?: number | null; name?: string } | null },
     done: boolean,
+    own: string,
   ): Act[] => {
     const to = pointOf(v.place as Parameters<typeof pointOf>[0]);
     return [
       {
-        icon: ICONS.check,
+        icon: done ? own : ICONS.check,
         label: done ? W.visitUndone : W.visitDone,
         primary: !done,
         pressed: done,
@@ -315,9 +326,80 @@ export function TodayThread({
       ...(to
         ? [{ icon: ICONS.route, label: W.route, href: directions(null, to), away: true, mark: { 'data-route': '' } }]
         : []),
-      { icon: ICONS.trip, label: W.seeStage, href: pageLink('trips/', {}, trip.id) },
+      // A gear: the trip, opened where this visit is, to change it there.
+      { icon: ICONS.settings, label: W.editInTrip, href: pageLink('trips/', { at: `visit:${v.id}` }, trip.id) },
     ];
   };
+  // A visit of an earlier day that nobody marked done comes back the next day, where it can still be: the traveller still
+  // at the stage it was planned at, and the visit still open on a day to come. Done after all, it is marked done; not
+  // wanted, it is removed; wanted later, it is moved to another moment.
+  const stageOn = (d: string) => trip.stages.find(x => x.checkIn <= d && d < x.checkOut) ?? null;
+  const here = stageOn(day);
+  const missed =
+    during && here
+      ? (whole?.visits ?? []).filter(
+          v =>
+            v.day < day &&
+            v.day >= trip.from &&
+            v.done !== true &&
+            stageOn(v.day)?.id === here.id &&
+            (!v.window?.length || v.window.some(x => x.day >= day)),
+        )
+      : [];
+  missed
+    .sort((x, y) => x.day.localeCompare(y.day) || (x.time ?? '').localeCompare(y.time ?? ''))
+    .forEach((v, n) => {
+      const kind = kindOf(v);
+      const T = words();
+      const path = `/trips/${encodeURIComponent(trip.id)}/visits/${encodeURIComponent(v.id)}`;
+      steps.push({
+        id: `missed:${v.id}`,
+        at: Math.min(at, morning) - 0.4 + n * 0.01,
+        when: 'next',
+        visit: { id: v.id, done: false },
+        icon: KIND_ICONS[kind],
+        kind,
+        late: true,
+        time: null,
+        title: v.title,
+        line: W.missedOn(shortDay(v.day, words().locale)),
+        body: null,
+        note: W.missedNote,
+        acts: [
+          {
+            icon: ICONS.check,
+            label: W.visitDone,
+            primary: true,
+            onClick: () => toggle({ id: v.id, done: false }),
+            mark: { 'data-action': 'visit-done' },
+          },
+          {
+            icon: ICONS.cancel,
+            label: W.missedRemove,
+            onClick: () => {
+              const { command, auth, reread } = useTrip.getState();
+              void command!(path, { method: 'DELETE', auth }).then(ok => ok && reread(T.visitRemoved));
+            },
+            mark: { 'data-action': 'remove-visit' },
+          },
+        ],
+        extra: (
+          <MoveVisit
+            title={v.title}
+            day={day}
+            time={v.time}
+            window={v.window?.filter(x => x.day >= day)}
+            from={day}
+            to={trip.to}
+            locale={words().locale}
+            onMove={async (d, time) => {
+              const { command, auth, reread } = useTrip.getState();
+              if (await command!(path, { method: 'PATCH', body: { day: d, time }, auth })) await reread(T.visitMoved);
+            }}
+          />
+        ),
+      });
+    });
   let nextSeen = false;
   for (const v of visits) {
     const start = minutesOf(v.time);
@@ -342,7 +424,8 @@ export function TodayThread({
       title: v.title,
       line: v.place?.name ?? null,
       body: null,
-      acts: visitActs(v, marked),
+      acts: visitActs(v, marked, KIND_ICONS[kind]),
+      late: !marked && when === 'done',
       note: v.note ?? null,
     });
   }
@@ -416,13 +499,17 @@ export function TodayThread({
   const order = [...trip.stages].sort((a, b) => a.checkIn.localeCompare(b.checkIn));
   const journey = (d: string): Step[] => {
     const out: Step[] = [];
-    const link: Act[] = [{ icon: ICONS.trip, label: W.seeStage, href: pageLink('trips/', {}, trip.id) }];
+    // A gear: the trip, opened at the stage the step is about, to change it there.
+    const link = (stageId: string): Act[] => [
+      { icon: ICONS.settings, label: W.editInTrip, href: pageLink('trips/', { at: `stage:${stageId}` }, trip.id) },
+    ];
     // A journey's step opens on its route, from where it leaves to where it goes, by the way the traveller said they travel.
     const TRAVEL: Record<string, string> = { car: 'driving', bike: 'bicycling', walk: 'walking' };
     const route = (
       from: string | null | undefined,
       to: string | null | undefined,
       mode: string | null | undefined,
+      stageId: string,
     ): Act[] => [
       ...(to
         ? [
@@ -436,7 +523,7 @@ export function TodayThread({
             },
           ]
         : []),
-      ...link,
+      ...link(stageId),
     ];
     const said = (mode: string | null | undefined) => (mode ? (W.modes[mode] ?? null) : null);
     const timing = (time: string | null | undefined, until: number): When => {
@@ -462,7 +549,7 @@ export function TodayThread({
         title: W.leaveStay,
         line: stayOf(left).name ?? left.place.name,
         body: null,
-        acts: link,
+        acts: link(left.id),
       });
     }
     const arriving = d !== day ? order.find(x => x.checkIn === d) : undefined;
@@ -479,7 +566,7 @@ export function TodayThread({
         line: stayOf(arriving).name ?? arriving.place.name,
         // The way to the place itself, where it stands on the map, else to its town.
         body: null,
-        acts: route(null, stayOf(arriving).at ?? pointOf(arriving.place), null),
+        acts: route(null, stayOf(arriving).at ?? pointOf(arriving.place), null, arriving.id),
       });
     }
     // A change of city: the way from the stage left to the one reached, with how far and how long when Akoste measured it.
@@ -499,7 +586,7 @@ export function TodayThread({
         title: W.journeyMove(fromStage.place.name, to.place.name),
         line: measured ? W.legFacts(measured.km, measured.minutes, measured.mode, measured.estimated) : null,
         body: null,
-        acts: route(pointOf(fromStage.place), pointOf(to.place), mode),
+        acts: route(pointOf(fromStage.place), pointOf(to.place), mode, to.id),
       });
     }
     if (d === trip.from && first) {
@@ -514,7 +601,7 @@ export function TodayThread({
         title: W.journeyThere(first.place.name),
         line: [from ? W.journeyFrom(from) : null, said(mine?.startMode)].filter(Boolean).join(' · ') || null,
         body: null,
-        acts: route(pointOf(mine?.startPlace) ?? home, pointOf(first.place), mine?.startMode),
+        acts: route(pointOf(mine?.startPlace) ?? home, pointOf(first.place), mine?.startMode, first.id),
       });
     }
     if (d === trip.to && last) {
@@ -528,7 +615,7 @@ export function TodayThread({
         title: W.journeyBack(mine?.endPlace?.name ?? home ?? null),
         line: [W.journeyFrom(last.place.name), said(mine?.endMode)].filter(Boolean).join(' · '),
         body: null,
-        acts: route(pointOf(last.place), pointOf(mine?.endPlace) ?? home, mine?.endMode),
+        acts: route(pointOf(last.place), pointOf(mine?.endPlace) ?? home, mine?.endMode, last.id),
       });
     }
     return out;
@@ -546,7 +633,12 @@ export function TodayThread({
       const onDay = (whole?.visits ?? [])
         .filter(v => v.day === d)
         .sort((x, y) => (x.time ?? '00:00').localeCompare(y.time ?? '00:00') || x.title.localeCompare(y.title));
-      const sleptAt = order.find(x => x.checkIn <= d && d < x.checkOut) ?? null;
+      // The stage of the night, else the one last begun (a day past its nights), else the next: a free day always opens what to do.
+      const sleptAt =
+        order.find(x => x.checkIn <= d && d < x.checkOut) ??
+        [...order].reverse().find(x => x.checkIn <= d) ??
+        order.find(x => x.checkIn > d) ??
+        null;
       const head: Step = {
         id: st ? `stage:${st.id}` : `day:${d}`,
         at: tail,
@@ -592,7 +684,7 @@ export function TodayThread({
           line: v.place?.name ?? null,
           day: d,
           body: null,
-          acts: visitActs(v, v.done === true),
+          acts: visitActs(v, v.done === true, KIND_ICONS[kind]),
           note: v.note ?? null,
         };
       });
@@ -852,7 +944,8 @@ export function TodayThread({
                   class="tt-step-head"
                   aria-expanded={open === s.id}
                   data-done={s.visit ? String(s.visit.done) : undefined}
-                  title={s.visit ? W.holdToMark : undefined}
+                  data-late={s.late ? '' : undefined}
+                  title={s.visit ? (s.late ? `${W.visitLate} · ${W.holdToMark}` : W.holdToMark) : undefined}
                   {...press(s)}
                   onClick={() => {
                     if (hold.current?.fired) return void (hold.current = null);
@@ -863,6 +956,7 @@ export function TodayThread({
                   <span class="tt-step-dot" aria-hidden="true">
                     <IconSvg path={(s.visit ? s.visit.done : s.when === 'done') ? ICONS.check : s.icon} />
                   </span>
+                  {s.late && <span class="tt-step-late">{W.visitLate}</span>}
                   <span class="tt-step-text">
                     {(s.time || (s.day && fMood)) && (
                       <small>
@@ -913,8 +1007,11 @@ export function TodayThread({
                     )}
                   </div>
                 )}
-                {s.acts && s.note && (open === s.id || leaving === s.id) && (
-                  <p class={`tt-step-note${open === s.id ? '' : ' leaving'}`}>{s.note}</p>
+                {s.acts && (s.note || s.extra) && (open === s.id || leaving === s.id) && (
+                  <div class={`tt-step-note${open === s.id ? '' : ' leaving'}`}>
+                    {s.note && <p>{s.note}</p>}
+                    {s.extra}
+                  </div>
                 )}
                 {open === s.id && !s.acts && <div class="tt-step-body">{s.body}</div>}
               </li>
