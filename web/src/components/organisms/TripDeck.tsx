@@ -114,7 +114,23 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
             <h3 id="deck-title">{stage.place.name}</h3>
             <CloseDeck />
           </div>
-          <p class={box.kind === 'loading' ? 'muted' : 'alert error'}>{box.text}</p>
+          {box.kind === 'loading' ? (
+            <div class="deck deck-loading" aria-busy="true">
+              <div class="deck-skeleton" aria-hidden="true">
+                <div class="deck-skeleton-hero" />
+                <div class="deck-skeleton-body">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </div>
+              <p class="deck-loading-text" role="status">
+                {box.text}
+              </p>
+            </div>
+          ) : (
+            <p class="alert error">{box.text}</p>
+          )}
         </>
       ) : null}
     </div>

@@ -8165,3 +8165,103 @@ body[data-page='today'][data-daypart] .tt-tabs {
     transition: none;
   }
 }
+
+/*
+ * While the deck looks for its cards, a card to come takes its place: its picture and its lines glow softly, what is looked for
+ * is said in the middle of it, and the back button keeps its disc.
+ */
+.deck-loading {
+  position: relative;
+  width: 100%;
+}
+.deck-skeleton {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.deck-skeleton-hero {
+  flex: 1 1 auto;
+  min-height: 240px;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--line) 70%, transparent) 30%,
+    color-mix(in srgb, var(--line) 25%, transparent) 50%,
+    color-mix(in srgb, var(--line) 70%, transparent) 70%
+  );
+  background-size: 300% 100%;
+  animation: deck-glow 1.6s ease-in-out infinite;
+}
+.deck-skeleton-body {
+  display: grid;
+  gap: 12px;
+  padding: 22px 20px 26px;
+}
+.deck-skeleton-body span {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+  opacity: 0.8;
+}
+.deck-skeleton-body span:nth-child(1) {
+  width: 55%;
+  height: 16px;
+}
+.deck-skeleton-body span:nth-child(2) {
+  width: 85%;
+}
+.deck-skeleton-body span:nth-child(3) {
+  width: 70%;
+}
+.deck-loading-text {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 240px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 32px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+@keyframes deck-glow {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck-skeleton-hero {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .trip-deck-sheet .deck-loading {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin-top: 0;
+    /* Where the bar of buttons will be: the card to come ends where the card will. */
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .trip-deck-sheet .deck-skeleton {
+    flex: 1;
+  }
+  .trip-deck-sheet .deck-loading-text {
+    height: auto;
+    bottom: calc(216px + env(safe-area-inset-bottom, 0px));
+  }
+}
+.trip-deck-sheet .trip-deck:has(.deck-loading) {
+  padding-top: max(14px, env(safe-area-inset-top, 0px));
+}
+.trip-deck-sheet .deck-back {
+  background: rgb(11 36 51 / 0.6);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+}
