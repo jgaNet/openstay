@@ -88,6 +88,8 @@ type Step = {
   body: ComponentChildren;
   /** A step of a day after today: the path reaches it with a dotted line. */
   day?: string;
+  /** Something lost to put right (a stay cancelled, nothing in its place): a warning, not a mere thing to do. */
+  warn?: boolean;
 };
 
 /** The light of a moment where the trip is: night, dawn (the sun just up), dusk (the sun about to set) or day. */
@@ -173,8 +175,9 @@ export function TodayThread({
       id: first ? 'due' : `task:${t.kind}:${t.bookingId ?? t.stageId ?? n}`,
       at: Math.min(at, morning) - (important.length - n),
       when: 'info',
-      icon: TASK_ICONS[t.kind] ?? ICONS.due,
+      icon: t.lost ? ICONS.due : (TASK_ICONS[t.kind] ?? ICONS.due),
       kind: 'due',
+      warn: t.lost === true,
       time: null,
       title: line.text,
       line: first ? W.due : line.detail,
@@ -692,7 +695,7 @@ export function TodayThread({
             return (
               <li
                 key={s.id}
-                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
+                class={`tt-step ${i % 2 ? 'side-r' : 'side-l'} k-${s.kind}${s.warn ? ' warn' : ''}${open === s.id ? ' open' : ''}${fMood ? ` fx-${fMood} ${fNight ? 'fx-night' : 'fx-day'}` : ''}`}
                 data-stop={s.id}
                 data-when={s.when}
                 data-day={s.day}

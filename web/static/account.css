@@ -7294,6 +7294,12 @@ body[data-page='today'][data-daypart] .tt-tabs {
   background: #ffd34d;
   color: #6b4a00;
 }
+/* A stay cancelled or lapsed and nothing in its place: the warning sign, in the colour of an alarm. */
+.tt-step.k-due.warn .tt-step-dot {
+  --c: #c2410c;
+  background: #f97316;
+  color: #fff;
+}
 .tt-step[data-when='done'] .tt-step-dot {
   background: var(--c);
   color: #fff;
