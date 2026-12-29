@@ -6,6 +6,7 @@ import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
 import { MoveVisit, daysAhead } from '@web/components/molecules/MoveVisit';
 import { wanderHere } from '@web/components/molecules/WanderHere';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
+import { VisitGuideButton } from '@web/components/organisms/VisitGuide';
 import { longDay, shortDay } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import { pageLink } from '@web/stores/travellerToday';
@@ -428,6 +429,8 @@ export function TodayThread({
       acts: visitActs(v, marked, KIND_ICONS[kind]),
       late: !marked && when === 'done',
       note: v.note ?? null,
+      // Its guide, read step by step or listened to; none yet, asked of the traveller's assistant (the storm visit-guide).
+      extra: <VisitGuideButton visit={v} trip={{ id: trip.id, name: trip.name }} />,
     });
   }
   if (arrival && arrivalCard && arrival.checkIn > day) {

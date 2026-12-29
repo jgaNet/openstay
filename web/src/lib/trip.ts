@@ -35,6 +35,12 @@ export type Visit = {
   window?: { day: string; opens: string | null; closes: string | null }[] | null;
   /** Marked done by a member of the trip (PUT /trips/{id}/visits/{visitId}/done). */
   done?: boolean;
+  /** Its guide, step by step, with the sources its facts were checked in (PATCH /trips/{id}/visits/{visitId}). */
+  guide?: VisitGuide | null;
+};
+export type VisitGuide = {
+  steps: { title: string; text: string }[];
+  sources: { title: string | null; url: string }[];
 };
 export type Suggestion = {
   id: string;

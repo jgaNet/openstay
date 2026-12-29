@@ -8434,3 +8434,307 @@ body[data-page='today'][data-daypart] .tt-tabs {
     transition: none;
   }
 }
+
+/* A visit's guide (the storm visit-guide): its button in the visit's bubble, the window that asks an assistant for it, and the
+   reader, one step at a time, read aloud on demand. */
+.visit-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 6px 14px 6px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tt-step-note p + .visit-guide-btn {
+  margin-top: 10px;
+}
+.tt-step-note > .visit-guide-btn:first-child {
+  margin-top: 0;
+}
+.visit-guide-btn svg,
+.visit-guide-icon-btn svg,
+.visit-guide-assistants svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.visit-guide-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 18px max(18px, env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.visit-guide-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 761px) {
+  .visit-guide-sheet {
+    width: min(520px, 100% - 32px);
+    height: auto;
+    max-height: calc(100% - 48px);
+    margin: auto;
+    border-radius: 22px;
+    padding: 18px 22px 22px;
+  }
+}
+.visit-guide-sheet::backdrop {
+  background: rgb(11 36 51 / 0.55);
+}
+.visit-guide-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.visit-guide-head h2 {
+  flex: 1;
+  margin: 6px 0 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+.visit-guide-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface, transparent);
+  color: inherit;
+  cursor: pointer;
+}
+.visit-guide-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.visit-guide-player {
+  --guide: #17707f;
+  --guide-on: #fff;
+  margin: 4px 0 0;
+  padding: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .visit-guide-player {
+    --guide: #3bb3c3;
+    --guide-on: #06222c;
+  }
+}
+:root[data-theme='dark'] .visit-guide-player {
+  --guide: #3bb3c3;
+  --guide-on: #06222c;
+}
+.tt-step-note p + .visit-guide-player {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.visit-guide-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.visit-guide-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--guide);
+}
+.visit-guide-label svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visit-guide-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+.visit-guide-progress {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 12px;
+}
+.visit-guide-progress button {
+  flex: 1;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  cursor: pointer;
+}
+.visit-guide-progress button.past {
+  background: color-mix(in srgb, var(--guide) 60%, transparent);
+}
+.visit-guide-progress button.on {
+  background: var(--guide);
+}
+.visit-guide-player.playing .visit-guide-progress button.on {
+  animation: guide-pulse 1.4s ease-in-out infinite;
+}
+@keyframes guide-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.visit-guide-step-title {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.visit-guide-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.visit-guide-text.long {
+  display: block;
+  cursor: auto;
+}
+.tt-step-note .visit-guide-text p {
+  margin: 0 0 8px;
+  color: inherit;
+}
+.visit-guide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin: 12px 0 6px;
+}
+.visit-guide-skip,
+.visit-guide-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.visit-guide-skip {
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  background: transparent;
+  color: inherit;
+}
+.visit-guide-skip:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.visit-guide-skip svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visit-guide-play {
+  width: 58px;
+  height: 58px;
+  border: 0;
+  background: var(--guide);
+  color: var(--guide-on);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--guide) 35%, transparent);
+}
+.visit-guide-play svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke: none;
+}
+.visit-guide-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.85rem;
+}
+.visit-guide-foot .link-btn {
+  color: inherit;
+  opacity: 0.8;
+}
+.tt-step-note .visit-guide-sources {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.9rem;
+}
+.visit-guide-sources li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.visit-guide-sources a {
+  color: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .visit-guide-player.playing .visit-guide-progress button.on {
+    animation: none;
+  }
+}
+.visit-guide-ask {
+  margin-top: 12px;
+  line-height: 1.55;
+}
+.visit-guide-ask p {
+  margin: 0 0 14px;
+  color: inherit;
+}
+.visit-guide-ask p.muted {
+  opacity: 0.75;
+  font-size: 0.9rem;
+}
+.visit-guide-assistants {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.visit-guide-assistants .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+}
+.visit-guide-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}

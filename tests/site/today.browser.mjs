@@ -831,6 +831,93 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit's guide is asked of an assistant, then read step by step and listened to`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      // The browser's voice, as a test hears it: what it was asked to say.
+      await page.evaluate(() => {
+        window.__said = [];
+        window.speechSynthesis.speak = u => window.__said.push([u.text, u.lang]);
+        window.speechSynthesis.cancel = () => {};
+      });
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
+      const button = page.locator('#panel-today [data-stop="visit:V1"] [data-action="visit-guide"]');
+      await button.waitFor();
+      assert.equal(
+        await button.textContent(),
+        lang === 'en' ? 'Create the guide to the visit' : 'Créer le guide de la visite',
+      );
+      await button.click();
+      const sheet = page.locator('dialog.visit-guide-sheet[open]');
+      await sheet.waitFor();
+      // The request opened in each assistant names the trip and the visit, for its tools to save the guide on it.
+      const links = await sheet
+        .locator('[data-assistant]')
+        .evaluateAll(list => list.map(a => [a.dataset.assistant, a.href]));
+      assert.deepEqual(
+        links.map(([name, href]) => [name, new URL(href).origin]),
+        [
+          ['Claude', 'https://claude.ai'],
+          ['ChatGPT', 'https://chatgpt.com'],
+        ],
+      );
+      const asked = new URL(links[0][1]).searchParams.get('q');
+      assert.match(asked, /tripId T1, visitId V1/);
+      assert.match(asked, /Arènes de Nîmes/);
+      assert.match(asked, /trip-guide/);
+      // The assistant saved it; back on the page, the trip is read again: the window closes on the visit's bubble, now its player.
+      w.trip.visits.find(v => v.id === 'V1').guide = {
+        steps: [
+          { title: 'La façade', text: 'Un amphithéâtre romain de la fin du Ier siècle.' },
+          { title: 'Les gradins', text: 'Ils accueillaient environ 24 000 spectateurs.' },
+        ],
+        sources: [{ title: 'Arènes de Nîmes', url: 'https://www.arenes-nimes.com/' }],
+      };
+      await sheet.locator('[data-action="guide-refresh"]').click();
+      await page.waitForSelector('dialog.visit-guide-sheet', { state: 'detached' });
+      const player = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-player]');
+      await player.waitFor();
+      assert.equal(await page.locator('#panel-today [data-stop="visit:V1"] [data-action="visit-guide"]').count(), 0);
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
+      assert.equal(
+        await player.locator('.visit-guide-count .sr-only').textContent(),
+        lang === 'en' ? 'Step 1 of 2' : 'Étape 1 sur 2',
+      );
+      assert.equal(await player.locator('[data-action="guide-prev"]').isDisabled(), true);
+      // One step after the other, like the tracks of a player.
+      await player.locator('[data-action="guide-next"]').click();
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
+      assert.equal(await player.locator('[data-action="guide-next"]').isDisabled(), true);
+      assert.deepEqual(await player.locator('.visit-guide-progress button').evaluateAll(b => b.map(x => x.className)), [
+        'past',
+        'on',
+      ]);
+      // Listened to: the step shown, in the page's language.
+      await player.locator('[data-action="guide-listen"]').click();
+      assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(await page.evaluate(() => window.__said), [
+        ['Les gradins. Ils accueillaient environ 24 000 spectateurs.', lang === 'en' ? 'en-GB' : 'fr-FR'],
+      ]);
+      await player.locator('[data-action="guide-listen"]').click();
+      assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
+      // Its sources, on demand; within the phone's width.
+      await player.locator('[data-action="guide-sources"]').click();
+      assert.equal(
+        await player.locator('.visit-guide-sources a').getAttribute('href'),
+        'https://www.arenes-nimes.com/',
+      );
+      const box = await player.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): the guide of the stage under way, under the trip, folded`, async () => {
     const w = world();
     w.today = '2027-07-11';

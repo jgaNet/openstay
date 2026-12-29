@@ -12,7 +12,7 @@ mcp.json         the one MCP server: Streamable HTTP, mixed access (public tools
                  client identified by its metadata document (CIMD), and the scopes asked at the link (ADR 113)
 skills/          one SKILL.md per workflow: get-started (onboarding), find-a-stay, book-a-stay, book-a-venue,
                  book-hotel-rooms, free-stay, talk-to-the-host, the-stay, passport, list-a-home, host-pricing,
-                 host-bookings, host-money, hotels-and-channels, trip-guide (the guide of a trip's stages), and
+                 host-bookings, host-money, hotels-and-channels, trip-guide (the guides of a trip's visits and stages), and
                  moderation for the administrators
 assets/          the icon and the logo (square SVG)
 mcp_config.json  the same server for Antigravity (Google's agent, which replaced Gemini CLI): Streamable HTTP at `serverUrl`,
