@@ -35,7 +35,7 @@ const COPY = {
     copyAsk: 'Copier la demande',
     copied: 'Demande copiée',
     ready: 'Le guide est prêt ? Actualiser',
-    remake: 'Refaire',
+    remake: 'Refaire le guide de la visite',
     prompt: (v: Visit, trip: { id: string; name: string }) =>
       [
         `Avec Akoste, prépare le guide de visite de « ${v.title} »${v.place?.name ? ` (${v.place.name})` : ''}, le ${v.day}${v.time ? ` à ${v.time}` : ''}, de mon voyage « ${trip.name} » (tripId ${trip.id}, visitId ${v.id}).`,
@@ -61,7 +61,7 @@ const COPY = {
     copyAsk: 'Copy the request',
     copied: 'Request copied',
     ready: 'Is the guide ready? Refresh',
-    remake: 'Redo',
+    remake: 'Make the guide to the visit again',
     prompt: (v: Visit, trip: { id: string; name: string }) =>
       [
         `With Akoste, prepare the guide to the visit “${v.title}”${v.place?.name ? ` (${v.place.name})` : ''}, on ${v.day}${v.time ? ` at ${v.time}` : ''}, of my trip “${trip.name}” (tripId ${trip.id}, visitId ${v.id}).`,
@@ -77,30 +77,18 @@ export const assistants = (prompt: string) => [
   { name: 'ChatGPT', href: `https://chatgpt.com/?q=${encodeURIComponent(prompt)}` },
 ];
 
-/**
- * A visit's guide in the bubble the visit opens on « Aujourd'hui » (the storm visit-guide): with a guide, the bubble is its player,
- * one step at a time, read or listened to; without one, the button that asks the traveller's assistant for it.
- */
-export function VisitGuideButton({ visit, trip }: { visit: Visit; trip: { id: string; name: string } }) {
-  const T = COPY[lang()];
-  const [asking, setAsking] = useState(false);
-  const has = !!visit.guide?.steps?.length;
-  return (
-    <>
-      {has ? (
-        <VisitGuideReader guide={visit.guide!} onRemake={() => setAsking(true)} />
-      ) : (
-        <button type="button" class="visit-guide-btn" data-action="visit-guide" onClick={() => setAsking(true)}>
-          <IconSvg path={SPARK} />
-          <span>{T.create}</span>
-        </button>
-      )}
-      {asking && <VisitGuideDialog visit={visit} trip={trip} onClose={() => setAsking(false)} />}
-    </>
-  );
+/** The words of a visit's round button that asks its guide of an assistant: to create it, or to make it again. */
+export const guideActLabel = (guided: boolean) => (guided ? COPY[lang()].remake : COPY[lang()].create);
+
+/** A spark, the round button that asks an assistant for a visit's guide. */
+export const GUIDE_SPARK = SPARK;
+
+/** A visit's guide in the bubble the visit opens on « Aujourd'hui »: its player (the storm visit-guide). */
+export function VisitGuidePlayer({ guide }: { guide: NonNullable<Visit['guide']> }) {
+  return <VisitGuideReader guide={guide} />;
 }
 
-function VisitGuideDialog({
+export function VisitGuideDialog({
   visit,
   trip,
   onClose,
@@ -206,7 +194,7 @@ const canSpeak = () =>
  * (a bar of segments, « 2 / 6 »), the step before and after, and « play » that reads it aloud, then the next, until the last, in the
  * browser's own voice and the page's language. Under it, the sources its facts were checked in.
  */
-export function VisitGuideReader({ guide, onRemake }: { guide: NonNullable<Visit['guide']>; onRemake?: () => void }) {
+export function VisitGuideReader({ guide }: { guide: NonNullable<Visit['guide']> }) {
   const T = COPY[lang()];
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -282,40 +270,6 @@ export function VisitGuideReader({ guide, onRemake }: { guide: NonNullable<Visit
             <p key={i}>{line}</p>
           ))}
       </div>
-      <div class="visit-guide-controls">
-        <button
-          type="button"
-          class="visit-guide-skip"
-          aria-label={T.prev}
-          data-action="guide-prev"
-          disabled={n === 0}
-          onClick={() => go(n - 1)}
-        >
-          <IconSvg path={PREV} />
-        </button>
-        {canSpeak() && (
-          <button
-            type="button"
-            class="visit-guide-play"
-            data-action="guide-listen"
-            aria-label={playing ? T.pause : T.listen}
-            aria-pressed={playing}
-            onClick={toggle}
-          >
-            <IconSvg path={playing ? PAUSE : PLAY} />
-          </button>
-        )}
-        <button
-          type="button"
-          class="visit-guide-skip"
-          aria-label={T.next}
-          data-action="guide-next"
-          disabled={n >= steps.length - 1}
-          onClick={() => go(n + 1)}
-        >
-          <IconSvg path={NEXT} />
-        </button>
-      </div>
       <div class="visit-guide-foot">
         <button
           type="button"
@@ -326,11 +280,40 @@ export function VisitGuideReader({ guide, onRemake }: { guide: NonNullable<Visit
         >
           {T.sources(guide.sources.length)}
         </button>
-        {onRemake && (
-          <button type="button" class="link-btn" data-action="guide-remake" onClick={onRemake}>
-            {T.remake}
+        <div class="visit-guide-controls">
+          <button
+            type="button"
+            class="visit-guide-skip"
+            aria-label={T.prev}
+            data-action="guide-prev"
+            disabled={n === 0}
+            onClick={() => go(n - 1)}
+          >
+            <IconSvg path={PREV} />
           </button>
-        )}
+          {canSpeak() && (
+            <button
+              type="button"
+              class="visit-guide-play"
+              data-action="guide-listen"
+              aria-label={playing ? T.pause : T.listen}
+              aria-pressed={playing}
+              onClick={toggle}
+            >
+              <IconSvg path={playing ? PAUSE : PLAY} />
+            </button>
+          )}
+          <button
+            type="button"
+            class="visit-guide-skip"
+            aria-label={T.next}
+            data-action="guide-next"
+            disabled={n >= steps.length - 1}
+            onClick={() => go(n + 1)}
+          >
+            <IconSvg path={NEXT} />
+          </button>
+        </div>
       </div>
       {sources && (
         <ul class="visit-guide-sources">

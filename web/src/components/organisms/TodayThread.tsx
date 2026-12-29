@@ -6,7 +6,7 @@ import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
 import { MoveVisit, daysAhead } from '@web/components/molecules/MoveVisit';
 import { wanderHere } from '@web/components/molecules/WanderHere';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
-import { VisitGuideButton } from '@web/components/organisms/VisitGuide';
+import { GUIDE_SPARK, VisitGuideDialog, VisitGuidePlayer, guideActLabel } from '@web/components/organisms/VisitGuide';
 import { longDay, shortDay } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import { pageLink } from '@web/stores/travellerToday';
@@ -243,6 +243,8 @@ export function TodayThread({
     return { name, at };
   };
   const [tripShown, setTripShown] = useState(false);
+  // The visit whose guide is being asked of an assistant (the storm visit-guide).
+  const [guideFor, setGuideFor] = useState<string | null>(null);
 
   // The steps in the order of the day.
   const visits = during
@@ -306,23 +308,22 @@ export function TodayThread({
       line: W.due,
       body: dueCard,
     });
-  // A visit's round buttons: validate it (or take it back), the way to it when it has a place, and the trip where it is.
-  // Done, the round of the step and its button swap icons: the round says it is done (a check), the button gives back
-  // what it was (its own icon).
-  const visitActs = (
-    v: { id: string; place?: { lat?: number | null; lng?: number | null; name?: string } | null },
-    done: boolean,
-    own: string,
-  ): Act[] => {
+  // A visit's round buttons: its guide asked of the traveller's assistant (made again once it has one), the way to it when it has a
+  // place, and the trip where it is. It is validated, or taken back, by holding its round.
+  const visitActs = (v: {
+    id: string;
+    place?: { lat?: number | null; lng?: number | null; name?: string } | null;
+    guide?: { steps: unknown[] } | null;
+  }): Act[] => {
     const to = pointOf(v.place as Parameters<typeof pointOf>[0]);
+    const guided = !!v.guide?.steps?.length;
     return [
       {
-        icon: done ? own : ICONS.check,
-        label: done ? W.visitUndone : W.visitDone,
-        primary: !done,
-        pressed: done,
-        onClick: () => toggle({ id: v.id, done }),
-        mark: { 'data-action': 'visit-done' },
+        icon: GUIDE_SPARK,
+        label: guideActLabel(guided),
+        primary: !guided,
+        onClick: () => setGuideFor(v.id),
+        mark: { 'data-action': 'visit-guide' },
       },
       ...(to
         ? [{ icon: ICONS.route, label: W.route, href: directions(null, to), away: true, mark: { 'data-route': '' } }]
@@ -426,11 +427,11 @@ export function TodayThread({
       title: v.title,
       line: v.place?.name ?? null,
       body: null,
-      acts: visitActs(v, marked, KIND_ICONS[kind]),
+      acts: visitActs(v),
       late: !marked && when === 'done',
       note: v.note ?? null,
       // Its guide, read step by step or listened to; none yet, asked of the traveller's assistant (the storm visit-guide).
-      extra: <VisitGuideButton visit={v} trip={{ id: trip.id, name: trip.name }} />,
+      extra: v.guide?.steps?.length ? <VisitGuidePlayer guide={v.guide} /> : null,
     });
   }
   if (arrival && arrivalCard && arrival.checkIn > day) {
@@ -688,7 +689,7 @@ export function TodayThread({
           line: v.place?.name ?? null,
           day: d,
           body: null,
-          acts: visitActs(v, v.done === true, KIND_ICONS[kind]),
+          acts: visitActs(v),
           note: v.note ?? null,
         };
       });
@@ -1041,6 +1042,13 @@ export function TodayThread({
           )}
         </ol>
       </div>
+      {guideFor && whole?.visits.some(v => v.id === guideFor) && (
+        <VisitGuideDialog
+          visit={whole.visits.find(v => v.id === guideFor)!}
+          trip={{ id: trip.id, name: trip.name }}
+          onClose={() => setGuideFor(null)}
+        />
+      )}
     </>
   );
 }

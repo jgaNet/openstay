@@ -293,6 +293,15 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
   return w;
 }
 
+/** Holds a step's round down long enough to mark it done, or not done again. */
+async function holdDown(page, selector) {
+  const box = await page.locator(selector).boundingBox();
+  await page.mouse.move(box.x + 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+}
+
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const DESKTOP = { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 };
 
@@ -845,10 +854,14 @@ for (const { prefix, lang, t } of LANGS) {
         window.speechSynthesis.cancel = () => {};
       });
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
-      const button = page.locator('#panel-today [data-stop="visit:V1"] [data-action="visit-guide"]');
+      // Its first round button asks for its guide; it is validated by holding its round, not by a button.
+      const step = page.locator('#panel-today [data-stop="visit:V1"]');
+      const button = step.locator('.tt-acts [data-action="visit-guide"]');
       await button.waitFor();
+      assert.equal(await step.locator('.tt-acts .tt-act').first().getAttribute('data-action'), 'visit-guide');
+      assert.equal(await step.locator('[data-action="visit-done"]').count(), 0);
       assert.equal(
-        await button.textContent(),
+        await button.getAttribute('aria-label'),
         lang === 'en' ? 'Create the guide to the visit' : 'Créer le guide de la visite',
       );
       await button.click();
@@ -881,7 +894,10 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('dialog.visit-guide-sheet', { state: 'detached' });
       const player = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-player]');
       await player.waitFor();
-      assert.equal(await page.locator('#panel-today [data-stop="visit:V1"] [data-action="visit-guide"]').count(), 0);
+      assert.equal(
+        await button.getAttribute('aria-label'),
+        lang === 'en' ? 'Make the guide to the visit again' : 'Refaire le guide de la visite',
+      );
       assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
       assert.equal(
         await player.locator('.visit-guide-count .sr-only').textContent(),
@@ -1168,8 +1184,7 @@ for (const { prefix, lang, t } of LANGS) {
       const head = '#panel-today [data-stop="visit:V1"] .tt-step-head';
       await page.waitForSelector(`${head}[data-late]`);
       assert.match(await text(page, `${head} .tt-step-late`), /pas encore marqué|not marked done/);
-      await page.click(head);
-      await page.click('#panel-today [data-stop="visit:V1"] [data-action="visit-done"]');
+      await holdDown(page, head);
       await page.waitForSelector(`${head}[data-done="true"]`);
       assert.equal(await page.locator(`${head}[data-late]`).count(), 0);
       assert.deepEqual(errors, []);
@@ -1178,7 +1193,7 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
-  test(`today (${lang}): a visit held down is marked done, and « Pas encore fait » takes it back`, async () => {
+  test(`today (${lang}): a visit held down is marked done, and held down again is not`, async () => {
     const w = world();
     w.today = '2027-07-11';
     w.phase = 'during';
@@ -1201,19 +1216,13 @@ for (const { prefix, lang, t } of LANGS) {
         w.sent.filter(x => x.path.endsWith('/done')).map(x => [x.path, x.body]),
         [['/trips/T1/visits/V1/done', { done: true }]],
       );
-      // A short touch opens it. The round shows the check, its button the visit's own icon; « Pas encore fait » takes the
-      // mark back, and the two icons swap again.
-      await page.click(head);
-      const undo = '#panel-today [data-stop="visit:V1"] [data-action="visit-done"]';
+      // The round shows the check; held down again, the mark is taken back and the round shows the visit's own icon.
       const dot = `${head} .tt-step-dot svg path`;
       const check = 'm5 12.5 4.5 4.5L19 7.5';
-      const own = await page.getAttribute(`${undo} svg path`, 'd');
       assert.equal(await page.getAttribute(dot, 'd'), check);
-      assert.notEqual(own, check);
-      await page.click(undo);
+      await holdDown(page, head);
       await page.waitForSelector(`${head}[data-done="false"]`);
-      assert.equal(await page.getAttribute(dot, 'd'), own);
-      assert.equal(await page.getAttribute(`${undo} svg path`, 'd'), check);
+      assert.notEqual(await page.getAttribute(dot, 'd'), check);
       assert.deepEqual(w.sent.filter(x => x.path.endsWith('/done')).at(-1).body, { done: false });
       assert.deepEqual(errors, []);
     } finally {
