@@ -782,6 +782,26 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit whose time has passed, not marked done, says so on its round until it is`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '12:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const head = '#panel-today [data-stop="visit:V1"] .tt-step-head';
+      await page.waitForSelector(`${head}[data-late]`);
+      assert.match(await text(page, `${head} .tt-step-late`), /pas encore marqué|not marked done/);
+      await page.click(head);
+      await page.click('#panel-today [data-stop="visit:V1"] [data-action="visit-done"]');
+      await page.waitForSelector(`${head}[data-done="true"]`);
+      assert.equal(await page.locator(`${head}[data-late]`).count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): a visit held down is marked done, and « Pas encore fait » takes it back`, async () => {
     const w = world();
     w.today = '2027-07-11';

@@ -117,6 +117,8 @@ type Step = {
   day?: string;
   /** Something lost to put right (a stay cancelled, nothing in its place): a warning, not a mere thing to do. */
   warn?: boolean;
+  /** A visit whose time has passed and that nobody marked done: a small sign on its round, until it is. */
+  late?: boolean;
   /** What the step does, as round buttons beside its round, on the free side of the line. */
   acts?: Act[];
   /** What is useful to know, shown under it when opened, with its round buttons. */
@@ -346,6 +348,7 @@ export function TodayThread({
       line: v.place?.name ?? null,
       body: null,
       acts: visitActs(v, marked, KIND_ICONS[kind]),
+      late: !marked && when === 'done',
       note: v.note ?? null,
     });
   }
@@ -860,7 +863,8 @@ export function TodayThread({
                   class="tt-step-head"
                   aria-expanded={open === s.id}
                   data-done={s.visit ? String(s.visit.done) : undefined}
-                  title={s.visit ? W.holdToMark : undefined}
+                  data-late={s.late ? '' : undefined}
+                  title={s.visit ? (s.late ? `${W.visitLate} · ${W.holdToMark}` : W.holdToMark) : undefined}
                   {...press(s)}
                   onClick={() => {
                     if (hold.current?.fired) return void (hold.current = null);
@@ -871,6 +875,7 @@ export function TodayThread({
                   <span class="tt-step-dot" aria-hidden="true">
                     <IconSvg path={(s.visit ? s.visit.done : s.when === 'done') ? ICONS.check : s.icon} />
                   </span>
+                  {s.late && <span class="tt-step-late">{W.visitLate}</span>}
                   <span class="tt-step-text">
                     {(s.time || (s.day && fMood)) && (
                       <small>
