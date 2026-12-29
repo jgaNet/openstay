@@ -831,6 +831,37 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a confirmation floats in front of everything, at the top, and goes after four seconds`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      await page.click('.tt-fab');
+      await page.click('#finder-sheet [data-scope="sights"]');
+      await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+      await page.click('[data-action="deck-keep"]');
+      const toast = page.locator('#alert.ok.toast:not([hidden])');
+      await toast.waitFor();
+      const shownAt = Date.now();
+      // In the top layer, at the top of the screen whatever is open, and letting the taps through.
+      assert.equal(await toast.evaluate(el => el.matches(':popover-open')), true);
+      // Once it has slid into place.
+      await toast.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      const at = await toast.boundingBox();
+      assert.ok(at.y >= 0 && at.y < 40, `the toast is at the top (${at.y})`);
+      assert.equal(await toast.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+      await page.waitForSelector('#alert[hidden]', { state: 'attached', timeout: 6000 });
+      const gone = Date.now() - shownAt;
+      assert.ok(gone >= 3500 && gone < 5500, `gone after ${gone}ms`);
+      assert.equal(await page.locator('#alert').evaluate(el => el.matches(':popover-open')), false);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): on a phone, a card swiped with a finger, from its picture or from its text, is kept`, async () => {
     const w = world();
     w.today = '2027-07-11';

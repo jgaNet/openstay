@@ -8267,3 +8267,92 @@ body[data-page='today'][data-daypart] .tt-tabs {
   background: rgb(11 36 51 / 0.6);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
 }
+
+/*
+ * A confirmation is a toast: a dark pill in front of everything at the top of the screen, a window open included, a green tick
+ * before its words and a thin line under them that runs out with its four seconds; it lets the taps through to what is under it.
+ */
+.alert.toast {
+  --toast-ok: #3ccf7a;
+  position: fixed;
+  inset: calc(12px + env(safe-area-inset-top, 0px)) 0 auto;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: min(440px, calc(100% - 32px));
+  height: fit-content;
+  margin: 0 auto;
+  padding: 12px 18px 12px 12px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 999px;
+  background: #102a38;
+  color: #f2f7f9;
+  box-shadow:
+    0 18px 40px rgb(5 20 30 / 0.35),
+    0 2px 6px rgb(5 20 30 / 0.2);
+  font-weight: 600;
+  line-height: 1.35;
+  pointer-events: none;
+  animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.alert.toast::before {
+  content: '';
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+      center / 16px no-repeat,
+    var(--toast-ok);
+}
+.alert.toast::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--toast-ok);
+  opacity: 0.7;
+  transform-origin: left;
+  animation: toast-time 4s linear forwards;
+}
+:root[data-theme='dark'] .alert.toast {
+  background: #1c4458;
+  border-color: rgb(255 255 255 / 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .alert.toast {
+    background: #1c4458;
+    border-color: rgb(255 255 255 / 0.12);
+  }
+}
+.alert.toast[hidden] {
+  display: none;
+}
+.alert.toast a {
+  color: inherit;
+  pointer-events: auto;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+}
+@keyframes toast-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert.toast,
+  .alert.toast::after {
+    animation: none;
+  }
+}
