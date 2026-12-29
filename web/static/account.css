@@ -8010,3 +8010,11 @@ body[data-page='today'][data-daypart] .tt-tabs {
     transform: scale(0);
   }
 }
+
+/* A step's note may hold more than words: moving a visit that was missed to another moment. */
+.tt-step-note > p {
+  margin: 0;
+}
+.tt-step-note > p + .move-visit {
+  margin-top: 8px;
+}

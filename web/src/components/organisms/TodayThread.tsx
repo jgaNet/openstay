@@ -3,6 +3,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
+import { MoveVisit } from '@web/components/molecules/MoveVisit';
 import { wanderHere } from '@web/components/molecules/WanderHere';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
 import { longDay, shortDay } from '@web/lib/agenda';
@@ -26,6 +27,7 @@ const ICONS = {
   stay: 'M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z',
   outings: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   check: 'm5 12.5 4.5 4.5L19 7.5',
+  cancel: 'M18 6 6 18M6 6l12 12',
   day: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 10h16M8 2v4M16 2v4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z',
   route: 'M3 11 22 2l-9 19-2-8-8-2Z',
@@ -123,6 +125,8 @@ type Step = {
   acts?: Act[];
   /** What is useful to know, shown under it when opened, with its round buttons. */
   note?: string | null;
+  /** More to do under it when opened, beside its round buttons: moving a visit to another moment. */
+  extra?: ComponentChildren;
   /** Touched, it does this instead of opening: a stage ahead opens the search for what to do there. */
   action?: () => void;
   /** A visit of the trip: held down (or « Fait » in it), it is marked done, or not done again. */
@@ -323,6 +327,76 @@ export function TodayThread({
       { icon: ICONS.trip, label: W.seeStage, href: pageLink('trips/', {}, trip.id) },
     ];
   };
+  // A visit of an earlier day that nobody marked done comes back the next day, where it can still be: the traveller still
+  // at the stage it was planned at, and the visit still open on a day to come. Done after all, it is marked done; not
+  // wanted, it is removed; wanted later, it is moved to another moment.
+  const stageOn = (d: string) => trip.stages.find(x => x.checkIn <= d && d < x.checkOut) ?? null;
+  const here = stageOn(day);
+  const missed =
+    during && here
+      ? (whole?.visits ?? []).filter(
+          v =>
+            v.day < day &&
+            v.day >= trip.from &&
+            v.done !== true &&
+            stageOn(v.day)?.id === here.id &&
+            (!v.window?.length || v.window.some(x => x.day >= day)),
+        )
+      : [];
+  missed
+    .sort((x, y) => x.day.localeCompare(y.day) || (x.time ?? '').localeCompare(y.time ?? ''))
+    .forEach((v, n) => {
+      const kind = kindOf(v);
+      const T = words();
+      const path = `/trips/${encodeURIComponent(trip.id)}/visits/${encodeURIComponent(v.id)}`;
+      steps.push({
+        id: `missed:${v.id}`,
+        at: Math.min(at, morning) - 0.4 + n * 0.01,
+        when: 'next',
+        visit: { id: v.id, done: false },
+        icon: KIND_ICONS[kind],
+        kind,
+        late: true,
+        time: null,
+        title: v.title,
+        line: W.missedOn(shortDay(v.day, words().locale)),
+        body: null,
+        note: W.missedNote,
+        acts: [
+          {
+            icon: ICONS.check,
+            label: W.visitDone,
+            primary: true,
+            onClick: () => toggle({ id: v.id, done: false }),
+            mark: { 'data-action': 'visit-done' },
+          },
+          {
+            icon: ICONS.cancel,
+            label: W.missedRemove,
+            onClick: () => {
+              const { command, auth, reread } = useTrip.getState();
+              void command!(path, { method: 'DELETE', auth }).then(ok => ok && reread(T.visitRemoved));
+            },
+            mark: { 'data-action': 'remove-visit' },
+          },
+        ],
+        extra: (
+          <MoveVisit
+            title={v.title}
+            day={day}
+            time={v.time}
+            window={v.window?.filter(x => x.day >= day)}
+            from={day}
+            to={trip.to}
+            locale={words().locale}
+            onMove={async (d, time) => {
+              const { command, auth, reread } = useTrip.getState();
+              if (await command!(path, { method: 'PATCH', body: { day: d, time }, auth })) await reread(T.visitMoved);
+            }}
+          />
+        ),
+      });
+    });
   let nextSeen = false;
   for (const v of visits) {
     const start = minutesOf(v.time);
@@ -926,8 +1000,11 @@ export function TodayThread({
                     )}
                   </div>
                 )}
-                {s.acts && s.note && (open === s.id || leaving === s.id) && (
-                  <p class={`tt-step-note${open === s.id ? '' : ' leaving'}`}>{s.note}</p>
+                {s.acts && (s.note || s.extra) && (open === s.id || leaving === s.id) && (
+                  <div class={`tt-step-note${open === s.id ? '' : ' leaving'}`}>
+                    {s.note && <p>{s.note}</p>}
+                    {s.extra}
+                  </div>
                 )}
                 {open === s.id && !s.acts && <div class="tt-step-body">{s.body}</div>}
               </li>

@@ -282,6 +282,12 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       if (visit) visit.done = body.done;
       return accept({ id: m[1] });
     }
+    if ((method === 'DELETE' || method === 'PATCH') && (m = /^\/trips\/T1\/visits\/([^/]+)$/.exec(path))) {
+      w.sent.push({ method, path, body });
+      if (method === 'DELETE') w.trip.visits = w.trip.visits.filter(v => v.id !== m[1]);
+      else Object.assign(w.trip.visits.find(v => v.id === m[1]) ?? {}, body);
+      return accept({ id: m[1] });
+    }
     return json(404, { message: 'Not found' });
   };
   return w;
@@ -779,6 +785,72 @@ for (const { prefix, lang, t } of LANGS) {
       } finally {
         await context.close();
       }
+    }
+  });
+
+  test(`today (${lang}): a visit of yesterday not marked done comes back today, to mark done, remove or move`, async () => {
+    const w = world();
+    w.today = '2027-07-12';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    // V1 and V2 were planned yesterday at Nîmes, still the stage; V2 was open yesterday only: it is not proposed again.
+    w.trip.visits[1].window = [{ day: '2027-07-11', opens: '08:00', closes: '13:00' }];
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const head = '#panel-today [data-stop="missed:V1"] .tt-step-head';
+      await page.waitForSelector(`${head}[data-late]`);
+      assert.match(await text(page, head), lang === 'fr' ? /Arènes de Nîmes.*Prévu dim\. 11 juil\. · pas encore fait/s : /Arènes de Nîmes.*Planned Sun 11 Jul · not done yet/s); // prettier-ignore
+      assert.equal(await page.locator('#panel-today [data-stop="missed:V2"]').count(), 0);
+      // Opened: mark it done, remove it, or move it to another moment.
+      await page.click(head);
+      const acts = '#panel-today [data-stop="missed:V1"] .tt-acts .tt-act';
+      await page.waitForSelector(acts);
+      assert.deepEqual(
+        await page.$$eval(acts, xs => xs.map(x => x.getAttribute('aria-label'))),
+        lang === 'fr' ? ['Fait', 'Retirer du voyage'] : ['Done', 'Remove from the trip'],
+      );
+      const note = '#panel-today [data-stop="missed:V1"] .tt-step-note';
+      assert.match(await text(page, note), /Déjà fait|Done already/);
+      await page.click(`${note} .move-visit summary`);
+      await page.click(`${note} [data-action="move-visit"]`);
+      await page.waitForTimeout(400);
+      const moved = w.sent.find(x => x.method === 'PATCH');
+      assert.equal(moved.path, '/trips/T1/visits/V1');
+      assert.ok(moved.body.day >= '2027-07-12', JSON.stringify(moved.body));
+      // Moved to today or later, it is no longer missed.
+      await page.waitForSelector('#panel-today [data-stop="missed:V1"]', { state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): a visit of yesterday, marked done or removed from today, leaves the path`, async () => {
+    const w = world();
+    w.today = '2027-07-12';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const step = id => `#panel-today [data-stop="missed:${id}"]`;
+      await page.waitForSelector(step('V2'));
+      await page.click(`${step('V1')} .tt-step-head`);
+      await page.click(`${step('V1')} [data-action="visit-done"]`);
+      await page.waitForSelector(step('V1'), { state: 'detached' });
+      assert.deepEqual(w.sent.find(x => x.path.endsWith('/done')).body, { done: true });
+      await page.click(`${step('V2')} .tt-step-head`);
+      await page.click(`${step('V2')} [data-action="remove-visit"]`);
+      await page.waitForSelector(step('V2'), { state: 'detached' });
+      assert.equal(w.sent.find(x => x.method === 'DELETE').path, '/trips/T1/visits/V2');
+      // Past the stage it was planned at, a visit missed is not proposed again.
+      w.today = '2027-07-14';
+      w.trip.visits.push({ id: 'V9', title: 'Jardins de la Fontaine', day: '2027-07-12', time: null, addedBy: 'me' });
+      await page.reload();
+      await page.waitForSelector('#panel-today .tt-step');
+      assert.equal(await page.locator('#panel-today [data-stop^="missed:"]').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
     }
   });
 
