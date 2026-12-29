@@ -9,6 +9,7 @@ import { TodayHero } from '@web/components/organisms/TodayHero';
 import { skyNow } from '@web/components/molecules/TodayWeather';
 import { TodayRibbon } from '@web/components/organisms/TodayRibbon';
 import { TodayThread } from '@web/components/organisms/TodayThread';
+import { WanderHere } from '@web/components/molecules/WanderHere';
 import { TodayProgram } from '@web/components/organisms/TodayProgram';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
 import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
@@ -79,6 +80,7 @@ function NoTrip({ auth, past }: { auth: string | null; past: boolean }) {
           )}
         </p>
       </div>
+      <WanderHere />
       <TripNewForm auth={auth} copy={W.noTrip.form} />
     </div>
   );
@@ -303,6 +305,8 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
           <TodayProgram trip={trip} now={now} stage={focus} />
           <TodayArrival stage={arrival} now={now} />
           <TodayOutings stage={focus} trip={trip} now={now} />
+          {/* Before the trip, or once it is over, wandering where the traveller is now. */}
+          {(now.today < trip.from || now.today > trip.to) && <WanderHere />}
           <NextTrip trips={trips} trip={trip} today={now.today} />
         </div>
         <div class="today-side">

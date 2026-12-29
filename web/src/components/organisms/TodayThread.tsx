@@ -3,6 +3,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
+import { wanderHere } from '@web/components/molecules/WanderHere';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
 import { TripVisitItem } from '@web/components/organisms/TripVisitItem';
 import { shortDay } from '@web/lib/agenda';
@@ -258,6 +259,26 @@ export function TodayThread({
       body: arrivalCard,
     });
   }
+  // No trip under way: wandering where the traveller is now, their position asked when they touch it.
+  if (!during)
+    steps.push({
+      id: 'wander-here',
+      at: Math.min(at, morning) + 1,
+      when: 'info',
+      icon: ICONS.outings,
+      kind: 'outings',
+      time: null,
+      title: W.wanderHere.title,
+      line: null,
+      body: (
+        <div class="tt-step-task">
+          <p>{W.wanderHere.text}</p>
+          <button type="button" class="pill-btn primary" data-action="wander-here" onClick={wanderHere}>
+            {W.wanderHere.go}
+          </button>
+        </div>
+      ),
+    });
   if (focus && outingsCard)
     steps.push({
       id: 'outings',
