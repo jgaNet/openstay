@@ -847,6 +847,8 @@ for (const { prefix, lang, t } of LANGS) {
       const shownAt = Date.now();
       // In the top layer, at the top of the screen whatever is open, and letting the taps through.
       assert.equal(await toast.evaluate(el => el.matches(':popover-open')), true);
+      // Once it has slid into place.
+      await toast.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
       const at = await toast.boundingBox();
       assert.ok(at.y >= 0 && at.y < 40, `the toast is at the top (${at.y})`);
       assert.equal(await toast.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
