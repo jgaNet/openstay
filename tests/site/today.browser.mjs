@@ -805,10 +805,19 @@ for (const { prefix, lang, t } of LANGS) {
         w.sent.filter(x => x.path.endsWith('/done')).map(x => [x.path, x.body]),
         [['/trips/T1/visits/V1/done', { done: true }]],
       );
-      // A short touch opens it; « Pas encore fait » takes the mark back.
+      // A short touch opens it. The round shows the check, its button the visit's own icon; « Pas encore fait » takes the
+      // mark back, and the two icons swap again.
       await page.click(head);
-      await page.click('#panel-today [data-stop="visit:V1"] [data-action="visit-done"]');
+      const undo = '#panel-today [data-stop="visit:V1"] [data-action="visit-done"]';
+      const dot = `${head} .tt-step-dot svg path`;
+      const check = 'm5 12.5 4.5 4.5L19 7.5';
+      const own = await page.getAttribute(`${undo} svg path`, 'd');
+      assert.equal(await page.getAttribute(dot, 'd'), check);
+      assert.notEqual(own, check);
+      await page.click(undo);
       await page.waitForSelector(`${head}[data-done="false"]`);
+      assert.equal(await page.getAttribute(dot, 'd'), own);
+      assert.equal(await page.getAttribute(`${undo} svg path`, 'd'), check);
       assert.deepEqual(w.sent.filter(x => x.path.endsWith('/done')).at(-1).body, { done: false });
       assert.deepEqual(errors, []);
     } finally {

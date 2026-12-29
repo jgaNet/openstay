@@ -298,14 +298,17 @@ export function TodayThread({
       body: dueCard,
     });
   // A visit's round buttons: validate it (or take it back), the way to it when it has a place, and the trip where it is.
+  // Done, the round of the step and its button swap icons: the round says it is done (a check), the button gives back
+  // what it was (its own icon).
   const visitActs = (
     v: { id: string; place?: { lat?: number | null; lng?: number | null; name?: string } | null },
     done: boolean,
+    own: string,
   ): Act[] => {
     const to = pointOf(v.place as Parameters<typeof pointOf>[0]);
     return [
       {
-        icon: ICONS.check,
+        icon: done ? own : ICONS.check,
         label: done ? W.visitUndone : W.visitDone,
         primary: !done,
         pressed: done,
@@ -342,7 +345,7 @@ export function TodayThread({
       title: v.title,
       line: v.place?.name ?? null,
       body: null,
-      acts: visitActs(v, marked),
+      acts: visitActs(v, marked, KIND_ICONS[kind]),
       note: v.note ?? null,
     });
   }
@@ -597,7 +600,7 @@ export function TodayThread({
           line: v.place?.name ?? null,
           day: d,
           body: null,
-          acts: visitActs(v, v.done === true),
+          acts: visitActs(v, v.done === true, KIND_ICONS[kind]),
           note: v.note ?? null,
         };
       });
