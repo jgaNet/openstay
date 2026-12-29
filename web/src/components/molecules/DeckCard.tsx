@@ -16,7 +16,7 @@ const hoursOf = (d: { opens: string | null; closes: string | null } | undefined)
  * When a card happens: a day to choose among those it can be done on, when there are several (the storm fresh-proposals); else its
  * dates and hours, or its day.
  */
-function When({ card, onDay }: { card: DeckCardData; onDay: (day: string) => void }) {
+function When({ card, onDay, name }: { card: DeckCardData; onDay: (day: string) => void; name: string }) {
   const T = words();
   const short = (iso: string) => longDay(iso, T.locale);
   if (card.days && card.days.length === 1) {
@@ -39,7 +39,7 @@ function When({ card, onDay }: { card: DeckCardData; onDay: (day: string) => voi
               <label key={d.day} title={short(d.day)}>
                 <input
                   type="radio"
-                  name="deck-day"
+                  name={name}
                   value={d.day}
                   defaultChecked={d.day === card.day}
                   onChange={() => onDay(d.day)}
@@ -81,10 +81,23 @@ function When({ card, onDay }: { card: DeckCardData; onDay: (day: string) => voi
  * A card of a stage's pack: the picture (or the kind's colours) with the title on it, then the day to choose, why, and who says
  * so. It follows the finger or the mouse; let go far enough to one side, it is kept (right) or passed (left).
  */
-export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (keep: boolean) => void }) {
+/**
+ * A card of the deck. `behind`, it is the next one, under the card on top: drawn the same, seen when the top one is moved away, but
+ * out of reach (no swipe, nothing read aloud or focused) until it comes on top.
+ */
+export function DeckCard({
+  card,
+  onDecide,
+  behind = false,
+}: {
+  card: DeckCardData;
+  onDecide: (keep: boolean) => void;
+  behind?: boolean;
+}) {
   const T = words();
   const element = useRef<HTMLElement>(null);
-  useSwipe(element, onDecide);
+  const still = useRef<HTMLElement>(null);
+  useSwipe(behind ? still : element, onDecide);
   const [day, setDay] = useState(card.day ?? card.days?.[0]?.day ?? null);
   const hours = hoursOn(card, day);
 
@@ -107,9 +120,11 @@ export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (ke
   return (
     <article
       ref={element}
-      class={`deck-card k-${kind}${card.suggestion ? ' deck-card-proposed' : ''}`}
-      data-card={card.id}
-      aria-labelledby="deck-card-title"
+      class={`${behind ? 'deck-card-next' : 'deck-card'} k-${kind}${card.suggestion ? ' deck-card-proposed' : ''}`}
+      data-card={behind ? undefined : card.id}
+      aria-labelledby={behind ? undefined : 'deck-card-title'}
+      aria-hidden={behind ? 'true' : undefined}
+      inert={behind}
     >
       <div class="deck-hero">
         {image ? (
@@ -140,7 +155,8 @@ export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (ke
           )}
         </div>{' '}
         <div class="deck-bottom">
-          {card.proposedBy && <p class="deck-proposed">{card.proposedBy}</p>} <h3 id="deck-card-title">{card.title}</h3>{' '}
+          {card.proposedBy && <p class="deck-proposed">{card.proposedBy}</p>}{' '}
+          <h3 id={behind ? undefined : 'deck-card-title'}>{card.title}</h3>{' '}
           {card.place && card.place.name && <p>{card.place.name}</p>}
         </div>{' '}
         <span class="deck-stamp deck-stamp-keep" aria-hidden="true">
@@ -151,7 +167,8 @@ export function DeckCard({ card, onDecide }: { card: DeckCardData; onDecide: (ke
         </span>
       </div>{' '}
       <div class="deck-card-body">
-        {card.reason && <p class="deck-card-reason">{card.reason}</p>} <When card={card} onDay={setDay} />{' '}
+        {card.reason && <p class="deck-card-reason">{card.reason}</p>}{' '}
+        <When card={card} onDay={setDay} name={behind ? 'deck-day-next' : 'deck-day'} />{' '}
         {!card.suggestion && timeIsChosen(hours, card.time) && (
           <TimeChoice key={day} hours={hours} value={card.time} locale={T.locale} class="deck-time" />
         )}{' '}

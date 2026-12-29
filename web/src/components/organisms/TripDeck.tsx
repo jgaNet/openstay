@@ -259,8 +259,10 @@ function DeckView({ deck, stage, decide }: { deck: Deck; stage: Stage; decide: (
     <>
       {head}{' '}
       <div class="deck" tabIndex={0} role="group" aria-label={T.deckHint}>
-        {cards[at + 1] && <div class="deck-under" aria-hidden="true" />}{' '}
-        <DeckCard key={`${deck.serial}-${at}`} card={card} onDecide={keep => void decide(keep)} />
+        <DeckCard key={`${deck.serial}-${at}`} card={card} onDecide={keep => void decide(keep)} />{' '}
+        {cards[at + 1] && (
+          <DeckCard key={`${deck.serial}-${at + 1}-next`} card={cards[at + 1]} onDecide={() => undefined} behind />
+        )}
       </div>{' '}
       <div class="deck-actions">
         <button
