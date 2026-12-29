@@ -109,6 +109,16 @@ export class VisitOutsideItsHours extends Exception {
   }
 }
 
+/**
+ * A visit is moved only to a moment still to come at the place: not to a day already gone there, nor, that day, to an hour already
+ * past. Kept on the day with no hour, it is still to come.
+ */
+export class VisitInThePast extends Exception {
+  constructor(day: string, time: string | null) {
+    super(refusal('VisitInThePast', 'A visit is moved to a moment still to come', { day, time }));
+  }
+}
+
 /** A trip sends ten invitations by email a day at most, by Akoste's day (ADR 237): so that it is no way to mail strangers. */
 export class TooManyInvitations extends Exception {
   constructor() {

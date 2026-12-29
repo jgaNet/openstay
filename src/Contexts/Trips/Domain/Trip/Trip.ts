@@ -70,6 +70,7 @@ import {
   TooManyVisits,
   TripFull,
   VisitOutsideTrip,
+  VisitInThePast,
 } from './TripExceptions';
 import { planStageMove, StageMoveInput, StageMovePlan } from './StageMove';
 import {
@@ -558,8 +559,18 @@ export class Trip extends AggregateRoot {
     return Result.ok(visitIds);
   }
 
-  /** Changes a visit: what is given replaces what it was; a null clears what is optional. */
-  changeVisit(input: { by: string; visitId: string; changes: Partial<VisitInput>; at: Date }): IResult<string> {
+  /**
+   * Changes a visit: what is given replaces what it was; a null clears what is optional. Moved (its day or its hour changed), it
+   * goes only to a moment still to come at the place: `at` is now, `offsetSeconds` the place's offset from UTC, as an outside
+   * source gives it (0 when none does); a day gone there, or that day an hour past, is refused VisitInThePast.
+   */
+  changeVisit(input: {
+    by: string;
+    visitId: string;
+    changes: Partial<VisitInput>;
+    at: Date;
+    offsetSeconds: number;
+  }): IResult<string> {
     const member = this.#member(input.by);
     if (member.isFailure()) return member;
     const current = this.#visits.find(v => v.id === input.visitId);
@@ -569,6 +580,12 @@ export class Trip extends AggregateRoot {
     if (visit.isFailure()) return visit;
     if (visit.data.day < this.#from || visit.data.day > this.#to)
       return Result.fail(new VisitOutsideTrip(visit.data.day));
+    if (visit.data.day !== current.day || visit.data.time !== current.time) {
+      const local = new Date(input.at.getTime() + input.offsetSeconds * 1000).toISOString();
+      const [today, now] = [local.slice(0, 10), local.slice(11, 16)];
+      if (visit.data.day < today || (visit.data.day === today && visit.data.time !== null && visit.data.time < now))
+        return Result.fail(new VisitInThePast(visit.data.day, visit.data.time));
+    }
     this.#visits = sortVisits(this.#visits.map(v => (v.id === input.visitId ? { ...v, ...visit.data } : v)));
     this.record(
       VisitChangedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),

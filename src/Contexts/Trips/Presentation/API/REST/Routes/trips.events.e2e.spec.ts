@@ -443,5 +443,10 @@ describe('Trips: events proposed for a stage', () => {
     expect(
       (await command('PATCH', `/trips/${tripId}/visits/${port.id}`, { day: after(3), time: '07:00' }, token)).status,
     ).toBe('SUCCESS');
+    // Never to a moment already gone: today at midnight is past, wherever the place (Nantes is ahead of UTC); it stays where it was.
+    expect(
+      await command('PATCH', `/trips/${tripId}/visits/${port.id}`, { day: today, time: '00:00' }, token),
+    ).toMatchObject({ status: 'ERROR', error: 'VisitInThePast' });
+    expect((await read()).visits.find(v => v.id === port.id)).toMatchObject({ day: after(3), time: '07:00' });
   });
 });
