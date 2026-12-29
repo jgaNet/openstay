@@ -915,6 +915,13 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('#no-trip');
       assert.ok((await text(page, '#no-trip')).includes(t.noTrip));
       assert.equal(await page.getAttribute('#no-trip a.pill-btn.primary', 'href'), '../search/');
+      // With no trip, wandering where the traveller is: the device's position opens the things to do around it.
+      await context.grantPermissions(['geolocation']);
+      await context.setGeolocation({ latitude: 46.16031, longitude: -1.15112 });
+      await Promise.all([page.waitForURL(/\/calendar\//), page.click('#wander-here [data-action="wander-here"]')]);
+      assert.equal(new URL(page.url()).searchParams.get('near'), '46.1603,-1.1511');
+      await page.goBack();
+      await page.waitForSelector('#no-trip');
       await page.fill('#trip-name', 'Provence en famille');
       await page.fill('#trip-from', '2027-07-10');
       await page.fill('#trip-to', '2027-07-17');

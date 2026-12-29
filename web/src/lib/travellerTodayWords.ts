@@ -18,6 +18,12 @@ const FR = {
     todo: (count: number) => (count ? `À faire · ${count}` : 'À faire'),
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
   },
+  wanderHere: {
+    title: 'Flâner là où vous êtes',
+    text: 'Ce qu’il y a à faire autour de vous aujourd’hui, des événements aux lieux à voir.',
+    go: 'Flâner autour de moi',
+    denied: 'Votre position n’est pas disponible : cherchez un lieu par son nom.',
+  },
   noTrip: {
     title: 'Aucun voyage en cours ni à venir',
     text: 'Préparez le prochain : ses étapes, où dormir, ce qu’il y a à faire, avec votre groupe.',
@@ -335,6 +341,12 @@ const EN: TodayWords = {
     trip: 'Trip',
     todo: (count: number) => (count ? `To do · ${count}` : 'To do'),
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
+  },
+  wanderHere: {
+    title: 'Wander where you are',
+    text: 'What there is to do around you today, from events to places to see.',
+    go: 'Wander around me',
+    denied: 'Your position is not available: look for a place by its name.',
   },
   noTrip: {
     title: 'No trip under way or to come',
