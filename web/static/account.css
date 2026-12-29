@@ -8076,27 +8076,39 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 
 /*
- * The deck's bar in its window: no line, the card fading into it; two round buttons filled with their colour, the white icon
- * alone (their names are read aloud, not written), the count in a small pill between them.
+ * The deck's bar in its window: a capsule floating over the foot of the window, the card passing under it. In it, two round
+ * buttons filled with their colour, the white icon alone (their names are read aloud, not written), the count and its « i »
+ * between them.
  */
 .trip-deck-sheet .deck-actions {
-  gap: 28px;
-  border-top: 0;
-  background: linear-gradient(to bottom, transparent, var(--bg) 22px);
-  padding-top: 18px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.3);
+}
+@media (max-width: 760px) {
+  .trip-deck-sheet .deck-actions {
+    margin-top: 14px;
+  }
 }
 .trip-deck-sheet .deck-btn {
   font-size: 0;
 }
 .trip-deck-sheet .deck-disc {
-  width: 62px;
-  height: 62px;
+  width: 54px;
+  height: 54px;
   background: currentColor;
-  box-shadow:
-    0 8px 22px rgb(0 0 0 / 0.28),
-    0 0 0 4px color-mix(in srgb, currentColor 22%, transparent);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.3);
 }
 .trip-deck-sheet .deck-disc svg {
+  width: 24px;
+  height: 24px;
   stroke: #fff;
 }
 .trip-deck-sheet .deck-keep .deck-disc svg {
@@ -8106,14 +8118,12 @@ body[data-page='today'][data-daypart] .tt-tabs {
   transform: scale(0.92);
 }
 .trip-deck-sheet .deck-mid {
-  gap: 8px;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 10px;
 }
 .trip-deck-sheet [data-deck-count] {
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 600;
 }
 .trip-deck-sheet .deck-pass {
