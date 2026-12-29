@@ -8267,3 +8267,41 @@ body[data-page='today'][data-daypart] .tt-tabs {
   background: rgb(11 36 51 / 0.6);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
 }
+
+/*
+ * A confirmation is a toast: in front of everything at the top of the screen, a window open included, letting the taps through
+ * to what is under it, gone after four seconds.
+ */
+.alert.toast {
+  position: fixed;
+  inset: calc(12px + env(safe-area-inset-top, 0px)) 0 auto;
+  z-index: 1000;
+  width: min(440px, calc(100% - 32px));
+  height: fit-content;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.35);
+  font-weight: 600;
+  pointer-events: none;
+  overflow: visible;
+  animation: toast-in 0.25s ease-out;
+}
+.alert.toast[hidden] {
+  display: none;
+}
+.alert.toast a {
+  pointer-events: auto;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert.toast {
+    animation: none;
+  }
+}
