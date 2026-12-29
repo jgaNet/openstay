@@ -546,7 +546,12 @@ export function TodayThread({
       const onDay = (whole?.visits ?? [])
         .filter(v => v.day === d)
         .sort((x, y) => (x.time ?? '00:00').localeCompare(y.time ?? '00:00') || x.title.localeCompare(y.title));
-      const sleptAt = order.find(x => x.checkIn <= d && d < x.checkOut) ?? null;
+      // The stage of the night, else the one last begun (a day past its nights), else the next: a free day always opens what to do.
+      const sleptAt =
+        order.find(x => x.checkIn <= d && d < x.checkOut) ??
+        [...order].reverse().find(x => x.checkIn <= d) ??
+        order.find(x => x.checkIn > d) ??
+        null;
       const head: Step = {
         id: st ? `stage:${st.id}` : `day:${d}`,
         at: tail,

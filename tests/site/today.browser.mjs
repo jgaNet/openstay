@@ -818,6 +818,8 @@ for (const { prefix, lang, t } of LANGS) {
 
   test(`today (${lang}): a stage or a free day ahead, touched, opens the search for what to do at the stage slept at`, async () => {
     const w = world();
+    // A day past the last stage's nights, free: it opens what to do at the stage last begun.
+    w.trip.to = '2027-07-18';
     w.today = '2027-07-11';
     w.phase = 'during';
     w.localTime = '09:00';
@@ -826,6 +828,7 @@ for (const { prefix, lang, t } of LANGS) {
       for (const [stop, stage, town] of [
         ['day:2027-07-12', 'S1', 'Nîmes'],
         ['stage:S2', 'S2', 'Arles'],
+        ['day:2027-07-17', 'S3', 'Marseille'],
       ]) {
         while (!(await page.locator(`#panel-today [data-stop="${stop}"]`).count()))
           await page.click('#panel-today [data-action="more-days"]');
