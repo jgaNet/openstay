@@ -5,15 +5,16 @@ import { lang } from '@web/lib/akoste';
 import type { Visit } from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
 
-/** An open book. */
-const BOOK = 'M2 4.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 4.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z';
 /** A spark: made by an assistant. */
 const SPARK =
   'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z';
 const PLAY = 'M7 4.5v15l12-7.5z';
 const PAUSE = 'M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z';
-const PREV = 'M15 6l-6 6 6 6';
-const NEXT = 'M9 6l6 6-6 6';
+/** Skip back and forward, a player's. */
+const PREV = 'M6 5.5v13M19 6v12l-9.5-6z';
+const NEXT = 'M18 5.5v13M5 6v12l9.5-6z';
+const CHEVRON = 'M6 9l6 6 6-6';
+const CHECK = 'm5 12.5 4.5 4.5L19 7.5';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
 
 const COPY = {
@@ -26,7 +27,9 @@ const COPY = {
     next: 'Étape suivante',
     listen: 'Écouter',
     pause: 'Pause',
-    sources: (n: number) => `Vérifié dans ${n} source${n > 1 ? 's' : ''}`,
+    sources: (n: number) => `${n} source${n > 1 ? 's' : ''} vérifiée${n > 1 ? 's' : ''}`,
+    readAll: 'Lire tout',
+    less: 'Réduire',
     askTitle: (title: string) => `Créer le guide de «\u00a0${title}\u00a0»`,
     askWhat:
       'Votre assistant prépare les étapes de la visite, avec leur histoire et ce qu’il faut voir ou savoir, chaque fait vérifié dans des sources qu’il cite. Le guide arrive ici, à lire ou à écouter sur place.',
@@ -52,7 +55,9 @@ const COPY = {
     next: 'Next step',
     listen: 'Listen',
     pause: 'Pause',
-    sources: (n: number) => `Checked in ${n} source${n > 1 ? 's' : ''}`,
+    sources: (n: number) => `${n} checked source${n > 1 ? 's' : ''}`,
+    readAll: 'Read all',
+    less: 'Show less',
     askTitle: (title: string) => `Create the guide to “${title}”`,
     askWhat:
       'Your assistant prepares the steps of the visit, with their history and what to see or know, each fact checked in sources it names. The guide comes back here, to read or to listen to on the spot.',
@@ -189,40 +194,60 @@ function VisitGuideAsk({ visit, trip }: { visit: Visit; trip: { id: string; name
 const canSpeak = () =>
   typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
+/** What is said of a step: its title, then its text. */
+const said = (step: { title: string; text: string }) => `${step.title}. ${step.text}`;
+
+/** About how many seconds a guide lasts read aloud: some 150 words a minute. */
+export const guideSeconds = (steps: { title: string; text: string }[]) =>
+  Math.max(1, Math.round((steps.reduce((sum, step) => sum + said(step).split(/\s+/).length, 0) / 150) * 60));
+
+/** A duration as a player shows it: m:ss. */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`;
+
 /**
- * The player of a guide, like a music player's but for text: the step shown with its title and its text, where it stands among them
- * (a bar of segments, « 2 / 6 »), the step before and after, and « play » that reads it aloud, then the next, until the last, in the
- * browser's own voice and the page's language. Under it, the sources its facts were checked in.
+ * The player of a guide, like a music player's mini player but for text: play, the step shown (« Guide · 2 / 6 » and its title), the
+ * step before and after; a line of progress through the whole guide, its point moving with the voice word by word, touched to go
+ * to the step there, with the step and how long the guide lasts; two lines of the step's text, all of it and the sources its facts
+ * were checked in on demand. Read aloud from the step shown, on to the next until the last, by the browser's own voice in the page's
+ * language.
  */
 export function VisitGuideReader({ guide }: { guide: NonNullable<Visit['guide']> }) {
   const T = COPY[lang()];
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [long, setLong] = useState(false);
-  const [sources, setSources] = useState(false);
+  const [spoken, setSpoken] = useState(0);
+  const [open, setOpen] = useState(false);
   const steps = guide.steps;
   const n = Math.min(at, steps.length - 1);
   const step = steps[n];
+  const lengths = steps.map(x => said(x).length);
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  const before = (i: number) => lengths.slice(0, i).reduce((sum, length) => sum + length, 0);
+  const progress = total ? Math.min(1, (before(n) + spoken) / total) : 0;
+  const seconds = guideSeconds(steps);
   const speak = (i: number) => {
     if (!canSpeak()) return;
     const synth = window.speechSynthesis;
     synth.cancel();
-    const s = steps[i];
-    const say = new SpeechSynthesisUtterance(`${s.title}. ${s.text}`);
+    setSpoken(0);
+    const say = new SpeechSynthesisUtterance(said(steps[i]));
     say.lang = lang() === 'en' ? 'en-GB' : 'fr-FR';
     say.rate = 0.95;
+    say.onboundary = e => setSpoken(e.charIndex);
     say.onend = () => {
       if (i + 1 < steps.length) {
         setAt(i + 1);
-        setLong(false);
         speak(i + 1);
-      } else setPlaying(false);
+      } else {
+        setSpoken(lengths[i]);
+        setPlaying(false);
+      }
     };
     synth.speak(say);
   };
   const go = (i: number) => {
     setAt(i);
-    setLong(false);
+    setSpoken(0);
     if (playing) speak(i);
   };
   const toggle = () => {
@@ -234,35 +259,78 @@ export function VisitGuideReader({ guide }: { guide: NonNullable<Visit['guide']>
       speak(n);
     }
   };
+  // The line touched: the step at that point of the guide.
+  const seek = (e: MouseEvent) => {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const point = ((e.clientX - box.left) / box.width) * total;
+    let i = 0;
+    while (i < steps.length - 1 && before(i + 1) <= point) i++;
+    go(i);
+  };
   // Gone from the page, it stops talking.
   useEffect(() => () => void (canSpeak() && window.speechSynthesis.cancel()), []);
   return (
     <section class={`visit-guide-player${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player>
-      <div class="visit-guide-top">
-        <span class="visit-guide-label">
-          <IconSvg path={BOOK} />
-          {T.read}
-        </span>
-        <span class="visit-guide-count" aria-live="polite">
-          <span class="sr-only">{T.stepOf(n + 1, steps.length)}</span>
-          <span aria-hidden="true">
-            {n + 1} / {steps.length}
-          </span>
-        </span>
-      </div>
-      <div class="visit-guide-progress" aria-hidden="true">
-        {steps.map((_, i) => (
+      <div class="visit-guide-bar">
+        {canSpeak() && (
           <button
             type="button"
-            tabIndex={-1}
-            key={i}
-            class={i < n ? 'past' : i === n ? 'on' : ''}
-            onClick={() => go(i)}
-          />
-        ))}
+            class="visit-guide-play"
+            data-action="guide-listen"
+            aria-label={playing ? T.pause : T.listen}
+            aria-pressed={playing}
+            onClick={toggle}
+          >
+            <IconSvg path={playing ? PAUSE : PLAY} />
+          </button>
+        )}
+        <div class="visit-guide-meta">
+          <small class="visit-guide-count" aria-live="polite">
+            <span class="visit-guide-eq" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span class="sr-only">{T.stepOf(n + 1, steps.length)}</span>
+            <span aria-hidden="true">
+              {T.read} · {n + 1} / {steps.length}
+            </span>
+          </small>
+          <h3 class="visit-guide-step-title">{step.title}</h3>
+        </div>
+        <button
+          type="button"
+          class="visit-guide-skip"
+          aria-label={T.prev}
+          data-action="guide-prev"
+          disabled={n === 0}
+          onClick={() => go(n - 1)}
+        >
+          <IconSvg path={PREV} />
+        </button>
+        <button
+          type="button"
+          class="visit-guide-skip"
+          aria-label={T.next}
+          data-action="guide-next"
+          disabled={n >= steps.length - 1}
+          onClick={() => go(n + 1)}
+        >
+          <IconSvg path={NEXT} />
+        </button>
       </div>
-      <h3 class="visit-guide-step-title">{step.title}</h3>
-      <div class={`visit-guide-text${long ? ' long' : ''}`} onClick={() => setLong(true)}>
+      <div class="visit-guide-line" aria-hidden="true" onClick={seek} data-progress={progress.toFixed(3)}>
+        <i style={{ width: `${progress * 100}%` }} />
+        {steps.slice(1).map((_, i) => (
+          <b key={i} style={{ left: `${(before(i + 1) / total) * 100}%` }} />
+        ))}
+        <em style={{ left: `${progress * 100}%` }} />
+      </div>
+      <div class="visit-guide-times" aria-hidden="true">
+        <span>{clock(progress * seconds)}</span>
+        <span>{clock(seconds)}</span>
+      </div>
+      <div class={`visit-guide-text${open ? ' long' : ''}`}>
         {step.text
           .split(/\n+/)
           .filter(line => line.trim())
@@ -270,52 +338,23 @@ export function VisitGuideReader({ guide }: { guide: NonNullable<Visit['guide']>
             <p key={i}>{line}</p>
           ))}
       </div>
-      <div class="visit-guide-foot">
-        <button
-          type="button"
-          class="link-btn"
-          data-action="guide-sources"
-          aria-expanded={sources}
-          onClick={() => setSources(!sources)}
-        >
+      <button
+        type="button"
+        class="visit-guide-more"
+        data-action="guide-more"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span class="visit-guide-more-read">
+          {open ? T.less : T.readAll}
+          <IconSvg path={CHEVRON} />
+        </span>
+        <span class="visit-guide-checked">
+          <IconSvg path={CHECK} />
           {T.sources(guide.sources.length)}
-        </button>
-        <div class="visit-guide-controls">
-          <button
-            type="button"
-            class="visit-guide-skip"
-            aria-label={T.prev}
-            data-action="guide-prev"
-            disabled={n === 0}
-            onClick={() => go(n - 1)}
-          >
-            <IconSvg path={PREV} />
-          </button>
-          {canSpeak() && (
-            <button
-              type="button"
-              class="visit-guide-play"
-              data-action="guide-listen"
-              aria-label={playing ? T.pause : T.listen}
-              aria-pressed={playing}
-              onClick={toggle}
-            >
-              <IconSvg path={playing ? PAUSE : PLAY} />
-            </button>
-          )}
-          <button
-            type="button"
-            class="visit-guide-skip"
-            aria-label={T.next}
-            data-action="guide-next"
-            disabled={n >= steps.length - 1}
-            onClick={() => go(n + 1)}
-          >
-            <IconSvg path={NEXT} />
-          </button>
-        </div>
-      </div>
-      {sources && (
+        </span>
+      </button>
+      {open && (
         <ul class="visit-guide-sources">
           {guide.sources.map(source => (
             <li key={source.url}>

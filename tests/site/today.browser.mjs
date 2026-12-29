@@ -908,10 +908,10 @@ for (const { prefix, lang, t } of LANGS) {
       await player.locator('[data-action="guide-next"]').click();
       assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
       assert.equal(await player.locator('[data-action="guide-next"]').isDisabled(), true);
-      assert.deepEqual(await player.locator('.visit-guide-progress button').evaluateAll(b => b.map(x => x.className)), [
-        'past',
-        'on',
-      ]);
+      // Its line has moved through the guide: half of what is said lies before the second step.
+      const point = Number(await player.locator('.visit-guide-line').getAttribute('data-progress'));
+      assert.ok(point > 0.3 && point < 0.7, `the line stands at the second step (${point})`);
+      assert.match(await player.locator('.visit-guide-times span').last().textContent(), /^\d+:\d\d$/);
       // Listened to: the step shown, in the page's language.
       await player.locator('[data-action="guide-listen"]').click();
       assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'true');
@@ -921,7 +921,11 @@ for (const { prefix, lang, t } of LANGS) {
       await player.locator('[data-action="guide-listen"]').click();
       assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
       // Its sources, on demand; within the phone's width.
-      await player.locator('[data-action="guide-sources"]').click();
+      // The line touched near its start goes back to the first step.
+      const line = await player.locator('.visit-guide-line').boundingBox();
+      await page.mouse.click(line.x + 4, line.y + 1);
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
+      await player.locator('[data-action="guide-more"]').click();
       assert.equal(
         await player.locator('.visit-guide-sources a').getAttribute('href'),
         'https://www.arenes-nimes.com/',

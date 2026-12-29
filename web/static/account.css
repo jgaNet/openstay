@@ -8512,8 +8512,14 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .visit-guide-player {
   --guide: #17707f;
   --guide-on: #fff;
-  margin: 4px 0 0;
-  padding: 0;
+  margin: 2px -6px 0;
+  padding: 10px 12px 6px;
+  border-radius: 14px;
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--guide) 16%, transparent),
+    color-mix(in srgb, var(--guide) 4%, transparent)
+  );
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .visit-guide-player {
@@ -8527,129 +8533,26 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .tt-step-note p + .visit-guide-player {
   margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 }
-.visit-guide-top {
+.visit-guide-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  gap: 10px;
 }
-.visit-guide-label {
+.visit-guide-play {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--guide);
-}
-.visit-guide-label svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.visit-guide-count {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
-}
-.visit-guide-progress {
-  display: flex;
-  gap: 4px;
-  margin: 6px 0 8px;
-}
-.visit-guide-progress button {
-  flex: 1;
-  height: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: color-mix(in srgb, currentColor 18%, transparent);
-  cursor: pointer;
-}
-.visit-guide-progress button.past {
-  background: color-mix(in srgb, var(--guide) 60%, transparent);
-}
-.visit-guide-progress button.on {
-  background: var(--guide);
-}
-.visit-guide-player.playing .visit-guide-progress button.on {
-  animation: guide-pulse 1.4s ease-in-out infinite;
-}
-@keyframes guide-pulse {
-  50% {
-    opacity: 0.45;
-  }
-}
-.visit-guide-step-title {
-  margin: 0 0 2px;
-  font-size: 1rem;
-  line-height: 1.3;
-}
-.visit-guide-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  overflow: hidden;
-  line-height: 1.45;
-  cursor: pointer;
-}
-.visit-guide-text.long {
-  display: block;
-  cursor: auto;
-}
-.tt-step-note .visit-guide-text p {
-  margin: 0 0 4px;
-  color: inherit;
-}
-.visit-guide-controls {
-  display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-}
-.visit-guide-skip,
-.visit-guide-play {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
+  width: 48px;
+  height: 48px;
   padding: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.visit-guide-skip {
-  width: 38px;
-  height: 38px;
-  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-  background: transparent;
-  color: inherit;
-}
-.visit-guide-skip:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-.visit-guide-skip svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.visit-guide-play {
-  width: 46px;
-  height: 46px;
   border: 0;
+  border-radius: 50%;
   background: var(--guide);
   color: var(--guide-on);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--guide) 30%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--guide) 30%, transparent);
+  cursor: pointer;
 }
 .visit-guide-play svg {
   width: 20px;
@@ -8657,22 +8560,204 @@ body[data-page='today'][data-daypart] .tt-tabs {
   fill: currentColor;
   stroke: none;
 }
-.visit-guide-foot {
+.visit-guide-meta {
+  flex: 1;
+  min-width: 0;
+}
+.visit-guide-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--guide);
+}
+/* Three bars that dance while the guide is read aloud, still otherwise. */
+.visit-guide-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+.visit-guide-eq i {
+  width: 2px;
+  height: 40%;
+  border-radius: 1px;
+  background: currentColor;
+}
+.visit-guide-eq i:nth-child(2) {
+  height: 100%;
+}
+.visit-guide-eq i:nth-child(3) {
+  height: 65%;
+}
+.visit-guide-player.playing .visit-guide-eq i {
+  animation: guide-eq 0.9s ease-in-out infinite alternate;
+}
+.visit-guide-player.playing .visit-guide-eq i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.visit-guide-player.playing .visit-guide-eq i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+@keyframes guide-eq {
+  from {
+    height: 20%;
+  }
+  to {
+    height: 100%;
+  }
+}
+.visit-guide-step-title {
+  margin: 1px 0 0;
+  overflow: hidden;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.visit-guide-skip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.visit-guide-skip:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.visit-guide-skip svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visit-guide-line {
+  position: relative;
+  height: 3px;
+  margin: 12px 0 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  cursor: pointer;
+}
+/* A larger target than the line itself, for a finger. */
+.visit-guide-line::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
+.visit-guide-line i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--guide);
+  transition: width 0.25s linear;
+}
+.visit-guide-line b {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: color-mix(in srgb, var(--guide) 10%, var(--surface));
+}
+.visit-guide-line em {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--guide) 30%, transparent);
+  transition: left 0.25s linear;
+  z-index: 1;
+}
+.visit-guide-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
+}
+.visit-guide-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+.visit-guide-text.long {
+  display: block;
+}
+.tt-step-note .visit-guide-text p {
+  margin: 0 0 4px;
+  color: inherit;
+}
+.visit-guide-more {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 8px;
-  font-size: 0.8rem;
-}
-.visit-guide-foot .link-btn {
+  width: 100%;
+  min-height: 32px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
-  opacity: 0.8;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.visit-guide-more-read,
+.visit-guide-checked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.visit-guide-more-read {
+  font-weight: 600;
+}
+.visit-guide-more svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visit-guide-more[aria-expanded='true'] .visit-guide-more-read svg {
+  transform: rotate(180deg);
+}
+.visit-guide-checked {
+  color: var(--guide);
+  font-weight: 600;
 }
 .tt-step-note .visit-guide-sources {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   padding-left: 18px;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 .visit-guide-sources li {
   margin: 4px 0;
@@ -8682,7 +8767,11 @@ body[data-page='today'][data-daypart] .tt-tabs {
   color: inherit;
 }
 @media (prefers-reduced-motion: reduce) {
-  .visit-guide-player.playing .visit-guide-progress button.on {
+  .visit-guide-line i,
+  .visit-guide-line em {
+    transition: none;
+  }
+  .visit-guide-player.playing .visit-guide-eq i {
     animation: none;
   }
 }
