@@ -32,7 +32,15 @@ type Activity = {
   wet?: boolean;
 };
 
-export type AgendaFinderCopy = { title: string; where: string; day: string; search: string; searching: string };
+export type AgendaFinderCopy = {
+  title: string;
+  where: string;
+  day: string;
+  search: string;
+  searching: string;
+  /** The place said for « around me », the point the traveller's device gave. */
+  here: string;
+};
 
 /** What the finder shows while it looks: cards drawn like the things to do it will find, shimmering, and its words for a reader. */
 export function ActivitiesLoading({ label }: { label: string }) {
@@ -157,10 +165,15 @@ export function AgendaFinder({ copy }: { copy: AgendaFinderCopy }) {
   const [found, setFound] = useState<Found | null>(null);
   const day = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const here = useRef<{ latitude: number; longitude: number } | null>(null);
   useEffect(() => {
     if (day.current) day.current.value = today();
     const asked = new URLSearchParams(location.search);
-    const place = (asked.get('place') || '').trim();
+    // Asked around where the traveller is (`?near=lat,lng`, from « Flâner autour de moi »): that point, today, said as « Autour de
+    // moi » until they look for another place.
+    const near = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(asked.get('near') || '');
+    if (near) here.current = { latitude: Number(near[1]), longitude: Number(near[2]) };
+    const place = here.current ? copy.here : (asked.get('place') || '').trim();
     if (!place || !form.current) return;
     (form.current.elements.namedItem('place') as HTMLInputElement).value = place;
     const when = asked.get('day') || '';
@@ -183,9 +196,10 @@ export function AgendaFinder({ copy }: { copy: AgendaFinderCopy }) {
     const d = String(f.get('day') || '') || today();
     setFound(null);
     void run(async () => {
-      const point = await akosteMap()!.locate(place);
+      const point = here.current && place === copy.here ? here.current : await akosteMap()!.locate(place);
       if (!point) return void show('error', T.placeNotFound.replace('{place}', place));
-      const query = `?lat=${point.latitude}&lng=${point.longitude}&place=${encodeURIComponent(place)}&from=${d}&to=${d}&lang=${T.locale.slice(0, 2)}`;
+      const named = place === copy.here ? '' : `&place=${encodeURIComponent(place)}`;
+      const query = `?lat=${point.latitude}&lng=${point.longitude}${named}&from=${d}&to=${d}&lang=${T.locale.slice(0, 2)}`;
       const { status, data } = await S()
         .call<any>('/activities' + query, { auth })
         .catch(() => ({ status: 0, data: null }));

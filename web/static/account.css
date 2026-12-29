@@ -7807,3 +7807,22 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-step-more .pill-btn {
   background: var(--surface);
 }
+
+/* « Flâner là où vous êtes »: with no trip under way, one button asks the device where the traveller is. */
+.tt-wander {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.tt-wander h2,
+.tt-wander p {
+  margin: 0;
+}
+.tt-wander .pill-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  vertical-align: -3px;
+}

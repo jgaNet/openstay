@@ -34,6 +34,7 @@ const COPY = {
       day: 'Quel jour',
       search: 'Chercher',
       searching: 'Recherche des activités…',
+      here: 'Autour de moi',
     },
     add: {
       title: 'Ajouter quelque chose',
@@ -81,6 +82,7 @@ const COPY = {
       day: 'Which day',
       search: 'Search',
       searching: 'Looking for things to do…',
+      here: 'Around me',
     },
     add: {
       title: 'Add something',
@@ -116,7 +118,10 @@ const COPY = {
 export default function CalendarPage() {
   const copy = COPY[lang()];
   const [auth] = useState(() => (S().api ? S().token.get() : null));
-  const [asksActivities] = useState(() => Boolean(new URLSearchParams(location.search).get('place')));
+  const [asksActivities] = useState(() => {
+    const asked = new URLSearchParams(location.search);
+    return Boolean(asked.get('place') || asked.get('near'));
+  });
   useEffect(() => {
     if (!S().api) return void useAlert.getState().show('notice', words().prelaunch);
     if (!auth) {

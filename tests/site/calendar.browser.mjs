@@ -649,6 +649,19 @@ test('things to do asked on the home page: the finder filled in looks at once, i
   }
 });
 
+test('things to do around me (« Flâner autour de moi »): the point the device gave, today, said « Autour de moi »', async () => {
+  const w = world();
+  const { page, context, errors } = await open('/calendar/?near=46.1603,-1.1511', { w });
+  try {
+    await page.waitForSelector('[data-activity="EV1"]');
+    assert.equal(await page.inputValue('#find-place'), 'Autour de moi');
+    assert.equal(sent(w, '/activities').at(-1).query, 'lat=46.1603&lng=-1.1511&from=2027-07-01&to=2027-07-01&lang=fr');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('things to do asked on the home page, signed out: sent to sign in, and back to the same search', async () => {
   const { page, context } = await open('/calendar/?place=Arles&day=2027-07-10', { signedIn: false });
   try {
