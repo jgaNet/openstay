@@ -516,11 +516,17 @@ for (const { prefix, lang, t } of LANGS) {
         await page.getAttribute('#add a.tt-tile[data-scope="stays"]', 'href'),
         '../search/?city=N%C3%AEmes&checkIn=2027-07-10&checkOut=2027-07-13',
       );
-      // The sights (and the tables) open the places to visit, one card at a time.
-      await page.click('[data-scope="sights"]');
-      await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
-      await page.click('[data-action="deck-close"]');
-      await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
+      // « Visites » opens the places to see, one card at a time, without the tables; « Restos », the tables only.
+      for (const [scope, card, not] of [
+        ['sights', 'M1', 'R1'],
+        ['meals', 'R1', 'M1'],
+      ]) {
+        await page.click(`[data-scope="${scope}"]`);
+        await page.waitForSelector(`.trip-deck-sheet[open] [data-card="${card}"]`);
+        assert.equal(await page.locator(`.trip-deck-sheet[open] [data-card="${not}"]`).count(), 0, scope);
+        await page.click('[data-action="deck-close"]');
+        await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
+      }
       // A link found elsewhere, after « Lien »: kept with the name, the day and the time the traveller gives it, never opened.
       // No choice of stage: the one under way or the next; the « + » form still takes any day of the trip.
       assert.equal(await page.locator('#finder-stage').count(), 0);
@@ -825,6 +831,45 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit missed is moved only to a moment still to come`, async () => {
+    const w = world();
+    w.today = '2027-07-12';
+    w.phase = 'during';
+    w.localTime = '15:16';
+    // V2 opens 08:00–13:00: today's hours are past, it can only go to tomorrow.
+    w.trip.visits[1].window = [
+      { day: '2027-07-12', opens: '08:00', closes: '13:00' },
+      { day: '2027-07-13', opens: '08:00', closes: '13:00' },
+    ];
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const form = id => `#panel-today [data-stop="missed:${id}"] .tt-step-note`;
+      await page.click('#panel-today [data-stop="missed:V1"] .tt-step-head');
+      await page.click(`${form('V1')} .move-visit summary`);
+      // Any day: from today, and today from now on, rounded to the next five minutes.
+      assert.equal(await page.$eval(`${form('V1')} [name="day"]`, s => s.options[0].value), '2027-07-12');
+      assert.equal(await page.getAttribute(`${form('V1')} [data-time-choice] input`, 'min'), '15:20');
+      // A time already past is refused on the spot: nothing is sent.
+      await page.fill(`${form('V1')} [data-time-choice] input`, '10:50');
+      await page.click(`${form('V1')} [data-action="move-visit"]`);
+      await page.waitForTimeout(400);
+      assert.equal(w.sent.filter(x => x.method === 'PATCH').length, 0);
+      await page.fill(`${form('V1')} [data-time-choice] input`, '16:00');
+      await page.click(`${form('V1')} [data-action="move-visit"]`);
+      await page.waitForSelector('#panel-today [data-stop="missed:V1"]', { state: 'detached' });
+      assert.deepEqual(w.sent.find(x => x.method === 'PATCH').body, { day: '2027-07-12', time: '16:00' });
+      // V2: only tomorrow is offered.
+      await page.click('#panel-today [data-stop="missed:V2"] .tt-step-head');
+      await page.click(`${form('V2')} .move-visit summary`);
+      assert.deepEqual(await page.$eval(`${form('V2')} [name="day"]`, s => [...s.options].map(o => o.value)), [
+        '2027-07-13',
+      ]);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): a visit of yesterday, marked done or removed from today, leaves the path`, async () => {
     const w = world();
     w.today = '2027-07-12';
@@ -839,8 +884,17 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector(step('V1'), { state: 'detached' });
       assert.deepEqual(w.sent.find(x => x.path.endsWith('/done')).body, { done: true });
       await page.click(`${step('V2')} .tt-step-head`);
+      // Saved far down the page, the page stays where it stands: the confirmation does not take it back to the top.
+      await page.evaluate(() => {
+        document.body.style.minHeight = '3000px';
+        window.scrollTo(0, 400);
+      });
+      const before = await page.evaluate(() => window.scrollY);
       await page.click(`${step('V2')} [data-action="remove-visit"]`);
       await page.waitForSelector(step('V2'), { state: 'detached' });
+      await page.waitForSelector('#alert:not([hidden])');
+      await page.waitForTimeout(300);
+      assert.ok(before > 0 && Math.abs((await page.evaluate(() => window.scrollY)) - before) < 120, String(before));
       assert.equal(w.sent.find(x => x.method === 'DELETE').path, '/trips/T1/visits/V2');
       // Past the stage it was planned at, a visit missed is not proposed again.
       w.today = '2027-07-14';
