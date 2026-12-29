@@ -8069,6 +8069,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* Its text scrolls up and down; a finger moved sideways still swipes the card, as on its picture. */
+    touch-action: pan-y;
   }
   .trip-deck-sheet .trip-deck:has(.deck-card) .deck-actions {
     flex: none;

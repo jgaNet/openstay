@@ -831,6 +831,47 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): on a phone, a card swiped with a finger, from its picture or from its text, is kept`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    // Its text says a great deal, and scrolls inside the card.
+    w.longSummary = 'Un temple romain, très bien conservé, '.repeat(40);
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const cdp = await context.newCDPSession(page);
+      const swipe = async (x, y, dx) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 10; i++) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 10, y }] });
+          await page.waitForTimeout(16);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      for (const from of ['.deck-hero', '.deck-card-summary']) {
+        await page.click('.tt-fab');
+        await page.click('#finder-sheet [data-scope="sights"]');
+        await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+        await page.waitForTimeout(300);
+        const sent = w.sent.length;
+        const at = await page.locator(`.trip-deck-sheet[open] .deck-card ${from}`).boundingBox();
+        await swipe(at.x + at.width / 2 - 70, at.y + Math.min(at.height / 2, 60), 200);
+        await page.waitForTimeout(600);
+        assert.ok(
+          w.sent.slice(sent).some(s => s.path === '/trips/T1/visits'),
+          `swiped from ${from}, the card is kept`,
+        );
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('.trip-deck-sheet[open]', { state: 'detached' }).catch(() => {});
+        w.trip.visits = w.trip.visits.filter(v => !String(v.id).startsWith('VN'));
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): while the cards are looked for, a card to come stands in their place, what is looked for said on it`, async () => {
     const w = world();
     w.today = '2027-07-11';
