@@ -3,7 +3,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
-import { MoveVisit } from '@web/components/molecules/MoveVisit';
+import { MoveVisit, daysAhead } from '@web/components/molecules/MoveVisit';
 import { wanderHere } from '@web/components/molecules/WanderHere';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
 import { longDay, shortDay } from '@web/lib/agenda';
@@ -343,7 +343,7 @@ export function TodayThread({
             v.day >= trip.from &&
             v.done !== true &&
             stageOn(v.day)?.id === here.id &&
-            (!v.window?.length || v.window.some(x => x.day >= day)),
+            (!v.window?.length || daysAhead(v.window, { day, time: now.localTime ?? null }).length > 0),
         )
       : [];
   missed
@@ -392,6 +392,7 @@ export function TodayThread({
             from={day}
             to={trip.to}
             locale={words().locale}
+            now={{ day, time: now.localTime ?? null }}
             onMove={async (d, time) => {
               const { command, auth, reread } = useTrip.getState();
               if (await command!(path, { method: 'PATCH', body: { day: d, time }, auth })) await reread(T.visitMoved);

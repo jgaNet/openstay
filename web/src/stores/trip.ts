@@ -95,7 +95,8 @@ type TripState = {
   /** The trip read again, then a message said in the alert box. */
   reread(message?: string | null): Promise<void>;
   waitingFor(stageId: string, pack: Pack): Suggestion[];
-  openDeck(stageId: string, pack: Pack): Promise<void>;
+  /** `meals`: only the tables (« Restos »); `noMeals`: the places to see without them (« Visites » beside « Restos »). */
+  openDeck(stageId: string, pack: Pack, only?: 'meals' | 'noMeals'): Promise<void>;
   /** A deck opened from the sheet of what to add: the sheet closed, the deck opened in its window. */
   showDeck(stageId: string, pack: Pack): Promise<void>;
   closeDeck(reload: boolean): void;
@@ -224,7 +225,7 @@ export const useTrip = create<TripState>((set, get) => ({
   // Two packs per stage. The outings: the visits proposed to the group with a day, then the events DATAtourisme knows around the
   // stage's place on its days (GET /trips/{id}/stages/{stageId}/events). The places to visit: the visits proposed with no day,
   // then the sights and tables around it (GET …/sights), each on a day of the stay it is open, the first free one chosen.
-  async openDeck(stageId, pack) {
+  async openDeck(stageId, pack, only) {
     const T = words();
     const trip = get().trip;
     const stage = trip?.stages.find(s => s.id === stageId);
@@ -274,7 +275,7 @@ export const useTrip = create<TripState>((set, get) => ({
           serial: ++serials,
           stageId,
           pack,
-          cards: [...proposals, ...found],
+          cards: [...proposals, ...found].filter(card => !only || (only === 'meals') === (card.kind === 'meal')),
           at: 0,
           kept: 0,
           passed: false,
