@@ -8039,3 +8039,33 @@ body[data-page='today'][data-daypart] .tt-tabs {
     box-shadow: 0 0 0 3px var(--teal);
   }
 }
+
+/*
+ * On a phone, every card is the same size: the room between the top of the window and its buttons, whatever it says. The picture
+ * gives way first; a text too long for what is left scrolls inside the card, never under the buttons.
+ */
+@media (max-width: 760px) {
+  .trip-deck-sheet .trip-deck:has(.deck-card) {
+    height: 100%;
+    min-height: 0;
+  }
+  .trip-deck-sheet .trip-deck:has(.deck-card) .deck {
+    min-height: 0;
+  }
+  .trip-deck-sheet .deck-card {
+    min-height: 0;
+  }
+  .trip-deck-sheet .deck-card .deck-hero {
+    flex: 1 1 0;
+    min-height: 150px;
+  }
+  .trip-deck-sheet .deck-card .deck-card-body {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .trip-deck-sheet .trip-deck:has(.deck-card) .deck-actions {
+    flex: none;
+  }
+}
