@@ -8018,3 +8018,24 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-step-note > p + .move-visit {
   margin-top: 8px;
 }
+
+/* Where « Aujourd'hui » sent the traveller to change something: lit a moment, so the eye finds it. */
+.trip-focus {
+  animation: trip-focus 2.4s ease-out;
+  border-radius: 14px;
+}
+@keyframes trip-focus {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--teal);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trip-focus {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--teal);
+  }
+}

@@ -28,6 +28,8 @@ const ICONS = {
   outings: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   check: 'm5 12.5 4.5 4.5L19 7.5',
   cancel: 'M18 6 6 18M6 6l12 12',
+  settings:
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z',
   day: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 10h16M8 2v4M16 2v4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z',
   route: 'M3 11 22 2l-9 19-2-8-8-2Z',
@@ -324,7 +326,8 @@ export function TodayThread({
       ...(to
         ? [{ icon: ICONS.route, label: W.route, href: directions(null, to), away: true, mark: { 'data-route': '' } }]
         : []),
-      { icon: ICONS.trip, label: W.seeStage, href: pageLink('trips/', {}, trip.id) },
+      // A gear: the trip, opened where this visit is, to change it there.
+      { icon: ICONS.settings, label: W.editInTrip, href: pageLink('trips/', { at: `visit:${v.id}` }, trip.id) },
     ];
   };
   // A visit of an earlier day that nobody marked done comes back the next day, where it can still be: the traveller still
@@ -496,13 +499,17 @@ export function TodayThread({
   const order = [...trip.stages].sort((a, b) => a.checkIn.localeCompare(b.checkIn));
   const journey = (d: string): Step[] => {
     const out: Step[] = [];
-    const link: Act[] = [{ icon: ICONS.trip, label: W.seeStage, href: pageLink('trips/', {}, trip.id) }];
+    // A gear: the trip, opened at the stage the step is about, to change it there.
+    const link = (stageId: string): Act[] => [
+      { icon: ICONS.settings, label: W.editInTrip, href: pageLink('trips/', { at: `stage:${stageId}` }, trip.id) },
+    ];
     // A journey's step opens on its route, from where it leaves to where it goes, by the way the traveller said they travel.
     const TRAVEL: Record<string, string> = { car: 'driving', bike: 'bicycling', walk: 'walking' };
     const route = (
       from: string | null | undefined,
       to: string | null | undefined,
       mode: string | null | undefined,
+      stageId: string,
     ): Act[] => [
       ...(to
         ? [
@@ -516,7 +523,7 @@ export function TodayThread({
             },
           ]
         : []),
-      ...link,
+      ...link(stageId),
     ];
     const said = (mode: string | null | undefined) => (mode ? (W.modes[mode] ?? null) : null);
     const timing = (time: string | null | undefined, until: number): When => {
@@ -542,7 +549,7 @@ export function TodayThread({
         title: W.leaveStay,
         line: stayOf(left).name ?? left.place.name,
         body: null,
-        acts: link,
+        acts: link(left.id),
       });
     }
     const arriving = d !== day ? order.find(x => x.checkIn === d) : undefined;
@@ -559,7 +566,7 @@ export function TodayThread({
         line: stayOf(arriving).name ?? arriving.place.name,
         // The way to the place itself, where it stands on the map, else to its town.
         body: null,
-        acts: route(null, stayOf(arriving).at ?? pointOf(arriving.place), null),
+        acts: route(null, stayOf(arriving).at ?? pointOf(arriving.place), null, arriving.id),
       });
     }
     // A change of city: the way from the stage left to the one reached, with how far and how long when Akoste measured it.
@@ -579,7 +586,7 @@ export function TodayThread({
         title: W.journeyMove(fromStage.place.name, to.place.name),
         line: measured ? W.legFacts(measured.km, measured.minutes, measured.mode, measured.estimated) : null,
         body: null,
-        acts: route(pointOf(fromStage.place), pointOf(to.place), mode),
+        acts: route(pointOf(fromStage.place), pointOf(to.place), mode, to.id),
       });
     }
     if (d === trip.from && first) {
@@ -594,7 +601,7 @@ export function TodayThread({
         title: W.journeyThere(first.place.name),
         line: [from ? W.journeyFrom(from) : null, said(mine?.startMode)].filter(Boolean).join(' · ') || null,
         body: null,
-        acts: route(pointOf(mine?.startPlace) ?? home, pointOf(first.place), mine?.startMode),
+        acts: route(pointOf(mine?.startPlace) ?? home, pointOf(first.place), mine?.startMode, first.id),
       });
     }
     if (d === trip.to && last) {
@@ -608,7 +615,7 @@ export function TodayThread({
         title: W.journeyBack(mine?.endPlace?.name ?? home ?? null),
         line: [W.journeyFrom(last.place.name), said(mine?.endMode)].filter(Boolean).join(' · '),
         body: null,
-        acts: route(pointOf(last.place), pointOf(mine?.endPlace) ?? home, mine?.endMode),
+        acts: route(pointOf(last.place), pointOf(mine?.endPlace) ?? home, mine?.endMode, last.id),
       });
     }
     return out;

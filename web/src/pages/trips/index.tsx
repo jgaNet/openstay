@@ -45,6 +45,41 @@ function readDraft(): TripDraft | null {
   return draft;
 }
 
+/** Where « Aujourd'hui » sent the traveller in the trip (`?at=stage:<id>` or `?at=visit:<id>`), read once and taken off the address. */
+function takeAt(): string | null {
+  const q = new URLSearchParams(location.search);
+  const at = q.get('at');
+  if (!at) return null;
+  q.delete('at');
+  history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : '') + location.hash);
+  return at;
+}
+
+/**
+ * The trip opened where the change is made: a stage on « Itinéraire », a visit on « Jour par jour », opened; scrolled to
+ * and lit a moment, so the eye finds it.
+ */
+function focusAt(at: string) {
+  const [kind, id] = [at.slice(0, at.indexOf(':')), at.slice(at.indexOf(':') + 1)];
+  if (kind !== 'stage' && kind !== 'visit') return;
+  useTrip.getState().setTab(kind === 'visit' ? 'days' : 'route');
+  const selector =
+    kind === 'visit' ? `.trip-visit[data-visit="${CSS.escape(id)}"]` : `.trip-stage[data-stage="${CSS.escape(id)}"]`;
+  let tries = 0;
+  const find = () => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el) return void (++tries < 40 && setTimeout(find, 50));
+    if (kind === 'visit') {
+      const fold = el.querySelector<HTMLDetailsElement>('details.trip-visit-fold');
+      if (fold) fold.open = true;
+    }
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.add('trip-focus');
+    setTimeout(() => el.classList.remove('trip-focus'), 2400);
+  };
+  requestAnimationFrame(find);
+}
+
 type View = { kind: 'none' } | { kind: 'list'; visit: number } | { kind: 'one'; id: string };
 
 /** The token of the page: none before launch (said), none signed in (sent to sign in, and back here). */
@@ -85,7 +120,11 @@ export default function TripsPage() {
       const id = decodeURIComponent(location.hash.slice(1));
       if (id) {
         setView({ kind: 'one', id });
-        void useTrip.getState().open(id);
+        const at = takeAt();
+        void useTrip
+          .getState()
+          .open(id)
+          .then(() => at && focusAt(at));
       } else {
         document.title = T.titleList;
         setView({ kind: 'list', visit: ++visits });

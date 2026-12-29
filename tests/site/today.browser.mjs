@@ -981,8 +981,9 @@ for (const { prefix, lang, t } of LANGS) {
       // Its actions are round buttons beside its round, on the free side, an icon each, named for a reader; no card.
       assert.deepEqual(
         await page.$$eval(`${stop} .tt-acts .tt-act`, acts => acts.map(x => x.getAttribute('aria-label'))),
-        lang === 'fr' ? ['Itinéraire', 'Voir dans le voyage'] : ['Directions', 'See in the trip'],
+        lang === 'fr' ? ['Itinéraire', 'Modifier dans le voyage'] : ['Directions', 'Change in the trip'],
       );
+      assert.match(await page.getAttribute(`${stop} .tt-act:last-child`, 'href'), /at=stage%3AS2#T1$/);
       assert.equal(await page.locator(`${stop} .tt-step-body`).count(), 0);
       const [act, dot] = await Promise.all([
         page.locator(`${stop} .tt-act`).first().boundingBox(),
@@ -1169,8 +1170,12 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector(acts);
       assert.deepEqual(
         await page.$$eval(acts, xs => xs.map(x => x.getAttribute('aria-label'))),
-        lang === 'fr' ? ['Fait', 'Itinéraire', 'Voir dans le voyage'] : ['Done', 'Directions', 'See in the trip'],
+        lang === 'fr'
+          ? ['Fait', 'Itinéraire', 'Modifier dans le voyage']
+          : ['Done', 'Directions', 'Change in the trip'],
       );
+      // A gear opens the trip where the visit is, to change it there.
+      assert.match(await page.getAttribute(`${acts}:last-child`, 'href'), /^\.\.\/trips\/\?(.*&)?at=visit%3AV1#T1$/);
       assert.equal(
         new URL(await page.getAttribute(`${acts}[data-route]`, 'href')).searchParams.get('destination'),
         '43.835,4.36',
