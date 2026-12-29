@@ -176,8 +176,8 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
   const finder = useTravellerToday(state => state.finder);
   const sheet = useTravellerToday(state => state.sheet);
   const stages = inOrder(trip);
-  // The stage under way or the next one: the trip is the next one, so is its stage — no choice to make here.
-  const stage = focusStage(trip, now) ?? stages[0] ?? null;
+  // The stage asked for (a stage or a day ahead touched on the path), else the one under way or the next.
+  const stage = stages.find(s => s.id === finder.stageId) ?? focusStage(trip, now) ?? stages[0] ?? null;
   const pack = useTravellerToday(state => (stage ? state.packs[stage.id] : undefined));
   const set = useTravellerToday.getState().setFinder;
   useEffect(() => {
@@ -202,7 +202,7 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
   return (
     <div class={`tt-finder${inline ? ' wide' : ''}`}>
       {stage && (
-        <ul class="tt-tiles" aria-label={F.scopesLabel}>
+        <ul class="tt-tiles" aria-label={F.scopesLabel} data-stage={stage.id}>
           {TILES.filter(s => s !== 'meals' || meals).map(scope => (
             <li key={scope}>
               {scope === 'stays' ? (
@@ -278,7 +278,7 @@ export function TodayFinderSheet({ trip, now }: { trip: Trip; now: TripNow }) {
         data-action="open-finder"
         aria-haspopup="dialog"
         aria-label={W.finder.open}
-        onClick={() => useTravellerToday.getState().openSheet()}
+        onClick={() => useTravellerToday.getState().openSheet({ stageId: null })}
       >
         <IconSvg path={MAGNIFIER} />
       </button>

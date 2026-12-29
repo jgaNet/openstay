@@ -90,6 +90,8 @@ type TripState = {
   whoAmI(): Promise<string | null>;
   readHome(): Promise<void>;
   open(id: string): Promise<void>;
+  /** A visit marked done, or not done again: shown at once, put back as it was if Akoste refuses. */
+  markDone(visitId: string, done: boolean): Promise<boolean>;
   /** The trip read again, then a message said in the alert box. */
   reread(message?: string | null): Promise<void>;
   waitingFor(stageId: string, pack: Pack): Suggestion[];
@@ -185,6 +187,25 @@ export const useTrip = create<TripState>((set, get) => ({
       staysOpen: state.trip?.id === data.id ? state.staysOpen : first ? { [first.id]: true } : {},
       ...(state.trip?.id === data.id ? {} : { tab: 'route' as TripTab, sheet: null, groupOpen: false }),
     }));
+  },
+
+  async markDone(visitId, done) {
+    const { trip, command, auth } = get();
+    if (!trip || !command) return false;
+    const mark = (to: boolean) =>
+      set(state =>
+        state.trip?.id === trip.id
+          ? { trip: { ...state.trip, visits: state.trip.visits.map(v => (v.id === visitId ? { ...v, done: to } : v)) } }
+          : {},
+      );
+    mark(done);
+    const answered = await command(`/trips/${encodeURIComponent(trip.id)}/visits/${encodeURIComponent(visitId)}/done`, {
+      method: 'PUT',
+      body: { done },
+      auth,
+    });
+    if (!answered) mark(!done);
+    return Boolean(answered);
   },
 
   async reread(message) {

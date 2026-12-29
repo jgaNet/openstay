@@ -7554,7 +7554,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-step-text > span {
   display: none;
 }
-.tt-step:is([data-when='now'], [data-when='next'], .k-due) .tt-step-text > span {
+.tt-step:is([data-when='now'], [data-when='next'], .k-due, .k-stay) .tt-step-text > span {
   display: block;
 }
 .tt-step-dot {
@@ -7825,4 +7825,152 @@ body[data-page='today'][data-daypart] .tt-tabs {
   stroke: currentColor;
   stroke-width: 2;
   vertical-align: -3px;
+}
+
+/* A visit held down to mark it done: no selection, no callout, the dot pressed in while held. */
+.tt-step-head[data-done] {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.tt-step-head[data-done]:active .tt-step-dot {
+  transform: scale(0.92);
+  transition: transform 0.45s ease-out;
+}
+.tt-step-head[data-done='true'] .tt-step-dot {
+  background: #2a9d8f;
+  border-color: #2a9d8f;
+  color: #fff;
+}
+.tt-step-done {
+  margin-top: 10px;
+}
+
+/* A step that only does things opens on round buttons beside its round, on the free side of the line: they spring out of the
+   round one after the other, and fold back into it when it closes. */
+.tt-steps > .tt-step {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  column-gap: 12px;
+}
+.tt-steps > .tt-step > * {
+  grid-column: 1 / -1;
+}
+.tt-steps > .tt-step > .tt-step-start {
+  grid-row: 1;
+  justify-self: center;
+}
+.tt-steps > .tt-step > .tt-step-head {
+  grid-row: 2;
+}
+.tt-steps > .tt-step > .tt-step-body {
+  grid-row: 3;
+}
+.tt-step > .tt-acts {
+  grid-row: 2;
+  z-index: 1;
+  align-self: center;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.side-l > .tt-acts {
+  grid-column: 1;
+  justify-self: end;
+  flex-direction: row-reverse;
+}
+.side-r > .tt-acts {
+  grid-column: 3;
+  justify-self: start;
+}
+.tt-act {
+  --from: 28px;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  /* A little smaller than the step's own round, so the step stays what the eye lands on. */
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--teal);
+  background: var(--surface);
+  color: var(--teal);
+  box-shadow: 0 6px 18px rgb(11 36 51 / 0.28);
+  animation: tt-act-in 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.side-r .tt-act {
+  --from: -28px;
+}
+.tt-act.primary {
+  background: var(--teal);
+  color: #fff;
+}
+.tt-act svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tt-act:active {
+  transform: scale(0.92);
+}
+.tt-acts.leaving .tt-act {
+  animation: tt-act-out 0.2s ease-in both;
+  animation-delay: 0s;
+}
+@keyframes tt-act-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from)) scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tt-act-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--from)) scale(0.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-act,
+  .tt-acts.leaving .tt-act {
+    animation-duration: 0.01s;
+  }
+}
+
+/* What a step says beside its round buttons: a few words under it, unfolding as they spring out. */
+.tt-steps > .tt-step > .tt-step-note {
+  grid-row: 3;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transform-origin: top center;
+  animation: tt-note-in 0.28s ease-out both;
+}
+.tt-step-note.leaving {
+  animation: tt-note-out 0.2s ease-in both;
+}
+@keyframes tt-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.92);
+  }
+}
+@keyframes tt-note-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.92);
+  }
 }
