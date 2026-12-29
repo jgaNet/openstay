@@ -1083,6 +1083,11 @@ for (const { prefix, lang, t } of LANGS) {
         /Arles.*2 nuits|Arles.*2 nights/s,
       );
       assert.equal(await page.locator('#panel-today .tt-trail-later').count(), 1);
+      // The path opens on « C’est parti ! », not on a departure.
+      assert.equal(
+        (await text(page, '#panel-today .tt-step-start')).trim(),
+        lang === 'fr' ? 'C’est parti !' : 'Let’s go!',
+      );
       // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.
       assert.match(await text(page, '#panel-today [data-stop="visit:V1"] .tt-step-text small'), /^10:00\s*12°$/);
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-wx', 'data-sky'), 'rain');
