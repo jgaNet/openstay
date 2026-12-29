@@ -125,6 +125,7 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
         timeZone: sky.forecast.timeZone,
         days: sky.forecast.days.filter(day => day.day >= today && day.day <= trip.to),
         hours: sky.forecast.hours.filter(each => each.time.slice(0, 13) >= hour).slice(0, NEXT_HOURS),
+        stages: await this.stagesAhead(trip, today),
       };
     }
 
@@ -143,6 +144,31 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
       weatherMissing: 'missing' in sky ? sky.missing : null,
       problems: problemsFrom(trip, today, bookingId => bookings.get(bookingId)?.status ?? null),
     });
+  }
+
+  /** The forecast of each next stage the forecast reaches, at its own place, on its own days (its arrival to its last night). */
+  private async stagesAhead(trip: TripSnapshot, today: string): Promise<TripWeatherView['stages']> {
+    const last = addDays(today, FORECAST_DAYS - 1);
+    const ahead = trip.stages
+      .filter(stage => stage.checkIn > today && stage.checkIn <= last)
+      .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+    const read: (TripWeatherView['stages'][number] | null)[] = await Promise.all(
+      ahead.map(async (stage): Promise<TripWeatherView['stages'][number] | null> => {
+        const point = located(stage.place);
+        if (!point) return null;
+        const forecast = await this.weather.forecastAt(
+          { lat: point.lat, lng: point.lng },
+          Math.min(FORECAST_DAYS, daysBetween(today, stage.checkOut) + 1),
+        );
+        if (forecast.isFailure()) return null;
+        return {
+          stageId: stage.id,
+          place: stage.place.name,
+          days: forecast.data.days.filter(day => day.day >= stage.checkIn && day.day < stage.checkOut),
+        };
+      }),
+    );
+    return read.filter((each): each is TripWeatherView['stages'][number] => each !== null);
   }
 
   /** The forecast where the trip is on a day, with the place it is for, or the name of what kept it from being read. */

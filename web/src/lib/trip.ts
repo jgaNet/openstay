@@ -60,6 +60,20 @@ export type Member = {
 };
 /** How a member travels to the trip and back (the storm journey-ends). */
 export const JOURNEY_MODES = ['car', 'train', 'plane', 'bus', 'boat', 'bike', 'walk'] as const;
+/** A way of travelling as a route answers it (driving, cycling, walking), as the trip says it. */
+export const MODE_OF_ROUTE: Record<string, string> = { driving: 'car', cycling: 'bike', walking: 'walk' };
+/** The icon of each way of travelling, on the steps of the journey there and back. */
+export const MODE_ICONS: Record<string, string> = {
+  car: 'M5 17H3v-5l2-5h14l2 5v5h-2M5 12h14M7 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm6 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+  train:
+    'M6 3h12a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2ZM4 11h16M12 3v8M8 22l2-4M16 22l-2-4M8 15h.01M16 15h.01',
+  plane:
+    'M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2l-1.6 1.6L10 11.5 7 14.5H4.5L3 16l4 1.5L8.5 21.5 10 20v-2.5l3-3 3.7 6.8Z',
+  bus: 'M6 3h12a2 2 0 0 1 2 2v12H4V5a2 2 0 0 1 2-2ZM4 11h16M7 21v-4M17 21v-4M8 14h.01M16 14h.01',
+  boat: 'M2 20c2 1 4 1 6 0s4-1 6 0 4 1 6 0M4 17l-1-5h18l-1 5M6 12V7h12v5M12 7V3',
+  bike: 'M5.5 17.5a3.5 3.5 0 1 0 0-.01M18.5 17.5a3.5 3.5 0 1 0 0-.01M15 6h2l3 11.5M5.5 17.5 9 10h7l-3.5 7.5M9 10 8 7H6',
+  walk: 'M13 4a1.5 1.5 0 1 0 0-.01M9 21l3-6 3 3v4M7 12l3-4 4 1 3 4M12 15l-1-5',
+};
 /**
  * How the one reading comes to the trip and leaves it, as they said it, each part null until then; a place they have not said is
  * their passport's city (`home`), marked as such, until they say otherwise.

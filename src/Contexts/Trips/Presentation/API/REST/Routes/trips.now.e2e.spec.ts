@@ -94,6 +94,38 @@ async function account(email: string): Promise<string> {
 }
 
 describe('Trips: a trip now', () => {
+  it('answers the weather of each next stage at its own place, on its own days', async () => {
+    const token = await account(`now-ahead-${Date.now()}@example.com`);
+    const created = await command(
+      'POST',
+      '/trips',
+      {
+        name: 'Two lakes',
+        from: today,
+        to: after(3),
+        stages: [
+          { place: { name: 'Keswick', lat: 54.6, lng: -3.13 }, checkIn: today, checkOut: after(1) },
+          { place: { name: 'Ambleside', lat: 54.43, lng: -2.96 }, checkIn: after(1), checkOut: after(3) },
+        ],
+      },
+      token,
+    );
+    expect(created.status).toBe('SUCCESS');
+    const now = (await (await request('GET', `/trips/${created.result!.id}/now`, undefined, token)).json()) as {
+      weather: { place: string; stages: { stageId: string; place: string; days: { day: string; sky: string }[] }[] };
+    };
+    // Today's weather is where the trip sleeps tonight; tomorrow's stage has its own, at Ambleside, from its arrival on.
+    expect(now.weather.place).toBe('Keswick');
+    expect(now.weather.stages).toEqual([
+      {
+        stageId: expect.any(String),
+        place: 'Ambleside',
+        days: [expect.objectContaining({ day: after(1), sky: 'clear' })],
+      },
+    ]);
+    expect(asked.some(q => q.get('latitude') === '54.4300')).toBe(true);
+  });
+
   it('answers the day, tonight’s stage, the day’s visits, the weather where it is and what is left to settle', async () => {
     const token = await account(`now-${Date.now()}@example.com`);
     const stranger = await account(`now-stranger-${Date.now()}@example.com`);
