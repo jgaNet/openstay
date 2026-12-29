@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Alert } from '@web/components/molecules/Alert';
-import { TodayArrival } from '@web/components/organisms/TodayArrival';
+import { hasArrival, TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
 import { TodayCardsDialog, TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
 import { TodayHero } from '@web/components/organisms/TodayHero';
@@ -261,7 +261,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
             focus={focus}
             sky={<TodayRibbon trip={trip} now={now} />}
             dueCard={<TodayDue item={due} trip={trip} />}
-            arrivalCard={<TodayArrival stage={arrival} now={now} />}
+            arrivalCard={hasArrival(arrival, bookings) ? <TodayArrival stage={arrival} now={now} /> : null}
             outingsCard={<TodayOutings stage={focus} trip={trip} now={now} />}
             end={<NextTrip trips={trips} trip={trip} today={now.today} round />}
             hasNextTrip={comingTrips(trips, now.today).some(t => t.id !== trip.id && t.from >= trip.from)}

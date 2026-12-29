@@ -121,7 +121,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
     visits: [],
     weather: w.weather || null,
     weatherMissing: w.weather ? null : 'TourismNotConfigured',
-    problems: [{ kind: 'stageNotBooked', stageId: 'S2', place: 'Arles', day: '2027-07-13' }],
+    problems: w.problems ?? [{ kind: 'stageNotBooked', stageId: 'S2', place: 'Arles', day: '2027-07-13' }],
   });
   w.answer = (method, url, body) => {
     const u = new URL(url);
@@ -711,21 +711,53 @@ for (const { prefix, lang, t } of LANGS) {
 
   test(`today (${lang}): an arrival still to come is something to prepare, yellow, with its day`, async () => {
     const w = world();
-    w.today = '2027-07-12';
+    w.today = '2027-07-14';
     w.phase = 'during';
     w.localTime = '10:02';
-    w.nextStageId = 'S2';
+    w.nextStageId = 'S3';
     const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
     try {
       await page.waitForSelector('#panel-today [data-stop="stay"]');
       assert.match(await page.getAttribute('#panel-today [data-stop="stay"]', 'class'), /\bk-due\b/);
       assert.match(
         await text(page, '#panel-today [data-stop="stay"] .tt-step-text'),
-        lang === 'fr' ? /^Demain\s*Préparer votre arrivée à Arles/ : /^Tomorrow\s*Prepare your arrival in Arles/,
+        lang === 'fr'
+          ? /^Demain\s*Préparer votre arrivée à Marseille/
+          : /^Tomorrow\s*Prepare your arrival in Marseille/,
       );
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
+    }
+  });
+
+  test(`today (${lang}): a stage whose booking was cancelled, or lapsed, or with none, has no arrival to prepare; a stay lost and nothing in its place is a warning`, async () => {
+    const cases = [
+      [null, false],
+      [{ id: 'B9', status: 'cancelled', cancelled: true, listingTitle: 'Gîte calme à Arles' }, true],
+      [{ id: 'B9', status: 'lapsed', cancelled: false, listingTitle: 'Gîte calme à Arles' }, true],
+    ];
+    for (const [booking, lost] of cases) {
+      const w = world();
+      w.today = '2027-07-12';
+      w.phase = 'during';
+      w.localTime = '10:02';
+      w.nextStageId = 'S2';
+      w.trip.stages[1].booking = booking;
+      if (lost)
+        w.problems = [{ kind: 'bookingCancelled', stageId: 'S2', place: 'Arles', day: '2027-07-13', bookingId: 'B9' }];
+      const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+      try {
+        await page.waitForSelector('#panel-today [data-stop="due"]');
+        assert.equal(await page.locator('#panel-today [data-stop="stay"]').count(), 0);
+        assert.doesNotMatch(await text(page, '#panel-today'), /Gîte calme à Arles/);
+        const sleep = '#panel-today [data-stop="task:sleep:S2"]';
+        assert.equal(/\bwarn\b/.test(await page.getAttribute(sleep, 'class')), lost);
+        assert.equal((await page.getAttribute(`${sleep} .tt-step-dot svg path`, 'd')).startsWith('M12 9v4'), lost);
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
     }
   });
 

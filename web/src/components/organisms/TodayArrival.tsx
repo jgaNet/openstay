@@ -1,7 +1,7 @@
 import { longDay, shortDay } from '@web/lib/agenda';
 import { words } from '@web/lib/akoste';
 import { directions } from '@web/lib/trip';
-import { stageState, type HouseRules, type Stage, type TripNow } from '@web/lib/travellerToday';
+import { stageState, type HouseRules, type MyBooking, type Stage, type TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { pageLink, useTravellerToday } from '@web/stores/travellerToday';
 
@@ -38,13 +38,28 @@ function Rules({ rules }: { rules: HouseRules }) {
  * the booking's page for a problem on site (its claims) or to confirm the arrival. Nights booked elsewhere show what the traveller
  * noted of them. Nothing to tell, nothing shown.
  */
+/**
+ * Whether there is an arrival to tell at a stage: a stay booked here and confirmed, or a place booked elsewhere with something said
+ * of it. A booking cancelled, lost or still asked is none: what is left to do there is to find where to sleep.
+ */
+export function hasArrival(stage: Stage | null, bookings: MyBooking[]): boolean {
+  if (!stage) return false;
+  const state = stageState(stage, bookings);
+  if (state.kind === 'elsewhere') {
+    const { name, address, reference } = state.elsewhere;
+    return Boolean(name || address || reference);
+  }
+  const booking = stage.booking ? bookings.find(b => b.id === stage.booking!.id) : undefined;
+  return Boolean(booking && booking.status === 'confirmed' && !stage.booking!.cancelled);
+}
+
 export function TodayArrival({ stage, now }: { stage: Stage | null; now: TripNow }) {
   const W = todayWords();
   const locale = words().locale;
   const bookings = useTravellerToday(state => state.bookings);
   const listings = useTravellerToday(state => state.listings);
   const arrival = useTravellerToday(state => state.arrival);
-  if (!stage) return null;
+  if (!stage || !hasArrival(stage, bookings)) return null;
   const state = stageState(stage, bookings);
   if (state.kind === 'elsewhere') {
     const { name, address, reference } = state.elsewhere;

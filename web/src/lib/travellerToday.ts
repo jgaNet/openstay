@@ -253,6 +253,8 @@ export type TodoItem = {
   action?: boolean;
   /** How many: unread messages, nights without a stage. */
   count?: number;
+  /** Where to sleep is to find again: the stay booked there was cancelled or lapsed, and nothing took its place. */
+  lost?: boolean;
   day?: string;
 };
 
@@ -316,7 +318,14 @@ export function todoOf({
   }
   for (const p of problems) {
     if (p.kind === 'stageNotBooked' || p.kind === 'bookingCancelled')
-      items.push({ kind: 'sleep', title: p.place ?? '', stageId: p.stageId, dueBy: p.day, day: p.day });
+      items.push({
+        kind: 'sleep',
+        title: p.place ?? '',
+        stageId: p.stageId,
+        dueBy: p.day,
+        day: p.day,
+        ...(p.kind === 'bookingCancelled' ? { lost: true } : {}),
+      });
     else if (p.kind === 'nightsWithoutStage')
       items.push({ kind: 'nights', title: trip?.name ?? '', count: (p.days ?? [p.day]).length, dueBy: p.day, day: p.day }); // prettier-ignore
     else if (p.kind === 'visitToBook') items.push({ kind: 'book', title: p.title ?? '', dueBy: p.day, day: p.day });
