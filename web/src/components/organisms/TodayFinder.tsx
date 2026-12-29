@@ -20,7 +20,7 @@ export const MAGNIFIER = 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM20 20l-
  * The cards of the trip page (ADR 189), here: the trip read as the trips page reads it (GET /trips/{id}, its proposals with it),
  * the sheet closed, the deck of a stage's outings or places to visit opened in its own window. Kept, a card becomes a visit.
  */
-async function openCards(tripId: string, stageId: string, pack: 'events' | 'sights') {
+async function openCards(tripId: string, stageId: string, pack: 'events' | 'sights', only?: 'meals' | 'noMeals') {
   const { auth, command, closeSheet } = useTravellerToday.getState();
   if (!auth || !command) return;
   const trips = useTrip.getState();
@@ -31,7 +31,7 @@ async function openCards(tripId: string, stageId: string, pack: 'events' | 'sigh
     return;
   }
   closeSheet();
-  await useTrip.getState().openDeck(stageId, pack);
+  await useTrip.getState().openDeck(stageId, pack, only);
 }
 
 /**
@@ -206,7 +206,13 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
   const cards = (scope: Scope) => {
     if (!stage) return;
     set({ scope, mode: 'search', said: null, draft: { title: '', url: '' } });
-    void openCards(trip.id, stage.id, scope === 'events' ? 'events' : 'sights');
+    // « Restos » opens the tables only; « Visites », beside it, the places to see without them.
+    void openCards(
+      trip.id,
+      stage.id,
+      scope === 'events' ? 'events' : 'sights',
+      scope === 'meals' ? 'meals' : scope === 'sights' && meals ? 'noMeals' : undefined,
+    );
   };
   const link = () => set({ scope: 'link', mode: 'write', said: null, draft: { title: '', url: '' } });
   return (

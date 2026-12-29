@@ -42,6 +42,34 @@ export function moveDays(window: WindowDay[] | null | undefined, from?: string, 
   return days;
 }
 
+/** A time `HH:MM` rounded up to the next five minutes, as the time field steps. */
+function ceil5(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  const t = Math.min(23 * 60 + 55, Math.ceil((h * 60 + m) / 5) * 5);
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
+/**
+ * The days still to come from `now` (the application's now: its day and the time there): none before it, and on its day only
+ * the hours not yet past; a thing at a set time already gone that day is not offered. Each day keeps `from`, the earliest time
+ * it can still be moved to.
+ */
+export function daysAhead(
+  days: WindowDay[],
+  now: { day: string; time: string | null } | null | undefined,
+): (WindowDay & { from?: string })[] {
+  if (!now) return days;
+  const at = now.time ? ceil5(now.time) : null;
+  return days.flatMap(d => {
+    if (d.day < now.day) return [];
+    if (d.day > now.day || !at) return [d];
+    const range = d.opens && d.closes ? d.opens < d.closes : !d.opens;
+    if (!range) return d.opens && d.opens > at ? [d] : [];
+    if (d.closes && d.closes <= at) return [];
+    return [{ ...d, from: d.opens && d.opens > at ? d.opens : at }];
+  });
+}
+
 /**
  * Moves a kept thing to do to another day or time, when that is possible (the storm fresh-proposals): to one of the days its source
  * gave and within its hours that day, else to any day of its trip; the server refuses the rest (VisitOutsideItsHours). Shown only
@@ -55,6 +83,7 @@ export function MoveVisit({
   from,
   to,
   locale,
+  now,
   onMove,
 }: {
   title: string;
@@ -64,13 +93,19 @@ export function MoveVisit({
   from?: string;
   to?: string;
   locale: string;
+  /** The application's now: nothing is moved before it. */
+  now?: { day: string; time: string | null } | null;
   onMove: (day: string, time: string | null) => Promise<unknown>;
 }) {
   const t = locale.startsWith('fr') ? COPY.fr : COPY.en;
-  const days = moveDays(window, from, to);
+  const listed = moveDays(window, from, to);
+  const days = listed && daysAhead(listed, now);
   const [chosen, setChosen] = useState(days && days.some(d => d.day === day) ? day : (days?.[0]?.day ?? day));
   const box = useRef<HTMLDivElement>(null);
-  const hours: Hours = (days && days.find(d => d.day === chosen)) || { opens: null, closes: null };
+  const today = days && days.find(d => d.day === chosen);
+  const hours: Hours = today || { opens: null, closes: null };
+  // On the day of now, the time field starts at now: what is past cannot be chosen.
+  const field: Hours = today?.from ? { opens: today.from, closes: hours.closes } : hours;
   const fixed = window && window.length ? hours.opens : null;
   const free = timeIsChosen(hours, fixed);
   // Nowhere else to go: one day, at a set time.
@@ -96,12 +131,13 @@ export function MoveVisit({
               type="date"
               name="day"
               value={chosen}
+              min={now?.day}
               onChange={e => setChosen((e.target as HTMLInputElement).value)}
             />
           )}
         </label>{' '}
         {free ? (
-          <TimeChoice key={chosen} hours={hours} value={time} locale={locale} />
+          <TimeChoice key={chosen} hours={field} value={time} locale={locale} />
         ) : fixed ? (
           <span class="muted">{t.at.replace('{time}', fixed)}</span>
         ) : null}{' '}
@@ -110,6 +146,8 @@ export function MoveVisit({
           data-action="move-visit"
           work={async () => {
             const input = box.current?.querySelector<HTMLInputElement>('[data-time-choice] input');
+            // A time typed outside what can be chosen (before now, past closing) is said, not dropped.
+            if (free && input && input.value && !input.checkValidity()) return void input.reportValidity();
             const at = free ? (input && input.value && input.checkValidity() ? input.value : null) : fixed;
             const target =
               box.current?.querySelector<HTMLInputElement | HTMLSelectElement>('[name="day"]')?.value || chosen;
