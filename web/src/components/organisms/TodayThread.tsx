@@ -187,6 +187,15 @@ export function TodayThread({
   const myBookings = useTravellerToday(state => state.bookings);
   const rulesOf = (stage: Stage | undefined) =>
     stage?.booking ? (myBookings.find(b => b.id === stage.booking!.id)?.houseRules ?? null) : null;
+  // A stage's place to sleep: its listing's name and where it stands on the map, when the traveller's own booking says it.
+  const listings = useTravellerToday(state => state.listings);
+  const stayOf = (stage: Stage | undefined) => {
+    const mine = stage?.booking ? myBookings.find(b => b.id === stage.booking!.id) : undefined;
+    const listing = mine ? listings[mine.listingId] : undefined;
+    const name = listing?.title ?? stage?.booking?.listingTitle ?? null;
+    const at = listing?.location ? `${listing.location.latitude},${listing.location.longitude}` : null;
+    return { name, at };
+  };
   const [tripShown, setTripShown] = useState(false);
 
   // The steps in the order of the day.
@@ -382,7 +391,7 @@ export function TodayThread({
         time: leaves,
         // The title says what, in a few words that fit; the place is the line under it.
         title: W.leaveStay,
-        line: left.place.name,
+        line: stayOf(left).name ?? left.place.name,
         body: link,
       });
     }
@@ -396,9 +405,10 @@ export function TodayThread({
         icon: ICONS.stay,
         kind: 'stay',
         time: opens,
-        title: W.arrivalTitle(arriving.place.name),
-        line: arriving.booking?.listingTitle ?? null,
-        body: link,
+        title: W.arriveStay,
+        line: stayOf(arriving).name ?? arriving.place.name,
+        // The way to the place itself, where it stands on the map, else to its town.
+        body: route(null, stayOf(arriving).at ?? pointOf(arriving.place), null),
       });
     }
     // A change of city: the way from the stage left to the one reached, with how far and how long when Akoste measured it.

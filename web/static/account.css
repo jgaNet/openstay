@@ -7554,7 +7554,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-step-text > span {
   display: none;
 }
-.tt-step:is([data-when='now'], [data-when='next'], .k-due) .tt-step-text > span {
+.tt-step:is([data-when='now'], [data-when='next'], .k-due, .k-stay) .tt-step-text > span {
   display: block;
 }
 .tt-step-dot {

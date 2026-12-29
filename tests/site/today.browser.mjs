@@ -834,6 +834,32 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): arriving at a place ahead says its name, and opens on the way to it`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    w.trip.stages[1].booking = { ...w.trip.stages[0].booking };
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const stop = '#panel-today [data-stop="stay:arrive:S2"]';
+      await page.waitForSelector('#panel-today [data-action="more-days"]');
+      while (!(await page.locator(stop).count())) await page.click('#panel-today [data-action="more-days"]');
+      assert.match(
+        await text(page, `${stop} .tt-step-text`),
+        /Arrivée au logement.*Mas des Oliviers|Arriving at your place.*Mas des Oliviers/s,
+      );
+      // The name is seen, not only there: the line under the title shows on a place to sleep.
+      assert.equal(await page.locator(`${stop} .tt-step-text > span`).isVisible(), true);
+      await page.click(`${stop} .tt-step-head`);
+      const to = new URL(await page.getAttribute(`${stop} a[data-route]`, 'href')).searchParams;
+      assert.deepEqual([to.get('origin'), to.get('destination')], [null, '43.83,4.37']);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): on a day of the trip, what is planned today, by its time, each with the way there`, async () => {
     const w = world();
     w.today = '2027-07-11';
@@ -980,7 +1006,7 @@ for (const { prefix, lang, t } of LANGS) {
       // Leaving a place says by when, as its house rules give it, with the day it opens: before 11:00 on the 13th at Nîmes.
       assert.match(
         await text(page, '#panel-today [data-stop="stay:leave:S1"] .tt-step-text'),
-        /13 juil\. · 11:00.*Départ du logement.*Nîmes|13 Jul · 11:00.*Leaving your place.*Nîmes/s,
+        /13 juil\. · 11:00.*Départ du logement.*Mas des Oliviers|13 Jul · 11:00.*Leaving your place.*Mas des Oliviers/s,
       );
       // A later stage's weather is its own place's: snow and 3° at Arles on the 13th.
       assert.equal(await page.getAttribute('#panel-today [data-stop="stage:S2"] .tt-step-wx', 'data-sky'), 'snow');
