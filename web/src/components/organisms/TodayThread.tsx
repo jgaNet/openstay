@@ -229,7 +229,20 @@ export function TodayThread({
       ),
     });
   }
-  if (arrival && arrivalCard) {
+  if (arrival && arrivalCard && arrival.checkIn > day) {
+    // An arrival still to come is something to prepare: yellow, with what is to do before the day, and its day said.
+    steps.push({
+      id: 'stay',
+      at: Math.min(at, morning) - 0.5,
+      when: 'info',
+      icon: ICONS.stay,
+      kind: 'due',
+      time: arrival.checkIn === addDay(day) ? W.tomorrow : shortDay(arrival.checkIn, words().locale),
+      title: W.prepareArrival(arrival.place.name),
+      line: arrival.booking?.listingTitle ?? null,
+      body: arrivalCard,
+    });
+  } else if (arrival && arrivalCard) {
     // On the day of arrival, the hour the place opens its doors, when its house rules say it.
     const opens = arrival.checkIn === day ? (rulesOf(arrival)?.checkInFrom ?? null) : null;
     const atStay = arrival.checkIn === day ? (minutesOf(opens) ?? 16 * 60) : Math.max(...steps.map(s => s.at), 18 * 60);

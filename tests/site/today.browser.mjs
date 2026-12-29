@@ -116,7 +116,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
     timeZone: 'Europe/Paris',
     phase: w.phase || 'before',
     stage: w.phase === 'during' ? { id: 'S1' } : null,
-    nextStage: { id: 'S1' },
+    nextStage: { id: w.nextStageId ?? 'S1' },
     leaving: null,
     visits: [],
     weather: w.weather || null,
@@ -703,6 +703,26 @@ for (const { prefix, lang, t } of LANGS) {
       );
       assert.match(await text(page, '[data-leg="first"]'), /Train · (départ à|leaving at) 07:45/);
       assert.match(await page.getAttribute('[data-leg="first"] a', 'href'), /origin=48\.11%2C-1\.68&destination=/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): an arrival still to come is something to prepare, yellow, with its day`, async () => {
+    const w = world();
+    w.today = '2027-07-12';
+    w.phase = 'during';
+    w.localTime = '10:02';
+    w.nextStageId = 'S2';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      await page.waitForSelector('#panel-today [data-stop="stay"]');
+      assert.match(await page.getAttribute('#panel-today [data-stop="stay"]', 'class'), /\bk-due\b/);
+      assert.match(
+        await text(page, '#panel-today [data-stop="stay"] .tt-step-text'),
+        lang === 'fr' ? /^Demain\s*Préparer votre arrivée à Arles/ : /^Tomorrow\s*Prepare your arrival in Arles/,
+      );
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
