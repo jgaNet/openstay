@@ -823,15 +823,20 @@ for (const { prefix, lang, t } of LANGS) {
     w.localTime = '09:00';
     const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
     try {
-      for (const [stop, stage] of [
-        ['day:2027-07-12', 'S1'],
-        ['stage:S2', 'S2'],
+      for (const [stop, stage, town] of [
+        ['day:2027-07-12', 'S1', 'Nîmes'],
+        ['stage:S2', 'S2', 'Arles'],
       ]) {
         while (!(await page.locator(`#panel-today [data-stop="${stop}"]`).count()))
           await page.click('#panel-today [data-action="more-days"]');
         await page.click(`#panel-today [data-stop="${stop}"] .tt-step-head`);
         await page.waitForSelector('#finder-sheet[open] .tt-tiles');
         assert.equal(await page.getAttribute('#finder-sheet .tt-tiles', 'data-stage'), stage);
+        // The sheet is named for the stage things are added to, not the trip.
+        assert.equal(
+          (await page.textContent('#finder-title')).trim(),
+          lang === 'fr' ? `Ajouter à ${town}` : `Add to ${town}`,
+        );
         assert.equal(
           await page.getAttribute(`#panel-today [data-stop="${stop}"] .tt-step-head`, 'aria-expanded'),
           'false',

@@ -4,7 +4,7 @@ import { IconSvg } from '@web/components/atoms/IconSvg';
 import { Alert } from '@web/components/molecules/Alert';
 import { hasArrival, TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
-import { TodayCardsDialog, TodayFinder, TodayFinderSheet } from '@web/components/organisms/TodayFinder';
+import { TodayCardsDialog, TodayFinder, TodayFinderSheet, useFinderTitle } from '@web/components/organisms/TodayFinder';
 import { TodayHero } from '@web/components/organisms/TodayHero';
 import { skyNow } from '@web/components/molecules/TodayWeather';
 import { TodayRibbon } from '@web/components/organisms/TodayRibbon';
@@ -293,7 +293,9 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
     <>
       <section class="today-card tt-adder" id="add" aria-labelledby="add-title">
         <div class="tt-add-head">
-          <h2 id="add-title">{W.finder.titleTo(trip.name)}</h2>
+          <h2 id="add-title">
+            <FinderTitle trip={trip} now={now} />
+          </h2>
         </div>
         <TodayFinder trip={trip} now={now} inline /> <TodayCardsDialog />
       </section>
@@ -356,4 +358,9 @@ export default function TodayPage() {
       </section>
     </div>
   );
+}
+
+/** « Ajouter à … », named for the stage the finder adds to. */
+function FinderTitle({ trip, now }: { trip: Trip; now: TripNow }) {
+  return <>{useFinderTitle(trip, now)}</>;
 }
