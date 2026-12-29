@@ -2,6 +2,7 @@ import { BusyButton } from '@web/components/atoms/BusyButton';
 import { Button } from '@web/components/atoms/Button';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { RouteLink } from '@web/components/atoms/RouteLink';
+import { StageGuide } from '@web/components/molecules/StageGuide';
 import { TripBookingLine } from '@web/components/molecules/TripBookingLine';
 import { TripStayOptions } from '@web/components/organisms/TripStayOptions';
 import { useBusy } from '@web/hooks/useBusy';
@@ -105,6 +106,7 @@ export function TripStageItem({ trip, stage: s, index: i }: { trip: Trip; stage:
           {shortDay(s.checkIn, T.locale)} → {shortDay(s.checkOut, T.locale)} · {plural(s.nights, T.nightsCount)}
         </span>
       </div>{' '}
+      <StageGuide place={s.place.name} guide={s.guide} />{' '}
       <div class={`trip-line ${sleeps ? 'done' : 'todo'}`} data-line="stay">
         <span class="trip-line-icon" aria-hidden="true">
           <IconSvg path={HOUSE} />

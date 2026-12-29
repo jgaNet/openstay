@@ -1258,6 +1258,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -1300,6 +1301,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -2032,6 +2040,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -2074,6 +2083,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -3586,6 +3602,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -3628,6 +3645,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -4179,6 +4203,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -4221,6 +4246,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -6118,6 +6150,13 @@
                 "type": "null"
               }
             ]
+          },
+          "guide": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is worth knowing at this stage, in plain text; replaces its guide, null or empty clears it"
           }
         }
       },
@@ -6293,6 +6332,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -6335,6 +6375,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -6891,6 +6938,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -6933,6 +6981,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -7562,6 +7617,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -7604,6 +7660,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -11222,6 +11285,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -11264,6 +11328,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -16220,6 +16291,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -16262,6 +16334,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -30196,6 +30275,7 @@
                   "nights",
                   "addedBy",
                   "bookedElsewhere",
+                  "guide",
                   "booking"
                 ],
                 "properties": {
@@ -30238,6 +30318,13 @@
                   },
                   "addedBy": {
                     "type": "string"
+                  },
+                  "guide": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What is worth knowing at this stage, in plain text; null when none is"
                   },
                   "bookedElsewhere": {
                     "anyOf": [
@@ -30336,6 +30423,7 @@
                   "nights",
                   "addedBy",
                   "bookedElsewhere",
+                  "guide",
                   "booking"
                 ],
                 "properties": {
@@ -30378,6 +30466,13 @@
                   },
                   "addedBy": {
                     "type": "string"
+                  },
+                  "guide": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What is worth knowing at this stage, in plain text; null when none is"
                   },
                   "bookedElsewhere": {
                     "anyOf": [
@@ -30476,6 +30571,7 @@
                   "nights",
                   "addedBy",
                   "bookedElsewhere",
+                  "guide",
                   "booking"
                 ],
                 "properties": {
@@ -30518,6 +30614,13 @@
                   },
                   "addedBy": {
                     "type": "string"
+                  },
+                  "guide": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What is worth knowing at this stage, in plain text; null when none is"
                   },
                   "bookedElsewhere": {
                     "anyOf": [
@@ -31224,6 +31327,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -31266,6 +31370,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -31975,6 +32086,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -32017,6 +32129,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -32565,6 +32684,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -32607,6 +32727,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -33165,6 +33292,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -33207,6 +33335,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -37188,6 +37323,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -37230,6 +37366,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -37788,6 +37931,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -37830,6 +37974,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -41460,6 +41611,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -41502,6 +41654,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -42053,6 +42212,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -42095,6 +42255,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -42646,6 +42813,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -42688,6 +42856,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -43333,6 +43508,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -43375,6 +43551,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -45069,6 +45252,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -45111,6 +45295,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -52772,6 +52963,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -52814,6 +53006,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -66494,6 +66693,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -66536,6 +66736,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [

@@ -56,6 +56,7 @@ describe('the plugin package', () => {
       'passport',
       'talk-to-the-host',
       'the-stay',
+      'trip-guide',
     ]);
     expect(openai.onboardingSkill).toBe('./skills/get-started/SKILL.md');
     for (const path of [openai.onboardingSkill, ui.composerIcon, ui.logo] as string[]) {

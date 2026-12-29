@@ -10,6 +10,7 @@ const stage = (id: string, checkIn: string, checkOut: string, more: Partial<Trip
   bookingId: null,
   bookingCancelled: false,
   bookedElsewhere: null,
+  guide: null,
   addedBy: 'me',
   ...more,
 });

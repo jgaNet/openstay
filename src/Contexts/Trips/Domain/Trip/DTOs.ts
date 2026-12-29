@@ -59,7 +59,8 @@ export interface StageBookedElsewhere {
 /**
  * A stage: where the members sleep, from `checkIn` to `checkOut` (YYYY-MM-DD, the day of departure), and the booking attached to it,
  * if any; `bookingCancelled` once Booking said that booking was cancelled (the stage stays, with its visits). `bookedElsewhere`
- * when its nights were booked outside Akoste; a stage has one or the other, never both.
+ * when its nights were booked outside Akoste; a stage has one or the other, never both. `guide`: what is worth knowing there
+ * (the place, what to taste, how to get about), written by a member or their assistant; plain text, null when none is.
  */
 export interface TripStage {
   id: string;
@@ -69,6 +70,7 @@ export interface TripStage {
   bookingId: string | null;
   bookingCancelled: boolean;
   bookedElsewhere: StageBookedElsewhere | null;
+  guide: string | null;
   addedBy: string;
 }
 

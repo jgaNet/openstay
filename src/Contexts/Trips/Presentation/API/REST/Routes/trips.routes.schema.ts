@@ -152,7 +152,14 @@ export const SetJourneyEndsBodySchema = {
 } as const;
 export const ChangeStageBodySchema = {
   type: 'object',
-  properties: { ...StageBodyProperties, bookedElsewhere: BookedElsewhereSchema },
+  properties: {
+    ...StageBodyProperties,
+    bookedElsewhere: BookedElsewhereSchema,
+    guide: {
+      type: ['string', 'null'],
+      description: 'What is worth knowing at this stage, in plain text; replaces its guide, null or empty clears it',
+    },
+  },
 } as const;
 /** A stage moved (ADR 228): the shape only; which strategy and which dates are allowed is the trip's to decide. */
 const RescheduleProperties = {
@@ -348,7 +355,7 @@ const VisitView = {
 
 const StageView = {
   type: 'object',
-  required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'bookedElsewhere', 'booking'],
+  required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'bookedElsewhere', 'guide', 'booking'],
   properties: {
     id: { type: 'string' },
     place: PlaceView,
@@ -356,6 +363,10 @@ const StageView = {
     checkOut: { type: 'string' },
     nights: { type: 'integer' },
     addedBy: { type: 'string' },
+    guide: {
+      type: ['string', 'null'],
+      description: 'What is worth knowing at this stage, in plain text; null when none is',
+    },
     bookedElsewhere: {
       anyOf: [
         {

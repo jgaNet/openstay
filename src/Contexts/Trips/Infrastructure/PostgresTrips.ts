@@ -25,7 +25,10 @@ export type TripRow = {
   invitation: string;
   members: TripMember[];
   /** Kept as saved: a stage saved before stages could be booked elsewhere says nothing of it. */
-  stages: (Omit<TripStage, 'bookedElsewhere'> & { bookedElsewhere?: TripStage['bookedElsewhere'] })[];
+  stages: (Omit<TripStage, 'bookedElsewhere' | 'guide'> & {
+    bookedElsewhere?: TripStage['bookedElsewhere'];
+    guide?: TripStage['guide'];
+  })[];
   /** Kept as saved: a visit saved before visits had a kind, or a reservation, has none. */
   visits: (Omit<TripVisit, 'kind' | 'reservation' | 'reservationRef'> & {
     kind?: TripVisit['kind'];
@@ -62,7 +65,11 @@ export function visitsOf(row: Pick<TripRow, 'visits'>): TripVisit[] {
 
 /** The stages a row keeps; one kept before stages could be booked elsewhere is not. */
 export function stagesOf(row: Pick<TripRow, 'stages'>): TripStage[] {
-  return row.stages.map(stage => ({ ...stage, bookedElsewhere: stage.bookedElsewhere ?? null }));
+  return row.stages.map(stage => ({
+    ...stage,
+    bookedElsewhere: stage.bookedElsewhere ?? null,
+    guide: stage.guide ?? null,
+  }));
 }
 
 /** A row as the trip it was saved as, with its version. */

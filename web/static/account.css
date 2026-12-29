@@ -8356,3 +8356,81 @@ body[data-page='today'][data-daypart] .tt-tabs {
     animation: none;
   }
 }
+
+/* What is worth knowing at a stage (its guide), folded under its title so that the page stays short; unfolded to read. */
+.stage-guide {
+  margin: 8px 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--line) 18%, transparent);
+}
+.stage-guide > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.stage-guide > summary::-webkit-details-marker {
+  display: none;
+}
+.stage-guide-chevron {
+  display: inline-flex;
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  opacity: 0.6;
+  transition: transform 0.15s;
+}
+.stage-guide-chevron svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stage-guide[open] .stage-guide-chevron {
+  transform: rotate(180deg);
+}
+.stage-guide-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  color: #1f7a8c;
+}
+.stage-guide-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stage-guide-body {
+  padding: 0 14px 12px;
+  line-height: 1.5;
+}
+.stage-guide-body p,
+.stage-guide-body ul {
+  margin: 0 0 8px;
+  color: inherit;
+}
+.stage-guide-body ul {
+  padding-left: 20px;
+}
+.stage-guide-body > :last-child {
+  margin-bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-guide-chevron {
+    transition: none;
+  }
+}

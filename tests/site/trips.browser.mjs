@@ -554,6 +554,31 @@ test('sent from « Aujourd’hui » to change a stage or a visit, the trip opens
   }
 });
 
+test('a stage’s guide, written by a member or their assistant, is folded under its title and unfolds to read', async () => {
+  const w = world();
+  w.trip.stages[0].guide = 'Le Vieux Lyon et ses traboules.\n\n- Goûter une praline\n- Monter à Fourvière';
+  const { page, context, errors } = await open('/trips/#T1', { w, wait: '.trip-stage', device: PHONE });
+  try {
+    const guide = page.locator('.trip-stage[data-stage="S1"] .stage-guide');
+    assert.equal(await guide.locator('summary').textContent(), 'Guide de Lyon');
+    assert.equal(await guide.evaluate(el => el.open), false);
+    // The other stages have no guide, and say nothing of one.
+    assert.equal(await page.locator('.trip-stage[data-stage]:not([data-stage="S1"]) .stage-guide').count(), 0);
+    await guide.locator('summary').click();
+    assert.equal(await guide.locator('.stage-guide-body p').textContent(), 'Le Vieux Lyon et ses traboules.');
+    assert.deepEqual(await guide.locator('.stage-guide-body li').allTextContents(), [
+      'Goûter une praline',
+      'Monter à Fourvière',
+    ]);
+    // Within the phone's width.
+    const box = await guide.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a map scrolled under the bottom navigation stays under it, whatever the z-index of its layers (Leaflet’s go up to 1000)', async () => {
   const { page, context, errors } = await open('/trips/#T1', { wait: '.trip-stage', device: PHONE });
   try {

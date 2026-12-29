@@ -195,6 +195,17 @@ export function checkBookedElsewhere(input: BookedElsewhereInput): IResult<Stage
   return Result.ok(kept);
 }
 
+/** The most a stage's guide says. */
+export const STAGE_GUIDE_MAX = 8000;
+
+/** A stage's guide: its text trimmed, none when empty; longer than STAGE_GUIDE_MAX characters, refused InvalidStage. */
+export function checkStageGuide(input: string | null): IResult<string | null> {
+  const guide = typeof input === 'string' && input.trim() ? input.trim().replace(/\r\n?/g, '\n') : null;
+  if (guide && guide.length > STAGE_GUIDE_MAX)
+    return Result.fail(new InvalidStage(`its guide is at most ${STAGE_GUIDE_MAX} characters`));
+  return Result.ok(guide);
+}
+
 function isWebLink(value: string): boolean {
   if (value.length > 2000) return false;
   try {

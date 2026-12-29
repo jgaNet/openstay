@@ -304,6 +304,35 @@ describe('Trip: stages', () => {
   });
 });
 
+describe('Trip: the guide of a stage', () => {
+  it('keeps what is worth knowing at a stage, trimmed, until it is cleared; longer than 8000 characters, refused InvalidStage', () => {
+    const trip = planned();
+    const [rochelle] = trip.toSnapshot().stages;
+    expect(rochelle.guide).toBeNull();
+    const guide = (text: string | null) => trip.changeStage({ by: OWNER, stageId: rochelle.id, guide: text, at: AT });
+    expect(guide('  Le Vieux-Port.\r\nGoûter les huîtres de Marennes.  ').isSuccess()).toBe(true);
+    expect(trip.toSnapshot().stages[0].guide).toBe('Le Vieux-Port.\nGoûter les huîtres de Marennes.');
+    expect(names(trip)).toEqual(['StageChangedEvent']);
+    // Changing something else keeps it; its dates and place are untouched by it.
+    trip.changeStage({ by: OWNER, stageId: rochelle.id, place: { name: 'La Rochelle (Vieux-Port)' }, at: AT });
+    expect(trip.toSnapshot().stages[0]).toMatchObject({
+      guide: 'Le Vieux-Port.\nGoûter les huîtres de Marennes.',
+      checkIn: '2027-07-10',
+      checkOut: '2027-07-13',
+    });
+    expect(refusal(guide('x'.repeat(8001)))).toBe('InvalidStage');
+    expect(trip.toSnapshot().stages[0].guide).toBe('Le Vieux-Port.\nGoûter les huîtres de Marennes.');
+    expect(guide('x'.repeat(8000)).isSuccess()).toBe(true);
+    // Empty or null clears it.
+    expect(guide('   ').isSuccess()).toBe(true);
+    expect(trip.toSnapshot().stages[0].guide).toBeNull();
+    // Only a member writes it.
+    expect(refusal(trip.changeStage({ by: 'stranger', stageId: rochelle.id, guide: 'Hi', at: AT }))).toBe(
+      'NotATripMember',
+    );
+  });
+});
+
 describe('Trip: bookings', () => {
   const booking = { bookingId: 'b-1', travellerId: OWNER, checkIn: '2027-07-10', checkOut: '2027-07-13' };
 

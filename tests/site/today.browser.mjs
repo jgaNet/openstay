@@ -831,6 +831,25 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): the guide of the stage under way, under the trip, folded`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.trip.stages[0].guide = 'Les Arènes au matin, avant la chaleur.';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const guide = page.locator('#panel-today .stage-guide');
+      await guide.waitFor();
+      assert.equal(await guide.locator('summary').textContent(), lang === 'en' ? 'Guide to Nîmes' : 'Guide de Nîmes');
+      assert.equal(await guide.evaluate(el => el.open), false);
+      await guide.locator('summary').click();
+      assert.equal(await guide.locator('.stage-guide-body').textContent(), 'Les Arènes au matin, avant la chaleur.');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): a confirmation floats in front of everything, at the top, and goes after four seconds`, async () => {
     const w = world();
     w.today = '2027-07-11';
