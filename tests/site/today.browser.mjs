@@ -293,6 +293,15 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
   return w;
 }
 
+/** Holds a step's round down long enough to mark it done, or not done again. */
+async function holdDown(page, selector) {
+  const box = await page.locator(selector).boundingBox();
+  await page.mouse.move(box.x + 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+}
+
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const DESKTOP = { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 };
 
@@ -831,6 +840,123 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit's guide is asked of an assistant, then read step by step and listened to`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      // The browser's voice, as a test hears it: what it was asked to say.
+      await page.evaluate(() => {
+        window.__said = [];
+        window.speechSynthesis.speak = u => window.__said.push([u.text, u.lang]);
+        window.speechSynthesis.cancel = () => {};
+      });
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
+      // Its first round button asks for its guide; it is validated by holding its round, not by a button.
+      const step = page.locator('#panel-today [data-stop="visit:V1"]');
+      const button = step.locator('.tt-acts [data-action="visit-guide"]');
+      await button.waitFor();
+      assert.equal(await step.locator('.tt-acts .tt-act').first().getAttribute('data-action'), 'visit-guide');
+      assert.equal(await step.locator('[data-action="visit-done"]').count(), 0);
+      assert.equal(
+        await button.getAttribute('aria-label'),
+        lang === 'en' ? 'Create the guide to the visit' : 'Créer le guide de la visite',
+      );
+      await button.click();
+      const sheet = page.locator('dialog.visit-guide-sheet[open]');
+      await sheet.waitFor();
+      // The request opened in each assistant names the trip and the visit, for its tools to save the guide on it.
+      const links = await sheet
+        .locator('[data-assistant]')
+        .evaluateAll(list => list.map(a => [a.dataset.assistant, a.href]));
+      assert.deepEqual(
+        links.map(([name, href]) => [name, new URL(href).origin]),
+        [
+          ['Claude', 'https://claude.ai'],
+          ['ChatGPT', 'https://chatgpt.com'],
+        ],
+      );
+      const asked = new URL(links[0][1]).searchParams.get('q');
+      assert.match(asked, /tripId T1, visitId V1/);
+      assert.match(asked, /Arènes de Nîmes/);
+      assert.match(asked, /trip-guide/);
+      // The assistant saved it; back on the page, the trip is read again: the window closes on the visit's bubble, now its player.
+      w.trip.visits.find(v => v.id === 'V1').guide = {
+        steps: [
+          { title: 'La façade', text: 'Un amphithéâtre romain de la fin du Ier siècle.' },
+          { title: 'Les gradins', text: 'Ils accueillaient environ 24 000 spectateurs.' },
+        ],
+        sources: [{ title: 'Arènes de Nîmes', url: 'https://www.arenes-nimes.com/' }],
+      };
+      await sheet.locator('[data-action="guide-refresh"]').click();
+      await page.waitForSelector('dialog.visit-guide-sheet', { state: 'detached' });
+      const player = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-player]');
+      await player.waitFor();
+      assert.equal(
+        await button.getAttribute('aria-label'),
+        lang === 'en' ? 'Make the guide to the visit again' : 'Refaire le guide de la visite',
+      );
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
+      assert.equal(
+        await player.locator('.visit-guide-count .sr-only').textContent(),
+        lang === 'en' ? 'Step 1 of 2' : 'Étape 1 sur 2',
+      );
+      assert.equal(await player.locator('[data-action="guide-prev"]').isDisabled(), true);
+      // One step after the other, like the tracks of a player.
+      await player.locator('[data-action="guide-next"]').click();
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
+      assert.equal(await player.locator('[data-action="guide-next"]').isDisabled(), true);
+      // Its line has moved through the guide: half of what is said lies before the second step.
+      const point = Number(await player.locator('.visit-guide-line').getAttribute('data-progress'));
+      assert.ok(point > 0.3 && point < 0.7, `the line stands at the second step (${point})`);
+      assert.match(await player.locator('.visit-guide-times span').last().textContent(), /^\d+:\d\d$/);
+      // Listened to: the step shown, in the page's language.
+      await player.locator('[data-action="guide-listen"]').click();
+      assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(await page.evaluate(() => window.__said), [
+        ['Les gradins. Ils accueillaient environ 24 000 spectateurs.', lang === 'en' ? 'en-GB' : 'fr-FR'],
+      ]);
+      await player.locator('[data-action="guide-listen"]').click();
+      assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
+      // Its sources, on demand; within the phone's width.
+      // The line touched near its start goes back to the first step.
+      const line = await player.locator('.visit-guide-line').boundingBox();
+      await page.mouse.click(line.x + 4, line.y + 1);
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
+      await player.locator('[data-action="guide-more"]').click();
+      assert.equal(
+        await player.locator('.visit-guide-sources a').getAttribute('href'),
+        'https://www.arenes-nimes.com/',
+      );
+      const box = await player.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): the guide of the stage under way, under the trip, folded`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.trip.stages[0].guide = 'Les Arènes au matin, avant la chaleur.';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const guide = page.locator('#panel-today .stage-guide');
+      await guide.waitFor();
+      assert.equal(await guide.locator('summary').textContent(), lang === 'en' ? 'Guide to Nîmes' : 'Guide de Nîmes');
+      assert.equal(await guide.evaluate(el => el.open), false);
+      await guide.locator('summary').click();
+      assert.equal(await guide.locator('.stage-guide-body').textContent(), 'Les Arènes au matin, avant la chaleur.');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): a confirmation floats in front of everything, at the top, and goes after four seconds`, async () => {
     const w = world();
     w.today = '2027-07-11';
@@ -1062,8 +1188,7 @@ for (const { prefix, lang, t } of LANGS) {
       const head = '#panel-today [data-stop="visit:V1"] .tt-step-head';
       await page.waitForSelector(`${head}[data-late]`);
       assert.match(await text(page, `${head} .tt-step-late`), /pas encore marqué|not marked done/);
-      await page.click(head);
-      await page.click('#panel-today [data-stop="visit:V1"] [data-action="visit-done"]');
+      await holdDown(page, head);
       await page.waitForSelector(`${head}[data-done="true"]`);
       assert.equal(await page.locator(`${head}[data-late]`).count(), 0);
       assert.deepEqual(errors, []);
@@ -1072,7 +1197,7 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
-  test(`today (${lang}): a visit held down is marked done, and « Pas encore fait » takes it back`, async () => {
+  test(`today (${lang}): a visit held down is marked done, and held down again is not`, async () => {
     const w = world();
     w.today = '2027-07-11';
     w.phase = 'during';
@@ -1095,19 +1220,13 @@ for (const { prefix, lang, t } of LANGS) {
         w.sent.filter(x => x.path.endsWith('/done')).map(x => [x.path, x.body]),
         [['/trips/T1/visits/V1/done', { done: true }]],
       );
-      // A short touch opens it. The round shows the check, its button the visit's own icon; « Pas encore fait » takes the
-      // mark back, and the two icons swap again.
-      await page.click(head);
-      const undo = '#panel-today [data-stop="visit:V1"] [data-action="visit-done"]';
+      // The round shows the check; held down again, the mark is taken back and the round shows the visit's own icon.
       const dot = `${head} .tt-step-dot svg path`;
       const check = 'm5 12.5 4.5 4.5L19 7.5';
-      const own = await page.getAttribute(`${undo} svg path`, 'd');
       assert.equal(await page.getAttribute(dot, 'd'), check);
-      assert.notEqual(own, check);
-      await page.click(undo);
+      await holdDown(page, head);
       await page.waitForSelector(`${head}[data-done="false"]`);
-      assert.equal(await page.getAttribute(dot, 'd'), own);
-      assert.equal(await page.getAttribute(`${undo} svg path`, 'd'), check);
+      assert.notEqual(await page.getAttribute(dot, 'd'), check);
       assert.deepEqual(w.sent.filter(x => x.path.endsWith('/done')).at(-1).body, { done: false });
       assert.deepEqual(errors, []);
     } finally {
@@ -1362,15 +1481,16 @@ for (const { prefix, lang, t } of LANGS) {
       // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.
       assert.match(await text(page, '#panel-today [data-stop="visit:V1"] .tt-step-text small'), /^10:00\s*12°$/);
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-wx', 'data-sky'), 'rain');
-      // Touched, a visit opens on round buttons: validate it, the way to it, the trip where it is changed or removed.
+      // Touched, a visit opens on round buttons: its guide asked of an assistant, the way to it, the trip where it is changed or
+      // removed (it is validated by holding its round).
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       const acts = '#panel-today [data-stop="visit:V1"] .tt-acts .tt-act';
       await page.waitForSelector(acts);
       assert.deepEqual(
         await page.$$eval(acts, xs => xs.map(x => x.getAttribute('aria-label'))),
         lang === 'fr'
-          ? ['Fait', 'Itinéraire', 'Modifier dans le voyage']
-          : ['Done', 'Directions', 'Change in the trip'],
+          ? ['Créer le guide de la visite', 'Itinéraire', 'Modifier dans le voyage']
+          : ['Create the guide to the visit', 'Directions', 'Change in the trip'],
       );
       // A gear opens the trip where the visit is, to change it there.
       assert.match(await page.getAttribute(`${acts}:last-child`, 'href'), /^\.\.\/trips\/\?(.*&)?at=visit%3AV1#T1$/);

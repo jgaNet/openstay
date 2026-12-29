@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
+import { StageGuide } from '@web/components/molecules/StageGuide';
 import { Alert } from '@web/components/molecules/Alert';
 import { hasArrival, TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
@@ -254,6 +255,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
         <Tabs todo={items.length} unread={unread} />
         <section id="panel-today" class="tt-panel" role="tabpanel" aria-labelledby="tab-today" hidden={tab !== 'today'}>
           <TodayHero trip={trip} now={now} compact />
+          {focus && <StageGuide place={focus.place.name} guide={focus.guide} />}
           <TodayThread
             trip={trip}
             now={now}
@@ -302,6 +304,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
       <div class="today-layout">
         <div class="today-main">
           <TodayHero trip={trip} now={now} />
+          {focus && <StageGuide place={focus.place.name} guide={focus.guide} />}
           <TodayRibbon trip={trip} now={now} />
           <TodayDue item={due} trip={trip} />
           <TodayProgram trip={trip} now={now} stage={focus} />

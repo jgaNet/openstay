@@ -76,6 +76,7 @@ import { planStageMove, StageMoveInput, StageMovePlan } from './StageMove';
 import {
   addDays,
   checkBookedElsewhere,
+  checkStageGuide,
   checkName,
   checkPlace,
   isTimeOfDay,
@@ -165,6 +166,7 @@ export class Trip extends AggregateRoot {
         bookingId: null,
         bookingCancelled: false,
         bookedElsewhere: null,
+        guide: null,
         addedBy: input.ownerId,
       });
     }
@@ -288,7 +290,15 @@ export class Trip extends AggregateRoot {
     const id = Id.generate().value;
     this.#stages = sortStages([
       ...this.#stages,
-      { id, ...stage.data, bookingId: null, bookingCancelled: false, bookedElsewhere: null, addedBy: input.by },
+      {
+        id,
+        ...stage.data,
+        bookingId: null,
+        bookingCancelled: false,
+        bookedElsewhere: null,
+        guide: null,
+        addedBy: input.by,
+      },
     ]);
     this.record(
       StageAddedEvent.set({
@@ -305,7 +315,8 @@ export class Trip extends AggregateRoot {
 
   /**
    * Changes a stage's place or dates, or says its nights were booked outside Akoste (`bookedElsewhere`, null when they no longer
-   * are). A stage with a booking keeps the booking's dates, and is not booked elsewhere as well.
+   * are), or what is worth knowing there (`guide`, null or empty to clear it). A stage with a booking keeps the booking's dates,
+   * and is not booked elsewhere as well.
    */
   changeStage(input: {
     by: string;
@@ -314,6 +325,7 @@ export class Trip extends AggregateRoot {
     checkIn?: string;
     checkOut?: string;
     bookedElsewhere?: BookedElsewhereInput | null;
+    guide?: string | null;
     at: Date;
   }): IResult<string> {
     const member = this.#member(input.by);
@@ -345,8 +357,15 @@ export class Trip extends AggregateRoot {
       }
     }
 
+    let guide = current.data.guide ?? null;
+    if (input.guide !== undefined) {
+      const checked = checkStageGuide(input.guide);
+      if (checked.isFailure()) return checked;
+      guide = checked.data;
+    }
+
     this.#stages = sortStages(
-      this.#stages.map(s => (s.id === input.stageId ? { ...s, ...stage.data, bookedElsewhere } : s)),
+      this.#stages.map(s => (s.id === input.stageId ? { ...s, ...stage.data, bookedElsewhere, guide } : s)),
     );
     this.record(
       StageChangedEvent.set({

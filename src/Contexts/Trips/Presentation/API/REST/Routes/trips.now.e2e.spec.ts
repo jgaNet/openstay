@@ -217,5 +217,61 @@ describe('Trips: a trip now', () => {
     };
     expect(later.problems.map(p => p.kind)).toEqual(['visitToBook', 'nightsWithoutStage']);
     expect(later).toMatchObject({ weather: null, weatherMissing: 'PlaceNotLocated', localTime: null });
+
+    // A visit's guide, step by step with its sources: read with the trip and with the day's visits; unsourced, refused by name.
+    const museum = (
+      (await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as {
+        visits: { id: string; title: string }[];
+      }
+    ).visits.find(v => v.title === 'Pencil museum')!;
+    const visitGuide = {
+      steps: [{ title: 'The giant pencil', text: 'Eight metres long.' }],
+      sources: [{ title: 'Museum', url: 'https://www.pencilmuseum.co.uk/' }],
+    };
+    expect(await command('PATCH', `/trips/${tripId}/visits/${museum.id}`, { guide: visitGuide }, token)).toMatchObject({
+      status: 'SUCCESS',
+    });
+    const withGuide = (await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as {
+      visits: { id: string; guide: unknown }[];
+    };
+    expect(withGuide.visits.find(v => v.id === museum.id)!.guide).toEqual(visitGuide);
+    const day = (await (await request('GET', `/trips/${tripId}/now`, undefined, token)).json()) as {
+      visits: { id: string; guide: unknown }[];
+    };
+    expect(day.visits.find(v => v.id === museum.id)!.guide).toEqual(visitGuide);
+    expect(
+      await command('PATCH', `/trips/${tripId}/visits/${museum.id}`, { guide: { ...visitGuide, sources: [] } }, token),
+    ).toMatchObject({ status: 'ERROR', error: 'InvalidVisit' });
+
+    // What is worth knowing there: written on the stage, read with the trip and with tonight's stage; too long, refused by name.
+    expect(
+      await command(
+        'PATCH',
+        `/trips/${tripId}/stages/${stageId}`,
+        { guide: ' Derwentwater at dawn.\nPencil museum. ' },
+        token,
+      ),
+    ).toMatchObject({ status: 'SUCCESS' });
+    const read = (await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as {
+      stages: { id: string; guide: string | null }[];
+    };
+    expect(read.stages[0]).toMatchObject({ id: stageId, guide: 'Derwentwater at dawn.\nPencil museum.' });
+    const tonight = (await (await request('GET', `/trips/${tripId}/now`, undefined, token)).json()) as {
+      stage: { guide: string | null };
+    };
+    expect(tonight.stage.guide).toBe('Derwentwater at dawn.\nPencil museum.');
+    expect(
+      await command('PATCH', `/trips/${tripId}/stages/${stageId}`, { guide: 'x'.repeat(8001) }, token),
+    ).toMatchObject({
+      status: 'ERROR',
+      error: 'InvalidStage',
+    });
+    expect(await command('PATCH', `/trips/${tripId}/stages/${stageId}`, { guide: null }, token)).toMatchObject({
+      status: 'SUCCESS',
+    });
+    expect(
+      ((await (await request('GET', `/trips/${tripId}`, undefined, token)).json()) as { stages: { guide: unknown }[] })
+        .stages[0].guide,
+    ).toBeNull();
   });
 });

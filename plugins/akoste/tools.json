@@ -1258,6 +1258,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -1300,6 +1301,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -1519,6 +1527,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -2032,6 +2096,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -2074,6 +2139,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -2293,6 +2365,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -3586,6 +3714,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -3628,6 +3757,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -3847,6 +3983,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -4179,6 +4371,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -4221,6 +4414,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -4440,6 +4640,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -6118,6 +6374,13 @@
                 "type": "null"
               }
             ]
+          },
+          "guide": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is worth knowing at this stage, in plain text; replaces its guide, null or empty clears it"
           }
         }
       },
@@ -6293,6 +6556,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -6335,6 +6599,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -6554,6 +6825,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -6891,6 +7218,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -6933,6 +7261,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -7152,6 +7487,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -7387,6 +7778,64 @@
               "string",
               "null"
             ]
+          },
+          "guide": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "steps",
+                  "sources"
+                ],
+                "properties": {
+                  "steps": {
+                    "type": "array",
+                    "description": "In the order of the visit: where to stand or what to see, and what is worth knowing there",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "title",
+                        "text"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string",
+                          "description": "Plain text, checked facts only"
+                        }
+                      }
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "description": "The pages its facts were checked in, one at least",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its guide, read step by step on the spot: replaced whole, null removes it"
           }
         }
       },
@@ -7562,6 +8011,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -7604,6 +8054,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -7823,6 +8280,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -11222,6 +11735,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -11264,6 +11778,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -11483,6 +12004,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -16220,6 +16797,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -16262,6 +16840,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -16481,6 +17066,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -30196,6 +30837,7 @@
                   "nights",
                   "addedBy",
                   "bookedElsewhere",
+                  "guide",
                   "booking"
                 ],
                 "properties": {
@@ -30238,6 +30880,13 @@
                   },
                   "addedBy": {
                     "type": "string"
+                  },
+                  "guide": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What is worth knowing at this stage, in plain text; null when none is"
                   },
                   "bookedElsewhere": {
                     "anyOf": [
@@ -30336,6 +30985,7 @@
                   "nights",
                   "addedBy",
                   "bookedElsewhere",
+                  "guide",
                   "booking"
                 ],
                 "properties": {
@@ -30378,6 +31028,13 @@
                   },
                   "addedBy": {
                     "type": "string"
+                  },
+                  "guide": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What is worth knowing at this stage, in plain text; null when none is"
                   },
                   "bookedElsewhere": {
                     "anyOf": [
@@ -30476,6 +31133,7 @@
                   "nights",
                   "addedBy",
                   "bookedElsewhere",
+                  "guide",
                   "booking"
                 ],
                 "properties": {
@@ -30518,6 +31176,13 @@
                   },
                   "addedBy": {
                     "type": "string"
+                  },
+                  "guide": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What is worth knowing at this stage, in plain text; null when none is"
                   },
                   "bookedElsewhere": {
                     "anyOf": [
@@ -30741,6 +31406,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -31224,6 +31945,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -31266,6 +31988,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -31485,6 +32214,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -31975,6 +32760,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -32017,6 +32803,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -32236,6 +33029,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -32565,6 +33414,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -32607,6 +33457,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -32826,6 +33683,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -33165,6 +34078,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -33207,6 +34121,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -33426,6 +34347,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -37188,6 +38165,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -37230,6 +38208,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -37449,6 +38434,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -37788,6 +38829,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -37830,6 +38872,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -38049,6 +39098,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -41460,6 +42565,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -41502,6 +42608,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -41721,6 +42834,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -42053,6 +43222,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -42095,6 +43265,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -42314,6 +43491,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -42646,6 +43879,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -42688,6 +43922,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -42907,6 +44148,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -43333,6 +44630,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -43375,6 +44673,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -43594,6 +44899,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -45069,6 +46430,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -45111,6 +46473,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -45330,6 +46699,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -52772,6 +54197,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -52814,6 +54240,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -53033,6 +54466,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -66494,6 +67983,7 @@
                 "nights",
                 "addedBy",
                 "bookedElsewhere",
+                "guide",
                 "booking"
               ],
               "properties": {
@@ -66536,6 +68026,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
                 },
                 "bookedElsewhere": {
                   "anyOf": [
@@ -66755,6 +68252,62 @@
                 "done": {
                   "type": "boolean",
                   "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "guide": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "steps",
+                        "sources"
+                      ],
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "text"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "title",
+                              "url"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its guide, step by step, with the sources its facts were checked in; null when none is written"
                 },
                 "addedBy": {
                   "type": "string"
@@ -68563,6 +70116,64 @@
               "string",
               "null"
             ]
+          },
+          "guide": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "steps",
+                  "sources"
+                ],
+                "properties": {
+                  "steps": {
+                    "type": "array",
+                    "description": "In the order of the visit: where to stand or what to see, and what is worth knowing there",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "title",
+                        "text"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string",
+                          "description": "Plain text, checked facts only"
+                        }
+                      }
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "description": "The pages its facts were checked in, one at least",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its guide, read step by step on the spot: replaced whole, null removes it"
           }
         }
       },

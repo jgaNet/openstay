@@ -23,6 +23,8 @@ export type Stage = {
   nights: number;
   booking: StageBooking | null;
   bookedElsewhere?: Elsewhere | null;
+  /** What is worth knowing there, written by a member or their assistant. */
+  guide?: string | null;
 };
 export type Visit = {
   id: string;

@@ -48,6 +48,8 @@ export interface TripStageView {
   addedBy: string;
   booking: StageBookingView | null;
   bookedElsewhere: StageBookedElsewhere | null;
+  /** What is worth knowing there, written by a member or their assistant; null when none is. */
+  guide: string | null;
 }
 
 /** A trip as its members read it, its stages in order of arrival, its visits by day and time. */

@@ -59,7 +59,8 @@ export interface StageBookedElsewhere {
 /**
  * A stage: where the members sleep, from `checkIn` to `checkOut` (YYYY-MM-DD, the day of departure), and the booking attached to it,
  * if any; `bookingCancelled` once Booking said that booking was cancelled (the stage stays, with its visits). `bookedElsewhere`
- * when its nights were booked outside Akoste; a stage has one or the other, never both.
+ * when its nights were booked outside Akoste; a stage has one or the other, never both. `guide`: what is worth knowing there
+ * (the place, what to taste, how to get about), written by a member or their assistant; plain text, null when none is.
  */
 export interface TripStage {
   id: string;
@@ -69,6 +70,7 @@ export interface TripStage {
   bookingId: string | null;
   bookingCancelled: boolean;
   bookedElsewhere: StageBookedElsewhere | null;
+  guide: string | null;
   addedBy: string;
 }
 
@@ -113,7 +115,30 @@ export interface TripVisit {
   window?: VisitHours[] | null;
   /** Whether a member marked it done (a step of the day validated); a visit saved before it could be marked is not done. */
   done?: boolean;
+  /** Its guide, read step by step on the spot; none until a member or their assistant writes one. */
+  guide?: VisitGuide | null;
   addedBy: string;
+}
+
+/** One step of a visit's guide: where to stand or what to look at, and what is worth knowing there. */
+export interface VisitGuideStep {
+  title: string;
+  text: string;
+}
+
+/** Where what a guide says was checked: a page anyone can open. */
+export interface VisitGuideSource {
+  title: string | null;
+  url: string;
+}
+
+/**
+ * A visit's guide (storm visit-guide): its steps in the order of the visit, each with what is worth knowing there (its history,
+ * what to see, what to know), and the sources what it says was checked in, one at least.
+ */
+export interface VisitGuide {
+  steps: VisitGuideStep[];
+  sources: VisitGuideSource[];
 }
 
 /**
@@ -222,6 +247,14 @@ export interface VisitInput {
   reservationRef?: string | null;
   /** The days and hours it can be done in, as its source gives them; kept with it, never changed. */
   window?: VisitHours[] | null;
+  /** Its guide, replaced whole; null removes it. */
+  guide?: VisitGuideInput | null;
+}
+
+/** A visit's guide as a caller gives it. */
+export interface VisitGuideInput {
+  steps: { title: string; text: string }[];
+  sources: { title?: string | null; url: string }[];
 }
 
 /** A visit proposed, as a caller gives it: for a stage, a day or none, and the reason it is proposed. */

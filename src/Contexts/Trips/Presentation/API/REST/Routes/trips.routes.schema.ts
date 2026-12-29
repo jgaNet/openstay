@@ -152,7 +152,14 @@ export const SetJourneyEndsBodySchema = {
 } as const;
 export const ChangeStageBodySchema = {
   type: 'object',
-  properties: { ...StageBodyProperties, bookedElsewhere: BookedElsewhereSchema },
+  properties: {
+    ...StageBodyProperties,
+    bookedElsewhere: BookedElsewhereSchema,
+    guide: {
+      type: ['string', 'null'],
+      description: 'What is worth knowing at this stage, in plain text; replaces its guide, null or empty clears it',
+    },
+  },
 } as const;
 /** A stage moved (ADR 228): the shape only; which strategy and which dates are allowed is the trip's to decide. */
 const RescheduleProperties = {
@@ -296,7 +303,44 @@ export const InviteCompanionBodySchema = {
 export const KeepSuggestionBodySchema = {
   anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
-export const ChangeVisitBodySchema = { type: 'object', properties: VisitChangeProperties } as const;
+/** A visit's guide, its shape only: how many steps and sources, how long each is, is the trip's to decide. */
+const VisitGuideSchema = {
+  type: 'object',
+  required: ['steps', 'sources'],
+  properties: {
+    steps: {
+      type: 'array',
+      description: 'In the order of the visit: where to stand or what to see, and what is worth knowing there',
+      items: {
+        type: 'object',
+        required: ['title', 'text'],
+        properties: {
+          title: { type: 'string' },
+          text: { type: 'string', description: 'Plain text, checked facts only' },
+        },
+      },
+    },
+    sources: {
+      type: 'array',
+      description: 'The pages its facts were checked in, one at least',
+      items: {
+        type: 'object',
+        required: ['url'],
+        properties: { title: { type: ['string', 'null'] }, url: { type: 'string' } },
+      },
+    },
+  },
+} as const;
+export const ChangeVisitBodySchema = {
+  type: 'object',
+  properties: {
+    ...VisitChangeProperties,
+    guide: {
+      anyOf: [VisitGuideSchema, { type: 'null' }],
+      description: 'Its guide, read step by step on the spot: replaced whole, null removes it',
+    },
+  },
+} as const;
 /** A visit marked done, or not done again. */
 export const MarkVisitDoneBodySchema = {
   type: 'object',
@@ -342,13 +386,41 @@ const VisitView = {
     reservationRef: { type: ['string', 'null'] },
     window: WindowView,
     done: { type: 'boolean', description: 'Whether a member marked it done: a step of the day validated' },
+    guide: {
+      anyOf: [
+        {
+          type: 'object',
+          required: ['steps', 'sources'],
+          properties: {
+            steps: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['title', 'text'],
+                properties: { title: { type: 'string' }, text: { type: 'string' } },
+              },
+            },
+            sources: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['title', 'url'],
+                properties: { title: { type: ['string', 'null'] }, url: { type: 'string' } },
+              },
+            },
+          },
+        },
+        { type: 'null' },
+      ],
+      description: 'Its guide, step by step, with the sources its facts were checked in; null when none is written',
+    },
     addedBy: { type: 'string' },
   },
 } as const;
 
 const StageView = {
   type: 'object',
-  required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'bookedElsewhere', 'booking'],
+  required: ['id', 'place', 'checkIn', 'checkOut', 'nights', 'addedBy', 'bookedElsewhere', 'guide', 'booking'],
   properties: {
     id: { type: 'string' },
     place: PlaceView,
@@ -356,6 +428,10 @@ const StageView = {
     checkOut: { type: 'string' },
     nights: { type: 'integer' },
     addedBy: { type: 'string' },
+    guide: {
+      type: ['string', 'null'],
+      description: 'What is worth knowing at this stage, in plain text; null when none is',
+    },
     bookedElsewhere: {
       anyOf: [
         {
@@ -870,7 +946,7 @@ export const AddAgendaEntryBodySchema = {
   required: ['title', 'day'],
   properties: { ...VisitBodyProperties, source: SourceSchema },
 } as const;
-export const ChangeAgendaEntryBodySchema = ChangeVisitBodySchema;
+export const ChangeAgendaEntryBodySchema = { type: 'object', properties: VisitChangeProperties } as const;
 export const AttachAgendaEntryBodySchema = {
   type: 'object',
   required: ['tripId'],

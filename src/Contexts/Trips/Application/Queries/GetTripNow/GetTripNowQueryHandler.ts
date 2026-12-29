@@ -105,6 +105,7 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
         nights: daysBetween(stage.checkIn, stage.checkOut),
         addedBy: stage.addedBy,
         bookedElsewhere: stage.bookedElsewhere,
+        guide: stage.guide ?? null,
         booking: stage.bookingId
           ? {
               id: stage.bookingId,

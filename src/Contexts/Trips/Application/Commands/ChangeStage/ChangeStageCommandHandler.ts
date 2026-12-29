@@ -33,6 +33,7 @@ export class ChangeStageCommandHandler extends CommandHandler<ChangeStageCommand
       checkIn: payload.checkIn,
       checkOut: payload.checkOut,
       bookedElsewhere: payload.bookedElsewhere,
+      guide: payload.guide,
       at,
     });
     if (done.isFailure()) return done;

@@ -116,6 +116,7 @@ export class FastifyTripsController {
           checkIn?: string;
           checkOut?: string;
           bookedElsewhere?: BookedElsewhereInput | null;
+          guide?: string | null;
         };
       }
     >,
