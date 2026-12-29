@@ -151,7 +151,7 @@ export function tripsWiring(
       { event: AttachBookingCommandEvent, handlers: [new AttachBookingCommandHandler(trips, bookings, clock)] },
       { event: DetachBookingCommandEvent, handlers: [new DetachBookingCommandHandler(trips, clock)] },
       { event: AddVisitsCommandEvent, handlers: [new AddVisitsCommandHandler(trips, clock)] },
-      { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock)] },
+      { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock, weather)] },
       { event: MarkVisitDoneCommandEvent, handlers: [new MarkVisitDoneCommandHandler(trips, clock)] },
       { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
       { event: SuggestVisitsCommandEvent, handlers: [new SuggestVisitsCommandHandler(trips, clock)] },

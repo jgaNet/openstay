@@ -457,11 +457,13 @@ describe('Trip: visits', () => {
     }).data!;
     const kindOf = (id: string) => trip.toSnapshot().visits.find(v => v.id === id)!.kind;
     expect([kindOf(lunch), kindOf(walk)]).toEqual(['meal', 'other']);
-    expect(trip.changeVisit({ by: OWNER, visitId: walk, changes: { kind: 'walk' }, at: AT }).isSuccess()).toBe(true);
+    expect(
+      trip.changeVisit({ by: OWNER, visitId: walk, changes: { kind: 'walk' }, at: AT, offsetSeconds: 0 }).isSuccess(),
+    ).toBe(true);
     expect(kindOf(walk)).toBe('walk');
-    expect(refusal(trip.changeVisit({ by: OWNER, visitId: walk, changes: { kind: 'rave' }, at: AT }))).toBe(
-      'InvalidVisit',
-    );
+    expect(
+      refusal(trip.changeVisit({ by: OWNER, visitId: walk, changes: { kind: 'rave' }, at: AT, offsetSeconds: 0 })),
+    ).toBe('InvalidVisit');
   });
 
   it('says whether a visit needs booking, nothing when it is not said, and keeps a reference only once it is booked', () => {
@@ -488,14 +490,15 @@ describe('Trip: visits', () => {
       visitId: dinner,
       changes: { reservation: 'booked', reservationRef: ' TABLE-42 ' },
       at: AT,
+      offsetSeconds: 0,
     });
     expect(booked.isSuccess()).toBe(true);
     expect(of(dinner)).toEqual(['booked', 'TABLE-42']);
     expect(names(trip)).toEqual(['VisitChangedEvent']);
     // Changing something else keeps it booked; no longer booked, it keeps no reference.
-    trip.changeVisit({ by: OWNER, visitId: dinner, changes: { time: '20:00' }, at: AT });
+    trip.changeVisit({ by: OWNER, visitId: dinner, changes: { time: '20:00' }, at: AT, offsetSeconds: 0 });
     expect(of(dinner)).toEqual(['booked', 'TABLE-42']);
-    trip.changeVisit({ by: OWNER, visitId: dinner, changes: { reservation: 'needed' }, at: AT });
+    trip.changeVisit({ by: OWNER, visitId: dinner, changes: { reservation: 'needed' }, at: AT, offsetSeconds: 0 });
     expect(of(dinner)).toEqual(['needed', null]);
   });
 
@@ -512,11 +515,50 @@ describe('Trip: visits', () => {
     const trip = planned();
     const [id] = trip.addVisits({ by: OWNER, visits: [{ title: 'Port', day: '2027-07-15' }], at: AT }).data!;
     expect(
-      trip.changeVisit({ by: OWNER, visitId: id, changes: { time: '09:30', note: null }, at: AT }).isSuccess(),
+      trip
+        .changeVisit({ by: OWNER, visitId: id, changes: { time: '09:30', note: null }, at: AT, offsetSeconds: 0 })
+        .isSuccess(),
     ).toBe(true);
     expect(refusal(trip.change({ by: OWNER, to: '2027-07-14', at: AT }))).toBe('StageOutsideTrip');
     expect(trip.removeVisit({ by: OWNER, visitId: id, at: AT }).isSuccess()).toBe(true);
     expect(trip.change({ by: OWNER, name: 'Atlantic', at: AT }).isSuccess()).toBe(true);
+  });
+
+  it('moves a visit only to a moment still to come at the place, VisitInThePast; a change that does not move it is kept', () => {
+    const trip = planned();
+    const [museum] = trip.addVisits({
+      by: OWNER,
+      visits: [{ title: 'Museum', day: '2027-07-11', time: '09:00' }],
+      at: AT,
+    }).data!;
+    // 14:16 UTC on 12 July: 15:16 at a place an hour ahead of UTC.
+    const now = new Date('2027-07-12T14:16:00Z');
+    const move = (changes: object, offsetSeconds = 3600) =>
+      trip.changeVisit({ by: OWNER, visitId: museum, changes, at: now, offsetSeconds });
+    for (const changes of [
+      { day: '2027-07-11', time: '18:00' },
+      { day: '2027-07-12', time: '10:50' },
+      { day: '2027-07-12', time: '15:00' },
+    ]) {
+      expect(refusal(move(changes))).toBe('VisitInThePast');
+    }
+    // 15:00 is still to come where the hour is UTC's.
+    expect(move({ day: '2027-07-12', time: '15:00' }, 0).isSuccess()).toBe(true);
+    expect(move({ day: '2027-07-12', time: '15:30' }).isSuccess()).toBe(true);
+    // Today with no hour, or a day to come, at any hour.
+    expect(move({ day: '2027-07-12', time: null }).isSuccess()).toBe(true);
+    expect(move({ day: '2027-07-13', time: '07:00' }).isSuccess()).toBe(true);
+    // A visit gone by is still changed where it stands: its note, done or not.
+    const [gone] = trip.addVisits({
+      by: OWNER,
+      visits: [{ title: 'Gone', day: '2027-07-11', time: '09:00' }],
+      at: AT,
+    }).data!;
+    expect(
+      trip
+        .changeVisit({ by: OWNER, visitId: gone, changes: { note: 'Great' }, at: now, offsetSeconds: 3600 })
+        .isSuccess(),
+    ).toBe(true);
   });
 
   it('moves a visit kept with when it can be done within it, VisitOutsideItsHours; one written by hand anywhere in the trip (the storm fresh-proposals)', () => {
@@ -535,7 +577,8 @@ describe('Trip: visits', () => {
       ],
       at: AT,
     }).data!;
-    const move = (visitId: string, changes: object) => trip.changeVisit({ by: OWNER, visitId, changes, at: AT });
+    const move = (visitId: string, changes: object) =>
+      trip.changeVisit({ by: OWNER, visitId, changes, at: AT, offsetSeconds: 0 });
     // Within its days and their hours: past midnight, at its start when it has no end, or with no time said.
     for (const changes of [
       { day: '2027-07-12', time: '11:30' },
@@ -792,7 +835,7 @@ describe('Trip: a visit marked done', () => {
   it('stays done when the visit changes, and reads not done from a snapshot saved before visits could be marked', () => {
     const { trip, id } = withVisit();
     trip.markVisitDone({ by: OWNER, visitId: id, done: true, at: AT });
-    trip.changeVisit({ by: OWNER, visitId: id, changes: { time: '10:00' }, at: AT });
+    trip.changeVisit({ by: OWNER, visitId: id, changes: { time: '10:00' }, at: AT, offsetSeconds: 0 });
     expect(doneOf(trip, id)).toBe(true);
     const snapshot = trip.toSnapshot();
     const old = Trip.fromSnapshot({ ...snapshot, visits: snapshot.visits.map(({ done: _, ...v }) => v) });

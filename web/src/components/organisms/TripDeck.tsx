@@ -114,7 +114,23 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
             <h3 id="deck-title">{stage.place.name}</h3>
             <CloseDeck />
           </div>
-          <p class={box.kind === 'loading' ? 'muted' : 'alert error'}>{box.text}</p>
+          {box.kind === 'loading' ? (
+            <div class="deck deck-loading" aria-busy="true">
+              <div class="deck-skeleton" aria-hidden="true">
+                <div class="deck-skeleton-hero" />
+                <div class="deck-skeleton-body">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </div>
+              <p class="deck-loading-text" role="status">
+                {box.text}
+              </p>
+            </div>
+          ) : (
+            <p class="alert error">{box.text}</p>
+          )}
         </>
       ) : null}
     </div>
@@ -259,8 +275,10 @@ function DeckView({ deck, stage, decide }: { deck: Deck; stage: Stage; decide: (
     <>
       {head}{' '}
       <div class="deck" tabIndex={0} role="group" aria-label={T.deckHint}>
-        {cards[at + 1] && <div class="deck-under" aria-hidden="true" />}{' '}
-        <DeckCard key={`${deck.serial}-${at}`} card={card} onDecide={keep => void decide(keep)} />
+        <DeckCard key={`${deck.serial}-${at}`} card={card} onDecide={keep => void decide(keep)} />{' '}
+        {cards[at + 1] && (
+          <DeckCard key={`${deck.serial}-${at + 1}-next`} card={cards[at + 1]} onDecide={() => undefined} behind />
+        )}
       </div>{' '}
       <div class="deck-actions">
         <button

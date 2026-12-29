@@ -206,7 +206,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
           {
             id: 'M1',
             title: 'Maison Carrée',
-            summary: 'Un temple romain.',
+            summary: w.longSummary ?? 'Un temple romain.',
             kind: 'culture',
             place: { name: 'Nîmes', lat: 43.838, lng: 4.356 },
             distanceKm: 0.4,
@@ -825,6 +825,78 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(moved.body.day >= '2027-07-12', JSON.stringify(moved.body));
       // Moved to today or later, it is no longer missed.
       await page.waitForSelector('#panel-today [data-stop="missed:V1"]', { state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): while the cards are looked for, a card to come stands in their place, what is looked for said on it`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE, colorScheme: 'dark' });
+    try {
+      let release;
+      const held = new Promise(resolve => (release = resolve));
+      await page.route(/\/trips\/T1\/stages\/S1\/events/, async route => {
+        await held;
+        await route.fallback();
+      });
+      await page.click('.tt-fab');
+      await page.click('#finder-sheet [data-scope="events"]');
+      const loading = page.locator('.trip-deck-sheet[open] .deck-loading');
+      await loading.waitFor();
+      assert.equal(await loading.getAttribute('aria-busy'), 'true');
+      assert.ok((await loading.locator('[role="status"]').textContent()).trim().length > 0);
+      // The card to come fills the window as a card would, under the back button, which keeps its disc.
+      const skeleton = await loading.locator('.deck-skeleton').boundingBox();
+      assert.ok(skeleton.height > 500, `the card to come is ${skeleton.height}px high`);
+      const back = await page.locator('.trip-deck-sheet[open] .deck-back').boundingBox();
+      assert.ok(
+        back.y >= skeleton.y && back.y + back.height <= skeleton.y + skeleton.height,
+        'the back button is on the card',
+      );
+      if (process.env.SCREENSHOTS)
+        await page.screenshot({ path: `${process.env.SCREENSHOTS}/today-deck-loading-${lang}.png` });
+      release();
+      await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+      assert.equal(await page.locator('.deck-loading').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): on a phone, every card is the same size, between the top and its buttons, whatever it says`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    // A place to see says a great deal: its text scrolls inside the card, never under the buttons.
+    w.longSummary = 'Un temple romain, très bien conservé, '.repeat(40);
+    // A small phone, where what a card says does not fit under its picture.
+    const device = { ...PHONE, viewport: { width: 375, height: 480 } };
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device });
+    try {
+      const sizes = [];
+      for (const scope of ['events', 'sights']) {
+        await page.click('.tt-fab');
+        await page.click(`#finder-sheet [data-scope="${scope}"]`);
+        await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
+        await page.waitForTimeout(300);
+        const card = await page.locator('.trip-deck-sheet[open] .deck-card').first().boundingBox();
+        const actions = await page.locator('.trip-deck-sheet[open] .deck-actions').boundingBox();
+        assert.ok(
+          card.y + card.height <= actions.y + 1,
+          `${scope}: the card (${card.y + card.height}) above its buttons (${actions.y})`,
+        );
+        sizes.push(Math.round(card.height));
+        await page.click('[data-action="deck-close"]');
+        await page.waitForSelector('.trip-deck-sheet:not([open])', { state: 'attached' });
+      }
+      assert.ok(Math.abs(sizes[0] - sizes[1]) <= 1, sizes.join(' vs '));
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

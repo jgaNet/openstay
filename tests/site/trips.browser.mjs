@@ -1425,7 +1425,7 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     assert.match(await deck.locator('.deck-card h3').textContent(), /Marché <b>de nuit<\/b>/);
     assert.equal(await deck.locator('.deck-card h3 b').count(), 0);
     // Neither the picture nor the link of an event is used unless it is http(s).
-    assert.equal(await deck.locator('img').count(), 0);
+    assert.equal(await deck.locator('.deck-card img').count(), 0);
     assert.equal(await deck.locator('.deck-card a').count(), 0);
     assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 2');
     // How it works and where the cards come from wait behind a small « i », said when it is touched.
@@ -1459,9 +1459,12 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'trip-deck-fr-phone.png') });
 
     // Under way, and the day's weather where the stage is (the storm fresh-proposals).
-    assert.equal(await deck.locator('.proposal-underway').textContent(), 'En cours');
-    assert.match(await deck.locator('.proposal-weather').textContent(), /^Ciel dégagé · 18–27\s°C · pluie 5\s%$/);
-    assert.equal(await deck.locator('.proposal-wet').count(), 0);
+    assert.equal(await deck.locator('.deck-card .proposal-underway').textContent(), 'En cours');
+    assert.match(
+      await deck.locator('.deck-card .proposal-weather').textContent(),
+      /^Ciel dégagé · 18–27\s°C · pluie 5\s%$/,
+    );
+    assert.equal(await deck.locator('.deck-card .proposal-wet').count(), 0);
 
     // ← passes it for the person alone, on this stage: it is not proposed to them again.
     await deck.locator('.deck').focus();
@@ -1624,6 +1627,22 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 3');
     assert.match(await deck.textContent(), /Lieux\s:\sDATAtourisme/);
     assert.deepEqual(await axe(page), []);
+    // The next card lies under it, out of reach, and shows as the top one is moved away; let go near where it was, it stays.
+    const next = deck.locator('.deck-card-next');
+    assert.match(await next.locator('h3').textContent(), /Musée des Confluences/);
+    assert.equal(await next.getAttribute('aria-hidden'), 'true');
+    const box = await card.boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + 80];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y, { steps: 4 });
+    await page.mouse.move(x + 140, y, { steps: 4 });
+    const moved = await card.boundingBox();
+    assert.ok(moved.x > box.x + 100, `the top card follows the pointer (${moved.x} from ${box.x})`);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.deck-card-next')).opacity === '1');
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.mouse.up();
+    assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 3');
     await card.locator('.deck-days input[value="2027-07-07"]').check();
     await page.click('[data-action="deck-keep"]');
     await page.waitForFunction(() => /2 sur 3/.test(document.querySelector('[data-deck-count]')?.textContent || ''));
