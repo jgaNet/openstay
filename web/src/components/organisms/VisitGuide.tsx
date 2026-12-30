@@ -73,6 +73,7 @@ const COPY = {
     copied: 'Demande copiée',
     ready: 'Le guide est prêt ? Actualiser',
     remake: 'Refaire le guide de la visite',
+    ahead: (steps: number, minutes: number) => `Guide prêt · ${steps} étapes · ${minutes} min`,
     sharedTitle: 'Déjà écrits par des voyageurs',
     sharedBy: (name: string | null) => (name ? `par ${name}` : 'par un voyageur'),
     sharedSteps: (n: number, minutes: number) => `${n} étapes · ${minutes} min`,
@@ -137,6 +138,7 @@ const COPY = {
     copied: 'Request copied',
     ready: 'Is the guide ready? Refresh',
     remake: 'Make the guide to the visit again',
+    ahead: (steps: number, minutes: number) => `Guide ready · ${steps} steps · ${minutes} min`,
     sharedTitle: 'Already written by travellers',
     sharedBy: (name: string | null) => (name ? `by ${name}` : 'by a traveller'),
     sharedSteps: (n: number, minutes: number) => `${n} steps · ${minutes} min`,
@@ -328,6 +330,51 @@ function GuideMap({ title, n, point }: { title: string; n: number; point: { lat:
           −
         </button>
       </div>
+    </>
+  );
+}
+
+/**
+ * The guide of a visit of a day to come, as one line (the owner, 31 December 2026): it says the guide is ready without making the
+ * day longer on a phone; touched, the guide is read and opens on the whole screen.
+ */
+export function VisitGuideAhead({
+  tripId,
+  visitId,
+  summary,
+  place,
+}: {
+  tripId: string;
+  visitId: string;
+  summary: VisitGuideSummary;
+  place?: Place | null;
+}) {
+  const T = COPY[lang()];
+  const key = `${summary.guideId}@${summary.version}`;
+  const [guide, setGuide] = useState<VisitGuide | null>(null);
+  const open = async () => {
+    const kept = read.get(key);
+    if (kept) return setGuide(kept);
+    const { status, data } = await S()
+      .call<VisitGuide>(`/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`, {
+        auth: useTrip.getState().auth,
+      })
+      .catch(() => ({ status: 0, data: null }));
+    if (status !== 200 || !data) return;
+    read.set(key, data);
+    setGuide(data);
+  };
+  return (
+    <>
+      <button type="button" class="visit-guide-ahead" data-guide-ahead onClick={() => void open()}>
+        <IconSvg path={SPARK} />
+        {T.ahead(summary.steps, summary.minutes)}
+      </button>
+      {guide && (
+        <VisitGuideFull title={guide.title} onClose={() => setGuide(null)}>
+          <VisitGuideReader guide={guide} place={place} full />
+        </VisitGuideFull>
+      )}
     </>
   );
 }
