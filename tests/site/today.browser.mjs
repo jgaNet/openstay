@@ -1163,7 +1163,27 @@ for (const { prefix, lang, t } of LANGS) {
         'https://upload.wikimedia.org/wikipedia/commons/a/a1/Arenes_de_Nimes.jpg',
       );
       assert.equal(await full.locator('.guide-art figcaption').textContent(), 'Jean Dupont, CC BY-SA 4.0');
-      assert.equal(await full.locator('.guide-where [data-guide-map]').count(), 1);
+      // Its map is the photo turned over (the owner, 31 December 2026): one touch on its icon, one more back to the photo.
+      assert.equal(await full.locator('[data-guide-map]').count(), 0);
+      const flip = full.locator('[data-action="guide-flip"]');
+      assert.equal(await flip.getAttribute('aria-label'), lang === 'en' ? 'Show the map' : 'Voir la carte');
+      await flip.click();
+      const turned = full.locator('.guide-art [data-guide-map]');
+      await turned.waitFor();
+      assert.equal(await full.locator('[data-guide-photo]').count(), 0);
+      // Close on the building, since a phone draws it smaller; « + » and « − » bring it closer or show the streets around.
+      const zoomOf = async () =>
+        (await turned.locator('img.tile').first().getAttribute('src')).match(/\.org\/(\d+)\//)[1];
+      assert.equal(await zoomOf(), '18');
+      await turned.locator('[data-action="map-zoom-in"]').click();
+      assert.equal(await zoomOf(), '19');
+      assert.equal(await turned.locator('[data-action="map-zoom-in"]').isDisabled(), true);
+      await turned.locator('[data-action="map-zoom-out"]').click();
+      await turned.locator('[data-action="map-zoom-out"]').click();
+      assert.equal(await zoomOf(), '17');
+      await full.locator('[data-action="guide-flip"]').click();
+      await full.locator('[data-guide-photo]').waitFor();
+      assert.equal(await full.locator('[data-guide-map]').count(), 0);
       const whole = await full.boundingBox();
       assert.ok(whole.width >= 370 && whole.height >= 600, `on the whole page (${whole.width}×${whole.height})`);
       // The story of the step, what to see, the sources with their publisher.
@@ -1189,9 +1209,11 @@ for (const { prefix, lang, t } of LANGS) {
       assert.deepEqual([await map.getAttribute('data-lat'), await map.getAttribute('data-lng')], ['43.835', '4.36']);
       assert.match(
         await map.locator('img.tile').first().getAttribute('src'),
-        /^https:\/\/tile\.openstreetmap\.org\/17\//,
+        /^https:\/\/tile\.openstreetmap\.org\/18\//,
       );
       assert.equal(await map.locator('.pin').textContent(), '2');
+      // A step with no photo has its map in its place, and nothing to turn over.
+      assert.equal(await full.locator('[data-action="guide-flip"]').count(), 0);
       await full.locator('.guide-queue li button').first().click();
       assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'La façade');
       // Autoplay, off by default; on, the step told leads to the next after a pause, and the choice is kept on the device.

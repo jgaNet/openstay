@@ -37,14 +37,25 @@ function Tile({ src, left, top }: { src: string; left: number; top: number }) {
   );
 }
 
-export function TileMap({ points, tiles, label }: { points: MapPin[]; tiles: Tiles; label: string }) {
+export function TileMap({
+  points,
+  tiles,
+  label,
+  zoom: closest = 17,
+}: {
+  points: MapPin[];
+  tiles: Tiles;
+  label: string;
+  /** The closest the map comes, when its points fit: 17 by default, a street; 19 a building. */
+  zoom?: number;
+}) {
   const fits = (zoom: number) => {
     const placed = points.map(point => project(point.lat, point.lng, zoom));
     const xs = placed.map(point => point.x);
     const ys = placed.map(point => point.y);
     return Math.max(...xs) - Math.min(...xs) <= MAP_W - 80 && Math.max(...ys) - Math.min(...ys) <= MAP_H - 70;
   };
-  let zoom = 17;
+  let zoom = closest;
   while (zoom > 2 && !fits(zoom)) zoom -= 1;
   const placed = points.map(point => ({ ...point, ...project(point.lat, point.lng, zoom) }));
   const xs = placed.map(point => point.x);
