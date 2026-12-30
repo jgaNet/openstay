@@ -10,6 +10,8 @@ import {
   SOURCE_TYPES,
   SourceType,
   VisitGuideInput,
+  GuidePhoto,
+  PHOTO_ORIGIN,
 } from './DTOs';
 import { InvalidGuide } from './VisitGuideExceptions';
 
@@ -75,6 +77,21 @@ function checkSources(input: VisitGuideInput['sources']): IResult<GuideSource[]>
     sources.push({ id, title, publisher, url, type: type as SourceType, accessedAt });
   }
   return Result.ok(sources);
+}
+
+/** A step's photo (ADR 239): a file of Wikimedia Commons, its credit, its page; refused from anywhere else. */
+function checkPhoto(photo: GuideStepInput['photo'], step: number): IResult<GuidePhoto | null> {
+  if (photo === null || photo === undefined) return Result.ok(null);
+  const url = clean(photo.url);
+  if (!url || url.length > GUIDE_LIMITS.url || !url.startsWith(PHOTO_ORIGIN))
+    return fail(`the photo of step ${step} is a file of Wikimedia Commons (${PHOTO_ORIGIN}…)`);
+  const credit = clean(photo.credit);
+  if (!credit || credit.length > GUIDE_LIMITS.credit)
+    return fail(`the photo of step ${step} credits its author and licence in 1 to ${GUIDE_LIMITS.credit} characters`);
+  const page = clean(photo.page);
+  if (page && (page.length > GUIDE_LIMITS.url || !isHttp(page)))
+    return fail(`the page of the photo of step ${step} is an http(s) address`);
+  return Result.ok({ url, credit, page });
 }
 
 function checkPoint(location: GuidePoint | null | undefined, step: number): IResult<GuidePoint | null> {
@@ -160,6 +177,8 @@ export function checkGuide(input: VisitGuideInput, current: GuideStep[] = []): I
       return fail(`step ${n} takes 1 to ${GUIDE_LIMITS.stepMinutes} minutes`);
     const location = checkPoint(s.location, n);
     if (location.isFailure()) return location;
+    const photo = checkPhoto(s.photo, n);
+    if (photo.isFailure()) return photo;
     const cited = [...new Set((s.sourceIds ?? []).map(id => String(id).trim()))];
     const unknown = cited.find(id => !sourceIds.has(id));
     if (unknown !== undefined) return fail(`step ${n} cites ${unknown}, which is none of the guide's sources`);
@@ -172,6 +191,7 @@ export function checkGuide(input: VisitGuideInput, current: GuideStep[] = []): I
       narration,
       minutes,
       location: location.data,
+      photo: photo.data,
       sourceIds: cited,
     });
   }
@@ -205,6 +225,7 @@ function canonical(c: GuideContent): unknown[] {
       s.narration,
       s.minutes,
       s.location ? [s.location.lat, s.location.lng] : null,
+      s.photo ? [s.photo.url, s.photo.credit, s.photo.page] : null,
       s.sourceIds,
     ]),
     c.sources.map(s => [s.id, s.title, s.publisher, s.url, s.type, s.accessedAt]),

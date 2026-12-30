@@ -1031,6 +1031,22 @@ const GuideStepBody = {
         { type: 'null' },
       ],
     },
+    photo: {
+      description:
+        'A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page',
+      anyOf: [
+        {
+          type: 'object',
+          required: ['url', 'credit'],
+          properties: {
+            url: { type: 'string', description: 'https://upload.wikimedia.org/…' },
+            credit: { type: 'string', description: 'Author and licence, as the Commons page says them' },
+            page: { type: ['string', 'null'], description: 'Its page on commons.wikimedia.org' },
+          },
+        },
+        { type: 'null' },
+      ],
+    },
     sourceIds: { type: ['array', 'null'], items: { type: 'string' }, description: 'Ids of the sources it was read in' },
   },
 } as const;
@@ -1077,7 +1093,18 @@ export const SaveVisitGuideBodySchema = {
 
 const GuideStepView = {
   type: 'object',
-  required: ['id', 'title', 'history', 'whatToSee', 'whatToKnow', 'narration', 'minutes', 'location', 'sourceIds'],
+  required: [
+    'id',
+    'title',
+    'history',
+    'whatToSee',
+    'whatToKnow',
+    'narration',
+    'minutes',
+    'location',
+    'photo',
+    'sourceIds',
+  ],
   properties: {
     ...GuideStepBody.properties,
     id: { type: 'string' },

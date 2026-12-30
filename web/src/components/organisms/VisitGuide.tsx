@@ -32,6 +32,12 @@ const COPY = {
     sources: (n: number) => `${n} source${n > 1 ? 's' : ''} vérifiée${n > 1 ? 's' : ''}`,
     readAll: 'Lire tout',
     stepDone: 'Étape terminée',
+    stepIsDone: 'Étape terminée',
+    auto: 'Lecture automatique',
+    miniStep: (n: number, of: number) => `Étape ${n}/${of}`,
+    miniDone: (done: number) => `${done} terminée${done > 1 ? 's' : ''}`,
+    story: 'Le récit',
+    queue: 'À suivre',
     startGuide: 'Commencer le guide',
     resumeGuide: 'Reprendre le guide',
     kicker: 'Guide de visite',
@@ -75,6 +81,12 @@ const COPY = {
     sources: (n: number) => `${n} checked source${n > 1 ? 's' : ''}`,
     readAll: 'Read all',
     stepDone: 'Step done',
+    stepIsDone: 'Step done',
+    auto: 'Autoplay',
+    miniStep: (n: number, of: number) => `Step ${n}/${of}`,
+    miniDone: (done: number) => `${done} done`,
+    story: 'The story',
+    queue: 'Up next',
     startGuide: 'Start the guide',
     resumeGuide: 'Resume the guide',
     kicker: 'Visit guide',
@@ -179,9 +191,10 @@ export function VisitGuidePlayer({
           setFull(true);
           void act('start');
         }}
+        onDone={done}
       />
       {full && (
-        <VisitGuideFull onClose={() => setFull(false)}>
+        <VisitGuideFull title={guide.title} onClose={() => setFull(false)}>
           <VisitGuideReader guide={guide} place={place} full onDone={done} onAgain={again} />
         </VisitGuideFull>
       )}
@@ -190,7 +203,15 @@ export function VisitGuidePlayer({
 }
 
 /** The player full page (ADR 239): opened when the guide starts, the walk on the whole screen, closed back to the visit. */
-function VisitGuideFull({ onClose, children }: { onClose: () => void; children: preact.ComponentChildren }) {
+function VisitGuideFull({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: preact.ComponentChildren;
+}) {
   const T = COPY[lang()];
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -211,8 +232,7 @@ function VisitGuideFull({ onClose, children }: { onClose: () => void; children: 
         onClose();
       }}
     >
-      <div class="visit-guide-head">
-        <small class="visit-guide-kicker">{T.kicker}</small>
+      <div class="guide-stage-head">
         <button
           type="button"
           class="visit-guide-icon-btn"
@@ -220,8 +240,13 @@ function VisitGuideFull({ onClose, children }: { onClose: () => void; children: 
           data-action="guide-close"
           onClick={onClose}
         >
-          <IconSvg path={CLOSE} />
+          <IconSvg path={CHEVRON} />
         </button>
+        <span>
+          <small class="visit-guide-kicker">{T.kicker}</small>
+          <strong>{title}</strong>
+        </span>
+        <span class="guide-stage-head-end" aria-hidden="true" />
       </div>
       {children}
     </dialog>
@@ -333,6 +358,17 @@ type Step = VisitGuide['steps'][number];
 
 /** The voice the person chose, kept on this device, by its name; none: the best this device has. */
 const VOICE_KEY = 'akoste.guide.voice';
+// Autoplay, chosen by the reader and kept on the device: off, each step waits for the person; on, the next is told after a pause.
+const AUTO_KEY = 'akoste.guide.auto';
+const AUTO_PAUSE_MS = 2500;
+const AUTO = 'M4 11V9a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 13v2a3 3 0 0 1-3 3H5m3 3-3-3 3-3';
+function autoKept(): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
 /** The voices of the page's language, the better first: a neural or enhanced voice before the device's plain one. */
 const RICH = /natural|neural|premium|enhanced|online|google|siri|wavenet|studio/i;
 const voicesOf = (code: string): SpeechSynthesisVoice[] =>
@@ -405,7 +441,6 @@ export function VisitGuideReader({
   }, [mine?.currentStepId]);
   const [playing, setPlaying] = useState(false);
   const [spoken, setSpoken] = useState(0);
-  const [open, setOpen] = useState(full);
   const steps = guide.steps;
   const n = Math.min(at, steps.length - 1);
   const step = steps[n];
@@ -413,7 +448,6 @@ export function VisitGuideReader({
   const total = lengths.reduce((sum, length) => sum + length, 0);
   const before = (i: number) => lengths.slice(0, i).reduce((sum, length) => sum + length, 0);
   const progress = total ? Math.min(1, (before(n) + spoken) / total) : 0;
-  const seconds = guideSeconds(steps);
   // The device's voices arrive late on some browsers: the list is read again when they do.
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => voicesOf(lang()));
   const [voiceName, setVoiceName] = useState(() => chosenVoice(lang())?.name ?? '');
@@ -438,8 +472,24 @@ export function VisitGuideReader({
   };
   // The step's own point when a page gave it, else the visit's place.
   const point = step.location ?? (located(place) ? { lat: place.lat, lng: place.lng } : null);
+  const [auto, setAuto] = useState(autoKept);
+  // A step finished, a burst of confetti: its key changes so that it plays again.
+  const [cheer, setCheer] = useState(0);
+  const autoNow = useRef(auto);
+  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flipAuto = () => {
+    const next = !auto;
+    autoNow.current = next;
+    setAuto(next);
+    try {
+      localStorage.setItem(AUTO_KEY, next ? 'on' : 'off');
+    } catch {
+      /* a private window keeps nothing: the choice holds for this page */
+    }
+  };
   const speak = (i: number) => {
     if (!canSpeak()) return;
+    clearTimeout(later.current);
     const synth = window.speechSynthesis;
     synth.cancel();
     setSpoken(0);
@@ -454,8 +504,16 @@ export function VisitGuideReader({
     say.rate = 0.9;
     say.onboundary = e => setSpoken(e.charIndex);
     // The step told, the voice stops: the next one is the person's to ask for, by finishing this one (« Étape terminée »).
+    // With autoplay, the next step is told after a pause, the reader moved to it; the last one ends the reading.
     say.onend = () => {
       setSpoken(lengths[i]);
+      if (autoNow.current && i < steps.length - 1) {
+        later.current = setTimeout(() => {
+          setAt(i + 1);
+          speak(i + 1);
+        }, AUTO_PAUSE_MS);
+        return;
+      }
       setPlaying(false);
     };
     synth.speak(say);
@@ -467,6 +525,7 @@ export function VisitGuideReader({
   };
   const toggle = () => {
     if (playing) {
+      clearTimeout(later.current);
       window.speechSynthesis.cancel();
       setPlaying(false);
     } else {
@@ -474,156 +533,151 @@ export function VisitGuideReader({
       speak(n);
     }
   };
-  // The line touched: the step at that point of the guide.
-  const seek = (e: MouseEvent) => {
-    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const point = ((e.clientX - box.left) / box.width) * total;
-    let i = 0;
-    while (i < steps.length - 1 && before(i + 1) <= point) i++;
-    go(i);
-  };
   // Gone from the page, it stops talking.
-  useEffect(() => () => void (canSpeak() && window.speechSynthesis.cancel()), []);
-  return (
-    <section
-      class={`visit-guide-player${playing ? ' playing' : ''}${full ? ' full' : ''}`}
-      aria-label={T.read}
-      data-guide-player={full ? 'full' : ''}
-    >
-      {full && (
-        <>
-          <h2 class="visit-guide-full-title">{guide.title}</h2>
-          <div class="visit-guide-full-bar" aria-hidden="true">
-            <i style={{ width: `${((mine?.completedSteps ?? 0) / steps.length) * 100}%` }} />
-          </div>
-          <ol class="visit-guide-steps" aria-label={T.steps}>
-            {steps.map((s, i) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  aria-current={i === n ? 'step' : undefined}
-                  data-done={finished.has(s.id) ? 'true' : undefined}
-                  onClick={() => go(i)}
-                >
-                  <span aria-hidden="true">{finished.has(s.id) ? '✓' : i + 1}</span>
-                  {s.title}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
-      <div class="visit-guide-bar">
-        {canSpeak() && (
+  useEffect(
+    () => () => {
+      clearTimeout(later.current);
+      if (canSpeak()) window.speechSynthesis.cancel();
+    },
+    [],
+  );
+  if (full) {
+    // The step's own time, read aloud: the line of a track, its point moving with the voice.
+    const stepSeconds = guideSeconds([step]);
+    const told = lengths[n] ? Math.min(1, spoken / lengths[n]) : 0;
+    const allDone = (mine?.completedSteps ?? 0) >= steps.length;
+    return (
+      <section class={`guide-stage${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player="full">
+        <figure class="guide-art">
+          {step.photo ? (
+            <>
+              <img src={step.photo.url} alt={step.title} loading="lazy" referrerpolicy="no-referrer" data-guide-photo />
+              <figcaption>
+                {step.photo.page ? (
+                  <a href={step.photo.page} target="_blank" rel="noopener noreferrer">
+                    {step.photo.credit}
+                  </a>
+                ) : (
+                  step.photo.credit
+                )}
+              </figcaption>
+            </>
+          ) : point ? (
+            <MapBox
+              key={`${step.id}@${point.lat},${point.lng}`}
+              class="visit-guide-map"
+              role="img"
+              aria-label={T.stepMap(step.title)}
+              data-guide-map
+              draw={box =>
+                (window as any).AkosteMap?.place(box, { latitude: point.lat, longitude: point.lng, label: step.title })
+              }
+            />
+          ) : (
+            <div class="guide-art-plain" aria-hidden="true">
+              <span class="guide-disc">
+                <span>{n + 1}</span>
+              </span>
+            </div>
+          )}
+        </figure>
+        <div class="guide-track">
+          <h2 class="visit-guide-step-title">{step.title}</h2>
+          <p class="guide-artist">
+            {guide.title} · {T.stepOf(n + 1, steps.length)}
+          </p>
+        </div>
+        <div class="guide-scrub" aria-hidden="true">
+          <i style={{ width: `${told * 100}%` }} />
+          <em style={{ left: `${told * 100}%` }} />
+        </div>
+        <div class="guide-times" aria-hidden="true">
+          <span>{clock(told * stepSeconds)}</span>
+          <span>{clock(stepSeconds)}</span>
+        </div>
+        <div class="guide-controls">
+          {canSpeak() && (
+            <button
+              type="button"
+              class={`guide-auto${auto ? ' on' : ''}`}
+              aria-label={T.auto}
+              title={T.auto}
+              aria-pressed={auto}
+              data-action="guide-auto"
+              onClick={flipAuto}
+            >
+              <IconSvg path={AUTO} />
+            </button>
+          )}
           <button
             type="button"
-            class="visit-guide-play"
-            data-action="guide-listen"
-            aria-label={playing ? T.pause : T.listen}
-            aria-pressed={playing}
-            onClick={toggle}
+            class="guide-skip"
+            aria-label={T.prev}
+            data-action="guide-prev"
+            disabled={n === 0}
+            onClick={() => go(n - 1)}
           >
-            <IconSvg path={playing ? PAUSE : PLAY} />
+            <IconSvg path={PREV} />
           </button>
-        )}
-        <div class="visit-guide-meta">
-          <small class="visit-guide-count" aria-live="polite">
-            <span class="visit-guide-eq" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <span class="sr-only">{T.stepOf(n + 1, steps.length)}</span>
-            <span aria-hidden="true">
-              {T.read} · {n + 1} / {steps.length}
-            </span>
-          </small>
-          <h3 class="visit-guide-step-title">{step.title}</h3>
-        </div>
-        <button
-          type="button"
-          class="visit-guide-skip"
-          aria-label={T.prev}
-          data-action="guide-prev"
-          disabled={n === 0}
-          onClick={() => go(n - 1)}
-        >
-          <IconSvg path={PREV} />
-        </button>
-        <button
-          type="button"
-          class="visit-guide-skip"
-          aria-label={T.next}
-          data-action="guide-next"
-          disabled={n >= steps.length - 1}
-          onClick={() => go(n + 1)}
-        >
-          <IconSvg path={NEXT} />
-        </button>
-      </div>
-      <div class="visit-guide-line" aria-hidden="true" onClick={seek} data-progress={progress.toFixed(3)}>
-        <i style={{ width: `${progress * 100}%` }} />
-        {steps.slice(1).map((_, i) => (
-          <b
-            key={i}
-            class={finished.has(steps[i].id) ? 'done' : undefined}
-            style={{ left: `${(before(i + 1) / total) * 100}%` }}
-          />
-        ))}
-        <em style={{ left: `${progress * 100}%` }} />
-      </div>
-      <div class="visit-guide-times" aria-hidden="true">
-        <span>{clock(progress * seconds)}</span>
-        <span>{clock(seconds)}</span>
-      </div>
-      {onStart && (
-        <div class="visit-guide-progress">
-          <small data-guide-done>{T.doneOf(mine?.completedSteps ?? 0, steps.length)}</small>
-          <button type="button" class="pill-btn primary" data-action="guide-start" onClick={onStart}>
-            <IconSvg path={PLAY} />
-            {mine?.completedSteps ? T.resumeGuide : T.startGuide}
+          {canSpeak() && (
+            <button
+              type="button"
+              class="guide-play"
+              data-action="guide-listen"
+              aria-label={playing ? T.pause : T.listen}
+              aria-pressed={playing}
+              onClick={toggle}
+            >
+              <IconSvg path={playing ? PAUSE : PLAY} />
+            </button>
+          )}
+          <button
+            type="button"
+            class="guide-skip"
+            aria-label={T.next}
+            data-action="guide-next"
+            disabled={n >= steps.length - 1}
+            onClick={() => go(n + 1)}
+          >
+            <IconSvg path={NEXT} />
           </button>
         </div>
-      )}
-      {onDone && (
-        <div class="visit-guide-progress">
-          <small data-guide-done>{T.doneOf(mine?.completedSteps ?? 0, steps.length)}</small>
-          {finished.has(step.id) ? (
-            (mine?.completedSteps ?? 0) >= steps.length &&
-            onAgain && (
-              <button type="button" class="link-btn" data-action="guide-again" onClick={onAgain}>
-                {T.again}
-              </button>
-            )
+        {onDone &&
+          (finished.has(step.id) ? (
+            <p class="guide-done-note">
+              <IconSvg path={CHECK} />
+              {T.stepIsDone}
+            </p>
           ) : (
-            <button type="button" class="pill-btn" data-action="guide-step-done" onClick={() => onDone(step.id)}>
+            <button
+              type="button"
+              class="guide-done"
+              data-action="guide-step-done"
+              onClick={() => {
+                setCheer(c => c + 1);
+                onDone(step.id);
+              }}
+            >
               <IconSvg path={CHECK} />
               {T.stepDone}
             </button>
-          )}
-        </div>
-      )}
-      {point && (
-        <MapBox
-          key={`${step.id}@${point.lat},${point.lng}`}
-          class="visit-guide-map"
-          role="img"
-          aria-label={T.stepMap(step.title)}
-          data-guide-map
-          draw={box =>
-            (window as any).AkosteMap?.place(box, { latitude: point.lat, longitude: point.lng, label: step.title })
-          }
-        />
-      )}
-      <div class={`visit-guide-text${open ? ' long' : ''}`}>
-        {step.history
-          .split(/\n+/)
-          .filter(line => line.trim())
-          .map((line, i) => (
-            <p key={i}>{line}</p>
           ))}
-        {open &&
-          (
+        {cheer > 0 && (
+          <span class="guide-cheer" key={cheer} aria-hidden="true">
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ '--k': i } as any} />
+            ))}
+          </span>
+        )}
+        <div class="guide-card guide-lyrics">
+          <h3>{T.story}</h3>
+          {step.history
+            .split(/\n+/)
+            .filter(line => line.trim())
+            .map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
+          {(
             [
               [T.see, step.whatToSee],
               [T.know, step.whatToKnow],
@@ -634,54 +688,165 @@ export function VisitGuideReader({
               <div key={label} class="visit-guide-points">
                 <strong>{label}</strong>
                 <ul>
-                  {points.map(point => (
-                    <li key={point}>{point}</li>
+                  {points.map(p => (
+                    <li key={p}>{p}</li>
                   ))}
                 </ul>
               </div>
             ))}
-      </div>
+        </div>
+        {step.photo && point && (
+          <div class="guide-card guide-where">
+            <MapBox
+              key={`${step.id}@${point.lat},${point.lng}`}
+              class="visit-guide-map"
+              role="img"
+              aria-label={T.stepMap(step.title)}
+              data-guide-map
+              draw={box =>
+                (window as any).AkosteMap?.place(box, { latitude: point.lat, longitude: point.lng, label: step.title })
+              }
+            />
+          </div>
+        )}
+        <div class="guide-card guide-queue">
+          <h3>
+            {T.queue}
+            <small data-guide-done>{T.doneOf(mine?.completedSteps ?? 0, steps.length)}</small>
+          </h3>
+          <ol>
+            {steps.map((s, i) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  aria-current={i === n ? 'step' : undefined}
+                  data-done={finished.has(s.id) ? 'true' : undefined}
+                  onClick={() => go(i)}
+                >
+                  <span class="guide-queue-n" aria-hidden="true">
+                    {i === n && playing ? (
+                      <span class="visit-guide-eq">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    ) : finished.has(s.id) ? (
+                      <IconSvg path={CHECK} />
+                    ) : (
+                      i + 1
+                    )}
+                  </span>
+                  <span class="guide-queue-title">{s.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          {allDone && onAgain && (
+            <button type="button" class="link-btn" data-action="guide-again" onClick={onAgain}>
+              {T.again}
+            </button>
+          )}
+        </div>
+        <div class="guide-card guide-about">
+          {voices.length > 1 && (
+            <label class="visit-guide-voice">
+              {T.voice}
+              <select
+                data-guide-voice
+                value={voiceName}
+                onChange={e => pickVoice((e.target as HTMLSelectElement).value)}
+              >
+                {voices.map(v => (
+                  <option key={v.name} value={v.name}>
+                    {v.name.replace(/^(Microsoft|Google|Apple)\s+/, '')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p class="visit-guide-checked">
+            <IconSvg path={CHECK} />
+            {T.sources(guide.sources.length)}
+          </p>
+          <ul class="visit-guide-sources">
+            {guide.sources.map(source => (
+              <li key={source.id}>
+                <a href={source.url} target="_blank" rel="noopener noreferrer">
+                  {source.title}
+                </a>
+                {source.publisher && <small> · {source.publisher}</small>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  }
+  // The mini player, like a music app's: the step's artwork, its title, how far the reader went, done and play; touched, the full page.
+  const doneCount = mine?.completedSteps ?? 0;
+  return (
+    <section class={`guide-mini${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player>
       <button
         type="button"
-        hidden={full}
-        class="visit-guide-more"
-        data-action="guide-more"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        class="guide-mini-open"
+        data-action="guide-start"
+        aria-label={doneCount ? T.resumeGuide : T.startGuide}
+        onClick={onStart}
       >
-        <span class="visit-guide-more-read">
-          {open ? T.less : T.readAll}
-          <IconSvg path={CHEVRON} />
+        <span class="guide-mini-art" aria-hidden="true">
+          {step.photo && <img src={step.photo.url} alt="" loading="lazy" referrerpolicy="no-referrer" />}
+          {playing ? (
+            <span class="visit-guide-eq">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : step.photo ? null : (
+            n + 1
+          )}
         </span>
-        <span class="visit-guide-checked">
-          <IconSvg path={CHECK} />
-          {T.sources(guide.sources.length)}
+        <span class="guide-mini-meta">
+          <strong class="visit-guide-step-title">{step.title}</strong>
+          <small>
+            {T.miniStep(n + 1, steps.length)}
+            <span class="guide-mini-done" data-guide-done>
+              {' · '}
+              {T.miniDone(doneCount)}
+            </span>
+          </small>
         </span>
       </button>
-      {open && voices.length > 1 && (
-        <label class="visit-guide-voice">
-          {T.voice}
-          <select data-guide-voice value={voiceName} onChange={e => pickVoice((e.target as HTMLSelectElement).value)}>
-            {voices.map(v => (
-              <option key={v.name} value={v.name}>
-                {v.name.replace(/^(Microsoft|Google|Apple)\s+/, '')}
-              </option>
-            ))}
-          </select>
-        </label>
+      {onDone &&
+        (finished.has(step.id) ? (
+          <span class="guide-mini-check done" aria-label={T.stepIsDone} role="img">
+            <IconSvg path={CHECK} />
+          </span>
+        ) : (
+          <button
+            type="button"
+            class="guide-mini-check"
+            aria-label={T.stepDone}
+            data-action="guide-step-done"
+            onClick={() => onDone(step.id)}
+          >
+            <IconSvg path={CHECK} />
+          </button>
+        ))}
+      {canSpeak() && (
+        <button
+          type="button"
+          class="guide-mini-play"
+          data-action="guide-listen"
+          aria-label={playing ? T.pause : T.listen}
+          aria-pressed={playing}
+          onClick={toggle}
+        >
+          <IconSvg path={playing ? PAUSE : PLAY} />
+        </button>
       )}
-      {open && (
-        <ul class="visit-guide-sources">
-          {guide.sources.map(source => (
-            <li key={source.id}>
-              <a href={source.url} target="_blank" rel="noopener noreferrer">
-                {source.title}
-              </a>
-              {source.publisher && <small> · {source.publisher}</small>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <span class="guide-mini-line" aria-hidden="true" data-progress={progress.toFixed(3)}>
+        <i style={{ width: `${progress * 100}%` }} />
+      </span>
     </section>
   );
 }

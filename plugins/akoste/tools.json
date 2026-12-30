@@ -9286,6 +9286,7 @@
                 "narration",
                 "minutes",
                 "location",
+                "photo",
                 "sourceIds"
               ],
               "properties": {
@@ -9338,6 +9339,38 @@
                         },
                         "lng": {
                           "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
                         }
                       }
                     },
@@ -32622,6 +32655,7 @@
                 "narration",
                 "minutes",
                 "location",
+                "photo",
                 "sourceIds"
               ],
               "properties": {
@@ -32674,6 +32708,38 @@
                         },
                         "lng": {
                           "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
                         }
                       }
                     },
@@ -47362,6 +47428,7 @@
                 "narration",
                 "minutes",
                 "location",
+                "photo",
                 "sourceIds"
               ],
               "properties": {
@@ -47414,6 +47481,38 @@
                         },
                         "lng": {
                           "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
                         }
                       }
                     },
@@ -48057,6 +48156,38 @@
                         }
                       ]
                     },
+                    "photo": {
+                      "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "url",
+                            "credit"
+                          ],
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                              "description": "https://upload.wikimedia.org/…"
+                            },
+                            "credit": {
+                              "type": "string",
+                              "description": "Author and licence, as the Commons page says them"
+                            },
+                            "page": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Its page on commons.wikimedia.org"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "sourceIds": {
                       "type": [
                         "array",
@@ -48186,6 +48317,7 @@
                 "narration",
                 "minutes",
                 "location",
+                "photo",
                 "sourceIds"
               ],
               "properties": {
@@ -48238,6 +48370,38 @@
                         },
                         "lng": {
                           "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
                         }
                       }
                     },
@@ -68503,6 +68667,7 @@
                 "narration",
                 "minutes",
                 "location",
+                "photo",
                 "sourceIds"
               ],
               "properties": {
@@ -68555,6 +68720,38 @@
                         },
                         "lng": {
                           "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
                         }
                       }
                     },
@@ -68991,6 +69188,7 @@
                 "narration",
                 "minutes",
                 "location",
+                "photo",
                 "sourceIds"
               ],
               "properties": {
@@ -69043,6 +69241,38 @@
                         },
                         "lng": {
                           "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
                         }
                       }
                     },

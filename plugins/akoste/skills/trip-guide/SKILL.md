@@ -61,7 +61,8 @@ visiter », « raconte-moi ce monument », « je veux un audioguide », or from 
    Without a web search, say so, and say which parts are general knowledge rather than checked.
 4. **The walk**: 4 to 10 steps in walking order. Each step: `title`; `history`, 80 to 250 words; `whatToSee` and `whatToKnow`,
    short points; `narration`, written to be heard without the screen (« Vous êtes devant… Levez les yeux… »); `minutes`; a
-   `location` only when a page gives that very point, never guessed; `sourceIds`, the sources of its facts.
+   `location` only when a page gives that very point, never guessed; `photo` (`url` on `upload.wikimedia.org`, `credit` its
+   author and licence, `page` its Commons page) only for a Wikimedia Commons file of that very spot you opened; `sourceIds`, the sources of its facts.
 5. **The guide**: `language` (the person's), `title`, `introduction`, `minutes` in all, the `steps`, and the `sources` actually
    opened: `id` (`s1`, `s2`…), `title`, `publisher`, `url`, `type` (`monument`, `institution`, `museum`, `tourism-office`,
    `academic`, `encyclopedia`, `other`), `accessedAt` (today).

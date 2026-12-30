@@ -948,6 +948,11 @@ for (const { prefix, lang, t } of LANGS) {
               whatToSee: ['Les arcades du premier niveau'],
               whatToKnow: [],
               narration: null,
+              photo: {
+                url: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Arenes_de_Nimes.jpg',
+                credit: 'Jean Dupont, CC BY-SA 4.0',
+                page: 'https://commons.wikimedia.org/wiki/File:Arenes_de_Nimes.jpg',
+              },
               sourceIds: ['s1'],
             },
             {
@@ -981,26 +986,18 @@ for (const { prefix, lang, t } of LANGS) {
         await button.getAttribute('aria-label'),
         lang === 'en' ? 'Make the guide to the visit again' : 'Refaire le guide de la visite',
       );
+      // The mini player, like a music app's: the step, where it stands in the guide, how far the reader went.
       assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
       assert.equal(
-        await player.locator('.visit-guide-count .sr-only').textContent(),
-        lang === 'en' ? 'Step 1 of 2' : 'Étape 1 sur 2',
+        await player.locator('.guide-mini-meta small').textContent(),
+        lang === 'en' ? 'Step 1/2 · 0 done' : 'Étape 1/2 · 0 terminée',
       );
-      assert.equal(await player.locator('[data-action="guide-prev"]').isDisabled(), true);
-      // One step after the other, like the tracks of a player.
-      await player.locator('[data-action="guide-next"]').click();
-      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
-      assert.equal(await player.locator('[data-action="guide-next"]').isDisabled(), true);
-      // Its line has moved through the guide: half of what is said lies before the second step.
-      const point = Number(await player.locator('.visit-guide-line').getAttribute('data-progress'));
-      assert.ok(point > 0.3 && point < 0.7, `the line stands at the second step (${point})`);
-      assert.match(await player.locator('.visit-guide-times span').last().textContent(), /^\d+:\d\d$/);
-      // Listened to: the step shown, in the page's language.
+      // Listened to: the step shown, in the page's language, with the richest voice of the device.
       await player.locator('[data-action="guide-listen"]').click();
       assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'true');
       assert.deepEqual(await page.evaluate(() => window.__said), [
         [
-          'Les gradins. Ils accueillaient environ 24 000 spectateurs.',
+          'La façade. Un amphithéâtre romain de la fin du Ier siècle.',
           lang === 'en' ? 'en-GB' : 'fr-FR',
           'Google Natural',
         ],
@@ -1008,59 +1005,82 @@ for (const { prefix, lang, t } of LANGS) {
       // The step told, the voice stops there: the next step is never read on its own.
       await page.evaluate(() => window.__last.onend());
       assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
-      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
       assert.equal(await page.evaluate(() => window.__said.length), 1);
-      // Each step its map: the second at its own point, given by the page read.
+      const box = await player.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
+      // Touched, the guide starts on the whole page, at the first step: the server keeps where the reader is.
+      await player.locator('[data-action="guide-start"]').click();
+      const full = page.locator('dialog[data-guide-full]');
+      await full.waitFor();
+      assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/visits/V1/guide/start', body: {} });
+      assert.match(await full.locator('.guide-artist').textContent(), /Arènes de Nîmes/);
+      assert.equal(await full.locator('.guide-queue li').count(), 2);
+      assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'La façade');
+      // Its photo, from Wikimedia Commons, is the artwork, credited; its map comes below the story.
+      assert.equal(
+        await full.locator('[data-guide-photo]').getAttribute('src'),
+        'https://upload.wikimedia.org/wikipedia/commons/a/a1/Arenes_de_Nimes.jpg',
+      );
+      assert.equal(await full.locator('.guide-art figcaption').textContent(), 'Jean Dupont, CC BY-SA 4.0');
+      assert.equal(await full.locator('.guide-where [data-guide-map]').count(), 1);
+      const whole = await full.boundingBox();
+      assert.ok(whole.width >= 370 && whole.height >= 600, `on the whole page (${whole.width}×${whole.height})`);
+      // The story of the step, what to see, the sources with their publisher.
+      assert.equal(await full.locator('.visit-guide-points li').first().textContent(), 'Les arcades du premier niveau');
+      assert.match(await full.locator('.visit-guide-sources li').first().textContent(), /Ville de Nîmes/);
+      assert.equal(await full.locator('.visit-guide-sources a').getAttribute('href'), 'https://www.arenes-nimes.com/');
+      // One step after the other, like the tracks of a player; each its map, at its own point when a page gave it.
+      assert.equal(await full.locator('[data-action="guide-prev"]').isDisabled(), true);
+      await full.locator('[data-action="guide-next"]').click();
+      assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'Les gradins');
+      assert.equal(await full.locator('[data-action="guide-next"]').isDisabled(), true);
+      assert.match(await full.locator('.guide-times span').last().textContent(), /^\d+:\d\d$/);
       assert.deepEqual(await page.evaluate(() => window.__maps.at(-1)), {
         latitude: 43.835,
         longitude: 4.36,
         label: 'Les gradins',
       });
-      // Its sources, on demand; within the phone's width.
-      // The line touched near its start goes back to the first step.
-      // Touched where it is, scrolled into view first: a point read off the screen may lie outside it.
-      await player.locator('.visit-guide-line').click({ position: { x: 4, y: 1 } });
-      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
-      await player.locator('[data-action="guide-more"]').click();
-      // All of it: what to see at the step, and the sources, with their publisher.
+      await full.locator('.guide-queue li button').first().click();
+      assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'La façade');
+      // Autoplay, off by default; on, the step told leads to the next after a pause, and the choice is kept on the device.
+      const auto = full.locator('[data-action="guide-auto"]');
+      assert.equal(await auto.getAttribute('aria-pressed'), 'false');
+      await auto.click();
+      assert.equal(await auto.getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.auto')), 'on');
+      await full.locator('[data-action="guide-listen"]').click();
+      await page.evaluate(() => window.__last.onend());
+      await full.locator('.visit-guide-step-title', { hasText: 'Les gradins' }).waitFor({ timeout: 5000 });
       assert.equal(
-        await player.locator('.visit-guide-points li').first().textContent(),
-        'Les arcades du premier niveau',
+        await page.evaluate(() => window.__said.at(-1)[0]),
+        'Les gradins. Ils accueillaient environ 24 000 spectateurs.',
       );
-      assert.match(await player.locator('.visit-guide-sources li').first().textContent(), /Ville de Nîmes/);
+      await page.evaluate(() => window.__last.onend());
+      assert.equal(await full.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
+      await auto.click();
+      assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.auto')), 'off');
+      await full.locator('.guide-queue li button').first().click();
       // The voice, chosen among the device's and kept on it.
-      const voice = player.locator('[data-guide-voice]');
+      const voice = full.locator('[data-guide-voice]');
       assert.equal(await voice.inputValue(), 'Google Natural');
       await voice.selectOption('Plain');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.voice')), 'Plain');
-      assert.equal(
-        await player.locator('.visit-guide-sources a').getAttribute('href'),
-        'https://www.arenes-nimes.com/',
-      );
-      const box = await player.boundingBox();
-      assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
-      // Started, the guide opens on the whole page, at the first step: the server keeps where the reader is.
-      assert.match(await player.locator('[data-guide-done]').textContent(), lang === 'en' ? /0 of 2/ : /0 sur 2/);
-      assert.equal(await player.locator('[data-action="guide-step-done"]').count(), 0);
-      await player.locator('[data-action="guide-start"]').click();
-      const full = page.locator('dialog[data-guide-full]');
-      await full.waitFor();
-      assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/visits/V1/guide/start', body: {} });
-      assert.equal(await full.locator('.visit-guide-full-title').textContent(), 'Arènes de Nîmes');
-      assert.equal(await full.locator('.visit-guide-steps li').count(), 2);
-      assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'La façade');
-      const whole = await full.boundingBox();
-      assert.ok(whole.width >= 370 && whole.height >= 600, `on the whole page (${whole.width}×${whole.height})`);
       // The step finished: the server keeps it, the reader moves to the next one, the count says it.
       await full.locator('[data-action="guide-step-done"]').click();
       await full.locator('[data-guide-done]', { hasText: lang === 'en' ? '1 of 2' : '1 sur 2' }).waitFor();
       assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'Les gradins');
-      assert.equal(await full.locator('.visit-guide-steps button[data-done]').count(), 1);
+      assert.equal(await full.locator('.guide-queue button[data-done]').count(), 1);
       assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/visits/V1/guide/complete-step', body: { stepId: 'st1' } });
-      // Closed, back to the visit, the compact player says how far the reader went.
+      // Closed, back to the visit, the mini player is at the next step and says how far the reader went.
       await full.locator('[data-action="guide-close"]').click();
       await full.waitFor({ state: 'detached' });
-      assert.match(await player.locator('[data-guide-done]').textContent(), lang === 'en' ? /1 of 2/ : /1 sur 2/);
+      assert.match(await player.locator('[data-guide-done]').textContent(), lang === 'en' ? /1 done/ : /1 terminée/);
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
+      // Finished from the mini player too, with its round check.
+      await player.locator('[data-action="guide-step-done"]').click();
+      await player.locator('[data-guide-done]', { hasText: lang === 'en' ? '2 done' : '2 terminées' }).waitFor();
+      assert.equal(await player.locator('.guide-mini-check.done').count(), 1);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

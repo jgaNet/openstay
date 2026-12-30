@@ -45,6 +45,7 @@ describe('VisitGuide: a visit’s guide, written all at once', () => {
     expect(new Set(s.steps.map(x => x.id)).size).toBe(2);
     expect(s.steps[1]).toMatchObject({ narration: 'Levez les yeux.', whatToSee: [], whatToKnow: [], location: null });
     expect(s.sources[1]).toMatchObject({ publisher: null, accessedAt: null, type: 'encyclopedia' });
+    expect(s.steps[0].photo).toBeNull();
     expect(g.pullDomainEvents().map(e => e.constructor)).toEqual([VisitGuideSavedEvent]);
   });
 
@@ -84,6 +85,18 @@ describe('VisitGuide: a visit’s guide, written all at once', () => {
       'a location off the earth',
       guide({ steps: [{ title: 'A', history: 'B', location: { lat: 91, lng: 0 } }] }),
       'location',
+    ],
+    [
+      'a photo from elsewhere than Wikimedia Commons',
+      guide({ steps: [{ title: 'A', history: 'B', photo: { url: 'https://example.org/a.jpg', credit: 'Me' } }] }),
+      'Wikimedia Commons',
+    ],
+    [
+      'a photo without its credit',
+      guide({
+        steps: [{ title: 'A', history: 'B', photo: { url: 'https://upload.wikimedia.org/a.jpg', credit: ' ' } }],
+      }),
+      'credits',
     ],
     ['a step id the guide does not have', guide({ steps: [{ id: 'nope', title: 'A', history: 'B' }] }), 'nope'],
     ['21 steps', guide({ steps: Array.from({ length: 21 }, () => ({ title: 'A', history: 'B' })) }), 'at most 20'],
@@ -165,5 +178,21 @@ describe('VisitGuide: removed and rebuilt', () => {
     expect(g.toSnapshot()).toEqual(s);
     expect(g.pullDomainEvents()).toEqual([]);
     expect(() => VisitGuide.fromSnapshot({ ...s, steps: undefined as never })).toThrow('Corrupted');
+  });
+
+  it('keeps a step’s photo from Wikimedia Commons with its credit and its page', () => {
+    const photo = {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Fort.jpg',
+      credit: 'Jean Dupont, CC BY-SA 4.0',
+      page: 'https://commons.wikimedia.org/wiki/File:Fort.jpg',
+    };
+    const g = VisitGuide.write({
+      tripId: 't',
+      visitId: 'v',
+      by: 'me',
+      guide: guide({ steps: [{ title: 'A', history: 'B', photo }] }),
+      at: new Date('2026-07-01T10:00:00Z'),
+    });
+    expect(g.isSuccess() && g.data.toSnapshot().steps[0].photo).toEqual(photo);
   });
 });
