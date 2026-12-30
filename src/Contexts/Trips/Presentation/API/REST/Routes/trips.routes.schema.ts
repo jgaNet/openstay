@@ -362,6 +362,7 @@ const VisitView = {
             title: { type: 'string' },
             steps: { type: 'integer' },
             minutes: { type: 'integer' },
+            completedSteps: { type: 'integer', description: 'How many of its steps the reader finished' },
             version: { type: 'integer' },
           },
         },
@@ -1092,6 +1093,19 @@ const GuideSourceView = {
   properties: { ...GuideSourceBody.properties, type: { type: 'string' } },
 } as const;
 
+/** Where the reader is in a guide, theirs alone (ADR 239). */
+const GuideProgressView = {
+  type: 'object',
+  required: ['currentStepId', 'completedStepIds', 'completedSteps', 'startedAt', 'completedAt'],
+  properties: {
+    currentStepId: { type: ['string', 'null'] },
+    completedStepIds: { type: 'array', items: { type: 'string' } },
+    completedSteps: { type: 'integer' },
+    startedAt: { type: ['string', 'null'] },
+    completedAt: { type: ['string', 'null'] },
+  },
+} as const;
+
 export const GetVisitGuideResSchema = {
   200: {
     type: 'object',
@@ -1126,9 +1140,22 @@ export const GetVisitGuideResSchema = {
       createdAt: { type: 'string' },
       updatedBy: { type: 'string' },
       updatedAt: { type: 'string' },
+      progress: GuideProgressView,
     },
   },
   401: Refused,
   403: Refused,
   404: Refused,
+} as const;
+
+/** A step to start at, or none (ADR 239): which steps exist is the guide's to decide. */
+export const StartVisitGuideBodySchema = {
+  type: 'object',
+  properties: { stepId: { type: ['string', 'null'], description: 'The step to start at; none: where they were' } },
+} as const;
+/** The step finished (ADR 239). */
+export const CompleteVisitGuideStepBodySchema = {
+  type: 'object',
+  required: ['stepId'],
+  properties: { stepId: { type: 'string' } },
 } as const;

@@ -14,6 +14,9 @@ import { GetTravelLegsQueryHandler } from '@Contexts/Trips/Application/Queries/G
 import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
+import { StartVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/StartVisitGuide/StartVisitGuideCommandEvent';
+import { CompleteVisitGuideStepCommandEvent } from '@Contexts/Trips/Application/Commands/CompleteVisitGuideStep/CompleteVisitGuideStepCommandEvent';
+import { ResetVisitGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetVisitGuideProgress/ResetVisitGuideProgressCommandEvent';
 import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
 import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
@@ -224,6 +227,32 @@ export class FastifyTripsController {
   async removeVisitGuide(req: FastifyRequest<VisitId>, reply: FastifyReply) {
     return reply.acceptCommand(
       RemoveVisitGuideCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }),
+    );
+  }
+
+  async startVisitGuide(req: FastifyRequest<VisitId & { Body?: { stepId?: string | null } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      StartVisitGuideCommandEvent.set({
+        tripId: req.params.id,
+        visitId: req.params.visitId,
+        stepId: req.body?.stepId ?? null,
+      }),
+    );
+  }
+
+  async completeVisitGuideStep(req: FastifyRequest<VisitId & { Body: { stepId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      CompleteVisitGuideStepCommandEvent.set({
+        tripId: req.params.id,
+        visitId: req.params.visitId,
+        stepId: req.body.stepId,
+      }),
+    );
+  }
+
+  async resetVisitGuideProgress(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      ResetVisitGuideProgressCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }),
     );
   }
 

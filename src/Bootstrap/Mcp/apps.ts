@@ -261,6 +261,21 @@ export const VIEWS: View[] = [
       'detach_calendar_entry_from_trip',
     ],
   },
+  {
+    name: 'visit-guide',
+    uri: 'ui://akoste/visit-guide-v1.html',
+    title: 'Visit guide',
+    description:
+      "A visit's guide as a player (ADR 239): its steps in walking order with the person's own progress, the step they are at, the narration read aloud, the sources",
+    file: join('mcp-apps', 'visit-guide.html'),
+    omit: [],
+    calls: [
+      'get_trip_visit_guide',
+      'start_trip_visit_guide',
+      'complete_trip_visit_guide_step',
+      'reset_trip_visit_guide_progress',
+    ],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

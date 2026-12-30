@@ -7,6 +7,7 @@ import { ITripBookings, TripBooking } from '@Contexts/Trips/Application/Ports/IT
 import { ITripWeather, TripForecast } from '@Contexts/Trips/Application/Ports/ITripWeather';
 import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { TripSnapshot, TripStage } from '@Contexts/Trips/Domain/Trip/DTOs';
+import { IGuideProgressQueries } from '@Contexts/Trips/Domain/GuideProgress/Ports/IGuideProgressQueries';
 import { IVisitGuideQueries } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideQueries';
 import { withGuides } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
@@ -58,6 +59,7 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
   constructor(
     queries: ITripQueries,
     private readonly guides: IVisitGuideQueries,
+    private readonly progress: IGuideProgressQueries,
     private readonly bookings: ITripBookings,
     private readonly weather: ITripWeather,
     private readonly clock: Clock,
@@ -143,7 +145,11 @@ export class GetTripNowQueryHandler extends QueryHandler<ITripQueries, GetTripNo
       stage: view(tonight),
       nextStage: view(stageAfter(trip.stages, today)),
       leaving: view(stageLeftOn(trip.stages, today)),
-      visits: withGuides(visitsOn(trip.visits, today), await this.guides.summariesOfTrip(trip.id)),
+      visits: withGuides(
+        visitsOn(trip.visits, today),
+        await this.guides.summariesOfTrip(trip.id),
+        await this.progress.ofTrip(trip.id, caller.data.value),
+      ),
       weather,
       weatherMissing: 'missing' in sky ? sky.missing : null,
       problems: problemsFrom(trip, today, bookingId => bookings.get(bookingId)?.status ?? null),

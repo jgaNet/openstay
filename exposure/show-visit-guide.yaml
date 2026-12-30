@@ -1,0 +1,17 @@
+operation: GetVisitGuide
+context: Trips
+mcp:
+  name: show_trip_visit_guide
+  description: >-
+    Shows the person a visit's guide as a player, where the client renders views: its steps in walking order with their own
+    progress, the step they are at, what to see and know, the narration read aloud, the sources. They start, finish a step or
+    start over from the view. Answers what get_trip_visit_guide answers; a client that renders no view reads it as text.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: visit-guide
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

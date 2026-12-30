@@ -289,6 +289,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'show_things_to_do_today',
       'show_traveller_dashboard',
       'show_traveller_passport',
+      'show_trip_visit_guide',
     ]);
     // No view is handed what is private to a listing, what binds an approval, the other party's contact or a credential, at any depth.
     const keys = (schema: unknown): string[] =>

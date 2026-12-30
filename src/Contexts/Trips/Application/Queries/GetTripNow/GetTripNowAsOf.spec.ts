@@ -4,6 +4,7 @@ import { Result } from '@Architecture/Domain';
 import { ITripBookings } from '@Contexts/Trips/Application/Ports/ITripBookings';
 import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
 import { TripSnapshot } from '@Contexts/Trips/Domain/Trip/DTOs';
+import { IGuideProgressQueries } from '@Contexts/Trips/Domain/GuideProgress/Ports/IGuideProgressQueries';
 import { IVisitGuideQueries } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideQueries';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { GetTripNowQueryHandler, momentOf } from './GetTripNowQueryHandler';
@@ -41,6 +42,7 @@ const handler = () =>
   new GetTripNowQueryHandler(
     { findRecord: async () => trip } as unknown as ITripQueries,
     { summariesOfTrip: async () => new Map() } as unknown as IVisitGuideQueries,
+    { ofTrip: async () => new Map() } as unknown as IGuideProgressQueries,
     { findBookings: async () => new Map() } as unknown as ITripBookings,
     {
       forecastAt: async () => {

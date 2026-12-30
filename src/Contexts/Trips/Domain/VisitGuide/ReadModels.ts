@@ -1,3 +1,5 @@
+import { GuideProgressView } from '@Contexts/Trips/Domain/GuideProgress/GuideProgress';
+
 import { GuideSource, GuideStep } from './DTOs';
 
 /** A visit's guide as its trip's members read it, all of it, at the version a writer saves over (ADR 238). */
@@ -16,6 +18,8 @@ export type VisitGuideView = {
   createdAt: string;
   updatedBy: string;
   updatedAt: string;
+  /** Where the reader is in it: theirs alone (ADR 239). */
+  progress: GuideProgressView;
 };
 
 /** What a trip says of a visit's guide: enough to show there is one and how long it is, never its text (ADR 238). */
@@ -26,4 +30,6 @@ export type VisitGuideSummary = {
   steps: number;
   minutes: number;
   version: number;
+  /** How many of its steps the reader finished (ADR 239). */
+  completedSteps: number;
 };

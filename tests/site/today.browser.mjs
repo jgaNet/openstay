@@ -164,6 +164,16 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       const guide = w.guides?.[guided[1]];
       return guide ? json(200, guide) : json(404, { error: 'NotFound' });
     }
+    // The reader's own progress in it (ADR 239): a step finished moves them to the next.
+    const walked = /^\/trips\/T1\/visits\/([^/]+)\/guide\/complete-step$/.exec(path);
+    if (walked && method === 'POST') {
+      w.sent.push({ path, body });
+      const guide = w.guides[walked[1]];
+      const done = [...guide.progress.completedStepIds, body.stepId];
+      const next = guide.steps.find(s => !done.includes(s.id));
+      guide.progress = { currentStepId: next ? next.id : null, completedStepIds: done, completedSteps: done.length };
+      return accept({ id: walked[1] });
+    }
     if (path.match(/^\/trips\/T[02]$/))
       return json(200, { ...w.trip, id: path.slice(7), name: path.endsWith('2') ? 'Lisbonne' : 'Bretagne', stages: [], visits: [] }); // prettier-ignore
     if (path.match(/^\/trips\/T[012]\/now$/)) return json(200, { ...now(), trip: { id: path.split('/')[2] } });
@@ -925,6 +935,7 @@ for (const { prefix, lang, t } of LANGS) {
               sourceIds: ['s1'],
             },
           ],
+          progress: { currentStepId: null, completedStepIds: [], completedSteps: 0 },
           sources: [
             {
               id: 's1',
@@ -982,6 +993,12 @@ for (const { prefix, lang, t } of LANGS) {
         await player.locator('.visit-guide-sources a').getAttribute('href'),
         'https://www.arenes-nimes.com/',
       );
+      // The step finished: the server keeps it, the reader moves to the next one, the count says it.
+      assert.match(await player.locator('[data-guide-done]').textContent(), lang === 'en' ? /0 of 2/ : /0 sur 2/);
+      await player.locator('[data-action="guide-step-done"]').click();
+      await player.locator('[data-guide-done]', { hasText: lang === 'en' ? '1 of 2' : '1 sur 2' }).waitFor();
+      assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
+      assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/visits/V1/guide/complete-step', body: { stepId: 'st1' } });
       const box = await player.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
       assert.deepEqual(errors, []);

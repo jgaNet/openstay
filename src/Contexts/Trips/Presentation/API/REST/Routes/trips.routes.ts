@@ -52,6 +52,8 @@ import {
   VisitParamsSchema,
   GetVisitGuideResSchema,
   SaveVisitGuideBodySchema,
+  StartVisitGuideBodySchema,
+  CompleteVisitGuideStepBodySchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
 /** Mounted at the root, with the full path: a trip, its stages, its visits, its members, its invitation and its calendars (ADR 179). */
@@ -180,6 +182,21 @@ export const tripRoutes = function (
     '/trips/:id/visits/:visitId/guide',
     { schema: { tags, params: VisitParamsSchema } },
     trips.removeVisitGuide.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/start',
+    { schema: { tags, params: VisitParamsSchema, body: StartVisitGuideBodySchema } },
+    trips.startVisitGuide.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/complete-step',
+    { schema: { tags, params: VisitParamsSchema, body: CompleteVisitGuideStepBodySchema } },
+    trips.completeVisitGuideStep.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/reset',
+    { schema: { tags, params: VisitParamsSchema } },
+    trips.resetVisitGuideProgress.bind(trips),
   );
   fastify.delete(
     '/trips/:id/visits/:visitId',

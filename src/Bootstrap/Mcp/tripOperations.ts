@@ -11,6 +11,9 @@ import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Querie
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
 import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
+import { StartVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/StartVisitGuide/StartVisitGuideCommandEvent';
+import { CompleteVisitGuideStepCommandEvent } from '@Contexts/Trips/Application/Commands/CompleteVisitGuideStep/CompleteVisitGuideStepCommandEvent';
+import { ResetVisitGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetVisitGuideProgress/ResetVisitGuideProgressCommandEvent';
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
@@ -340,6 +343,54 @@ export const tripOperations: Operation[] = [
       return outcome.isFailure() ? outcome : Result.ok({ id: String(input.visitId) });
     },
   },
+  // A traveller's own place in a guide (ADR 239): each answers the guide with their progress, for the widget to draw it.
+  ...(
+    [
+      [
+        'StartVisitGuide',
+        { type: 'object', properties: { stepId: { type: ['string', 'null'] } } },
+        (input: Input) =>
+          StartVisitGuideCommandEvent.set({
+            tripId: String(input.tripId),
+            visitId: String(input.visitId),
+            stepId: typeof input.stepId === 'string' ? input.stepId : null,
+          }),
+        true,
+      ],
+      [
+        'CompleteVisitGuideStep',
+        { type: 'object', required: ['stepId'], properties: { stepId: { type: 'string' } } },
+        (input: Input) =>
+          CompleteVisitGuideStepCommandEvent.set({
+            tripId: String(input.tripId),
+            visitId: String(input.visitId),
+            stepId: String(input.stepId),
+          }),
+        true,
+      ],
+      [
+        'ResetVisitGuideProgress',
+        { type: 'object', properties: {} },
+        (input: Input) =>
+          ResetVisitGuideProgressCommandEvent.set({ tripId: String(input.tripId), visitId: String(input.visitId) }),
+        true,
+      ],
+    ] as [string, JsonSchema, Build, boolean][]
+  ).map(([name, body, build, idempotent]): Operation => ({
+    name,
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent,
+    input: underPath(['tripId', 'visitId'], body),
+    output: GUIDE,
+    command: build,
+    async run(input, context, application) {
+      const outcome = await outcomeOf(build(input), context);
+      if (outcome.isFailure()) return outcome;
+      return readGuide(application, context, input);
+    },
+  })),
   onTrip('RemoveVisit', underPath(['tripId', 'visitId'], { type: 'object', properties: {} }), input =>
     RemoveVisitCommandEvent.set({ tripId: tripId(input), visitId: String(input.visitId) }),
   ),

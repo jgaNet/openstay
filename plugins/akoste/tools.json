@@ -1560,6 +1560,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -2380,6 +2384,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -3982,6 +3990,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -4621,6 +4633,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -6790,6 +6806,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -7434,6 +7454,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -8152,6 +8176,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -9174,6 +9202,283 @@
         "akoste/operation": "CompleteOutsideStay",
         "akoste/risk": "L2",
         "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "complete_trip_visit_guide_step",
+      "title": "complete trip visit guide step",
+      "description": "Marks a step of a visit's guide finished for the person, by its id from get_trip_visit_guide; they are then at the next one, and finishing the last finishes the guide, never the visit, which the person marks done themselves. Finishing a step twice changes nothing. Answers the guide with its progress. Refused UnknownGuideStep, NotFound, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId",
+          "stepId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "stepId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "sourceIds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The text to listen to, written to be heard"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Complete trip visit guide step…",
+        "openai/toolInvocation/invoked": "Complete trip visit guide step: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "CompleteVisitGuideStep",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
       }
     },
     {
@@ -11859,6 +12164,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -16904,6 +17213,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -31228,6 +31541,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -32019,6 +32336,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -32424,6 +32745,45 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
           }
         }
       },
@@ -32447,7 +32807,14 @@
         "akoste/context": "Trips",
         "akoste/operation": "GetVisitGuide",
         "akoste/risk": "L1",
-        "akoste/approval": "none"
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
       }
     },
     {
@@ -33043,6 +33410,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -33680,6 +34051,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -34327,6 +34702,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -38398,6 +38777,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -39044,6 +39427,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -42764,6 +43151,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -43403,6 +43794,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -44096,6 +44491,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -44830,6 +45229,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -46614,6 +47017,10 @@
                         "minutes": {
                           "type": "integer"
                         },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
                         "version": {
                           "type": "integer"
                         }
@@ -46875,6 +47282,279 @@
         "akoste/operation": "ReserveFeature",
         "akoste/risk": "L3",
         "akoste/approval": "required"
+      }
+    },
+    {
+      "name": "reset_trip_visit_guide_progress",
+      "title": "reset trip visit guide progress",
+      "description": "Sets the person's own progress in a visit's guide back to nothing, to walk it again; a companion's stays. Only when they ask. Answers the guide with its progress. Refused NotFound when the visit has no guide, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "sourceIds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The text to listen to, written to be heard"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Reset trip visit guide progress…",
+        "openai/toolInvocation/invoked": "Reset trip visit guide progress: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "ResetVisitGuideProgress",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
       }
     },
     {
@@ -47629,6 +48309,45 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
           }
         }
       },
@@ -54764,6 +55483,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
@@ -67703,6 +68426,281 @@
       }
     },
     {
+      "name": "show_trip_visit_guide",
+      "title": "show trip visit guide",
+      "description": "Shows the person a visit's guide as a player, where the client renders views: its steps in walking order with their own progress, the step they are at, what to see and know, the narration read aloud, the sources. They start, finish a step or start over from the view. Answers what get_trip_visit_guide answers; a client that renders no view reads it as text.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "sourceIds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The text to listen to, written to be heard"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Show trip visit guide…",
+        "openai/toolInvocation/invoked": "Show trip visit guide: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "GetVisitGuide",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
+        "ui": {
+          "resourceUri": "ui://akoste/visit-guide-v1.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://akoste/visit-guide-v1.html",
+        "openai/widgetAccessible": true
+      }
+    },
+    {
       "name": "start_acting_as",
       "title": "start acting as",
       "description": "For an administrator, only on their explicit request: acts as an account for an hour, with a reason it will read. Find it with find_account_by_email (its digest binds the approval), ask with request_approval (operation \"StartActingAs\", intentionId the account's id, arguments { reason }), and call with the approvalId once granted. Every other tool then runs as that account until stop_acting_as or the hour ends. Refused ActingNeedsTwoFactor, AlreadyActing, ApprovalMismatch.",
@@ -67907,6 +68905,285 @@
         "akoste/operation": "StartConversation",
         "akoste/risk": "L2",
         "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "start_trip_visit_guide",
+      "title": "start trip visit guide",
+      "description": "Starts or resumes the person's own walk through a visit's guide: at stepId when given, else where they were, else at the first step they have not finished. Their progress is theirs alone; a companion's does not move. Answers the guide with its progress. Refused UnknownGuideStep, NotFound when the visit has no guide, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "stepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "sourceIds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The text to listen to, written to be heard"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Start trip visit guide…",
+        "openai/toolInvocation/invoked": "Start trip visit guide: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "StartVisitGuide",
+        "akoste/risk": "L2",
+        "akoste/approval": "none",
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
       }
     },
     {
@@ -68533,6 +69810,10 @@
                         },
                         "minutes": {
                           "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
                         },
                         "version": {
                           "type": "integer"
