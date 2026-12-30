@@ -1,0 +1,15 @@
+operation: UnshareVisitGuide
+context: Trips
+mcp:
+  name: unshare_trip_visit_guide
+  description: >-
+    Stops sharing a visit's guide: no new traveller is offered it; those who took it keep it. Answers the guide. Refused NotGuideAuthor,
+    NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

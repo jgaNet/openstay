@@ -1,0 +1,16 @@
+operation: TakeSharedGuide
+context: Trips
+mcp:
+  name: take_shared_visit_guide
+  description: >-
+    Takes for a visit, once the person chose it, a guide get_shared_visit_guides offered: the visit follows it from then on, with its
+    author's revisions and Akoste's voice, and every member reads it. Answers the guide. Refused VisitHasGuide (remove or leave its guide
+    first), GuideNotShared, GuideOfAnotherCard, VisitWithoutCard, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

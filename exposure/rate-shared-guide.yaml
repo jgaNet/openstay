@@ -1,0 +1,15 @@
+operation: RateSharedGuide
+context: Trips
+mcp:
+  name: rate_shared_visit_guide
+  description: >-
+    Rates, from 1 to 5 stars, the shared guide a visit follows, as the person says it: once per person, changed by rating again; no
+    comment. Answers the guide with its rating. Refused InvalidGuideRating, NoSharedGuide, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

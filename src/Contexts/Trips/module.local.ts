@@ -130,6 +130,18 @@ import { RemoveVisitGuideCommandHandler } from '@Contexts/Trips/Application/Comm
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
 import { RemoveVisitGuideOnVisitRemovedHandler } from '@Contexts/Trips/Application/Events/RemoveVisitGuideOnVisitRemovedHandler';
 import { RemoveVisitGuidesOnTripDeletedHandler } from '@Contexts/Trips/Application/Events/RemoveVisitGuidesOnTripDeletedHandler';
+import { ShareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/ShareVisitGuide/ShareVisitGuideCommandEvent';
+import { ShareVisitGuideCommandHandler } from '@Contexts/Trips/Application/Commands/ShareVisitGuide/ShareVisitGuideCommandHandler';
+import { UnshareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/UnshareVisitGuide/UnshareVisitGuideCommandEvent';
+import { UnshareVisitGuideCommandHandler } from '@Contexts/Trips/Application/Commands/UnshareVisitGuide/UnshareVisitGuideCommandHandler';
+import { TakeSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/TakeSharedGuide/TakeSharedGuideCommandEvent';
+import { TakeSharedGuideCommandHandler } from '@Contexts/Trips/Application/Commands/TakeSharedGuide/TakeSharedGuideCommandHandler';
+import { LeaveSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveSharedGuide/LeaveSharedGuideCommandEvent';
+import { LeaveSharedGuideCommandHandler } from '@Contexts/Trips/Application/Commands/LeaveSharedGuide/LeaveSharedGuideCommandHandler';
+import { RateSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RateSharedGuide/RateSharedGuideCommandEvent';
+import { RateSharedGuideCommandHandler } from '@Contexts/Trips/Application/Commands/RateSharedGuide/RateSharedGuideCommandHandler';
+import { GetSharedGuidesQueryHandler } from '@Contexts/Trips/Application/Queries/GetSharedGuides/GetSharedGuidesQueryHandler';
+import { PostgresGuideRatings, PostgresTakenGuides } from '@Contexts/Trips/Infrastructure/PostgresSharedGuides';
 import { PostgresAgendaQueries } from '@Contexts/Trips/Infrastructure/PostgresAgendaQueries';
 import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
@@ -172,7 +184,9 @@ export function tripsWiring(
   const guideQueries = new PostgresVisitGuideQueries(database);
   const progress = new PostgresGuideProgress(database);
   const progressQueries = new PostgresGuideProgressQueries(database);
-  const progressPorts = { trips, guides, progress, clock };
+  const taken = new PostgresTakenGuides(database);
+  const ratings = new PostgresGuideRatings(database);
+  const progressPorts = { trips, guides, taken, progress, clock };
 
   const module = new Module({
     name: 'Trips',
@@ -207,7 +221,19 @@ export function tripsWiring(
         event: SetJourneyEndsCommandEvent,
         handlers: [new SetJourneyEndsCommandHandler(trips, clock)],
       },
-      { event: SaveVisitGuideCommandEvent, handlers: [new SaveVisitGuideCommandHandler(trips, guides, clock)] },
+      { event: SaveVisitGuideCommandEvent, handlers: [new SaveVisitGuideCommandHandler(trips, guides, taken, clock)] },
+      // A guide shared with the travellers who keep the same card, taken and rated by them (ADR 242).
+      { event: ShareVisitGuideCommandEvent, handlers: [new ShareVisitGuideCommandHandler(trips, guides, clock)] },
+      { event: UnshareVisitGuideCommandEvent, handlers: [new UnshareVisitGuideCommandHandler(trips, guides, clock)] },
+      {
+        event: TakeSharedGuideCommandEvent,
+        handlers: [new TakeSharedGuideCommandHandler(trips, guides, taken, clock)],
+      },
+      { event: LeaveSharedGuideCommandEvent, handlers: [new LeaveSharedGuideCommandHandler(trips, taken, clock)] },
+      {
+        event: RateSharedGuideCommandEvent,
+        handlers: [new RateSharedGuideCommandHandler(trips, taken, ratings, clock)],
+      },
       { event: StartVisitGuideCommandEvent, handlers: [new StartVisitGuideCommandHandler(progressPorts)] },
       {
         event: CompleteVisitGuideStepCommandEvent,
@@ -217,7 +243,10 @@ export function tripsWiring(
         event: ResetVisitGuideProgressCommandEvent,
         handlers: [new ResetVisitGuideProgressCommandHandler(progressPorts)],
       },
-      { event: RemoveVisitGuideCommandEvent, handlers: [new RemoveVisitGuideCommandHandler(trips, guides, clock)] },
+      {
+        event: RemoveVisitGuideCommandEvent,
+        handlers: [new RemoveVisitGuideCommandHandler(trips, guides, taken, clock)],
+      },
       // The jobs' sweep: the narrations the server's voice owes the guides are said, and their sounds kept (ADR 240).
       {
         event: VoiceVisitGuidesCommandEvent,
@@ -240,7 +269,8 @@ export function tripsWiring(
     queries: [
       new GetMyTripsQueryHandler(queries),
       new GetTripQueryHandler(queries, guideQueries, progressQueries, bookings, members, site),
-      new GetVisitGuideQueryHandler(queries, guideQueries, progressQueries),
+      new GetVisitGuideQueryHandler(queries, guideQueries, progressQueries, members),
+      new GetSharedGuidesQueryHandler(queries, guideQueries, members),
       new GetTripInvitationQueryHandler(queries),
       new GetTripCalendarLinkQueryHandler(queries),
       new PreviewStageMoveQueryHandler(queries),
@@ -261,10 +291,10 @@ export function tripsWiring(
         event: TripDeletedEvent,
         handlers: [
           new ReturnAgendaVisitsOnTripDeletedHandler(trips, agendas, secrets, clock),
-          new RemoveVisitGuidesOnTripDeletedHandler(guides, clock),
+          new RemoveVisitGuidesOnTripDeletedHandler(guides, taken, clock),
         ],
       },
-      { event: VisitRemovedEvent, handlers: [new RemoveVisitGuideOnVisitRemovedHandler(guides, clock)] },
+      { event: VisitRemovedEvent, handlers: [new RemoveVisitGuideOnVisitRemovedHandler(guides, taken, clock)] },
       // A guide removed, every traveller's progress in it is forgotten (ADR 239) and its steps' sounds leave the store (ADR 240).
       {
         event: VisitGuideRemovedEvent,

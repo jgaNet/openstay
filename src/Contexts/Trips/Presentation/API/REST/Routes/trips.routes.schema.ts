@@ -53,6 +53,11 @@ const VisitBodyProperties = {
     description:
       'The days, with their hours, it can be done in, as its source gives them: it is kept and moved within them',
   },
+  sourceId: {
+    type: ['string', 'null'],
+    description:
+      'The id of the card it is kept from (get_stage_sights, search_activities): its shared guides are offered',
+  },
 } as const;
 
 const BookedElsewhereSchema = {
@@ -288,6 +293,10 @@ export const SuggestVisitsBodySchema = {
           place: { anyOf: [PlaceSchema, { type: 'null' }] },
           note: { type: ['string', 'null'] },
           url: { type: ['string', 'null'] },
+          sourceId: {
+            type: ['string', 'null'],
+            description: 'The id of the card it is proposed from, as get_stage_sights or search_activities gave it',
+          },
           reason: { type: 'string' },
         },
       },
@@ -1149,6 +1158,19 @@ const GuideProgressView = {
   },
 } as const;
 
+/** How a shared guide is rated by those who took it (ADR 242). */
+const GuideRatingView = {
+  type: 'object',
+  required: ['average', 'count'],
+  properties: {
+    average: {
+      type: ['number', 'null'],
+      description: 'The average of their stars, from 1 to 5; none before anyone rated it',
+    },
+    count: { type: 'integer', description: 'How many rated it' },
+  },
+} as const;
+
 export const GetVisitGuideResSchema = {
   200: {
     type: 'object',
@@ -1169,6 +1191,12 @@ export const GetVisitGuideResSchema = {
       'updatedBy',
       'updatedAt',
       'place',
+      'shared',
+      'taken',
+      'mayShare',
+      'author',
+      'rating',
+      'myStars',
     ],
     properties: {
       id: { type: 'string' },
@@ -1195,11 +1223,65 @@ export const GetVisitGuideResSchema = {
         description: "The visit's place, where a step with no point of its own is shown",
       },
       progress: GuideProgressView,
+      shared: {
+        type: 'boolean',
+        description: 'Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)',
+      },
+      taken: {
+        type: 'boolean',
+        description:
+          "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated",
+      },
+      mayShare: {
+        type: 'boolean',
+        description: 'Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card',
+      },
+      author: { type: ['string', 'null'], description: "Its author's first name, for a guide the visit took" },
+      rating: GuideRatingView,
+      myStars: { type: ['integer', 'null'], description: 'The stars the reader gave it, for a guide the visit took' },
     },
   },
   401: Refused,
   403: Refused,
   404: Refused,
+} as const;
+
+/** The guides other trips shared of the card a visit was kept from (ADR 242), the best rated first. */
+export const GetSharedGuidesResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['guideId', 'language', 'title', 'steps', 'minutes', 'voiced', 'author', 'rating'],
+      properties: {
+        guideId: { type: 'string', description: 'What take_shared_visit_guide takes' },
+        language: { type: 'string' },
+        title: { type: 'string' },
+        steps: { type: 'integer' },
+        minutes: { type: 'integer' },
+        voiced: { type: 'boolean', description: "Whether Akoste's own voice tells it" },
+        author: { type: ['string', 'null'], description: "Its author's first name" },
+        rating: GuideRatingView,
+      },
+    },
+  },
+  401: Refused,
+  403: Refused,
+  404: Refused,
+} as const;
+
+/** The shared guide taken (ADR 242). */
+export const TakeSharedGuideBodySchema = {
+  type: 'object',
+  required: ['guideId'],
+  properties: { guideId: { type: 'string', description: 'A guide get_shared_visit_guides offered' } },
+} as const;
+
+/** The stars given (ADR 242): how many is the domain's to decide. */
+export const RateSharedGuideBodySchema = {
+  type: 'object',
+  required: ['stars'],
+  properties: { stars: { type: 'integer', description: 'From 1 to 5' } },
 } as const;
 
 /** A step to start at, or none (ADR 239): which steps exist is the guide's to decide. */

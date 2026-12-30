@@ -60,6 +60,7 @@ export function visitsOf(row: Pick<TripRow, 'visits'>): TripVisit[] {
     reservationRef: visit.reservationRef ?? null,
     window: visit.window ?? null,
     done: visit.done ?? false,
+    sourceId: visit.sourceId ?? null,
   }));
 }
 

@@ -5,6 +5,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { GuideProgress, GuideProgressView, progressView } from '@Contexts/Trips/Domain/GuideProgress/GuideProgress';
 import { IGuideProgressRepository } from '@Contexts/Trips/Domain/GuideProgress/Ports/IGuideProgressRepository';
+import { ITakenGuideRepository } from '@Contexts/Trips/Domain/TakenGuide/Ports/ITakenGuideRepository';
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
 import { IVisitGuideRepository } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideRepository';
@@ -13,6 +14,7 @@ import { IVisitGuideRepository } from '@Contexts/Trips/Domain/VisitGuide/Ports/I
 export type ProgressPorts = {
   trips: ITripRepository;
   guides: IVisitGuideRepository;
+  taken: ITakenGuideRepository;
   progress: IGuideProgressRepository;
   clock: Clock;
 };
@@ -32,8 +34,16 @@ export async function onProgress(
   const trip = await ports.trips.findById(input.tripId);
   if (!trip || trip.deleted) return Result.fail(tripNotFound());
   if (!trip.isMember(accountId)) return Result.fail(new NotATripMember());
-  const guide = await ports.guides.findByVisit(input.visitId);
-  if (!guide || guide.tripId !== trip.id) return Result.fail(new NotFoundException('Trips', 'Guide not found'));
+  // The visit's own guide, or the shared guide it took (ADR 242).
+  const own = await ports.guides.findByVisit(input.visitId);
+  const followed = own && own.tripId === trip.id ? null : await ports.taken.findByVisit(input.visitId);
+  const guide =
+    own && own.tripId === trip.id
+      ? own
+      : followed && followed.tripId === trip.id
+        ? await ports.guides.findById(followed.guideId)
+        : null;
+  if (!guide) return Result.fail(new NotFoundException('Trips', 'Guide not found'));
   const steps = guide.toSnapshot().steps.map(s => s.id);
   const at = ports.clock();
   const progress =

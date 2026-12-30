@@ -121,6 +121,15 @@ export type VisitGuideSnapshot = GuideContent & {
    * still being said; null once told, or when the sounds are made again by the server alone.
    */
   announceTo?: string | null;
+  /** The id of the card its visit was kept from (ADR 242), the same place for every trip; none for a visit written by hand. */
+  sourceId?: string | null;
+  /** When its author shared it with the travellers who keep the same card (ADR 242); null while it is its trip's alone. */
+  sharedAt?: string | null;
+  /**
+   * When its author removed it while travellers followed it (ADR 242): it left its own visit and stays to be read by them; null while
+   * it is its visit's.
+   */
+  retiredAt?: string | null;
 };
 
 /**

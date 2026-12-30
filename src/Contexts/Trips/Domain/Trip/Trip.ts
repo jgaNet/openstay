@@ -595,7 +595,12 @@ export class Trip extends AggregateRoot {
     const current = this.#visits.find(v => v.id === input.visitId);
     if (!current) return Result.fail(new NotFoundException('Trips', 'Visit not found'));
     // When it can be done is its source's, kept as it was given: a change moves it within it, never changes it.
-    const visit = checkVisit({ ...current, ...input.changes, window: current.window ?? null });
+    const visit = checkVisit({
+      ...current,
+      ...input.changes,
+      window: current.window ?? null,
+      sourceId: current.sourceId ?? null,
+    });
     if (visit.isFailure()) return visit;
     if (visit.data.day < this.#from || visit.data.day > this.#to)
       return Result.fail(new VisitOutsideTrip(visit.data.day));
@@ -732,7 +737,7 @@ export class Trip extends AggregateRoot {
       if (visit.isFailure()) return visit;
       if (day !== null && (day < stage.data.checkIn || day > stage.data.checkOut))
         return Result.fail(new SuggestionOutsideStage(day));
-      const { title, kind, time, duration, place, note, url } = visit.data;
+      const { title, kind, time, duration, place, note, url, sourceId } = visit.data;
       added.push({
         id: Id.generate().value,
         stageId: stage.data.id,
@@ -744,6 +749,7 @@ export class Trip extends AggregateRoot {
         place,
         note,
         url,
+        sourceId,
         reason,
         suggestedBy: input.by,
         assistant: input.assistant?.trim() ? input.assistant.trim().slice(0, 80) : null,
@@ -1061,6 +1067,7 @@ function withoutAuthor(v: TripVisit): Omit<TripVisit, 'addedBy'> {
     reservation: v.reservation,
     reservationRef: v.reservationRef,
     window: v.window ?? null,
+    sourceId: v.sourceId ?? null,
   };
 }
 

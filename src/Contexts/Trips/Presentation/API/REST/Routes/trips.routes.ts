@@ -53,6 +53,9 @@ import {
   GetVisitGuideResSchema,
   SaveVisitGuideBodySchema,
   StartVisitGuideBodySchema,
+  GetSharedGuidesResSchema,
+  TakeSharedGuideBodySchema,
+  RateSharedGuideBodySchema,
   CompleteVisitGuideStepBodySchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
@@ -197,6 +200,37 @@ export const tripRoutes = function (
     '/trips/:id/visits/:visitId/guide/reset',
     { schema: { tags, params: VisitParamsSchema } },
     trips.resetVisitGuideProgress.bind(trips),
+  );
+  // A guide shared with the travellers who keep the same card, taken and rated by them (ADR 242).
+  fastify.get(
+    '/trips/:id/visits/:visitId/shared-guides',
+    { schema: { tags, params: VisitParamsSchema, response: GetSharedGuidesResSchema } },
+    trips.getSharedGuides.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/share',
+    { schema: { tags, params: VisitParamsSchema } },
+    trips.shareVisitGuide.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/unshare',
+    { schema: { tags, params: VisitParamsSchema } },
+    trips.unshareVisitGuide.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/take',
+    { schema: { tags, params: VisitParamsSchema, body: TakeSharedGuideBodySchema } },
+    trips.takeSharedGuide.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/leave',
+    { schema: { tags, params: VisitParamsSchema } },
+    trips.leaveSharedGuide.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/visits/:visitId/guide/rate',
+    { schema: { tags, params: VisitParamsSchema, body: RateSharedGuideBodySchema } },
+    trips.rateSharedGuide.bind(trips),
   );
   fastify.delete(
     '/trips/:id/visits/:visitId',

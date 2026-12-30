@@ -10,6 +10,12 @@ export class VisitGuideRevisedEvent extends DomainEvent<
 > {}
 /** A visit's guide was removed, by a member or with its visit; the files of its steps' sounds, to remove from the store (ADR 240). */
 export class VisitGuideRemovedEvent extends DomainEvent<GuideFact & { soundFiles: string[] }> {}
+
+/** Its author shared the guide with the travellers who keep the same card (ADR 242). */
+export class VisitGuideSharedEvent extends DomainEvent<GuideFact & { sourceId: string }> {}
+
+/** Its author stopped sharing the guide: those who took it keep it, no one else is offered it (ADR 242). */
+export class VisitGuideUnsharedEvent extends DomainEvent<GuideFact> {}
 /**
  * Every step of a visit's guide was said (the guide-voice-ready storm): the voice owes it nothing more and at least one step has its
  * sound. `id` is this telling's, born here, once; `accountId` is the member who wrote or revised it, to tell; `steps` how many of its
