@@ -44,7 +44,7 @@ const COPY = {
     kicker: 'Guide de visite',
     steps: 'Les étapes',
     voice: 'Voix',
-    voiceAuto: 'Automatique',
+    voiceAkoste: 'Voix d’Akoste',
     stepMap: (title: string) => `Carte : ${title}`,
     doneOf: (done: number, all: number) => `${done} sur ${all} terminées`,
     again: 'Recommencer',
@@ -93,7 +93,7 @@ const COPY = {
     kicker: 'Visit guide',
     steps: 'The steps',
     voice: 'Voice',
-    voiceAuto: 'Automatic',
+    voiceAkoste: 'Akoste’s voice',
     stepMap: (title: string) => `Map: ${title}`,
     doneOf: (done: number, all: number) => `${done} of ${all} done`,
     again: 'Start over',
@@ -354,6 +354,8 @@ function VisitGuideAsk({ visit, trip }: { visit: Visit; trip: { id: string; name
 /** Whether this browser can read aloud. */
 const canSpeak = () =>
   typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+/** Whether this browser plays a sound. */
+const canPlay = () => typeof window !== 'undefined' && typeof Audio !== 'undefined';
 
 type Step = VisitGuide['steps'][number];
 
@@ -395,6 +397,17 @@ const chosenVoice = (code: string): SpeechSynthesisVoice | undefined => {
     kept = null;
   }
   return all.find(v => v.name === kept) ?? all[0];
+};
+/**
+ * Whether the person chose a voice of their device (ADR 240): none chosen, a step Akoste's voice told is played with its sound, and
+ * the device's best voice reads the others.
+ */
+const deviceChosen = (): boolean => {
+  try {
+    return Boolean(localStorage.getItem(VOICE_KEY));
+  } catch {
+    return false;
+  }
 };
 
 /** What is said of a step: its title, then the text written to be heard, else its history. */
@@ -455,12 +468,15 @@ export function VisitGuideReader({
   const progress = total ? Math.min(1, (before(n) + spoken) / total) : 0;
   // The device's voices arrive late on some browsers: the list is read again when they do.
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => voicesOf(lang()));
-  const [voiceName, setVoiceName] = useState(() => chosenVoice(lang())?.name ?? '');
+  // Akoste's voice tells some steps: the picker offers it first, as '', and it is the voice until the person picks one of the device.
+  const voiced = canPlay() && steps.some(x => x.sound);
+  const devicePick = () => (deviceChosen() || !voiced ? (chosenVoice(lang())?.name ?? '') : '');
+  const [voiceName, setVoiceName] = useState(devicePick);
   useEffect(() => {
     if (!canSpeak()) return;
     const again = () => {
       setVoices(voicesOf(lang()));
-      setVoiceName(name => name || chosenVoice(lang())?.name || '');
+      setVoiceName(name => name || devicePick());
     };
     window.speechSynthesis.addEventListener?.('voiceschanged', again);
     return () => window.speechSynthesis.removeEventListener?.('voiceschanged', again);
@@ -472,7 +488,7 @@ export function VisitGuideReader({
     } catch {
       /* a private window keeps nothing: the choice holds for this page */
     }
-    setVoiceName(name || chosenVoice(lang())?.name || '');
+    setVoiceName(name || devicePick());
     if (playing) speak(n);
   };
   // The step's own point when a page gave it, else the visit's place.
@@ -504,30 +520,59 @@ export function VisitGuideReader({
   };
   // Each reading has its turn: a piece that ends after the reading was stopped or moved says nothing more.
   const turn = useRef(0);
-  const speak = (i: number) => {
-    if (!canSpeak()) return;
+  // The sound of the step Akoste's voice told, played in one element the page keeps.
+  const player = useRef<HTMLAudioElement | null>(null);
+  const hush = () => {
     clearTimeout(later.current);
     clearInterval(ticking.current);
-    const synth = window.speechSynthesis;
-    synth.cancel();
+    if (canSpeak()) window.speechSynthesis.cancel();
+    player.current?.pause();
+  };
+  const speak = (i: number) => {
+    hush();
     setSpoken(0);
     const mine = ++turn.current;
+    const sound = deviceChosen() ? null : steps[i].sound;
+    if (sound && canPlay()) return play(i, sound.url, mine);
+    if (!canSpeak()) return setPlaying(false);
+    tell(i, mine);
+  };
+  // Akoste's voice: the step's sound, its point moving with the time played; a sound that does not play leaves the step to the device.
+  const play = (i: number, url: string, mine: number) => {
+    const audio = (player.current ??= new Audio());
+    audio.src = url;
+    audio.ontimeupdate = () => {
+      if (turn.current !== mine || !audio.duration) return;
+      setSpoken(Math.min(lengths[i] - 1, Math.floor((audio.currentTime / audio.duration) * lengths[i])));
+    };
+    audio.onended = () => turn.current === mine && told(i);
+    audio.onerror = () => {
+      if (turn.current !== mine) return;
+      if (canSpeak()) tell(i, mine);
+      else setPlaying(false);
+    };
+    audio.play().catch(() => turn.current === mine && audio.onerror?.(new Event('error')));
+  };
+  // The step told, the voice stops: the next one is the person's to ask for, with ⏭, which finishes this one.
+  // With autoplay, the step told is finished and the next is told after a pause, the reader moved to it; the last one ends the reading.
+  const told = (i: number) => {
+    setSpoken(lengths[i]);
+    if (autoNow.current && i < steps.length - 1) {
+      finishStep(steps[i].id);
+      later.current = setTimeout(() => {
+        setAt(i + 1);
+        speak(i + 1);
+      }, AUTO_PAUSE_MS);
+      return;
+    }
+    setPlaying(false);
+  };
+  // The device's voice, piece by piece.
+  const tell = (i: number, mine: number) => {
+    const synth = window.speechSynthesis;
     const phrases = phrasing(steps[i]);
     const voice = chosenVoice(lang());
-    // The step told, the voice stops: the next one is the person's to ask for, with ⏭, which finishes this one.
-    // With autoplay, the step told is finished and the next is told after a pause, the reader moved to it; the last one ends the reading.
-    const finish = () => {
-      setSpoken(lengths[i]);
-      if (autoNow.current && i < steps.length - 1) {
-        finishStep(steps[i].id);
-        later.current = setTimeout(() => {
-          setAt(i + 1);
-          speak(i + 1);
-        }, AUTO_PAUSE_MS);
-        return;
-      }
-      setPlaying(false);
-    };
+    const finish = () => told(i);
     const piece = (k: number) => {
       if (turn.current !== mine) return;
       if (k >= phrases.length) return finish();
@@ -576,9 +621,7 @@ export function VisitGuideReader({
   const toggle = () => {
     if (playing) {
       turn.current++;
-      clearTimeout(later.current);
-      clearInterval(ticking.current);
-      window.speechSynthesis.cancel();
+      hush();
       setPlaying(false);
     } else {
       setPlaying(true);
@@ -589,15 +632,13 @@ export function VisitGuideReader({
   useEffect(
     () => () => {
       turn.current++;
-      clearTimeout(later.current);
-      clearInterval(ticking.current);
-      if (canSpeak()) window.speechSynthesis.cancel();
+      hush();
     },
     [],
   );
   if (full) {
     // The step's own time, read aloud: the line of a track, its point moving with the voice.
-    const stepSeconds = guideSeconds([step]);
+    const stepSeconds = (!deviceChosen() && step.sound?.seconds) || guideSeconds([step]);
     const told = lengths[n] ? Math.min(1, spoken / lengths[n]) : 0;
     const allDone = (mine?.completedSteps ?? 0) >= steps.length;
     return (
@@ -647,7 +688,7 @@ export function VisitGuideReader({
           <span>{clock(stepSeconds)}</span>
         </div>
         <div class="guide-controls">
-          {canSpeak() && (
+          {(canSpeak() || voiced) && (
             <button
               type="button"
               class={`guide-auto${auto ? ' on' : ''}`}
@@ -670,7 +711,7 @@ export function VisitGuideReader({
           >
             <IconSvg path={PREV} />
           </button>
-          {canSpeak() && (
+          {(canSpeak() || voiced) && (
             <button
               type="button"
               class="guide-play"
@@ -776,7 +817,7 @@ export function VisitGuideReader({
           )}
         </div>
         <div class="guide-card guide-about">
-          {voices.length > 1 && (
+          {voices.length + Number(voiced) > 1 && (
             <label class="visit-guide-voice">
               {T.voice}
               <select
@@ -784,6 +825,7 @@ export function VisitGuideReader({
                 value={voiceName}
                 onChange={e => pickVoice((e.target as HTMLSelectElement).value)}
               >
+                {voiced && <option value="">{T.voiceAkoste}</option>}
                 {voices.map(v => (
                   <option key={v.name} value={v.name}>
                     {v.name.replace(/^(Microsoft|Google|Apple)\s+/, '')}
@@ -860,7 +902,7 @@ export function VisitGuideReader({
             <IconSvg path={n >= steps.length - 1 ? CHECK : NEXT} />
           </button>
         ))}
-      {canSpeak() && (
+      {(canSpeak() || voiced) && (
         <button
           type="button"
           class="guide-mini-play"

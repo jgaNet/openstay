@@ -22,6 +22,8 @@ components:
 images:
   - name: ghcr.io/jganet/akoste
     newTag: latest
+  - name: ghcr.io/jganet/akoste-voice
+    newTag: latest
 
 configMapGenerator:
   - name: akoste-config

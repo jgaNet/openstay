@@ -1108,10 +1108,22 @@ const GuideStepView = {
     'location',
     'photo',
     'sourceIds',
+    'sound',
   ],
   properties: {
     ...GuideStepBody.properties,
     id: { type: 'string' },
+    sound: {
+      description: "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+      anyOf: [
+        {
+          type: 'object',
+          required: ['url', 'seconds'],
+          properties: { url: { type: 'string' }, seconds: { type: 'number' } },
+        },
+        { type: 'null' },
+      ],
+    },
     whatToSee: { type: 'array', items: { type: 'string' } },
     whatToKnow: { type: 'array', items: { type: 'string' } },
     sourceIds: { type: 'array', items: { type: 'string' } },

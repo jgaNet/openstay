@@ -236,3 +236,37 @@ function canonical(c: GuideContent): unknown[] {
 export function sameContent(a: GuideContent, b: GuideContent): boolean {
   return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
+
+/** The languages the server's voice tells (ADR 240): French and English; every other is left to the device's voice. */
+export const VOICE_LANGUAGES = ['fr', 'en'] as const;
+/** How many times one narration is asked of the voice before its step is left to the device's (the storm visit-guide-voice). */
+export const VOICE_ATTEMPTS = 3;
+
+/** Whether the server's voice tells a guide in this language: its primary subtag, fr-FR as fr. */
+export function voiced(language: string): boolean {
+  return (VOICE_LANGUAGES as readonly string[]).includes(language.split('-')[0].toLowerCase());
+}
+
+/**
+ * What a step says aloud, as the player reads it (ADR 239): its title on a line of its own, then its narration, or its history when it
+ * has none, a paragraph a line; the voice pauses after the title and after each paragraph, as the player does.
+ */
+export function toldOf(step: Pick<GuideStep, 'title' | 'narration' | 'history'>): string {
+  return `${step.title}.\n${step.narration ?? step.history}`;
+}
+
+/**
+ * The key of what a step says in a language: two FNV-1a hashes of 32 bits over its text, in hexadecimal. A step whose sound was made
+ * under another key says something else now: its sound is no longer its own.
+ */
+export function narrationKey(language: string, told: string): string {
+  const text = `${language.split('-')[0].toLowerCase()}\n${told}`;
+  let a = 0x811c9dc5;
+  let b = 0x01000193 ^ text.length;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x85ebca6b) >>> 0;
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}

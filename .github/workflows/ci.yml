@@ -255,9 +255,21 @@ jobs:
           # A shard that the split leaves empty passes: a small selection may not fill three.
           xargs -d '\n' yarn test:e2e --shard=${{ matrix.shard }}/3 --runTestsByPath < "$RUNNER_TEMP/tests.txt"
 
+  # The voice's deployable (voice/, ADR 240), in its own language: its tests need the standard library alone, Kokoro being the
+  # image's (they give it a voice of their own).
+  voice:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Tests
+        working-directory: voice
+        run: python3 -m unittest discover -s tests -t . -v
+
   # The job a branch rule requires: every job above passed, or was skipped because the change does not reach it.
   checks:
-    needs: [changes, static, units, site, e2e]
+    needs: [changes, static, units, site, voice, e2e]
     if: always() && github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:

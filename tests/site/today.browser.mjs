@@ -1149,6 +1149,129 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a step Akoste's voice told is played with its sound, the device's voice still to choose`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const visit = w.trip.visits.find(v => v.id === 'V1');
+    visit.guide = { guideId: 'G1', language: 'fr', title: 'Arènes de Nîmes', steps: 2, minutes: 20, version: 1 };
+    const SOUND = 'https://storage.googleapis.com/akoste-photos/guides/G1/st1-0123456789abcdef.mp3';
+    w.guides = {
+      V1: {
+        id: 'G1',
+        version: 1,
+        title: 'Arènes de Nîmes',
+        introduction: null,
+        minutes: 20,
+        steps: [
+          {
+            id: 'st1',
+            title: 'La façade',
+            history: 'Un amphithéâtre romain.',
+            whatToSee: [],
+            whatToKnow: [],
+            narration: 'Vous êtes devant la façade.',
+            sourceIds: ['s1'],
+            sound: { url: SOUND, seconds: 74 },
+          },
+          {
+            id: 'st2',
+            title: 'Les gradins',
+            history: 'Ils accueillaient 24 000 spectateurs.',
+            whatToSee: [],
+            whatToKnow: [],
+            narration: null,
+            sourceIds: ['s1'],
+            sound: null,
+          },
+        ],
+        progress: { currentStepId: null, completedStepIds: [], completedSteps: 0 },
+        sources: [
+          { id: 's1', title: 'Arènes', publisher: null, url: 'https://www.arenes-nimes.com/', type: 'monument' },
+        ],
+      },
+    };
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      // The sound, as a test hears it: what was played, never fetched; the device's voice, what it was asked to say.
+      await page.evaluate(() => {
+        window.__played = [];
+        window.__said = [];
+        Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+          configurable: true,
+          get() {
+            return this.dataset.src || '';
+          },
+          set(url) {
+            this.dataset.src = url;
+          },
+        });
+        HTMLMediaElement.prototype.play = function () {
+          window.__played.push(this.src);
+          window.__audio = this;
+          return Promise.resolve();
+        };
+        HTMLMediaElement.prototype.pause = () => {};
+        window.SpeechSynthesisUtterance = class {
+          constructor(text) {
+            this.text = text;
+          }
+        };
+        window.speechSynthesis.speak = u => {
+          window.__said.push(u.text);
+          window.__last = u;
+        };
+        window.speechSynthesis.cancel = () => {};
+        const code = document.documentElement.lang.startsWith('en') ? 'en-GB' : 'fr-FR';
+        window.speechSynthesis.getVoices = () => [{ name: 'Plain', lang: code, localService: true }];
+      });
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
+      const player = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-player]');
+      await player.waitFor();
+      // Listened to: Akoste's voice, the step's sound, and nothing asked of the device's.
+      await player.locator('[data-action="guide-listen"]').click();
+      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND]);
+      assert.deepEqual(await page.evaluate(() => window.__said), []);
+      // Played to its end, the step is told and the voice stops there.
+      await page.evaluate(() => window.__audio.onended());
+      await player.locator('[data-action="guide-listen"][aria-pressed="false"]').waitFor();
+      // On the whole page, the step lasts what its sound lasts, and the voice to choose is Akoste's first, then the device's.
+      await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ status: 204 }));
+      await player.locator('[data-action="guide-start"]').click();
+      const full = page.locator('dialog[data-guide-full]');
+      await full.waitFor();
+      assert.equal(await full.locator('.guide-times span').last().textContent(), '1:14');
+      const voice = full.locator('[data-guide-voice]');
+      assert.equal(await voice.inputValue(), '');
+      assert.deepEqual(await voice.locator('option').allTextContents(), [
+        lang === 'en' ? 'Akoste’s voice' : 'Voix d’Akoste',
+        'Plain',
+      ]);
+      // A step it has not told yet is read by the device's voice.
+      await full.locator('.guide-queue li button').last().click();
+      await full.locator('[data-action="guide-listen"]').click();
+      assert.deepEqual(await page.evaluate(() => window.__said), ['Les gradins.']);
+      await full.locator('[data-action="guide-listen"]').click();
+      // The device's voice chosen, kept on the device: it reads every step, the one Akoste's voice told too.
+      await voice.selectOption('Plain');
+      assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.voice')), 'Plain');
+      await full.locator('.guide-queue li button').first().click();
+      await full.locator('[data-action="guide-listen"]').click();
+      assert.equal(await page.evaluate(() => window.__said.at(-1)), 'La façade.');
+      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND]);
+      // Akoste's voice chosen again: the choice of the device is forgotten.
+      await full.locator('[data-action="guide-listen"]').click();
+      await voice.selectOption('');
+      assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.voice')), null);
+      await full.locator('[data-action="guide-listen"]').click();
+      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND, SOUND]);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): the guide of the stage under way, under the trip, folded`, async () => {
     const w = world();
     w.today = '2027-07-11';

@@ -133,6 +133,13 @@ import { PostgresAgendaQueries } from '@Contexts/Trips/Infrastructure/PostgresAg
 import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
 import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecrets';
+import { INarrationVoice } from '@Contexts/Trips/Application/Ports/INarrationVoice';
+import { INarrationSounds } from '@Contexts/Trips/Application/Ports/INarrationSounds';
+import { NoNarrationVoice } from '@Contexts/Trips/Infrastructure/NoNarrationVoice';
+import { NoNarrationSounds } from '@Contexts/Trips/Infrastructure/StoredNarrationSounds';
+import { VoiceVisitGuidesCommandEvent } from '@Contexts/Trips/Application/Commands/VoiceVisitGuides/VoiceVisitGuidesCommandEvent';
+import { VoiceVisitGuidesCommandHandler } from '@Contexts/Trips/Application/Commands/VoiceVisitGuides/VoiceVisitGuidesCommandHandler';
+import { RemoveGuideSoundsOnGuideRemovedHandler } from '@Contexts/Trips/Application/Events/RemoveGuideSoundsOnGuideRemovedHandler';
 
 /**
  * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
@@ -152,6 +159,8 @@ export function tripsWiring(
   pictures: ITripPictures,
   routes: ITripRoutes = new NoTripRoutes(),
   testers: ITripTesters = new NoTripTesters(),
+  voice: INarrationVoice = new NoNarrationVoice(),
+  sounds: INarrationSounds = new NoNarrationSounds(),
 ) {
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
@@ -208,6 +217,11 @@ export function tripsWiring(
         handlers: [new ResetVisitGuideProgressCommandHandler(progressPorts)],
       },
       { event: RemoveVisitGuideCommandEvent, handlers: [new RemoveVisitGuideCommandHandler(trips, guides, clock)] },
+      // The jobs' sweep: the narrations the server's voice owes the guides are said, and their sounds kept (ADR 240).
+      {
+        event: VoiceVisitGuidesCommandEvent,
+        handlers: [new VoiceVisitGuidesCommandHandler(guides, voice, sounds, clock)],
+      },
       { event: AddAgendaEntryCommandEvent, handlers: [new AddAgendaEntryCommandHandler(agendas, secrets, clock)] },
       { event: PassActivityCommandEvent, handlers: [new PassActivityCommandHandler(agendas, secrets, clock)] },
       { event: ChangeAgendaEntryCommandEvent, handlers: [new ChangeAgendaEntryCommandHandler(agendas, clock)] },
@@ -249,7 +263,14 @@ export function tripsWiring(
         ],
       },
       { event: VisitRemovedEvent, handlers: [new RemoveVisitGuideOnVisitRemovedHandler(guides, clock)] },
-      { event: VisitGuideRemovedEvent, handlers: [new ForgetGuideProgressOnGuideRemovedHandler(progress)] },
+      // A guide removed, every traveller's progress in it is forgotten (ADR 239) and its steps' sounds leave the store (ADR 240).
+      {
+        event: VisitGuideRemovedEvent,
+        handlers: [
+          new ForgetGuideProgressOnGuideRemovedHandler(progress),
+          new RemoveGuideSoundsOnGuideRemovedHandler(sounds),
+        ],
+      },
     ],
     integrationEvents: [
       {

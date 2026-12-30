@@ -19,6 +19,8 @@ permissions:
 
 env:
   IMAGE: ghcr.io/jganet/akoste
+  # The voice (ADR 240): a second deployable, built from voice/ in the same run, released with the API it answers.
+  VOICE_IMAGE: ghcr.io/jganet/akoste-voice
 
 jobs:
   image:
@@ -26,6 +28,7 @@ jobs:
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       digest: ${{ steps.build.outputs.digest }}
+      voice-digest: ${{ steps.voice.outputs.digest }}
     steps:
       - name: Commit to deploy
         id: sha
@@ -57,6 +60,18 @@ jobs:
             ${{ github.ref == 'refs/heads/main' && format('{0}:latest', env.IMAGE) || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build and push the voice
+        id: voice
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: voice
+          push: true
+          tags: |
+            ${{ env.VOICE_IMAGE }}:${{ steps.sha.outputs.sha }}
+            ${{ github.ref == 'refs/heads/main' && format('{0}:latest', env.VOICE_IMAGE) || '' }}
+          cache-from: type=gha,scope=voice
+          cache-to: type=gha,mode=max,scope=voice
 
   deploy:
     needs: image
@@ -118,10 +133,14 @@ jobs:
         run: |
           # The image is run by the digest the build pushed, not by a tag that could be pushed again (ADR 158): the tag
           # names the commit for a person reading the cluster, the digest is what the nodes pull.
-          digest='${{ needs.image.outputs.digest }}'
-          case "$digest" in sha256:*) ;; *) echo "::error::The build answered no digest: '$digest'"; exit 1 ;; esac
-          sed -i "s|newTag: .*|newTag: ${{ needs.image.outputs.sha }}\n    digest: $digest|" kustomization.yaml
-          grep -n 'newTag\|digest' kustomization.yaml
+          sha='${{ needs.image.outputs.sha }}'
+          for pair in "akoste|${{ needs.image.outputs.digest }}" "akoste-voice|${{ needs.image.outputs.voice-digest }}"; do
+            name=${pair%%|*}; digest=${pair#*|}
+            case "$digest" in sha256:*) ;; *) echo "::error::The build of $name answered no digest: '$digest'"; exit 1 ;; esac
+            # The line after the image's name is its newTag.
+            sed -i "\|name: ghcr.io/jganet/$name\$|{n;s|newTag: .*|newTag: $sha\n    digest: $digest|}" kustomization.yaml
+          done
+          grep -n 'name:\|newTag\|digest' kustomization.yaml
 
       - name: Apply
         if: steps.latest.outputs.current == 'true'
@@ -132,3 +151,4 @@ jobs:
         run: |
           kubectl -n akoste rollout status statefulset/postgres --timeout=5m
           kubectl -n akoste rollout status deployment/akoste-api --timeout=5m
+          kubectl -n akoste rollout status deployment/akoste-voice --timeout=5m

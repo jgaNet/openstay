@@ -1,6 +1,11 @@
 import { VisitGuideInput } from './DTOs';
 import { VisitGuide } from './VisitGuide';
-import { VisitGuideRemovedEvent, VisitGuideRevisedEvent, VisitGuideSavedEvent } from './VisitGuideEvents';
+import {
+  VisitGuideRemovedEvent,
+  VisitGuideRevisedEvent,
+  VisitGuideSavedEvent,
+  VisitGuideStepVoicedEvent,
+} from './VisitGuideEvents';
 
 const AT = new Date('2026-12-30T08:00:00Z');
 const LATER = new Date('2026-12-30T09:00:00Z');
@@ -194,5 +199,91 @@ describe('VisitGuide: removed and rebuilt', () => {
       at: new Date('2026-07-01T10:00:00Z'),
     });
     expect(g.isSuccess() && g.data.toSnapshot().steps[0].photo).toEqual(photo);
+  });
+});
+
+describe('VisitGuide: its steps told by the server’s voice (ADR 240)', () => {
+  const sound = (n: number) => ({
+    file: `guides/G/${n}.mp3`,
+    url: `https://store.test/guides/G/${n}.mp3`,
+    seconds: 12 + n,
+  });
+
+  it('owes each step’s narration, said as the player says it, and keeps the sound the voice answers', () => {
+    const g = written();
+    g.pullDomainEvents();
+    const owed = g.owedNarrations();
+    expect(owed.map(o => o.text)).toEqual(['L’esplanade.\nLe fort domine l’estuaire.', 'Le donjon.\nLevez les yeux.']);
+    expect(owed[0].language).toBe('fr');
+    expect(g.keepNarration({ ...owed[0], answer: sound(1), at: LATER })).toEqual([]);
+    expect(g.owedNarrations().map(o => o.stepId)).toEqual([owed[1].stepId]);
+    expect(g.sounds().get(owed[0].stepId)).toEqual({ url: sound(1).url, seconds: 13 });
+    const [voiced] = g.pullDomainEvents();
+    expect(voiced).toBeInstanceOf(VisitGuideStepVoicedEvent);
+    expect(voiced.payload).toMatchObject({ stepId: owed[0].stepId, seconds: 13, at: LATER.toISOString() });
+  });
+
+  it('asks a narration the voice did not say three times at most, then leaves the step to the device’s voice', () => {
+    const g = written();
+    const [first] = g.owedNarrations();
+    for (let i = 0; i < 3; i++) {
+      expect(g.owedNarrations().map(o => o.stepId)).toContain(first.stepId);
+      g.keepNarration({ ...first, answer: null, at: LATER });
+    }
+    expect(g.owedNarrations().map(o => o.stepId)).not.toContain(first.stepId);
+    expect(g.sounds().has(first.stepId)).toBe(false);
+  });
+
+  it('owes a revised narration again, and answers the old sound’s file to remove once the new one is kept', () => {
+    const g = written();
+    const [, donjon] = g.owedNarrations();
+    g.keepNarration({ ...donjon, answer: sound(1), at: LATER });
+    const steps = g.toSnapshot().steps;
+    g.revise({
+      by: OWNER,
+      guide: guide({
+        steps: [
+          { id: steps[0].id, title: 'L’esplanade', history: 'Le fort domine l’estuaire.', sourceIds: ['s1'] },
+          {
+            id: steps[1].id,
+            title: 'Le donjon',
+            history: 'Un donjon.',
+            narration: 'Regardez en haut.',
+            sourceIds: ['s1'],
+          },
+        ],
+      }),
+      at: LATER,
+    });
+    // The sound said the old narration: it is no longer the step's, and the step owes a new one.
+    expect(g.sounds().has(donjon.stepId)).toBe(false);
+    const again = g.owedNarrations().find(o => o.stepId === donjon.stepId)!;
+    expect(again.text).toBe('Le donjon.\nRegardez en haut.');
+    expect(g.keepNarration({ ...again, answer: sound(2), at: LATER })).toEqual([sound(1).file]);
+    // An answer for a narration the step no longer says changes nothing, and its own file is to remove.
+    expect(g.keepNarration({ ...donjon, answer: sound(3), at: LATER })).toEqual([sound(3).file]);
+    expect(g.sounds().get(donjon.stepId)?.url).toBe(sound(2).url);
+  });
+
+  it('forgets the sounds of the steps a revision removed, and a guide removed names every sound’s file', () => {
+    const g = written();
+    const [esplanade, donjon] = g.owedNarrations();
+    g.keepNarration({ ...esplanade, answer: sound(1), at: LATER });
+    g.keepNarration({ ...donjon, answer: sound(2), at: LATER });
+    const first = g.toSnapshot().steps[0];
+    g.revise({
+      by: OWNER,
+      guide: guide({ steps: [{ id: first.id, title: first.title, history: first.history, sourceIds: ['s1'] }] }),
+      at: LATER,
+    });
+    expect(g.forgetUntoldSounds()).toEqual([sound(2).file]);
+    g.pullDomainEvents();
+    g.remove({ by: OWNER, at: LATER });
+    expect(g.pullDomainEvents()[0].payload).toMatchObject({ soundFiles: [sound(1).file] });
+  });
+
+  it('owes nothing in a language the voice does not tell', () => {
+    expect(written(guide({ language: 'de' })).owedNarrations()).toEqual([]);
+    expect(written(guide({ language: 'en-GB' })).owedNarrations()).toHaveLength(2);
   });
 });

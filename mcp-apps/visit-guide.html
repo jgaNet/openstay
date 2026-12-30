@@ -1158,13 +1158,21 @@
     const shown = steps.find((s2) => s2.id === (open ?? current)) ?? steps.find((s2) => !done.has(s2.id)) ?? steps[0];
     const finished = steps.length > 0 && progress.completedSteps === steps.length;
     const voice = typeof speechSynthesis !== "undefined";
+    const player = A(null);
+    const hush = () => {
+      if (voice) speechSynthesis.cancel();
+      player.current?.pause();
+    };
     h(
       () => () => {
         turn.current++;
-        if (voice) speechSynthesis.cancel();
+        hush();
       },
       []
     );
+    h(() => {
+      if (player.current) player.current.playbackRate = rate;
+    }, [rate]);
     h(() => kit.resized(), [guide, open]);
     const act = async (tool, args = {}) => {
       const answer = await kit.command(tool, { tripId: guide.tripId, visitId: guide.visitId, ...args });
@@ -1172,10 +1180,26 @@
       else kit.status(t2.refusedStep);
     };
     const speak = (step) => {
-      if (!voice || !step) return kit.status(t2.noVoice);
-      speechSynthesis.cancel();
+      hush();
       const mine = ++turn.current;
       if (speaking) return setSpeaking(false);
+      if (step?.sound && typeof Audio !== "undefined") return play(step, step.sound.url, mine);
+      tell(step, mine);
+    };
+    const play = (step, url, mine) => {
+      const audio = player.current ??= new Audio();
+      audio.src = url;
+      audio.playbackRate = rate;
+      audio.onended = () => turn.current === mine && setSpeaking(false);
+      audio.onerror = () => turn.current === mine && tell(step, mine);
+      setSpeaking(true);
+      audio.play().catch(() => turn.current === mine && tell(step, mine));
+    };
+    const tell = (step, mine) => {
+      if (!voice || !step) {
+        setSpeaking(false);
+        return kit.status(t2.noVoice);
+      }
       const phrases = phrasing(step);
       const piece = (k2) => {
         if (turn.current !== mine) return;
