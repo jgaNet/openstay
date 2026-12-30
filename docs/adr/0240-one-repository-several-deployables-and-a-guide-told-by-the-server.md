@@ -1,9 +1,9 @@
 # 240. One repository, several deployables; a guide's narration is told by the server's own voice
 
-Date: 2026-12-30. **Proposed**, by the maintainer, after listening to a step of the Fort Vauban guide read by Kokoro: « c'est mieux que
+Date: 2026-12-30. **Accepted**, by the maintainer, after listening to a step of the Fort Vauban guide read by Kokoro: « c'est mieux que
 la voix du téléphone ». The maintainer chose a voice made by our own server rather than a paid provider, made by a deployment of its own
-built from this same repository, « un bon exemple de monolithe modulaire ». The open questions of the storm `visit-guide-voice` are the
-maintainer's to decide before the code is written.
+built from this same repository, « un bon exemple de monolithe modulaire ». The maintainer decided the storm `visit-guide-voice`'s
+questions the same day.
 
 ## Context
 
@@ -36,8 +36,15 @@ acknowledge them undelivered.
 - **The sound is kept with the photos' store** (Google Cloud Storage, as ADR 108 keeps the photos), under a key that is not guessed, and
   read at the bucket's public address. A step's sound is made for its narration as it is: changing the narration leaves the old sound
   behind and asks for a new one.
-- **When it is made, how a failure is retried, which languages, what the player chooses**: the storm `visit-guide-voice`, decided by the
-  maintainer.
+- **Made soon after the guide is saved**, by a sweep of Trips on the one clock: it finds the steps whose narration has no sound yet,
+  asks the voice, keeps the sound, and the guide records it (`VisitGuideStepVoiced`). Saving answers at once, and a step is told by the
+  device's voice until its sound is there. A narration the voice could not say is asked again at the next sweep, at most three times;
+  then that step is left to the device's voice until its narration changes.
+- **French and English**: French with Kokoro's one French voice (`ff_siwis`), English with one of its English voices. Every other
+  language is left to the device's voice, and no sweep asks for it.
+- **The player prefers the server's voice** whenever a step has one, in « Aujourd'hui » and in the conversation's widget. The voice
+  picker still offers the device's voices, and one chosen there is kept on the device and used instead.
+- **A sound no step tells any more is removed from the store**: when its step's narration changes, or its guide is removed.
 
 ## Consequences
 

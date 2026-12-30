@@ -1,5 +1,5 @@
 # A visit's guide told by the server's own voice (Kokoro, in a deployable of its own built from this repository), as the owner asked it
-# on 30 December 2026 (ADR 240). The questions still open are the owner's to decide before the code is written.
+# on 30 December 2026 (ADR 240), its questions decided by the owner the same day.
 schemaVersion: 1
 feature: visit-guide-voice
 intent: >-
@@ -15,17 +15,31 @@ hotSpots:
   - question: >-
       When is a step's sound made: by a sweep, soon after the guide is saved or revised (the saving answers at once and a step is told by
       the device until its sound is there), or when a traveller first plays it (they wait a few seconds)?
+    decision: >-
+      By a sweep of Trips, soon after the guide is saved or revised (the owner, 30 December 2026): the saving answers at once, and a step is told by the
+      device's voice until its sound is there.
   - question: >-
       A step whose narration the voice could not say (the deployable stopped or slow): is it asked again at each sweep, and is it given up
       after a few tries, leaving that step to the device's voice?
+    decision: >-
+      Asked again at the next sweep, at most three times for one narration (the owner, 30 December 2026); then that step is left to the device's voice
+      until its narration changes. A voice that does not answer is never a 5xx: the step is simply not voiced yet.
   - question: >-
       Which languages: French with Kokoro's one French voice (ff_siwis) and English with one of its English voices, every other language
       left to the device's voice?
+    decision: >-
+      French with ff_siwis and English with one of Kokoro's English voices (the owner, 30 December 2026); every other language is left to the device's
+      voice, and no sweep asks for it.
   - question: >-
       What does the player choose: the server's voice whenever a step has one, the device's voices still offered in the voice picker for
       whoever prefers one?
+    decision: >-
+      The server's voice whenever a step has one (the owner, 30 December 2026); the voice picker still offers the device's voices, and one chosen there is
+      kept on the device and used instead.
   - question: >-
       What becomes of a sound no step tells any more (its narration revised, its guide removed): removed from the store, or left there?
+    decision: >-
+      Removed from the store (the owner, 30 December 2026), when the step's narration changes or its guide is removed.
 contexts:
   - id: Trips
     commands: []
