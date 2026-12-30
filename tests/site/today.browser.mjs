@@ -947,6 +947,8 @@ for (const { prefix, lang, t } of LANGS) {
       assert.match(asked, /trip-guide/);
       // The assistant saved it; back on the page, the trip is read again: the window closes on the visit's bubble, now its player.
       // The trip says only that there is a guide; the guide itself is read when the bubble shows it.
+      w.trip.visits.find(v => v.id === 'V1').note =
+        'Dominant la ville, les arènes témoignent de la grandeur de Nîmes, de la colonie romaine aux corridas d’aujourd’hui, en passant par le quartier fortifié du Moyen Âge qui occupa leur enceinte pendant des siècles.\nUn second paragraphe.';
       w.trip.visits.find(v => v.id === 'V1').guide = {
         guideId: 'G1',
         language: 'fr',
@@ -1004,6 +1006,14 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('dialog.visit-guide-sheet', { state: 'detached' });
       const player = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-player]');
       await player.waitFor();
+      // Its description, lighter than the page's text, three lines at first; a longer one opens in place.
+      const description = page.locator('#panel-today [data-stop="visit:V1"] [data-note-text]');
+      const shut = await description.evaluate(el => [el.clientHeight, parseFloat(getComputedStyle(el).fontSize)]);
+      assert.ok(shut[1] < 16, `a smaller text (${shut[1]}px)`);
+      assert.ok(shut[0] <= shut[1] * 1.5 * 3 + 2, `three lines at most (${shut[0]}px)`);
+      await page.locator('#panel-today [data-stop="visit:V1"] [data-action="note-more"]').click();
+      assert.ok((await description.evaluate(el => el.clientHeight)) > shut[0], 'opened, the whole description');
+      assert.equal(await description.locator('p').count(), 2);
       assert.equal(
         await button.getAttribute('aria-label'),
         lang === 'en' ? 'Make the guide to the visit again' : 'Refaire le guide de la visite',

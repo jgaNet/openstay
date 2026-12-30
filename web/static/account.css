@@ -8017,6 +8017,37 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-step-note > p {
   margin: 0;
 }
+/* A visit's description: smaller and softer than the page's text, three lines at first. */
+.tt-note-text > div {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.tt-note-text > div.whole {
+  display: block;
+}
+.tt-note-text p {
+  margin: 0;
+}
+.tt-note-text p + p {
+  margin-top: 6px;
+}
+.tt-note-more {
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.tt-note-text + * {
+  margin-top: 10px;
+}
 .tt-step-note > p + .move-visit {
   margin-top: 8px;
 }
