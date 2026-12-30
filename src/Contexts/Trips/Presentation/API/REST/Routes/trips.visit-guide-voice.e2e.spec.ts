@@ -1,0 +1,186 @@
+import { IResult, Result } from '@Architecture/Domain';
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+import {
+  INarrationVoice,
+  NarrationSaid,
+  NarrationVoiceUnavailable,
+} from '@Contexts/Trips/Application/Ports/INarrationVoice';
+
+/**
+ * A visit's guide told by Akoste's own voice (ADR 240), the whole server running: a guide saved, the jobs' sweep asks the voice each
+ * step's narration, keeps its sound in the photos' store (the local stand-in, served by this server) and the guide answers each step's
+ * sound; a step whose narration is revised is told again, its old sound removed from the store; a voice that does not answer leaves
+ * the step without one, never an error. The voice is the test's, as the deployable answers: the sound and its length.
+ */
+class TestVoice implements INarrationVoice {
+  readonly configured = true;
+  down = false;
+  readonly said: { text: string; language: string }[] = [];
+  async say(text: string, language: string): Promise<IResult<NarrationSaid>> {
+    this.said.push({ text, language });
+    if (this.down) return Result.fail(new NarrationVoiceUnavailable('down'));
+    return Result.ok({ bytes: new TextEncoder().encode(`mp3:${text}`), seconds: 12.5 });
+  }
+}
+
+const voice = new TestVoice();
+let app: FastifyApplication;
+let api: string;
+beforeAll(async () => {
+  app = await createApplication({
+    dataTourismeApiKey: '',
+    dataTourismeFilesUrl: '',
+    photosLocal: true,
+    narrationVoice: voice,
+    jobsIntervalSeconds: 1,
+  });
+  await app.start(0);
+  api = `${app.address}/${app.apiPrefix}`;
+});
+afterAll(() => app.stop());
+
+const today = new Date().toISOString().slice(0, 10);
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+type Settled = { status: string; error?: string; result?: { id: string; ids?: string[]; version?: number } };
+
+async function settled(operationId: string, token?: string): Promise<Settled> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+    ).json()) as Settled;
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+async function command(method: string, path: string, body: unknown, token: string): Promise<Settled> {
+  const accepted = await request(method, path, body, token);
+  expect(accepted.status).toBe(202);
+  return settled(((await accepted.json()) as { operationId: string }).operationId, token);
+}
+
+async function account(email: string): Promise<string> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  return ((await login.json()) as { token: string }).token;
+}
+
+type Guide = {
+  version: number;
+  steps: {
+    id: string;
+    title: string;
+    history: string;
+    narration: string | null;
+    sound: { url: string; seconds: number } | null;
+  }[];
+};
+
+async function until<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const value = await read();
+    if (done(value)) return value;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error('It never happened');
+}
+
+const fort = (narration: string) => ({
+  language: 'fr',
+  title: 'Fort Vauban',
+  steps: [
+    { title: 'L’esplanade', history: 'Le fort domine l’estuaire.', narration: null, sourceIds: ['s1'] },
+    { title: 'Le donjon', history: 'Un donjon carré.', narration, sourceIds: ['s1'] },
+  ],
+  sources: [{ id: 's1', title: 'Le fort Vauban', url: 'https://example.org/fort-vauban', type: 'monument' }],
+});
+
+describe('Trips: a visit’s guide told by Akoste’s own voice (ADR 240)', () => {
+  it('is told by the voice soon after it is saved, each step its sound; a revised narration is told again', async () => {
+    const owner = await account(`guide-voice-${Date.now()}@example.com`);
+    const tripId = (await command('POST', '/trips', { name: 'Charente', from: today, to: today }, owner)).result!.id;
+    const added = await command(
+      'POST',
+      `/trips/${tripId}/visits`,
+      { visits: [{ title: 'Fort Vauban', day: today, time: '10:00' }] },
+      owner,
+    );
+    const path = `/trips/${tripId}/visits/${added.result!.ids![0]}/guide`;
+    const read = async () => (await (await request('GET', path, undefined, owner)).json()) as Guide;
+
+    expect(
+      await command('PUT', path, { guide: fort('Levez les yeux… Voyez-vous ?'), expectedVersion: 0 }, owner),
+    ).toMatchObject({ status: 'SUCCESS' });
+    // Saved, its steps are told by the device until their sounds are there.
+    const first = await read();
+    expect(first.steps.map(s => s.sound)).toEqual([null, null]);
+
+    const told = await until(read, guide => guide.steps.every(s => s.sound));
+    expect(told.steps.map(s => s.sound!.seconds)).toEqual([12.5, 12.5]);
+    // Said as the player says it: the title on its own line, then the narration, or the history without one.
+    expect(voice.said.slice(0, 2)).toEqual([
+      { text: 'L’esplanade.\nLe fort domine l’estuaire.', language: 'fr' },
+      { text: 'Le donjon.\nLevez les yeux… Voyez-vous ?', language: 'fr' },
+    ]);
+    // The sound is the one the voice said, at the address the store answered.
+    const sound = await fetch(told.steps[1].sound!.url);
+    expect(sound.status).toBe(200);
+    expect(await sound.text()).toBe('mp3:Le donjon.\nLevez les yeux… Voyez-vous ?');
+
+    // The donjon's narration revised: it owes a sound again, the esplanade keeps its own, and the old one leaves the store.
+    const revised = fort('Regardez en haut.');
+    const steps = told.steps.map((s, i) => ({ ...revised.steps[i], id: s.id }));
+    expect(
+      await command('PUT', path, { guide: { ...revised, steps }, expectedVersion: told.version }, owner),
+    ).toMatchObject({ status: 'SUCCESS' });
+    const again = await until(read, guide =>
+      Boolean(guide.steps[1].sound && guide.steps[1].sound.url !== told.steps[1].sound!.url),
+    );
+    expect(again.steps[0].sound!.url).toBe(told.steps[0].sound!.url);
+    expect(voice.said.at(-1)).toEqual({ text: 'Le donjon.\nRegardez en haut.', language: 'fr' });
+    await until(
+      async () => (await fetch(told.steps[1].sound!.url)).status,
+      status => status === 404,
+    );
+  });
+
+  it('leaves a step without a sound while the voice does not answer, and never answers an error for it', async () => {
+    voice.down = true;
+    try {
+      const owner = await account(`guide-voice-down-${Date.now()}@example.com`);
+      const tripId = (await command('POST', '/trips', { name: 'Ré', from: today, to: today }, owner)).result!.id;
+      const added = await command(
+        'POST',
+        `/trips/${tripId}/visits`,
+        { visits: [{ title: 'Phare des Baleines', day: today, time: '10:00' }] },
+        owner,
+      );
+      const path = `/trips/${tripId}/visits/${added.result!.ids![0]}/guide`;
+      await command('PUT', path, { guide: fort('Le phare.'), expectedVersion: 0 }, owner);
+      const asked = voice.said.length;
+      await until(
+        async () => voice.said.length,
+        count => count > asked,
+      );
+      const answer = await request('GET', path, undefined, owner);
+      expect(answer.status).toBe(200);
+      expect(((await answer.json()) as Guide).steps.map(s => s.sound)).toEqual([null, null]);
+    } finally {
+      voice.down = false;
+    }
+  });
+});
