@@ -157,7 +157,10 @@ describe('VoiceVisitGuidesCommandHandler (ADR 240)', () => {
     voice.down = true;
     for (let i = 0; i < 3; i++) await run();
     expect(await guides.owingVoices(10)).toHaveLength(1);
-    await database.exec(`SET search_path TO trips; ${VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[1]}; RESET search_path`);
+    // The migration as the server runs it, on the guides' table of the context's schema.
+    await database.exec(
+      VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[1].replace('UPDATE visit_guides', 'UPDATE trips.visit_guides'),
+    );
     voice.down = false;
     expect(await run()).toEqual({ voiced: 2, missed: 0 });
   });
