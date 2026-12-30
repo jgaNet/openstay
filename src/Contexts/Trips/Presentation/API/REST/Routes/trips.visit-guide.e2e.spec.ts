@@ -147,6 +147,7 @@ describe('Trips: the guide of a visit (the Fort Vauban incident)', () => {
       steps: 6,
       minutes: 60,
       version: 1,
+      completedSteps: 0,
     });
     const now = (await (await request('GET', `/trips/${tripId}/now`, undefined, owner)).json()) as TripRead;
     expect(now.visits[0].guide).toMatchObject({ steps: 6 });
@@ -232,5 +233,67 @@ describe('Trips: the guide of a visit (the Fort Vauban incident)', () => {
 
     expect((await command('DELETE', `/trips/${tripId}/visits/${ids[1]}`, undefined, owner)).status).toBe('SUCCESS');
     await eventually(async () => (await request('GET', pathOf(ids[1]), undefined, owner)).status === 404);
+  });
+
+  it('keeps each traveller’s own place in the walk, through a revision, and forgets it with the guide (ADR 239)', async () => {
+    const ana = await account(`guide-ana-${Date.now()}@example.com`);
+    const bob = await account(`guide-bob-${Date.now()}@example.com`);
+    const stranger = await account(`guide-walker-${Date.now()}@example.com`);
+    const tripId = (await command('POST', '/trips', { name: 'Fouras', from: today, to: after(1) }, ana)).result!.id;
+    const invitation = (
+      (await (await request('GET', `/trips/${tripId}`, undefined, ana)).json()) as { invitation: string }
+    ).invitation;
+    expect((await request('POST', `/trip-invitations/${invitation}/join`, undefined, bob)).status).toBe(200);
+    const visitId = (
+      await command('POST', `/trips/${tripId}/visits`, { visits: [{ title: 'Fort Vauban', day: today }] }, ana)
+    ).result!.ids![0];
+    const path = `/trips/${tripId}/visits/${visitId}/guide`;
+    expect((await command('PUT', path, { guide: fortVauban() }, ana)).status).toBe('SUCCESS');
+    const read = async (token: string) =>
+      (await (await request('GET', path, undefined, token)).json()) as Guide & {
+        progress: { currentStepId: string | null; completedStepIds: string[]; completedSteps: number };
+      };
+    const ids = (await read(ana)).steps.map(s => s.id);
+    expect((await read(ana)).progress).toEqual({
+      currentStepId: null,
+      completedStepIds: [],
+      completedSteps: 0,
+      startedAt: null,
+      completedAt: null,
+    });
+
+    expect(await command('POST', `${path}/start`, {}, ana)).toMatchObject({ status: 'SUCCESS' });
+    expect((await read(ana)).progress.currentStepId).toBe(ids[0]);
+    expect((await command('POST', `${path}/complete-step`, { stepId: ids[0] }, ana)).status).toBe('SUCCESS');
+    expect((await command('POST', `${path}/complete-step`, { stepId: ids[1] }, ana)).status).toBe('SUCCESS');
+    expect((await read(ana)).progress).toMatchObject({ currentStepId: ids[2], completedSteps: 2 });
+    // Bob's progress is his: Ana's did not move it.
+    expect((await read(bob)).progress.completedSteps).toBe(0);
+    const trip = (await (await request('GET', `/trips/${tripId}`, undefined, ana)).json()) as TripRead;
+    expect(trip.visits[0].guide).toMatchObject({ steps: 6, completedSteps: 2 });
+
+    expect(await command('POST', `${path}/complete-step`, { stepId: 'nope' }, ana)).toMatchObject({
+      status: 'ERROR',
+      error: 'UnknownGuideStep',
+    });
+    expect((await request('POST', `${path}/complete-step`, {}, ana)).status).toBe(400);
+    expect(await command('POST', `${path}/start`, {}, stranger)).toMatchObject({
+      status: 'ERROR',
+      error: 'NotATripMember',
+    });
+
+    // A revision keeps the steps' ids, and so their place.
+    const revised = fortVauban({ title: 'Le fort Vauban de Fouras' });
+    expect((await command('PUT', path, { guide: revised, expectedVersion: 1 }, ana)).status).toBe('SUCCESS');
+    expect((await read(ana)).progress).toMatchObject({ currentStepId: ids[2], completedSteps: 2 });
+
+    expect((await command('POST', `${path}/reset`, undefined, ana)).status).toBe('SUCCESS');
+    expect((await read(ana)).progress.completedSteps).toBe(0);
+    expect((await command('POST', `${path}/complete-step`, { stepId: ids[0] }, bob)).status).toBe('SUCCESS');
+
+    expect((await command('DELETE', path, undefined, ana)).status).toBe('SUCCESS');
+    expect(await command('POST', `${path}/start`, {}, bob)).toMatchObject({ status: 'ERROR', error: 'NotFound' });
+    expect((await command('PUT', path, { guide: fortVauban() }, ana)).status).toBe('SUCCESS');
+    await eventually(async () => (await read(bob)).progress.completedSteps === 0);
   });
 });

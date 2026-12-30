@@ -244,6 +244,7 @@ why, what it costs, and when to revisit it.
 | [236](0236-the-home-page-asks-three-questions.md) | The home page asks three questions |
 | [237](0237-a-companion-is-invited-by-email-with-a-temporary-password.md) | A companion is invited by email, with a temporary password |
 | [238](0238-a-visit-guide-is-an-aggregate-of-its-own.md) | A visit's guide is an aggregate of its own, saved whole on the traveller's word |
+| [239](0239-a-traveller-walks-a-guide-at-their-own-pace.md) | A traveller walks a visit's guide at their own pace, and the assistant shows it as a player |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

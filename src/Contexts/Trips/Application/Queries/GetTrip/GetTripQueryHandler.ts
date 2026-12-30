@@ -8,6 +8,9 @@ import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { tripInvitationPage } from '@Contexts/Trips/Application/TripPages';
 import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
 import { IVisitGuideQueries } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideQueries';
+import { GuideProgressSnapshot } from '@Contexts/Trips/Domain/GuideProgress/DTOs';
+import { progressView } from '@Contexts/Trips/Domain/GuideProgress/GuideProgress';
+import { IGuideProgressQueries } from '@Contexts/Trips/Domain/GuideProgress/Ports/IGuideProgressQueries';
 import { VisitGuideSummary } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
 import { TripVisit } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
@@ -15,8 +18,20 @@ import { TripView, TripVisitView } from '@Contexts/Trips/Domain/Trip/ReadModels'
 import { daysBetween } from '@Contexts/Trips/Domain/Trip/TripRules';
 
 /** Visits as their trip is read, each with what its guide is, or null (ADR 238). */
-export function withGuides(visits: TripVisit[], guides: Map<string, VisitGuideSummary>): TripVisitView[] {
-  return visits.map(v => ({ ...v, guide: guides.get(v.id) ?? null }));
+export function withGuides(
+  visits: TripVisit[],
+  guides: Map<string, Omit<VisitGuideSummary, 'completedSteps'> & { stepIds: string[] }>,
+  progress: Map<string, GuideProgressSnapshot>,
+): TripVisitView[] {
+  return visits.map(v => {
+    const guide = guides.get(v.id);
+    if (!guide) return { ...v, guide: null };
+    const { stepIds, ...summary } = guide;
+    return {
+      ...v,
+      guide: { ...summary, completedSteps: progressView(progress.get(v.id) ?? null, stepIds).completedSteps },
+    };
+  });
 }
 
 export type GetTripQuery = { id: string };
@@ -29,6 +44,7 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
   constructor(
     queries: ITripQueries,
     private readonly guides: IVisitGuideQueries,
+    private readonly progress: IGuideProgressQueries,
     private readonly bookings: ITripBookings,
     private readonly members: ITripMembers,
     private readonly site: string,
@@ -45,10 +61,11 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
     if (!trip.members.some(m => m.accountId === caller.data.value)) return Result.fail(new NotATripMember());
 
     const bookingIds = trip.stages.map(s => s.bookingId).filter((b): b is string => b !== null);
-    const [bookings, names, guides] = await Promise.all([
+    const [bookings, names, guides, progress] = await Promise.all([
       bookingIds.length ? this.bookings.findBookings(bookingIds) : Promise.resolve(new Map()),
       this.members.namesOf(trip.members.map(m => m.accountId)),
       this.guides.summariesOfTrip(trip.id),
+      this.progress.ofTrip(trip.id, caller.data.value),
     ]);
 
     return Result.ok({
@@ -94,7 +111,7 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
             : null,
         };
       }),
-      visits: withGuides(trip.visits, guides),
+      visits: withGuides(trip.visits, guides, progress),
       suggestions: trip.suggestions,
     });
   }

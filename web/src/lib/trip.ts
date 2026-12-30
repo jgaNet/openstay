@@ -45,11 +45,20 @@ export type VisitGuideSummary = {
   steps: number;
   minutes: number;
   version: number;
+  /** How many of its steps the reader finished (ADR 239). */
+  completedSteps?: number;
+};
+/** Where the reader is in a guide, theirs alone (ADR 239). */
+export type GuideProgress = {
+  currentStepId: string | null;
+  completedStepIds: string[];
+  completedSteps: number;
 };
 /** A visit's guide, all of it (GET /trips/{id}/visits/{visitId}/guide). */
 export type VisitGuide = {
   id: string;
   version: number;
+  progress?: GuideProgress;
   title: string;
   introduction: string | null;
   minutes: number;

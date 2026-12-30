@@ -1,0 +1,16 @@
+operation: CompleteVisitGuideStep
+context: Trips
+mcp:
+  name: complete_trip_visit_guide_step
+  description: >-
+    Marks a step of a visit's guide finished for the person, by its id from get_trip_visit_guide; they are then at the next one, and
+    finishing the last finishes the guide, never the visit, which the person marks done themselves. Finishing a step twice
+    changes nothing. Answers the guide with its progress. Refused UnknownGuideStep, NotFound, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

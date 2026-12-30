@@ -1,0 +1,44 @@
+# Each traveller's own place in a visit's guide, and the player the assistant shows it in, as the owner decided it on 30 December 2026
+# (ADR 239).
+schemaVersion: 1
+feature: visit-guide-progress
+intent: >-
+  A traveller walks a visit's guide at their own pace: they start it, finish its steps one by one, resume it where they left it or start
+  over, in the conversation's player or on Akoste's page; their place is theirs alone, survives a revision of the guide, and goes with it.
+done: true
+hotSpots:
+  - question: Is a traveller's place in a guide theirs, or the trip's?
+    decision: >-
+      Theirs (the owner, 30 December 2026): one progress per traveller and visit, private to them; a companion's never moves it.
+  - question: Does finishing the last step mark the visit done?
+    decision: >-
+      No (the owner, 30 December 2026): it finishes the guide; a visit is marked done by a member's own gesture.
+  - question: What becomes of a traveller's place when the guide is revised or removed?
+    decision: >-
+      Revised, it stays, since the steps keep their ids (ADR 238), read against the guide's steps as they are now; removed, it is
+      forgotten.
+contexts:
+  - id: Trips
+    commands:
+      - name: StartVisitGuide
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/start
+        aggregate: GuideProgress
+        events: [VisitGuideStarted]
+      - name: CompleteVisitGuideStep
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/complete-step
+        aggregate: GuideProgress
+        events: [VisitGuideCompleted, VisitGuideStepCompleted]
+      - name: ResetVisitGuideProgress
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/reset
+        aggregate: GuideProgress
+        events: [VisitGuideProgressReset]
+    events: [VisitGuideStarted, VisitGuideStepCompleted, VisitGuideCompleted, VisitGuideProgressReset]
+    policies:
+      - 'on': VisitGuideRemoved
+        kind: domain-event
+        publishes: []
+        events: []
+links: []

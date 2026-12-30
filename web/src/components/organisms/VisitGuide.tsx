@@ -30,6 +30,9 @@ const COPY = {
     pause: 'Pause',
     sources: (n: number) => `${n} source${n > 1 ? 's' : ''} vérifiée${n > 1 ? 's' : ''}`,
     readAll: 'Lire tout',
+    stepDone: 'Étape terminée',
+    doneOf: (done: number, all: number) => `${done} sur ${all} terminées`,
+    again: 'Recommencer',
     less: 'Réduire',
     askTitle: (title: string) => `Créer le guide de «\u00a0${title}\u00a0»`,
     askWhat:
@@ -63,6 +66,9 @@ const COPY = {
     pause: 'Pause',
     sources: (n: number) => `${n} checked source${n > 1 ? 's' : ''}`,
     readAll: 'Read all',
+    stepDone: 'Step done',
+    doneOf: (done: number, all: number) => `${done} of ${all} done`,
+    again: 'Start over',
     less: 'Show less',
     askTitle: (title: string) => `Create the guide to “${title}”`,
     askWhat:
@@ -130,7 +136,25 @@ export function VisitGuidePlayer({
       live = false;
     };
   }, [key]);
-  return guide?.steps.length ? <VisitGuideReader guide={guide} /> : null;
+  const path = `/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`;
+  // A step finished or the walk started over (ADR 239): the reader's own progress, read again as the server keeps it.
+  const act = async (what: 'complete-step' | 'reset', stepId?: string) => {
+    const { command, auth } = useTrip.getState();
+    if (!command) return;
+    const answered = await command(`${path}/${what}`, { method: 'POST', body: stepId ? { stepId } : {}, auth });
+    if (!answered) return;
+    const { status, data } = await S().call<VisitGuide>(path, { auth });
+    if (status !== 200 || !data) return;
+    read.set(key, data);
+    setGuide(data);
+  };
+  return guide?.steps.length ? (
+    <VisitGuideReader
+      guide={guide}
+      onDone={stepId => void act('complete-step', stepId)}
+      onAgain={() => void act('reset')}
+    />
+  ) : null;
 }
 
 export function VisitGuideDialog({
@@ -253,9 +277,29 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.ro
  * were checked in on demand. Read aloud from the step shown, on to the next until the last, by the browser's own voice in the page's
  * language.
  */
-export function VisitGuideReader({ guide }: { guide: VisitGuide }) {
+export function VisitGuideReader({
+  guide,
+  onDone,
+  onAgain,
+}: {
+  guide: VisitGuide;
+  onDone?: (stepId: string) => void;
+  onAgain?: () => void;
+}) {
   const T = COPY[lang()];
-  const [at, setAt] = useState(0);
+  const mine = guide.progress;
+  const finished = new Set(mine?.completedStepIds ?? []);
+  const [at, setAt] = useState(() =>
+    Math.max(
+      0,
+      guide.steps.findIndex(s => s.id === mine?.currentStepId),
+    ),
+  );
+  // The step finished: the reader moves to the one the server says they are at.
+  useEffect(() => {
+    const i = guide.steps.findIndex(s => s.id === mine?.currentStepId);
+    if (i >= 0) setAt(i);
+  }, [mine?.currentStepId]);
   const [playing, setPlaying] = useState(false);
   const [spoken, setSpoken] = useState(0);
   const [open, setOpen] = useState(false);
@@ -364,7 +408,11 @@ export function VisitGuideReader({ guide }: { guide: VisitGuide }) {
       <div class="visit-guide-line" aria-hidden="true" onClick={seek} data-progress={progress.toFixed(3)}>
         <i style={{ width: `${progress * 100}%` }} />
         {steps.slice(1).map((_, i) => (
-          <b key={i} style={{ left: `${(before(i + 1) / total) * 100}%` }} />
+          <b
+            key={i}
+            class={finished.has(steps[i].id) ? 'done' : undefined}
+            style={{ left: `${(before(i + 1) / total) * 100}%` }}
+          />
         ))}
         <em style={{ left: `${progress * 100}%` }} />
       </div>
@@ -372,6 +420,24 @@ export function VisitGuideReader({ guide }: { guide: VisitGuide }) {
         <span>{clock(progress * seconds)}</span>
         <span>{clock(seconds)}</span>
       </div>
+      {onDone && (
+        <div class="visit-guide-progress">
+          <small data-guide-done>{T.doneOf(mine?.completedSteps ?? 0, steps.length)}</small>
+          {finished.has(step.id) ? (
+            (mine?.completedSteps ?? 0) >= steps.length &&
+            onAgain && (
+              <button type="button" class="link-btn" data-action="guide-again" onClick={onAgain}>
+                {T.again}
+              </button>
+            )
+          ) : (
+            <button type="button" class="pill-btn" data-action="guide-step-done" onClick={() => onDone(step.id)}>
+              <IconSvg path={CHECK} />
+              {T.stepDone}
+            </button>
+          )}
+        </div>
+      )}
       <div class={`visit-guide-text${open ? ' long' : ''}`}>
         {step.history
           .split(/\n+/)

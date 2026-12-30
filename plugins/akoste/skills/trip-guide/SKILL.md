@@ -72,6 +72,10 @@ visiter », « raconte-moi ce monument », « je veux un audioguide », or from 
    again, merge, save on its new version.
 8. **Where it is read**: in Akoste's « Aujourd'hui », in the visit's bubble, a player that reads each step aloud.
    `remove_trip_visit_guide` removes it when asked; removing the visit removes its guide.
+9. **Shown and walked** (ADR 239): `show_trip_visit_guide` shows it as a player in the conversation. Each member has their own place
+   in it: `start_trip_visit_guide` (a `stepId`, or none to resume), `complete_trip_visit_guide_step` with the step's id, and
+   `reset_trip_visit_guide_progress` only when they ask to start over; each answers the guide with `progress`. Finishing the last step
+   never marks the visit done: ask first.
 
 ## A visit's own practical details
 

@@ -57,6 +57,7 @@ describe('the exposure fragments', () => {
       'clear_seasonal_prices',
       'clear_trader_information',
       'complete_outside_stay',
+      'complete_trip_visit_guide_step',
       'confirm_appeal',
       'confirm_arrival',
       'confirm_booking',
@@ -245,6 +246,7 @@ describe('the exposure fragments', () => {
       'request_invoice',
       'reschedule_trip_stage',
       'reserve_feature',
+      'reset_trip_visit_guide_progress',
       'resume_channel_connection',
       'retry_deposit_hold',
       'reverse_appeal',
@@ -299,8 +301,10 @@ describe('the exposure fragments', () => {
       'show_stage_sights',
       'show_traveller_dashboard',
       'show_traveller_passport',
+      'show_trip_visit_guide',
       'start_acting_as',
       'start_conversation',
+      'start_trip_visit_guide',
       'stop_acting_as',
       'suggest_trip_visits',
       'suspend_listing',
@@ -674,6 +678,7 @@ describe('the exposure fragments', () => {
       'show_stage_sights',
       'show_traveller_dashboard',
       'show_traveller_passport',
+      'show_trip_visit_guide',
     ]);
   });
 

@@ -1,0 +1,16 @@
+operation: StartVisitGuide
+context: Trips
+mcp:
+  name: start_trip_visit_guide
+  description: >-
+    Starts or resumes the person's own walk through a visit's guide: at stepId when given, else where they were, else at the first
+    step they have not finished. Their progress is theirs alone; a companion's does not move. Answers the guide with its progress.
+    Refused UnknownGuideStep, NotFound when the visit has no guide, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

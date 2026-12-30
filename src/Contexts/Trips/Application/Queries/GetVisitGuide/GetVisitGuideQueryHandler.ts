@@ -5,6 +5,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
 import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
+import { progressView } from '@Contexts/Trips/Domain/GuideProgress/GuideProgress';
+import { IGuideProgressQueries } from '@Contexts/Trips/Domain/GuideProgress/Ports/IGuideProgressQueries';
 import { IVisitGuideQueries } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideQueries';
 import { VisitGuideView } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
 
@@ -18,6 +20,7 @@ export class GetVisitGuideQueryHandler extends QueryHandler<ITripQueries, GetVis
   constructor(
     queries: ITripQueries,
     private readonly guides: IVisitGuideQueries,
+    private readonly progress: IGuideProgressQueries,
   ) {
     super(queries);
   }
@@ -30,6 +33,13 @@ export class GetVisitGuideQueryHandler extends QueryHandler<ITripQueries, GetVis
     if (!trip.members.some(m => m.accountId === caller.data.value)) return Result.fail(new NotATripMember());
     const guide = await this.guides.findByVisit(visitId);
     if (!guide || guide.tripId !== trip.id) return Result.fail(new NotFoundException('Trips', 'Guide not found'));
-    return Result.ok(guide);
+    const mine = await this.progress.find(visitId, caller.data.value);
+    return Result.ok({
+      ...guide,
+      progress: progressView(
+        mine,
+        guide.steps.map(s => s.id),
+      ),
+    });
   }
 }

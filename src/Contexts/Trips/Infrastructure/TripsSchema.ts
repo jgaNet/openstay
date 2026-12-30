@@ -110,3 +110,25 @@ export const VISIT_GUIDES_FROM_VISITS: [string, string] = [
   END $$;
 `,
 ];
+
+/**
+ * Each traveller's progress in visits' guides (ADR 239): one row per traveller and visit, theirs alone, saved at one version. The
+ * visit and the account are unique together: a second progress for one traveller in one guide is refused by the database.
+ */
+export const GUIDE_PROGRESS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS guide_progress (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    trip_id TEXT NOT NULL,
+    visit_id TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    current_step_id TEXT,
+    completed_step_ids JSONB NOT NULL,
+    started_at TEXT,
+    completed_at TEXT,
+    updated_at TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    UNIQUE (visit_id, account_id)
+  );
+  CREATE INDEX IF NOT EXISTS guide_progress_trip ON guide_progress (trip_id, account_id);
+`;

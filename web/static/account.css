@@ -8825,3 +8825,26 @@ body[data-page='today'][data-daypart] .tt-tabs {
   justify-content: space-between;
   gap: 8px 16px;
 }
+
+/* A visit's guide: the reader's own progress (ADR 239). */
+.visit-guide-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 2px;
+}
+.visit-guide-progress small {
+  color: var(--muted, #666);
+}
+.visit-guide-progress .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}
+.visit-guide-progress .pill-btn svg {
+  width: 14px;
+  height: 14px;
+}

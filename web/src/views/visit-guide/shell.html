@@ -1,0 +1,58 @@
+<!doctype html>
+<!--
+  A visit's guide, an MCP Apps view (ADR 239): what show_trip_visit_guide answers — the steps in walking order with the person's own
+  progress, the step they are at, what to see and know, the sources — and a narration bar that reads the step aloud with the device's
+  voice. Presentation only: starting, finishing a step and starting over are tools of the server called through the host
+  (tools/call), each answering the guide as it then is. It never sees a token and fetches nothing itself. What every view shares is
+  inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 560px; padding-bottom: 76px; }
+      .kicker { margin: 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--os-accent); font-weight: 700; }
+      h1 { margin: 2px 0 2px; font-size: 1.3rem; }
+      .facts { margin: 0; }
+      .progress { margin: 12px 0 6px; padding: 10px 12px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
+      .progress p { margin: 0 0 6px; display: flex; justify-content: space-between; font-size: .9rem; }
+      .bar { height: 6px; border-radius: 3px; background: var(--os-bg-2); overflow: hidden; }
+      .bar span { display: block; height: 100%; background: var(--os-accent); }
+      .steps { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+      .step { border: 1px solid var(--os-border); border-radius: var(--os-radius); }
+      .step[data-current='true'] { border-color: var(--os-accent); border-width: 2px; }
+      .step > button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 9px 12px; }
+      .step > button:focus-visible { outline: 2px solid var(--os-accent); outline-offset: 2px; border-radius: var(--os-radius); }
+      .mark { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; background: var(--os-bg-2); color: var(--os-muted); }
+      .step[data-done='true'] .mark { background: var(--os-accent); color: #fff; }
+      .step[data-current='true'] .mark { border: 2px solid var(--os-accent); color: var(--os-accent); background: transparent; }
+      .step h2 { margin: 0; font-size: .98rem; }
+      .step small { color: var(--os-muted); }
+      .next { font-size: .72rem; color: var(--os-accent); font-weight: 700; display: block; }
+      .body { padding: 0 12px 12px 50px; }
+      .body p { margin: 0 0 8px; white-space: pre-line; }
+      .body h3 { margin: 8px 0 2px; font-size: .85rem; }
+      .body ul { margin: 0 0 6px; padding-left: 18px; }
+      .body .row { gap: 8px; flex-wrap: wrap; }
+      .sources { font-size: .85rem; }
+      .sources ol { padding-left: 18px; }
+      .player { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: var(--os-bg); border-top: 1px solid var(--os-border); }
+      .player .play { width: 40px; height: 40px; border-radius: 50%; padding: 0; background: var(--os-accent); color: #fff; border: 0; font-size: 1rem; }
+      .player div { flex: 1; min-width: 0; }
+      .player strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .player small { color: var(--os-muted); }
+      .player .rate { min-width: 44px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 220px"></div>
+      <p class="muted">Le guide de la visite…</p>
+    </main>
+    <script data-view></script>
+  </body>
+</html>

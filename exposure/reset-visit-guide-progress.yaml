@@ -1,0 +1,15 @@
+operation: ResetVisitGuideProgress
+context: Trips
+mcp:
+  name: reset_trip_visit_guide_progress
+  description: >-
+    Sets the person's own progress in a visit's guide back to nothing, to walk it again; a companion's stays. Only when they ask.
+    Answers the guide with its progress. Refused NotFound when the visit has no guide, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true
