@@ -82,6 +82,18 @@ export const VISIT_GUIDES_OWE_VOICES: [string, string] = [
   `UPDATE visit_guides SET voice_owed = true WHERE split_part(lower(content->>'language'), '-', 1) IN ('fr', 'en')`,
 ];
 
+/**
+ * The attempts counted while no voice could be asked (30 December 2026: the API deployed before the voice's deployable existed, each
+ * run counting one against a step) are forgotten once: a step's voice that has no sound goes, and its guide owes that step again.
+ */
+export const VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS: [string, string] = [
+  '2026-12-30-visit-guides-forget-unheard-attempts',
+  `UPDATE visit_guides
+      SET voices = (SELECT coalesce(jsonb_agg(v), '[]'::jsonb) FROM jsonb_array_elements(voices) v WHERE v->>'file' IS NOT NULL),
+          voice_owed = true
+    WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(voices) v WHERE v->>'file' IS NULL)`,
+];
+
 /** A guide written while it was a field of its visit moves to its own row, and the field leaves the visit (ADR 238). */
 export const VISIT_GUIDES_FROM_VISITS: [string, string] = [
   '2026-12-30-visit-guides-from-visits',
