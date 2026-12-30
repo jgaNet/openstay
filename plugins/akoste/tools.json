@@ -9288,7 +9288,8 @@
                 "minutes",
                 "location",
                 "photo",
-                "sourceIds"
+                "sourceIds",
+                "sound"
               ],
               "properties": {
                 "id": {
@@ -9385,6 +9386,29 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -32707,7 +32731,8 @@
                 "minutes",
                 "location",
                 "photo",
-                "sourceIds"
+                "sourceIds",
+                "sound"
               ],
               "properties": {
                 "id": {
@@ -32804,6 +32829,29 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -47530,7 +47578,8 @@
                 "minutes",
                 "location",
                 "photo",
-                "sourceIds"
+                "sourceIds",
+                "sound"
               ],
               "properties": {
                 "id": {
@@ -47627,6 +47676,29 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -48469,7 +48541,8 @@
                 "minutes",
                 "location",
                 "photo",
-                "sourceIds"
+                "sourceIds",
+                "sound"
               ],
               "properties": {
                 "id": {
@@ -48566,6 +48639,29 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -68869,7 +68965,8 @@
                 "minutes",
                 "location",
                 "photo",
-                "sourceIds"
+                "sourceIds",
+                "sound"
               ],
               "properties": {
                 "id": {
@@ -68966,6 +69063,29 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -69440,7 +69560,8 @@
                 "minutes",
                 "location",
                 "photo",
-                "sourceIds"
+                "sourceIds",
+                "sound"
               ],
               "properties": {
                 "id": {
@@ -69537,6 +69658,29 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }

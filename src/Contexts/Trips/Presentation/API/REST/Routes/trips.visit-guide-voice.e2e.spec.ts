@@ -1,45 +1,48 @@
-import { IResult, Result } from '@Architecture/Domain';
+import { createServer, Server } from 'node:http';
+import { AddressInfo } from 'node:net';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
-
-import {
-  INarrationVoice,
-  NarrationSaid,
-  NarrationVoiceUnavailable,
-} from '@Contexts/Trips/Application/Ports/INarrationVoice';
 
 /**
  * A visit's guide told by Akoste's own voice (ADR 240), the whole server running: a guide saved, the jobs' sweep asks the voice each
  * step's narration, keeps its sound in the photos' store (the local stand-in, served by this server) and the guide answers each step's
  * sound; a step whose narration is revised is told again, its old sound removed from the store; a voice that does not answer leaves
- * the step without one, never an error. The voice is the test's, as the deployable answers: the sound and its length.
+ * the step without one, never an error. The voice is the test's, answering over HTTP as the deployable does: the sound and its length.
  */
-class TestVoice implements INarrationVoice {
-  readonly configured = true;
-  down = false;
-  readonly said: { text: string; language: string }[] = [];
-  async say(text: string, language: string): Promise<IResult<NarrationSaid>> {
-    this.said.push({ text, language });
-    if (this.down) return Result.fail(new NarrationVoiceUnavailable('down'));
-    return Result.ok({ bytes: new TextEncoder().encode(`mp3:${text}`), seconds: 12.5 });
-  }
-}
-
-const voice = new TestVoice();
+const voice = { down: false, said: [] as { text: string; language: string }[] };
+let voiceServer: Server;
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
+  voiceServer = createServer((req, res) => {
+    let body = '';
+    req.on('data', chunk => (body += chunk));
+    req.on('end', () => {
+      const asked = JSON.parse(body) as { text: string; language: string };
+      voice.said.push(asked);
+      if (voice.down) {
+        res.writeHead(503).end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'x-narration-seconds': '12.5' }).end(`mp3:${asked.text}`);
+    });
+  });
+  await new Promise<void>(resolve => voiceServer.listen(0, '127.0.0.1', resolve));
   app = await createApplication({
     dataTourismeApiKey: '',
     dataTourismeFilesUrl: '',
     photosLocal: true,
-    narrationVoice: voice,
+    voiceUrl: `http://127.0.0.1:${(voiceServer.address() as AddressInfo).port}`,
     jobsIntervalSeconds: 1,
   });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
-afterAll(() => app.stop());
+afterAll(async () => {
+  await app.stop();
+  voiceServer.close();
+});
 
 const today = new Date().toISOString().slice(0, 10);
 
