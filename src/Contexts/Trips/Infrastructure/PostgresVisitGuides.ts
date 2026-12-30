@@ -28,6 +28,8 @@ export function visitGuideSnapshotOf(row: VisitGuideRow): VisitGuideSnapshot {
     tripId: row.trip_id,
     visitId: row.visit_id,
     ...row.content,
+    // A step saved before steps had a photo has none (ADR 239).
+    steps: row.content.steps.map(s => ({ ...s, photo: s.photo ?? null })),
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedBy: row.updated_by,

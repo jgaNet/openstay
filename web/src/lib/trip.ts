@@ -70,6 +70,9 @@ export type VisitGuide = {
     whatToKnow: string[];
     narration: string | null;
     sourceIds: string[];
+    /** Its point, when a page read gave it; never guessed. */
+    location?: { lat: number; lng: number } | null;
+    photo?: { url: string; credit: string; page: string | null } | null;
   }[];
   sources: { id: string; title: string; publisher: string | null; url: string; type: string }[];
 };

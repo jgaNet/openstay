@@ -77,6 +77,13 @@ const fortVauban = (over: Record<string, unknown> = {}) => ({
     whatToKnow: ['Ce qu’il faut savoir'],
     narration: `Vous êtes à l’étape ${i + 1}. ${LONG}`,
     minutes: 10,
+    photo: i
+      ? null
+      : {
+          url: 'https://upload.wikimedia.org/wikipedia/commons/f/f0/Fort_Vauban_Fouras.jpg',
+          credit: 'Auteur, CC BY-SA 4.0',
+          page: 'https://commons.wikimedia.org/wiki/File:Fort_Vauban_Fouras.jpg',
+        },
     sourceIds: i % 2 ? ['s1', 's2'] : ['s1'],
   })),
   sources: [
@@ -101,7 +108,7 @@ const fortVauban = (over: Record<string, unknown> = {}) => ({
 type Guide = {
   id: string;
   version: number;
-  steps: { id: string; title: string; sourceIds: string[] }[];
+  steps: { id: string; title: string; sourceIds: string[]; photo: unknown }[];
   sources: unknown[];
 };
 type TripRead = { visits: { id: string; note: string | null; guide: unknown }[] };
@@ -136,6 +143,12 @@ describe('Trips: the guide of a visit (the Fort Vauban incident)', () => {
     expect(guide.version).toBe(1);
     expect(guide.steps.map(s => s.title)).toEqual(STEPS);
     expect(guide.steps[1].sourceIds).toEqual(['s1', 's2']);
+    expect(guide.steps[0].photo).toEqual({
+      url: 'https://upload.wikimedia.org/wikipedia/commons/f/f0/Fort_Vauban_Fouras.jpg',
+      credit: 'Auteur, CC BY-SA 4.0',
+      page: 'https://commons.wikimedia.org/wiki/File:Fort_Vauban_Fouras.jpg',
+    });
+    expect(guide.steps[1].photo).toBeNull();
     expect(guide.sources).toHaveLength(2);
 
     const trip = (await (await request('GET', `/trips/${tripId}`, undefined, owner)).json()) as TripRead;

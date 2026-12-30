@@ -25,6 +25,13 @@ export type GuideSource = {
 export type GuidePoint = { lat: number; lng: number };
 
 /**
+ * A photo of a step (ADR 239), from Wikimedia Commons only: its file's address there, who made it under which licence, and its page.
+ * The server never fetches it; a free licence and a known author are what the credit says, as the writer read it.
+ */
+export type GuidePhoto = { url: string; credit: string; page: string | null };
+export const PHOTO_ORIGIN = 'https://upload.wikimedia.org/';
+
+/**
  * One stop of a guide's walk (ADR 238): its id, born here and kept while it is revised, so that where a traveller is in the walk
  * survives a revision; what it tells, what to look at and to know there, the text to listen to, and the sources it was read in.
  */
@@ -38,6 +45,8 @@ export type GuideStep = {
   narration: string | null;
   minutes: number | null;
   location: GuidePoint | null;
+  /** Its photo, from Wikimedia Commons, when the writer found one of that very place. */
+  photo: GuidePhoto | null;
   sourceIds: string[];
 };
 
@@ -48,6 +57,7 @@ export type GuideStepInput = Pick<GuideStep, 'title' | 'history'> & {
   narration?: string | null;
   minutes?: number | null;
   location?: GuidePoint | null;
+  photo?: { url: string; credit: string; page?: string | null } | null;
   whatToSee?: string[] | null;
   whatToKnow?: string[] | null;
 };
@@ -105,6 +115,7 @@ export const GUIDE_LIMITS = {
   sourceTitle: 200,
   publisher: 120,
   url: 2000,
+  credit: 200,
   minutes: 600,
   stepMinutes: 240,
   total: 80000,

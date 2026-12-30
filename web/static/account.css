@@ -8594,13 +8594,19 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .visit-guide-eq i:nth-child(3) {
   height: 65%;
 }
-.visit-guide-player.playing .visit-guide-eq i {
+.visit-guide-player.playing .visit-guide-eq i,
+.guide-mini.playing .visit-guide-eq i,
+.guide-stage.playing .visit-guide-eq i {
   animation: guide-eq 0.9s ease-in-out infinite alternate;
 }
-.visit-guide-player.playing .visit-guide-eq i:nth-child(2) {
+.visit-guide-player.playing .visit-guide-eq i:nth-child(2),
+.guide-mini.playing .visit-guide-eq i:nth-child(2),
+.guide-stage.playing .visit-guide-eq i:nth-child(2) {
   animation-delay: -0.3s;
 }
-.visit-guide-player.playing .visit-guide-eq i:nth-child(3) {
+.visit-guide-player.playing .visit-guide-eq i:nth-child(3),
+.guide-mini.playing .visit-guide-eq i:nth-child(3),
+.guide-stage.playing .visit-guide-eq i:nth-child(3) {
   animation-delay: -0.6s;
 }
 @keyframes guide-eq {
@@ -8845,6 +8851,746 @@ body[data-page='today'][data-daypart] .tt-tabs {
   font-size: 0.85rem;
 }
 .visit-guide-progress .pill-btn svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visit-guide-progress [data-action='guide-start'] svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* A visit's guide: the map of the step, and the voice chosen (ADR 239). */
+.visit-guide-map {
+  height: 150px;
+  margin: 8px 0 2px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.visit-guide-voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+.visit-guide-voice select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.visit-guide-voice option {
+  color: #111;
+}
+
+.visit-guide-more[hidden] {
+  display: none;
+}
+
+/* A visit's guide full page (ADR 239), opened when the guide starts: a player like a music app's — the step's map as its artwork,
+   its title as the track's, a line of time, the big round play, the story as lyrics, the steps up next. */
+.visit-guide-full {
+  --guide: #17707f;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--guide) 42%, var(--bg)) 0, var(--bg) 420px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .visit-guide-full {
+    --guide: #3bb3c3;
+  }
+}
+:root[data-theme='dark'] .visit-guide-full {
+  --guide: #3bb3c3;
+}
+.visit-guide-full[open] {
+  display: block;
+}
+.guide-stage-head {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  text-align: center;
+}
+.guide-stage-head span {
+  display: grid;
+  min-width: 0;
+}
+.guide-stage-head strong {
+  overflow: hidden;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.visit-guide-kicker {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.guide-stage {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 14px 4px 24px;
+}
+.guide-art {
+  aspect-ratio: 1;
+  max-height: 46vh;
+  margin: 0 auto 20px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 35%);
+}
+.guide-art .visit-guide-map,
+.guide-stage .visit-guide-full .visit-guide-map {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+.guide-art-plain {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  background: linear-gradient(135deg, var(--guide), color-mix(in srgb, var(--guide) 30%, #0b1d26));
+  color: #fff;
+}
+.guide-art-plain span {
+  font-size: 6rem;
+  font-weight: 800;
+  opacity: 0.9;
+}
+.guide-track h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+.guide-artist {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  opacity: 0.7;
+}
+.guide-scrub {
+  position: relative;
+  height: 4px;
+  margin: 18px 0 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.guide-scrub i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+}
+.guide-scrub em {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+.guide-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
+}
+.guide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  margin: 10px 0 14px;
+}
+.guide-controls button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.guide-controls svg {
+  width: 30px;
+  height: 30px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.guide-controls .guide-skip:disabled {
+  opacity: 0.3;
+}
+.guide-controls .guide-play {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+}
+.guide-controls .guide-play svg {
+  width: 28px;
+  height: 28px;
+  stroke: none;
+}
+.guide-done,
+.guide-done-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 12px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.guide-done {
+  border: 0;
+  background: var(--guide);
+  color: #fff;
+}
+.guide-done-note {
+  color: var(--guide);
+}
+.guide-done svg,
+.guide-done-note svg,
+.guide-queue-n svg,
+.guide-about .visit-guide-checked svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-card {
+  margin: 0 0 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--guide) 18%, var(--bg));
+}
+.guide-card h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+.guide-card h3 small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+.guide-lyrics p {
+  margin: 0 0 10px;
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.guide-queue ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-queue button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.guide-queue-n {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.guide-queue button[aria-current='step'] {
+  color: var(--guide);
+  font-weight: 700;
+}
+.guide-queue button[data-done] .guide-queue-n {
+  background: var(--guide);
+  color: #fff;
+}
+.guide-queue-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.guide-about .visit-guide-voice {
+  margin: 0 0 10px;
+}
+.guide-about .visit-guide-checked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--guide);
+  font-size: 0.85rem;
+}
+.guide-about .visit-guide-sources {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* A visit's guide compact (ADR 239): a music app's mini player — the step's artwork, its title, how far the reader went in the
+   guide's colour, done and play, a thin line of progress along its foot; touched, the full page. */
+.guide-mini {
+  --guide: #17707f;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px -6px 0;
+  padding: 8px 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--guide) 22%, var(--bg));
+  overflow: hidden;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .guide-mini {
+    --guide: #3bb3c3;
+    background: color-mix(in srgb, var(--guide) 14%, #3a4448);
+  }
+}
+:root[data-theme='dark'] .guide-mini {
+  --guide: #3bb3c3;
+  background: color-mix(in srgb, var(--guide) 14%, #3a4448);
+}
+.guide-mini-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.guide-mini-art {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--guide), color-mix(in srgb, var(--guide) 30%, #0b1d26));
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+.guide-mini-art .visit-guide-eq i {
+  background: #fff;
+}
+.guide-mini-meta {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.guide-mini-meta strong {
+  overflow: hidden;
+  font-size: 1rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.guide-mini-meta small {
+  overflow: hidden;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+.guide-mini-done {
+  color: var(--guide);
+  font-weight: 600;
+}
+.guide-mini-check,
+.guide-mini-play {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+.guide-mini-check {
+  width: 32px;
+  height: 32px;
+  border: 2px solid color-mix(in srgb, currentColor 60%, transparent);
+}
+.guide-mini-check.done {
+  border-color: var(--guide);
+  background: var(--guide);
+  color: #0b1d26;
+}
+.guide-mini-check svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-mini-play svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+.guide-mini-line {
+  position: absolute;
+  right: 8px;
+  bottom: 3px;
+  left: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.guide-mini-line i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+}
+.guide-mini-art .visit-guide-eq {
+  height: 18px;
+  gap: 3px;
+}
+.guide-mini-art .visit-guide-eq i {
+  width: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-mini.playing .visit-guide-eq i,
+  .guide-stage.playing .visit-guide-eq i {
+    animation: none;
+  }
+}
+.guide-card h3 {
+  font-family: inherit;
+}
+/* A step's photo (ADR 239), from Wikimedia Commons: the artwork of the track, credited on it; the map then below the story. */
+.guide-art {
+  position: relative;
+  padding: 0;
+}
+.guide-art img,
+.guide-mini-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.guide-art figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 18px 10px 6px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 60%));
+  color: #fff;
+  font-size: 0.68rem;
+  text-align: right;
+}
+.guide-art figcaption a {
+  color: inherit;
+}
+.guide-where .visit-guide-map {
+  height: 170px;
+  margin: 0;
+}
+.guide-mini-art {
+  position: relative;
+  overflow: hidden;
+}
+.guide-mini-art img {
+  position: absolute;
+  inset: 0;
+}
+.guide-mini-art .visit-guide-eq {
+  position: relative;
+}
+.guide-mini.playing .guide-mini-art img {
+  filter: brightness(0.55);
+}
+/* Autoplay (ADR 239): at the left of the controls, like a music app's repeat; lit, with its dot, when it is on. */
+.guide-controls {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
+  gap: 26px;
+}
+.guide-controls .guide-auto {
+  position: relative;
+  justify-self: start;
+  opacity: 0.6;
+}
+.guide-controls .guide-auto svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.guide-controls .guide-auto.on {
+  color: var(--guide);
+  opacity: 1;
+}
+.guide-controls .guide-auto.on::after {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+  transform: translateX(-50%);
+}
+.guide-controls .guide-skip:first-child {
+  grid-column: 2;
+}
+/* A guide with some fun in it (ADR 239): two warm and cool lights drifting behind the stage, the artwork breathing while it is
+   told, a record spinning when a step has no picture, the play button in the guide's colours, confetti when a step is done. */
+.visit-guide-full {
+  --guide-warm: #f2a65a;
+  --guide-pink: #e86a8a;
+  overflow-x: hidden;
+}
+.visit-guide-full::before,
+.visit-guide-full::after {
+  position: fixed;
+  z-index: 0;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  content: '';
+  filter: blur(70px);
+  opacity: 0.35;
+  pointer-events: none;
+  animation: guide-drift 18s ease-in-out infinite alternate;
+}
+.visit-guide-full::before {
+  top: -30vmax;
+  left: -25vmax;
+  background: var(--guide);
+}
+.visit-guide-full::after {
+  top: -10vmax;
+  right: -35vmax;
+  background: var(--guide-warm);
+  opacity: 0.22;
+  animation-delay: -9s;
+}
+.visit-guide-full > * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes guide-drift {
+  to {
+    transform: translate(12vmax, 10vmax) scale(1.15);
+  }
+}
+.guide-art {
+  border-radius: 22px;
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.guide-stage.playing .guide-art {
+  animation: guide-breathe 3.2s ease-in-out infinite;
+}
+@keyframes guide-breathe {
+  50% {
+    transform: scale(1.025) rotate(-0.6deg);
+  }
+}
+.guide-art-plain {
+  background:
+    radial-gradient(circle at 30% 20%, var(--guide-warm), transparent 55%),
+    radial-gradient(circle at 80% 90%, var(--guide-pink), transparent 50%),
+    linear-gradient(135deg, var(--guide), #0b1d26);
+}
+.guide-disc {
+  display: grid;
+  width: 72%;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #111 0 2px, #1c1c1c 2px 4px);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 45%);
+}
+.guide-disc span {
+  display: grid;
+  width: 38%;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--guide-warm), var(--guide-pink));
+  color: #fff;
+  font-size: 2.6rem;
+  font-weight: 800;
+}
+.guide-stage.playing .guide-disc {
+  animation: guide-spin 6s linear infinite;
+}
+@keyframes guide-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.guide-scrub i {
+  background: linear-gradient(90deg, var(--guide), var(--guide-warm));
+}
+.guide-scrub em {
+  background: var(--guide-warm);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--guide-warm) 30%, transparent);
+}
+.guide-controls button {
+  transition: transform 0.15s;
+}
+.guide-controls button:active:not(:disabled) {
+  transform: scale(0.88);
+}
+.guide-controls .guide-play {
+  background: linear-gradient(135deg, var(--guide), var(--guide-pink) 120%);
+  color: #fff;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--guide) 55%, transparent);
+}
+.guide-stage.playing .guide-play {
+  animation: guide-pulse 1.6s ease-out infinite;
+}
+@keyframes guide-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--guide) 60%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 18px transparent;
+  }
+}
+.guide-done {
+  background: linear-gradient(90deg, var(--guide), color-mix(in srgb, var(--guide) 50%, var(--guide-warm)));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--guide) 35%, transparent);
+  transition: transform 0.15s;
+}
+.guide-done:active {
+  transform: scale(0.97);
+}
+.guide-done-note svg {
+  animation: guide-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.6);
+}
+@keyframes guide-pop {
+  from {
+    transform: scale(0);
+  }
+}
+.guide-stage {
+  position: relative;
+}
+.guide-cheer {
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.guide-cheer i {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--guide-warm);
+  opacity: 0;
+  animation: guide-confetti 1.1s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+  --a: calc(var(--k) * 25.7deg);
+}
+.guide-cheer i:nth-child(3n) {
+  background: var(--guide-pink);
+}
+.guide-cheer i:nth-child(3n + 1) {
+  background: var(--guide);
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+}
+@keyframes guide-confetti {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-130px) rotate(540deg);
+  }
+}
+.guide-queue li:nth-child(4n + 1) .guide-queue-n {
+  background: color-mix(in srgb, var(--guide) 30%, transparent);
+}
+.guide-queue li:nth-child(4n + 2) .guide-queue-n {
+  background: color-mix(in srgb, var(--guide-warm) 30%, transparent);
+}
+.guide-queue li:nth-child(4n + 3) .guide-queue-n {
+  background: color-mix(in srgb, var(--guide-pink) 30%, transparent);
+}
+.guide-queue li:nth-child(4n) .guide-queue-n {
+  background: color-mix(in srgb, #8a7ff0 30%, transparent);
+}
+.guide-queue button[data-done] .guide-queue-n {
+  background: var(--guide);
+}
+.guide-queue button[aria-current='step'] {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--guide) 14%, transparent);
+}
+.guide-mini-art {
+  background:
+    radial-gradient(circle at 30% 20%, #f2a65a, transparent 60%), linear-gradient(135deg, var(--guide), #0b1d26);
+}
+.guide-mini.playing .guide-mini-art {
+  animation: guide-breathe 3.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .visit-guide-full::before,
+  .visit-guide-full::after,
+  .guide-stage.playing .guide-art,
+  .guide-stage.playing .guide-disc,
+  .guide-stage.playing .guide-play,
+  .guide-mini.playing .guide-mini-art,
+  .guide-done-note svg {
+    animation: none;
+  }
+  .guide-cheer {
+    display: none;
+  }
+}
+.guide-cheer {
+  z-index: 5;
 }

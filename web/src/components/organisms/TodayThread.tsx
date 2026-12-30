@@ -431,7 +431,9 @@ export function TodayThread({
       late: !marked && when === 'done',
       note: v.note ?? null,
       // Its guide, read step by step or listened to; none yet, asked of the traveller's assistant (the storm visit-guide).
-      extra: v.guide?.steps ? <VisitGuidePlayer tripId={trip.id} visitId={v.id} summary={v.guide} /> : null,
+      extra: v.guide?.steps ? (
+        <VisitGuidePlayer tripId={trip.id} visitId={v.id} summary={v.guide} place={v.place} />
+      ) : null,
     });
   }
   if (arrival && arrivalCard && arrival.checkIn > day) {
