@@ -1529,6 +1529,8 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
           note: 'Un quatuor sous les étoiles.',
           url: 'https://nuits.example/concert',
           window: [{ day: '2027-07-06', opens: '21:00', closes: '23:00' }],
+          // The card it was kept from (ADR 242): the guides others shared of it are offered to the visit.
+          sourceId: 'E2',
         },
       ],
     });
@@ -1695,6 +1697,7 @@ test('the places to visit and the visits proposed: who proposed them and why, on
       note: 'Sciences et sociétés.',
       url: 'https://museedesconfluences.example/',
       window: [{ day: '2027-07-06', opens: '10:30', closes: '18:30' }],
+      sourceId: 'M1',
     });
 
     // A place whose hours are not known says so; passed, it is passed for the person alone on this stage (the storm
