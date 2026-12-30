@@ -1057,7 +1057,17 @@
           /* @__PURE__ */ u$1("span", { children: t2.progress }),
           /* @__PURE__ */ u$1("strong", { children: t2.of(progress.completedSteps, steps.length) })
         ] }),
-        /* @__PURE__ */ u$1("div", { class: "bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": steps.length, "aria-valuenow": progress.completedSteps, children: /* @__PURE__ */ u$1("span", { style: { width: `${steps.length ? 100 * progress.completedSteps / steps.length : 0}%` } }) })
+        /* @__PURE__ */ u$1(
+          "div",
+          {
+            class: "bar",
+            role: "progressbar",
+            "aria-valuemin": 0,
+            "aria-valuemax": steps.length,
+            "aria-valuenow": progress.completedSteps,
+            children: /* @__PURE__ */ u$1("span", { style: { width: `${steps.length ? 100 * progress.completedSteps / steps.length : 0}%` } })
+          }
+        )
       ] }),
       finished ? /* @__PURE__ */ u$1("p", { class: "notice", role: "status", children: [
         t2.finished,
@@ -1114,15 +1124,7 @@
           /* @__PURE__ */ u$1("strong", { children: shown.title }),
           /* @__PURE__ */ u$1("small", { children: t2.listen })
         ] }),
-        /* @__PURE__ */ u$1(
-          "button",
-          {
-            type: "button",
-            class: "rate",
-            onClick: () => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length]),
-            children: `${rate}×`
-          }
-        )
+        /* @__PURE__ */ u$1("button", { type: "button", class: "rate", onClick: () => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length]), children: `${rate}×` })
       ] }) : null
     ] });
   }
