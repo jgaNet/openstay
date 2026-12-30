@@ -1272,6 +1272,73 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a guide whose sounds are being made offers Akoste's voice once they are, the page not loaded again`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const visit = w.trip.visits.find(v => v.id === 'V1');
+    visit.guide = { guideId: 'G1', language: 'fr', title: 'Arènes de Nîmes', steps: 1, minutes: 10, version: 1 };
+    const step = {
+      id: 'st1',
+      title: 'La façade',
+      history: 'Un amphithéâtre romain.',
+      whatToSee: [],
+      whatToKnow: [],
+      narration: null,
+      sourceIds: ['s1'],
+      sound: null,
+    };
+    const guide = sound => ({
+      id: 'G1',
+      version: 1,
+      title: 'Arènes de Nîmes',
+      introduction: null,
+      minutes: 10,
+      steps: [{ ...step, sound }],
+      voicing: !sound,
+      progress: { currentStepId: null, completedStepIds: [], completedSteps: 0 },
+      sources: [{ id: 's1', title: 'Arènes', publisher: null, url: 'https://www.arenes-nimes.com/', type: 'monument' }],
+    });
+    w.guides = { V1: guide(null) };
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      await page.evaluate(() => {
+        window.SpeechSynthesisUtterance = class {
+          constructor(text) {
+            this.text = text;
+          }
+        };
+        window.speechSynthesis.speak = () => {};
+        window.speechSynthesis.cancel = () => {};
+        const code = document.documentElement.lang.startsWith('en') ? 'en-GB' : 'fr-FR';
+        window.speechSynthesis.getVoices = () => [{ name: 'Plain', lang: code, localService: true }];
+      });
+      await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ status: 204 }));
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
+      const player = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-player]');
+      await player.waitFor();
+      await player.locator('[data-action="guide-start"]').click();
+      await page.locator('dialog[data-guide-full]').waitFor();
+      const voice = page.locator('dialog[data-guide-full] [data-guide-voice]');
+      // Still being made: the device's one voice, nothing to choose.
+      assert.equal(await voice.count(), 0);
+      // Made: the player asks again (here, as the page comes back to the front) and offers Akoste's voice first.
+      w.guides = { V1: guide({ url: 'https://storage.googleapis.com/akoste-photos/guides/G1/st1.mp3', seconds: 30 }) };
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await page.waitForFunction(
+        () => document.querySelectorAll('dialog[data-guide-full] [data-guide-voice] option').length === 2,
+      );
+      assert.deepEqual(await voice.locator('option').allTextContents(), [
+        lang === 'en' ? 'Akoste’s voice' : 'Voix d’Akoste',
+        'Plain',
+      ]);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): the guide of the stage under way, under the trip, folded`, async () => {
     const w = world();
     w.today = '2027-07-11';

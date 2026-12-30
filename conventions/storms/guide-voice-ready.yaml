@@ -1,0 +1,49 @@
+# The member told when a guide's voice is ready, as the owner asked it on 30 December 2026 (ADR 241), its questions decided by the
+# owner the same day.
+schemaVersion: 1
+feature: guide-voice-ready
+intent: >-
+  Once the server's voice has said every step of a visit's guide, the member who wrote or revised it is told, in the inbox and on their
+  devices, and the open player offers Akoste's voice without the page being loaded again.
+done: true
+hotSpots:
+  - question: Who is told that a guide's voice is ready?
+    decision: >-
+      The member who wrote or revised it last (the owner, 30 December 2026); the other members find it when they open the visit.
+  - question: When is it told, at the first step said or once every step is said?
+    decision: >-
+      Once every step is said (the owner, 30 December 2026), a step the voice gave up on counting as said; a guide none of whose steps
+      could be said tells nobody.
+  - question: Through which channel?
+    decision: >-
+      The inbox and a push to the member's devices, never an email (the owner, 30 December 2026; ADR 241).
+  - question: >-
+      When the sounds are made again without the member asking (a revision by someone else, a new way of reading the numbers), is the
+      member told again?
+    decision: >-
+      Only after a revision, and then the member who revised it (the owner, 30 December 2026); sounds made again by the server alone
+      tell nobody.
+contexts:
+  - id: Trips
+    commands: []
+    queries: []
+    events: [VisitGuideVoiced]
+    policies:
+      - 'on': VisitGuideVoiced
+        kind: domain-event
+        publishes: [VisitGuideVoiced]
+        events: []
+  - id: Notifications
+    commands: []
+    queries: []
+    events: []
+    policies:
+      - 'on': VisitGuideVoiced
+        kind: integration-event
+        publishes: []
+        events: [NoticeOwed]
+links:
+  - mechanism: integration-event
+    upstream: Trips
+    downstream: Notifications
+    contracts: [VisitGuideVoiced]

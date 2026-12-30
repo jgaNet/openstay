@@ -119,7 +119,8 @@ import { CompleteVisitGuideStepCommandHandler } from '@Contexts/Trips/Applicatio
 import { ResetVisitGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetVisitGuideProgress/ResetVisitGuideProgressCommandEvent';
 import { ResetVisitGuideProgressCommandHandler } from '@Contexts/Trips/Application/Commands/ResetVisitGuideProgress/ResetVisitGuideProgressCommandHandler';
 import { ForgetGuideProgressOnGuideRemovedHandler } from '@Contexts/Trips/Application/Events/ForgetGuideProgressOnGuideRemovedHandler';
-import { VisitGuideRemovedEvent } from '@Contexts/Trips/Domain/VisitGuide/VisitGuideEvents';
+import { VisitGuideRemovedEvent, VisitGuideVoicedEvent } from '@Contexts/Trips/Domain/VisitGuide/VisitGuideEvents';
+import { VisitGuideVoicedHandler } from '@Contexts/Trips/Application/Events/VisitGuideVoicedHandler';
 import {
   PostgresGuideProgress,
   PostgresGuideProgressQueries,
@@ -255,6 +256,7 @@ export function tripsWiring(
     ],
     domainEvents: [
       { event: CompanionInvitedEvent, handlers: [new CompanionInvitedHandler(site, members)] },
+      { event: VisitGuideVoicedEvent, handlers: [new VisitGuideVoicedHandler(site)] },
       {
         event: TripDeletedEvent,
         handlers: [

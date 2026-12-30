@@ -6,6 +6,7 @@ import {
   VisitGuideRevisedEvent,
   VisitGuideSavedEvent,
   VisitGuideStepVoicedEvent,
+  VisitGuideVoicedEvent,
 } from './VisitGuideEvents';
 import { GuideChanged } from './VisitGuideExceptions';
 import { checkGuide, narrationKey, sameContent, toldOf, VOICE_ATTEMPTS, voiced } from './VisitGuideRules';
@@ -36,6 +37,7 @@ export class VisitGuide extends AggregateRoot {
   #updatedAt: string;
   #removed = false;
   #voices: StepVoice[];
+  #announceTo: string | null;
 
   private constructor(id: Id, version: number, s: Omit<VisitGuideSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -54,6 +56,7 @@ export class VisitGuide extends AggregateRoot {
     this.#updatedBy = s.updatedBy;
     this.#updatedAt = s.updatedAt;
     this.#voices = s.voices ?? [];
+    this.#announceTo = s.announceTo ?? null;
   }
 
   /** Writes the first guide of a visit, at the version expected if one is (0: none yet). Refused InvalidGuide, GuideChanged. */
@@ -79,6 +82,7 @@ export class VisitGuide extends AggregateRoot {
       updatedBy: input.by,
       updatedAt: at,
       voices: [],
+      announceTo: voiced(content.data.language) ? input.by : null,
     });
     guide.record(
       VisitGuideSavedEvent.set({
@@ -135,6 +139,7 @@ export class VisitGuide extends AggregateRoot {
     this.#content = content.data;
     this.#updatedBy = input.by;
     this.#updatedAt = at;
+    this.#announceTo = voiced(content.data.language) ? input.by : null;
     this.record(
       VisitGuideRevisedEvent.set({
         ...this.#fact(input.by, at),
@@ -213,7 +218,33 @@ export class VisitGuide extends AggregateRoot {
         }),
       );
     }
+    this.#announceOnceTold(input.at);
     return unused;
+  }
+
+  /**
+   * Once the voice owes nothing more (the guide-voice-ready storm), the member who wrote or revised the guide is told, once, when at
+   * least one step has its sound; a guide none of whose steps could be said tells nobody. Sounds made again by the server alone (a new
+   * way of reading) tell nobody: there is no one to tell.
+   */
+  #announceOnceTold(at: Date): void {
+    if (!this.#announceTo || this.owedNarrations().length > 0) return;
+    const told = this.sounds().size;
+    if (told > 0) {
+      this.record(
+        VisitGuideVoicedEvent.set({
+          id: Id.generate().value,
+          guideId: this.id,
+          tripId: this.#tripId,
+          visitId: this.#visitId,
+          accountId: this.#announceTo,
+          title: this.#content.title,
+          steps: told,
+          at: at.toISOString(),
+        }),
+      );
+    }
+    this.#announceTo = null;
   }
 
   /** Forgets the sounds of the steps a revision removed (ADR 240), and answers their files, to remove from the store once saved. */
@@ -241,12 +272,18 @@ export class VisitGuide extends AggregateRoot {
       updatedBy: this.#updatedBy,
       updatedAt: this.#updatedAt,
       voices: this.#voices,
+      announceTo: this.#announceTo,
     };
   }
 
   #fact(by: string, at: string) {
     return { guideId: this.id, tripId: this.#tripId, visitId: this.#visitId, by, at };
   }
+}
+
+/** Whether the server's voice still owes a guide as it is kept a step's sound (ADR 241). */
+export function owesNarrations(guide: VisitGuideSnapshot): boolean {
+  return VisitGuide.fromSnapshot(guide).owedNarrations().length > 0;
 }
 
 /** Each step's sound in a guide as it is kept, when it was made for what the step says now (ADR 240), by step id. */

@@ -638,6 +638,16 @@ relationships:
       the address, who invited, the link that joins the trip), and Accounts makes an account for an address that has none, with a
       temporary password, and announces the invitation for Notifications to send. Carried by the integration event CompanionInvited
       (SharedKernel), read by Accounts through an anti-corruption handler.
+  - upstream: Trips
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A member who wrote or revised a visit's guide is told when the server's voice has said all of it (ADR 241): when the guide
+      plays with Akoste's voice is Trips' fact, how and where a person is told is Notifications'. Trips says only that this guide,
+      of this trip and this visit, is told for this member (the telling's id, the guide's title, how many steps the voice tells,
+      the page where it plays), and Notifications owes them one notice, in the inbox and on their devices, never by email. Carried
+      by the integration event VisitGuideVoiced (SharedKernel), read by Notifications through an anti-corruption handler.
   - upstream: Accounts
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

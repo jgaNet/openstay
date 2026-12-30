@@ -5,3 +5,8 @@
 export function tripInvitationPage(site: string, invitation: string): string {
   return `${site}/trips/join/#${invitation}`;
 }
+
+/** The page where a trip's visit guides play (« Aujourd'hui », the trip named in its fragment). */
+export function tripTodayPage(site: string, tripId: string): string {
+  return `${site}/today/#${encodeURIComponent(tripId)}`;
+}

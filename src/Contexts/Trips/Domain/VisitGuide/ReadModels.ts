@@ -16,6 +16,8 @@ export type VisitGuideView = {
   minutes: number;
   /** Its steps, each with its sound when the server's voice told it (ADR 240). */
   steps: (GuideStep & { sound: StepSound | null })[];
+  /** Whether the server's voice still owes one of its steps a sound (ADR 241): a player asks again until it owes none. */
+  voicing: boolean;
   sources: GuideSource[];
   createdBy: string;
   createdAt: string;

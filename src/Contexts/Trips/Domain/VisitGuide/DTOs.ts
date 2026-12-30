@@ -116,6 +116,11 @@ export type VisitGuideSnapshot = GuideContent & {
   updatedAt: string;
   /** Its steps' sounds (ADR 240); none until the server's voice told them. */
   voices: StepVoice[];
+  /**
+   * The member to tell once every step is said (the guide-voice-ready storm): who wrote or revised the guide last, while its steps are
+   * still being said; null once told, or when the sounds are made again by the server alone.
+   */
+  announceTo?: string | null;
 };
 
 /**

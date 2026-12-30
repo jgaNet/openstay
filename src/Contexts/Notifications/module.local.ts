@@ -48,6 +48,9 @@ import {
   OutsideCalendarAnsweringAgainIntegrationEvent,
   OutsideCalendarStoppedAnsweringIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/ListingCalendarIntegrationEvents';
+import { GuideVoicedNoticeOwing } from '@Contexts/Notifications/Domain/GuideNotice/GuideVoicedNoticeOwing';
+import { VisitGuideVoicedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/VisitGuideVoicedIntegrationEventHandler';
+import { VisitGuideVoicedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/TripIntegrationEvents';
 import { OutsideCalendarNoticeOwing } from '@Contexts/Notifications/Domain/OutsideCalendarNotice/OutsideCalendarNoticeOwing';
 import { OutsideCalendarStoppedAnsweringIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarStoppedAnsweringIntegrationEventHandler';
 import { OutsideCalendarAnsweringAgainIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarAnsweringAgainIntegrationEventHandler';
@@ -198,6 +201,7 @@ export function notificationsWiring(
   const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
   const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
   const outsideCalendarOwing = new OutsideCalendarNoticeOwing(notices, languages);
+  const guideVoicedOwing = new GuideVoicedNoticeOwing(notices, languages);
   const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
@@ -352,6 +356,10 @@ export function notificationsWiring(
       {
         event: OutsideCalendarStoppedAnsweringIntegrationEvent,
         handlers: [new OutsideCalendarStoppedAnsweringIntegrationEventHandler(outsideCalendarOwing)],
+      },
+      {
+        event: VisitGuideVoicedIntegrationEvent,
+        handlers: [new VisitGuideVoicedIntegrationEventHandler(guideVoicedOwing)],
       },
       {
         event: OutsideCalendarAnsweringAgainIntegrationEvent,

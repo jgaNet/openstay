@@ -132,6 +132,9 @@ export const GUIDE_SPARK = SPARK;
 /** The guides read so far, by id and version: a bubble opened again does not read its guide again. */
 const read = new Map<string, VisitGuide>();
 
+/** How often a guide whose sounds are still being made is asked again (ADR 241). */
+const VOICING_EVERY_MS = 20_000;
+
 /**
  * A visit's guide in the bubble the visit opens on « Aujourd'hui »: its player (ADR 238). The trip says only that there is one; the
  * guide itself is read when the bubble opens, once per version.
@@ -168,6 +171,34 @@ export function VisitGuidePlayer({
     };
   }, [key]);
   const path = `/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`;
+  // While Akoste's voice still owes a step its sound (ADR 241), the guide is asked again, now and then and at once when a push comes
+  // (the site's worker passes it on): its sounds arrive, and the voice picker offers Akoste's voice, without the page loaded again.
+  const voicing = guide?.voicing === true;
+  useEffect(() => {
+    if (!voicing) return;
+    let live = true;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const { status, data } = await S()
+        .call<VisitGuide>(path, { auth: useTrip.getState().auth })
+        .catch(() => ({ status: 0, data: null }));
+      if (!live || status !== 200 || !data) return;
+      read.set(key, data);
+      setGuide(data);
+    };
+    const timer = setInterval(() => void refresh(), VOICING_EVERY_MS);
+    const pushed = (event: MessageEvent) => {
+      if ((event.data as { type?: string } | null)?.type === 'akoste-push') void refresh();
+    };
+    navigator.serviceWorker?.addEventListener('message', pushed);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      navigator.serviceWorker?.removeEventListener('message', pushed);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [voicing, key]);
   // A step finished or the walk started over (ADR 239): the reader's own progress, read again as the server keeps it.
   const [full, setFull] = useState(false);
   const act = async (what: 'start' | 'complete-step' | 'reset', stepId?: string) => {

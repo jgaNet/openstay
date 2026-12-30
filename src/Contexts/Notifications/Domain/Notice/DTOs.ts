@@ -493,6 +493,23 @@ export interface HostDebtIncurredNoticeBody {
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
+/**
+ * A visit's guide is told in full by the server's voice (the guide-voice-ready storm, ADR 241), told to the member who wrote or revised
+ * it: in the inbox and on their devices, never by email. `id` is the telling's, which Trips announced: it owes one notice ever. `title`
+ * is the guide's, `steps` how many of its steps the voice tells, `guideUrl` the page where it plays.
+ */
+export interface GuideVoicedNoticeBody {
+  kind: 'guide-voiced';
+  accountId: string;
+  tripId: string;
+  visitId: string;
+  guideId: string;
+  title: string;
+  steps: number;
+  guideUrl: string;
+  lang: string;
+}
+
 export type NoticeBody =
   | BookingNoticeBody
   | BookingLapsedNoticeBody
@@ -526,7 +543,8 @@ export type NoticeBody =
   | AccountSuspensionNoticeBody
   | ListingReinstatedNoticeBody
   | BankDetailsChangedNoticeBody
-  | HostDebtIncurredNoticeBody;
+  | HostDebtIncurredNoticeBody
+  | GuideVoicedNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

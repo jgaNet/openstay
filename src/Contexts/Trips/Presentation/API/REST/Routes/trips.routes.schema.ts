@@ -1162,6 +1162,7 @@ export const GetVisitGuideResSchema = {
       'introduction',
       'minutes',
       'steps',
+      'voicing',
       'sources',
       'createdBy',
       'createdAt',
@@ -1179,6 +1180,11 @@ export const GetVisitGuideResSchema = {
       introduction: { type: ['string', 'null'] },
       minutes: { type: 'integer' },
       steps: { type: 'array', items: GuideStepView },
+      voicing: {
+        type: 'boolean',
+        description:
+          "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none",
+      },
       sources: { type: 'array', items: GuideSourceView },
       createdBy: { type: 'string' },
       createdAt: { type: 'string' },

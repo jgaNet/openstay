@@ -15,3 +15,19 @@ export class CompanionInvitedIntegrationEvent extends IntegrationEvent<{
   invitedByName: string;
   invitationUrl: string;
 }> {}
+
+/**
+ * Every step of a visit's guide was said by the server's voice (the guide-voice-ready storm, ADR 241): Trips tells the member who wrote
+ * or revised it, for Notifications to say. `id` is this telling's, once; `accountId` the member; `tripId`, `visitId` and `guideId` the
+ * guide's place; `title` the guide's as it reads; `steps` how many of its steps the voice tells; `guideUrl` the page where it plays.
+ */
+export class VisitGuideVoicedIntegrationEvent extends IntegrationEvent<{
+  id: string;
+  accountId: string;
+  tripId: string;
+  visitId: string;
+  guideId: string;
+  title: string;
+  steps: number;
+  guideUrl: string;
+}> {}

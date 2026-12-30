@@ -45,6 +45,7 @@ const PUSHED = new Set([
   'outside-calendar-stopped',
   'outside-calendar-answering',
   'bank-details-changed',
+  'guide-voiced',
 ]);
 
 /** A day: a push the device has not fetched by then is dropped by the push service; the email still says it. */
@@ -192,6 +193,16 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
           : 'The calendar your place follows answers again.',
         url: page(`host/#${encodeURIComponent(notice.listingId)}`),
         tag: `outside-calendar-${notice.listingId}`,
+      };
+    // A guide told in full by the server's voice (ADR 241): the page where it plays.
+    case 'guide-voiced':
+      return {
+        title: fr ? 'La voix du guide est prête' : 'The guide’s voice is ready',
+        body: fr
+          ? `« ${notice.title} » se joue maintenant avec la voix d’Akoste.`
+          : `“${notice.title}” now plays with Akoste’s voice.`,
+        url: page(`today/#${encodeURIComponent(notice.tripId)}`),
+        tag: `guide-voiced-${notice.guideId}`,
       };
     // A change of IBAN (ADR 156): a host who did not make it must hear it before travellers pay to it.
     case 'bank-details-changed':
