@@ -9318,7 +9318,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The text to listen to, written to be heard"
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
                 },
                 "minutes": {
                   "type": [
@@ -32737,7 +32737,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The text to listen to, written to be heard"
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
                 },
                 "minutes": {
                   "type": [
@@ -47560,7 +47560,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The text to listen to, written to be heard"
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
                 },
                 "minutes": {
                   "type": [
@@ -48276,7 +48276,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "The text to listen to, written to be heard"
+                      "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
                     },
                     "minutes": {
                       "type": [
@@ -48499,7 +48499,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The text to listen to, written to be heard"
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
                 },
                 "minutes": {
                   "type": [
@@ -68899,7 +68899,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The text to listen to, written to be heard"
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
                 },
                 "minutes": {
                   "type": [
@@ -69470,7 +69470,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The text to listen to, written to be heard"
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
                 },
                 "minutes": {
                   "type": [

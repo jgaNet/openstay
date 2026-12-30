@@ -4,6 +4,7 @@ import { IconSvg } from '@web/components/atoms/IconSvg';
 import { lang } from '@web/lib/akoste';
 import { S } from '@web/lib/akoste';
 import { TileMap } from '@web/components/molecules/TileMap';
+import { phrasing } from '@web/lib/narration';
 import { located, type Place, type Visit, type VisitGuide, type VisitGuideSummary } from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
 
@@ -492,34 +493,21 @@ export function VisitGuideReader({
       /* a private window keeps nothing: the choice holds for this page */
     }
   };
+  // Each reading has its turn: a piece that ends after the reading was stopped or moved says nothing more.
+  const turn = useRef(0);
   const speak = (i: number) => {
     if (!canSpeak()) return;
     clearTimeout(later.current);
+    clearInterval(ticking.current);
     const synth = window.speechSynthesis;
     synth.cancel();
     setSpoken(0);
-    const say = new SpeechSynthesisUtterance(said(steps[i]));
-    say.lang = lang() === 'en' ? 'en-GB' : 'fr-FR';
+    const mine = ++turn.current;
+    const phrases = phrasing(steps[i]);
     const voice = chosenVoice(lang());
-    try {
-      if (voice) say.voice = voice;
-    } catch {
-      /* a voice the browser no longer has: its own speaks */
-    }
-    say.rate = 0.9;
-    // The voice says where it is on some devices only (onboundary): elsewhere the point moves with the time told, at the voice's
-    // usual pace, and never past the step's end before the voice has finished it.
-    const began = Date.now();
-    clearInterval(ticking.current);
-    ticking.current = setInterval(() => {
-      const guess = Math.floor(((Date.now() - began) / 1000) * CHARS_PER_SECOND * say.rate);
-      setSpoken(at => Math.max(at, Math.min(lengths[i] - 1, guess)));
-    }, 250);
-    say.onboundary = e => setSpoken(at => Math.max(at, e.charIndex));
     // The step told, the voice stops: the next one is the person's to ask for, by finishing this one (« Étape terminée »).
     // With autoplay, the next step is told after a pause, the reader moved to it; the last one ends the reading.
-    say.onend = () => {
-      clearInterval(ticking.current);
+    const finish = () => {
       setSpoken(lengths[i]);
       if (autoNow.current && i < steps.length - 1) {
         later.current = setTimeout(() => {
@@ -530,7 +518,39 @@ export function VisitGuideReader({
       }
       setPlaying(false);
     };
-    synth.speak(say);
+    const piece = (k: number) => {
+      if (turn.current !== mine) return;
+      if (k >= phrases.length) return finish();
+      const phrase = phrases[k];
+      const say = new SpeechSynthesisUtterance(phrase.text);
+      say.lang = lang() === 'en' ? 'en-GB' : 'fr-FR';
+      try {
+        if (voice) say.voice = voice;
+      } catch {
+        /* a voice the browser no longer has: its own speaks */
+      }
+      say.rate = 0.9;
+      say.pitch = phrase.asks ? 1.1 : 1;
+      // The voice says where it is on some devices only (onboundary): elsewhere the point moves with the time told, at the voice's
+      // usual pace, and never past the piece's end before the voice has finished it.
+      const began = Date.now();
+      const end = phrase.start + phrase.text.length;
+      clearInterval(ticking.current);
+      setSpoken(at => Math.max(at, phrase.start));
+      ticking.current = setInterval(() => {
+        const guess = phrase.start + Math.floor(((Date.now() - began) / 1000) * CHARS_PER_SECOND * say.rate);
+        setSpoken(at => Math.max(at, Math.min(end - 1, guess)));
+      }, 250);
+      say.onboundary = e => setSpoken(at => Math.max(at, phrase.start + e.charIndex));
+      say.onend = () => {
+        clearInterval(ticking.current);
+        if (turn.current !== mine) return;
+        setSpoken(at => Math.max(at, end));
+        later.current = setTimeout(() => piece(k + 1), k < phrases.length - 1 ? phrase.pause : 0);
+      };
+      synth.speak(say);
+    };
+    piece(0);
   };
   const go = (i: number) => {
     setAt(i);
@@ -539,6 +559,7 @@ export function VisitGuideReader({
   };
   const toggle = () => {
     if (playing) {
+      turn.current++;
       clearTimeout(later.current);
       clearInterval(ticking.current);
       window.speechSynthesis.cancel();
@@ -551,6 +572,7 @@ export function VisitGuideReader({
   // Gone from the page, it stops talking.
   useEffect(
     () => () => {
+      turn.current++;
       clearTimeout(later.current);
       clearInterval(ticking.current);
       if (canSpeak()) window.speechSynthesis.cancel();

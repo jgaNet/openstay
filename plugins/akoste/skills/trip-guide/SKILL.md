@@ -60,7 +60,10 @@ visiter », « raconte-moi ce monument », « je veux un audioguide », or from 
    pages; a legend said as one. Never invent a date, a quotation, a source or an address. No hours or prices given as certain.
    Without a web search, say so, and say which parts are general knowledge rather than checked.
 4. **The walk**: 4 to 10 steps in walking order. Each step: `title`; `history`, 80 to 250 words; `whatToSee` and `whatToKnow`,
-   short points; `narration`, written to be heard without the screen (« Vous êtes devant… Levez les yeux… »); `minutes`; a
+   short points; `narration`, written to be heard without the screen, as a guide speaks: short sentences, a comma where one
+   breathes, one idea a paragraph (the player pauses between them), « … » before what surprises (a longer pause), now and
+   then a question to the listener (said a little higher), numbers and centuries in words, no abbreviation, parenthesis or
+   markup (« Vous êtes devant la façade.\nLevez les yeux… Voyez-vous les arcades ? »); `minutes`; a
    `location` only when a page gives that very point, never guessed; `photo` (`url` on `upload.wikimedia.org`, `credit` its
    author and licence, `page` its Commons page) only for a Wikimedia Commons file of that very spot you opened; `sourceIds`, the sources of its facts.
 5. **The guide**: `language` (the person's), `title`, `introduction`, `minutes` in all, the `steps`, and the `sources` actually
