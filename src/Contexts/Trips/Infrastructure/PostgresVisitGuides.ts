@@ -6,6 +6,7 @@ import { IVisitGuideRepository } from '@Contexts/Trips/Domain/VisitGuide/Ports/I
 import { VisitGuide } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
 
 import {
+  VISIT_GUIDE_ANNOUNCE_SCHEMA,
   VISIT_GUIDE_VOICES_SCHEMA,
   VISIT_GUIDES_FROM_VISITS,
   VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS,
@@ -26,6 +27,7 @@ export type VisitGuideRow = {
   updated_at: string;
   version: number;
   voices: StepVoice[];
+  voice_announce_to: string | null;
 };
 
 /** A row as the guide it was saved as, with its version. */
@@ -43,6 +45,7 @@ export function visitGuideSnapshotOf(row: VisitGuideRow): VisitGuideSnapshot {
     updatedBy: row.updated_by,
     updatedAt: row.updated_at,
     voices: row.voices ?? [],
+    announceTo: row.voice_announce_to ?? null,
   };
 }
 
@@ -52,6 +55,7 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
     database.declare('trips', VISIT_GUIDES_SCHEMA);
     database.migration(VISIT_GUIDES_FROM_VISITS[0], 'trips', VISIT_GUIDES_FROM_VISITS[1]);
     database.declare('trips', VISIT_GUIDE_VOICES_SCHEMA);
+    database.declare('trips', VISIT_GUIDE_ANNOUNCE_SCHEMA);
     database.migration(VISIT_GUIDES_OWE_VOICES[0], 'trips', VISIT_GUIDES_OWE_VOICES[1]);
     database.migration(VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[0], 'trips', VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[1]);
     database.migration(VISIT_GUIDES_READ_NUMBERS_ALOUD[0], 'trips', VISIT_GUIDES_READ_NUMBERS_ALOUD[1]);
@@ -97,8 +101,8 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
       changes = await this.database.run('DELETE FROM visit_guides WHERE id = ? AND version = ?', s.id, s.version);
     } else if (s.version === 0) {
       changes = await this.database.run(
-        `INSERT INTO visit_guides (id, trip_id, visit_id, content, created_by, created_at, updated_by, updated_at, version, voices, voice_owed)
-         VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, 1, ?::jsonb, ?) ON CONFLICT DO NOTHING`,
+        `INSERT INTO visit_guides (id, trip_id, visit_id, content, created_by, created_at, updated_by, updated_at, version, voices, voice_owed, voice_announce_to)
+         VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, 1, ?::jsonb, ?, ?) ON CONFLICT DO NOTHING`,
         s.id,
         s.tripId,
         s.visitId,
@@ -109,10 +113,11 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
         s.updatedAt,
         JSON.stringify(s.voices),
         owed,
+        s.announceTo ?? null,
       );
     } else {
       changes = await this.database.run(
-        `UPDATE visit_guides SET content = ?::jsonb, updated_by = ?, updated_at = ?, version = ?, voices = ?::jsonb, voice_owed = ?
+        `UPDATE visit_guides SET content = ?::jsonb, updated_by = ?, updated_at = ?, version = ?, voices = ?::jsonb, voice_owed = ?, voice_announce_to = ?
          WHERE id = ? AND version = ?`,
         JSON.stringify(content),
         s.updatedBy,
@@ -120,6 +125,7 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
         s.version + 1,
         JSON.stringify(s.voices),
         owed,
+        s.announceTo ?? null,
         s.id,
         s.version,
       );

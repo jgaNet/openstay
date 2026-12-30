@@ -1163,6 +1163,18 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
     }
 
     // A refund made after the host's payout (ADR 161): the host hears why their next payouts are lower.
+    // Told in the inbox and on the devices only (ADR 241): the services send it no email, and these words are never sent.
+    case 'guide-voiced':
+      return lang === 'fr'
+        ? {
+            subject: `La voix du guide « ${notice.title} » est prête`,
+            blocks: [action('Écouter le guide', notice.guideUrl)],
+          }
+        : {
+            subject: `The voice of the guide “${notice.title}” is ready`,
+            blocks: [action('Listen to the guide', notice.guideUrl)],
+          };
+
     case 'host-debt-incurred': {
       const amount = money(notice.amount, notice.currency, lang);
       const owed = money(notice.owed, notice.currency, lang);
@@ -1598,6 +1610,17 @@ function money(amount: number, currency: string, lang: Lang): string {
 }
 
 /** Who a notice is for: the account the email goes to (a verification's address is the notice's own, the one to verify). */
+/**
+ * The kinds told in the inbox and on the devices only, never by email (ADR 241): the notice services accept them without sending,
+ * so that they are pushed once accepted.
+ */
+const NOT_EMAILED = new Set<string>(['guide-voiced']);
+
+/** Whether a notice is sent by email; one that is not is accepted at once, then pushed. */
+export function emailed(notice: Pick<NoticeToSend, 'kind'>): boolean {
+  return !NOT_EMAILED.has(notice.kind);
+}
+
 export function recipientOf(notice: NoticeToSend): { accountId: string; address?: string } {
   switch (notice.kind) {
     case 'email-verification':
@@ -1620,6 +1643,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'deposit-hold-failed':
     case 'telling-given-up':
     case 'feature-reservation-ending':
+    case 'guide-voiced':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':

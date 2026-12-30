@@ -894,3 +894,16 @@ events:
           at: string
           roomTypeId: string
           units: array
+  VisitGuideVoiced:
+    publisher: Trips
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          guideId: string
+          guideUrl: string
+          id: string
+          steps: number
+          title: string
+          tripId: string
+          visitId: string

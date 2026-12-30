@@ -33,6 +33,7 @@ export const LISTED_KINDS = [
   'calendar-conflict',
   'outside-calendar-stopped',
   'outside-calendar-answering',
+  'guide-voiced',
   'stay-paid',
   'payment-confirmed',
   'arrival-instructions',

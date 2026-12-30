@@ -76,6 +76,11 @@ export const VISIT_GUIDE_VOICES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS visit_guides_voice_owed ON visit_guides (seq) WHERE voice_owed;
 `;
 
+/** The member a guide tells once every step is said (the guide-voice-ready storm). */
+export const VISIT_GUIDE_ANNOUNCE_SCHEMA = `
+  ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS voice_announce_to TEXT;
+`;
+
 /** The guides written before the server's voice, in a language it tells, owe their sounds (ADR 240). */
 export const VISIT_GUIDES_OWE_VOICES: [string, string] = [
   '2026-12-30-visit-guides-owe-voices',

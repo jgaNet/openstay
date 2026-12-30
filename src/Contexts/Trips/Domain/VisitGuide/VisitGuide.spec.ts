@@ -5,6 +5,7 @@ import {
   VisitGuideRevisedEvent,
   VisitGuideSavedEvent,
   VisitGuideStepVoicedEvent,
+  VisitGuideVoicedEvent,
 } from './VisitGuideEvents';
 
 const AT = new Date('2026-12-30T08:00:00Z');
@@ -285,5 +286,62 @@ describe('VisitGuide: its steps told by the server’s voice (ADR 240)', () => {
   it('owes nothing in a language the voice does not tell', () => {
     expect(written(guide({ language: 'de' })).owedNarrations()).toEqual([]);
     expect(written(guide({ language: 'en-GB' })).owedNarrations()).toHaveLength(2);
+  });
+
+  describe('the member told once every step is said (the guide-voice-ready storm)', () => {
+    const told = (g: VisitGuide) => g.pullDomainEvents().filter(e => e instanceof VisitGuideVoicedEvent);
+
+    it('tells who wrote it once, when the last step is said, and not before', () => {
+      const g = written();
+      const [esplanade, donjon] = g.owedNarrations();
+      g.keepNarration({ ...esplanade, answer: sound(1), at: LATER });
+      expect(told(g)).toEqual([]);
+      g.keepNarration({ ...donjon, answer: sound(2), at: LATER });
+      const [event] = told(g);
+      expect(event.payload).toMatchObject({ guideId: g.id, tripId: 'T1', visitId: 'V1', accountId: OWNER, steps: 2 });
+      expect(event.payload.id).toEqual(expect.any(String));
+      // A late answer, or the same step kept again, tells nobody a second time.
+      g.keepNarration({ ...donjon, answer: sound(3), at: LATER });
+      expect(told(g)).toEqual([]);
+    });
+
+    it('tells, once the voice gave up on a step, how many the voice tells; and nobody when it told none', () => {
+      const g = written();
+      const [esplanade, donjon] = g.owedNarrations();
+      g.keepNarration({ ...esplanade, answer: sound(1), at: LATER });
+      for (let i = 0; i < 3; i++) g.keepNarration({ ...donjon, answer: null, at: LATER });
+      expect(told(g)[0].payload).toMatchObject({ steps: 1 });
+
+      const none = written();
+      for (const owed of none.owedNarrations())
+        for (let i = 0; i < 3; i++) none.keepNarration({ ...owed, answer: null, at: LATER });
+      expect(told(none)).toEqual([]);
+    });
+
+    it('tells who revised it, after a revision; and nobody when the sounds are made again by the server alone', () => {
+      const g = written();
+      for (const [n, owed] of g.owedNarrations().entries()) g.keepNarration({ ...owed, answer: sound(n), at: LATER });
+      g.pullDomainEvents();
+      // Rebuilt from storage with its told sounds forgotten (as a new way of reading does): nobody asked, nobody is told.
+      const again = VisitGuide.fromSnapshot({ ...g.toSnapshot(), voices: [] });
+      for (const [n, owed] of again.owedNarrations().entries())
+        again.keepNarration({ ...owed, answer: sound(n + 5), at: LATER });
+      expect(told(again)).toEqual([]);
+
+      const steps = g.toSnapshot().steps;
+      g.revise({
+        by: 'account-2',
+        guide: guide({
+          steps: [
+            { id: steps[0].id, title: 'L’esplanade', history: 'Le fort domine la mer.', sourceIds: ['s1'] },
+            { id: steps[1].id, title: 'Le donjon', history: 'Levez les yeux.', sourceIds: ['s1'] },
+          ],
+        }),
+        at: LATER,
+      });
+      const [esplanade] = g.owedNarrations();
+      g.keepNarration({ ...esplanade, answer: sound(9), at: LATER });
+      expect(told(g)[0].payload).toMatchObject({ accountId: 'account-2', steps: 2 });
+    });
   });
 });

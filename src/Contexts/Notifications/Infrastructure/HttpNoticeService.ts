@@ -1,3 +1,4 @@
+import { emailed } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 import {
   INoticeService,
   NoticeOffered,
@@ -17,6 +18,8 @@ export class HttpNoticeService implements INoticeService {
   ) {}
 
   async send(notice: NoticeToSend): Promise<NoticeOffered> {
+    // A kind told in the inbox and on the devices only is accepted without being sent (ADR 241).
+    if (!emailed(notice)) return { accepted: true };
     try {
       const response = await fetch(this.url, {
         method: 'POST',

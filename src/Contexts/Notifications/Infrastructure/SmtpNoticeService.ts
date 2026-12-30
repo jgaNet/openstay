@@ -9,6 +9,7 @@ import {
 import { IRecipientAddresses } from '@Contexts/Notifications/Application/Ports/IRecipientAddresses';
 import { INotificationSubjects } from '@Contexts/Notifications/Application/Ports/INotificationSubjects';
 import {
+  emailed,
   noticeEmail,
   recipientOf,
   ThreadNamed,
@@ -106,6 +107,8 @@ export class SmtpNoticeService implements INoticeService {
   }
 
   async send(notice: NoticeToSend): Promise<NoticeOffered> {
+    // A kind told in the inbox and on the devices only is accepted without being sent (ADR 241).
+    if (!emailed(notice)) return { accepted: true };
     const recipient = recipientOf(notice);
     const to = recipient.address ?? (await this.addresses.addressOf(recipient.accountId));
     if (!to) return { accepted: true };
