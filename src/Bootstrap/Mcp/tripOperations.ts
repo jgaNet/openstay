@@ -9,6 +9,9 @@ import { RescheduleStageCommandEvent } from '@Contexts/Trips/Application/Command
 import { GetTravelLegsQueryHandler } from '@Contexts/Trips/Application/Queries/GetTravelLegs/GetTravelLegsQueryHandler';
 import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
+import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
+import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
+import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
 import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandEvent';
@@ -64,6 +67,8 @@ import {
   TravelLegsResSchema,
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
+  GetVisitGuideResSchema,
+  SaveVisitGuideBodySchema,
   CreateTripBodySchema,
   GetTripNowResSchema,
   GetTripResSchema,
@@ -122,6 +127,27 @@ function settling(name: string, input: JsonSchema, build: Build): Operation {
     },
   };
 }
+
+const VISIT_ID = {
+  type: 'object',
+  required: ['tripId', 'visitId'],
+  properties: { tripId: { type: 'string' }, visitId: { type: 'string' } },
+} as JsonSchema;
+const GUIDE = answer(GetVisitGuideResSchema as unknown as Answers);
+const saveGuide: Build = input =>
+  SaveVisitGuideCommandEvent.set({
+    tripId: String(input.tripId),
+    visitId: String(input.visitId),
+    guide: input.guide as never,
+    expectedVersion: typeof input.expectedVersion === 'number' ? input.expectedVersion : null,
+  });
+const removeGuide: Build = input =>
+  RemoveVisitGuideCommandEvent.set({ tripId: String(input.tripId), visitId: String(input.visitId) });
+const readGuide = (application: Application, context: ExecutionContext, input: Input) =>
+  application
+    .getModule('Trips')
+    .getQuery(GetVisitGuideQueryHandler)
+    .handle({ tripId: String(input.tripId), visitId: String(input.visitId) }, context);
 
 const TRIP_ID = { type: 'object', required: ['tripId'], properties: { tripId: { type: 'string' } } } as JsonSchema;
 const tripId = (input: Input) => String(input.tripId);
@@ -272,6 +298,48 @@ export const tripOperations: Operation[] = [
       changes: changes as never,
     });
   }),
+  // A visit's guide (ADR 238): written all at once, read all at once, its text never in the trip.
+  {
+    name: 'SaveVisitGuide',
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: underPath(['tripId', 'visitId'], schema(SaveVisitGuideBodySchema)),
+    output: GUIDE,
+    command: saveGuide,
+    async run(input, context, application) {
+      const outcome = await outcomeOf(saveGuide(input), context);
+      if (outcome.isFailure()) return outcome;
+      return readGuide(application, context, input);
+    },
+  },
+  {
+    name: 'GetVisitGuide',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: VISIT_ID,
+    output: GUIDE,
+    async run(input, context, application) {
+      return readGuide(application, context, input);
+    },
+  },
+  {
+    name: 'RemoveVisitGuide',
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: false,
+    input: VISIT_ID,
+    output: DONE,
+    command: removeGuide,
+    async run(input, context) {
+      const outcome = await outcomeOf(removeGuide(input), context);
+      return outcome.isFailure() ? outcome : Result.ok({ id: String(input.visitId) });
+    },
+  },
   onTrip('RemoveVisit', underPath(['tripId', 'visitId'], { type: 'object', properties: {} }), input =>
     RemoveVisitCommandEvent.set({ tripId: tripId(input), visitId: String(input.visitId) }),
   ),

@@ -158,6 +158,12 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       return accept({ id: 'T1' });
     }
     if (path === '/trips/T1') return json(200, w.trip);
+    // A visit's guide, all of it, read when its bubble opens (ADR 238).
+    const guided = /^\/trips\/T1\/visits\/([^/]+)\/guide$/.exec(path);
+    if (guided && method === 'GET') {
+      const guide = w.guides?.[guided[1]];
+      return guide ? json(200, guide) : json(404, { error: 'NotFound' });
+    }
     if (path.match(/^\/trips\/T[02]$/))
       return json(200, { ...w.trip, id: path.slice(7), name: path.endsWith('2') ? 'Lisbonne' : 'Bretagne', stages: [], visits: [] }); // prettier-ignore
     if (path.match(/^\/trips\/T[012]\/now$/)) return json(200, { ...now(), trip: { id: path.split('/')[2] } });
@@ -883,12 +889,52 @@ for (const { prefix, lang, t } of LANGS) {
       assert.match(asked, /Arènes de Nîmes/);
       assert.match(asked, /trip-guide/);
       // The assistant saved it; back on the page, the trip is read again: the window closes on the visit's bubble, now its player.
+      // The trip says only that there is a guide; the guide itself is read when the bubble shows it.
       w.trip.visits.find(v => v.id === 'V1').guide = {
-        steps: [
-          { title: 'La façade', text: 'Un amphithéâtre romain de la fin du Ier siècle.' },
-          { title: 'Les gradins', text: 'Ils accueillaient environ 24 000 spectateurs.' },
-        ],
-        sources: [{ title: 'Arènes de Nîmes', url: 'https://www.arenes-nimes.com/' }],
+        guideId: 'G1',
+        language: 'fr',
+        title: 'Arènes de Nîmes',
+        steps: 2,
+        minutes: 20,
+        version: 1,
+      };
+      w.guides = {
+        V1: {
+          id: 'G1',
+          version: 1,
+          title: 'Arènes de Nîmes',
+          introduction: null,
+          minutes: 20,
+          steps: [
+            {
+              id: 'st1',
+              title: 'La façade',
+              history: 'Un amphithéâtre romain de la fin du Ier siècle.',
+              whatToSee: ['Les arcades du premier niveau'],
+              whatToKnow: [],
+              narration: null,
+              sourceIds: ['s1'],
+            },
+            {
+              id: 'st2',
+              title: 'Les gradins',
+              history: 'Ils pouvaient accueillir environ 24 000 spectateurs.',
+              whatToSee: [],
+              whatToKnow: [],
+              narration: 'Ils accueillaient environ 24 000 spectateurs.',
+              sourceIds: ['s1'],
+            },
+          ],
+          sources: [
+            {
+              id: 's1',
+              title: 'Arènes de Nîmes',
+              publisher: 'Ville de Nîmes',
+              url: 'https://www.arenes-nimes.com/',
+              type: 'monument',
+            },
+          ],
+        },
       };
       await sheet.locator('[data-action="guide-refresh"]').click();
       await page.waitForSelector('dialog.visit-guide-sheet', { state: 'detached' });
@@ -926,6 +972,12 @@ for (const { prefix, lang, t } of LANGS) {
       await player.locator('.visit-guide-line').click({ position: { x: 4, y: 1 } });
       assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
       await player.locator('[data-action="guide-more"]').click();
+      // All of it: what to see at the step, and the sources, with their publisher.
+      assert.equal(
+        await player.locator('.visit-guide-points li').first().textContent(),
+        'Les arcades du premier niveau',
+      );
+      assert.match(await player.locator('.visit-guide-sources li').first().textContent(), /Ville de Nîmes/);
       assert.equal(
         await player.locator('.visit-guide-sources a').getAttribute('href'),
         'https://www.arenes-nimes.com/',

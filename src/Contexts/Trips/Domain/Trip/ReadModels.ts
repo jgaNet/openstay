@@ -1,5 +1,9 @@
 import { JourneyMode, StageBookedElsewhere, TripPlace, TripStage, TripSuggestion, TripVisit, VisitKind } from './DTOs';
 import { TripPhase, TripProblem } from './TripNow';
+import { VisitGuideSummary } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
+
+/** A visit as its trip is read: what it is, and what its guide is if it has one, never the guide's text (ADR 238). */
+export type TripVisitView = TripVisit & { guide: VisitGuideSummary | null };
 
 /** A trip in a member's list. */
 export interface TripSummaryView {
@@ -65,7 +69,7 @@ export interface TripView {
   createdAt: string;
   members: TripMemberView[];
   stages: TripStageView[];
-  visits: TripVisit[];
+  visits: TripVisitView[];
   /** The visits proposed and waiting for a member to keep or pass them (ADR 189), in the order they were proposed. */
   suggestions: TripSuggestion[];
 }
@@ -124,7 +128,7 @@ export interface TripNowView {
   nextStage: TripStageView | null;
   /** The stage left that day (its last night was the night before), or null: its departure is part of the day. */
   leaving: TripStageView | null;
-  visits: TripVisit[];
+  visits: TripVisitView[];
   weather: TripWeatherView | null;
   weatherMissing: string | null;
   problems: TripProblem[];

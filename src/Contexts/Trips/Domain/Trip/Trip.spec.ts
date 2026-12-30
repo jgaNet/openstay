@@ -304,47 +304,6 @@ describe('Trip: stages', () => {
   });
 });
 
-describe('Trip: the guide of a visit', () => {
-  it('keeps a visit’s guide, step by step with its sources, replaced whole and removed with null; refused InvalidVisit when unsourced or too long', () => {
-    const trip = planned();
-    trip.addVisits({ by: OWNER, visits: [{ title: 'Tour de la Lanterne', day: '2027-07-11' }], at: AT });
-    const visitId = trip.toSnapshot().visits[0].id;
-    expect(trip.toSnapshot().visits[0].guide).toBeNull();
-    trip.pullDomainEvents();
-    const guide = (value: unknown) =>
-      trip.changeVisit({ by: OWNER, visitId, changes: { guide: value as never }, at: AT, offsetSeconds: 0 });
-    const lanterne = {
-      steps: [
-        { title: ' Le pied de la tour ', text: 'Bâtie au XVe siècle.\r\nLa plus ancienne tour-phare de la côte.' },
-        { title: 'Les graffitis', text: 'Laissés par les prisonniers.' },
-      ],
-      sources: [{ url: 'https://www.tours-la-rochelle.fr/', title: 'Tours de La Rochelle' }],
-    };
-    expect(guide(lanterne).isSuccess()).toBe(true);
-    expect(trip.toSnapshot().visits[0].guide).toEqual({
-      steps: [
-        { title: 'Le pied de la tour', text: 'Bâtie au XVe siècle.\nLa plus ancienne tour-phare de la côte.' },
-        { title: 'Les graffitis', text: 'Laissés par les prisonniers.' },
-      ],
-      sources: [{ url: 'https://www.tours-la-rochelle.fr/', title: 'Tours de La Rochelle' }],
-    });
-    expect(names(trip)).toEqual(['VisitChangedEvent']);
-    // Another change keeps it.
-    trip.changeVisit({ by: OWNER, visitId, changes: { note: 'Billets sur place' }, at: AT, offsetSeconds: 0 });
-    expect(trip.toSnapshot().visits[0].guide?.steps).toHaveLength(2);
-    // What it says is checked: a guide with no source, or a source that is no web page, is refused; so is one too long.
-    expect(refusal(guide({ ...lanterne, sources: [] }))).toBe('InvalidVisit');
-    expect(refusal(guide({ ...lanterne, sources: [{ url: 'ftp://x' }] }))).toBe('InvalidVisit');
-    expect(refusal(guide({ ...lanterne, steps: [] }))).toBe('InvalidVisit');
-    expect(refusal(guide({ ...lanterne, steps: [{ title: 'x', text: 'y'.repeat(3001) }] }))).toBe('InvalidVisit');
-    const many = Array.from({ length: 21 }, (_, n) => ({ title: `Step ${n}`, text: 'x' }));
-    expect(refusal(guide({ ...lanterne, steps: many }))).toBe('InvalidVisit');
-    expect(trip.toSnapshot().visits[0].guide?.steps).toHaveLength(2);
-    expect(guide(null).isSuccess()).toBe(true);
-    expect(trip.toSnapshot().visits[0].guide).toBeNull();
-  });
-});
-
 describe('Trip: the guide of a stage', () => {
   it('keeps what is worth knowing at a stage, trimmed, until it is cleared; longer than 8000 characters, refused InvalidStage', () => {
     const trip = planned();

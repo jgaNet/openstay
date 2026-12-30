@@ -1,0 +1,16 @@
+operation: GetVisitGuide
+context: Trips
+mcp:
+  name: get_trip_visit_guide
+  description: >-
+    The guide of a visit, all of it: its steps with their ids, what to see and know, the narration, its sources and its version, to
+    read it in the conversation, revise it or pass expectedVersion. get_trip says only whether a visit has one. Refused NotFound
+    when it has none, NotATripMember. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

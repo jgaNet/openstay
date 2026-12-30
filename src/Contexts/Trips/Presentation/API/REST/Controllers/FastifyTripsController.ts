@@ -14,6 +14,10 @@ import { GetTravelLegsQueryHandler } from '@Contexts/Trips/Application/Queries/G
 import { PreviewStageMoveQueryHandler } from '@Contexts/Trips/Application/Queries/PreviewStageMove/PreviewStageMoveQueryHandler';
 import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
+import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
+import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
+import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
+import { VisitGuideInput } from '@Contexts/Trips/Domain/VisitGuide/DTOs';
 import { MarkVisitDoneCommandEvent } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
 import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandEvent';
@@ -190,6 +194,36 @@ export class FastifyTripsController {
   async markVisitDone(req: FastifyRequest<VisitId & { Body: { done: boolean } }>, reply: FastifyReply) {
     return reply.acceptCommand(
       MarkVisitDoneCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId, done: req.body.done }),
+    );
+  }
+
+  /** A visit's guide, all of it (ADR 238). */
+  async getVisitGuide(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetVisitGuideQueryHandler)
+      .handle({ tripId: req.params.id, visitId: req.params.visitId }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async saveVisitGuide(
+    req: FastifyRequest<VisitId & { Body: { guide: VisitGuideInput; expectedVersion?: number | null } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SaveVisitGuideCommandEvent.set({
+        tripId: req.params.id,
+        visitId: req.params.visitId,
+        guide: req.body.guide,
+        expectedVersion: req.body.expectedVersion ?? null,
+      }),
+    );
+  }
+
+  async removeVisitGuide(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      RemoveVisitGuideCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }),
     );
   }
 

@@ -106,8 +106,17 @@ import { GetMyAgendaQueryHandler } from '@Contexts/Trips/Application/Queries/Get
 import { SearchActivitiesQueryHandler } from '@Contexts/Trips/Application/Queries/SearchActivities/SearchActivitiesQueryHandler';
 import { GetAgendaCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetAgendaCalendarLink/GetAgendaCalendarLinkQueryHandler';
 import { ExportAgendaCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportAgendaCalendar/ExportAgendaCalendarQueryHandler';
-import { CompanionInvitedEvent, TripDeletedEvent } from '@Contexts/Trips/Domain/Trip/TripEvents';
+import { CompanionInvitedEvent, TripDeletedEvent, VisitRemovedEvent } from '@Contexts/Trips/Domain/Trip/TripEvents';
 import { PostgresAgendas } from '@Contexts/Trips/Infrastructure/PostgresAgendas';
+import { PostgresVisitGuides } from '@Contexts/Trips/Infrastructure/PostgresVisitGuides';
+import { PostgresVisitGuideQueries } from '@Contexts/Trips/Infrastructure/PostgresVisitGuideQueries';
+import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
+import { SaveVisitGuideCommandHandler } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandHandler';
+import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
+import { RemoveVisitGuideCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandHandler';
+import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
+import { RemoveVisitGuideOnVisitRemovedHandler } from '@Contexts/Trips/Application/Events/RemoveVisitGuideOnVisitRemovedHandler';
+import { RemoveVisitGuidesOnTripDeletedHandler } from '@Contexts/Trips/Application/Events/RemoveVisitGuidesOnTripDeletedHandler';
 import { PostgresAgendaQueries } from '@Contexts/Trips/Infrastructure/PostgresAgendaQueries';
 import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
@@ -137,6 +146,8 @@ export function tripsWiring(
   const secrets = new RandomTripSecrets();
   const agendas = new PostgresAgendas(database);
   const agendaQueries = new PostgresAgendaQueries(database);
+  const guides = new PostgresVisitGuides(database);
+  const guideQueries = new PostgresVisitGuideQueries(database);
 
   const module = new Module({
     name: 'Trips',
@@ -171,6 +182,8 @@ export function tripsWiring(
         event: SetJourneyEndsCommandEvent,
         handlers: [new SetJourneyEndsCommandHandler(trips, clock)],
       },
+      { event: SaveVisitGuideCommandEvent, handlers: [new SaveVisitGuideCommandHandler(trips, guides, clock)] },
+      { event: RemoveVisitGuideCommandEvent, handlers: [new RemoveVisitGuideCommandHandler(trips, guides, clock)] },
       { event: AddAgendaEntryCommandEvent, handlers: [new AddAgendaEntryCommandHandler(agendas, secrets, clock)] },
       { event: PassActivityCommandEvent, handlers: [new PassActivityCommandHandler(agendas, secrets, clock)] },
       { event: ChangeAgendaEntryCommandEvent, handlers: [new ChangeAgendaEntryCommandHandler(agendas, clock)] },
@@ -187,13 +200,14 @@ export function tripsWiring(
     ],
     queries: [
       new GetMyTripsQueryHandler(queries),
-      new GetTripQueryHandler(queries, bookings, members, site),
+      new GetTripQueryHandler(queries, guideQueries, bookings, members, site),
+      new GetVisitGuideQueryHandler(queries, guideQueries),
       new GetTripInvitationQueryHandler(queries),
       new GetTripCalendarLinkQueryHandler(queries),
       new PreviewStageMoveQueryHandler(queries),
       new GetTravelLegsQueryHandler(routes),
       new ExportTripCalendarQueryHandler(queries, clock),
-      new GetTripNowQueryHandler(queries, bookings, weather, clock, testers),
+      new GetTripNowQueryHandler(queries, guideQueries, bookings, weather, clock, testers),
       new GetStageEventsQueryHandler(queries, events, pictures, weather, clock),
       new GetStageSightsQueryHandler(queries, sights, pictures, weather, clock),
       new GetMyAgendaQueryHandler(agendaQueries, clock),
@@ -205,8 +219,12 @@ export function tripsWiring(
       { event: CompanionInvitedEvent, handlers: [new CompanionInvitedHandler(site, members)] },
       {
         event: TripDeletedEvent,
-        handlers: [new ReturnAgendaVisitsOnTripDeletedHandler(trips, agendas, secrets, clock)],
+        handlers: [
+          new ReturnAgendaVisitsOnTripDeletedHandler(trips, agendas, secrets, clock),
+          new RemoveVisitGuidesOnTripDeletedHandler(guides, clock),
+        ],
       },
+      { event: VisitRemovedEvent, handlers: [new RemoveVisitGuideOnVisitRemovedHandler(guides, clock)] },
     ],
     integrationEvents: [
       {
