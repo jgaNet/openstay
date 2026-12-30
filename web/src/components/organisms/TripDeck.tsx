@@ -9,7 +9,8 @@ import { isKind, located, type Stage, type Trip } from '@web/lib/trip';
 import { useAlert } from '@web/stores/alert';
 import { useTrip, type Deck } from '@web/stores/trip';
 
-const BACK_ICON = 'M15 5l-7 7 7 7';
+// The chevron that closes the visit guide's player: one sign for « refermer » on both.
+const CLOSE_ICON = 'M6 9l6 6 6-6';
 const PASS_ICON = 'M6 6l12 12M18 6 6 18';
 const KEEP_ICON =
   'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.2 1.7-2 3.2-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z';
@@ -161,7 +162,7 @@ function CloseDeck() {
         useTrip.getState().dismissDeck();
       }}
     >
-      <IconSvg path={BACK_ICON} />
+      <IconSvg path={CLOSE_ICON} />
     </button>
   );
 }

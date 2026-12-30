@@ -9675,6 +9675,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -33318,6 +33334,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -42637,6 +42669,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -48780,6 +48828,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -49800,6 +49864,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -65570,6 +65650,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -70718,6 +70814,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -71370,6 +71482,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -73232,6 +73360,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },
@@ -74609,6 +74753,22 @@
               }
             },
             "description": "The tiles each step’s map is drawn from"
+          },
+          "route": {
+            "type": "object",
+            "required": [
+              "url",
+              "onFoot"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "onFoot": {
+                "type": "string"
+              }
+            },
+            "description": "Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked"
           }
         }
       },

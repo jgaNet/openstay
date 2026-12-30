@@ -3,13 +3,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { TileMap } from '@web/components/molecules/TileMap';
 import { phrasing } from '@web/lib/narration';
 import type { Tiles } from '@web/lib/tripView';
+import { wayTo, type Point, type Routes } from '@web/lib/wayTo';
 import { akosteView, type ViewProps, type ViewTexts } from '@web/view/bridge';
 import { Toolbar } from '@web/view/Toolbar';
 
 /**
  * A visit's guide, an MCP Apps view (ADR 239): the steps show_trip_visit_guide answers, in walking order, with the person's own
  * progress — finished, the one they are at, still to come — the history of the step opened, what to see and to know, its sources, and
- * a narration bar that reads the step aloud with the device's voice. Presentation only: starting, finishing a step and starting over
+ * a narration bar that reads the step aloud with the device's voice, and the route to the step opened, on foot when it is near.
+ * Presentation only: starting, finishing a step and starting over
  * are tools of the server, called through the host, each answering the guide as it then is, which the view draws.
  */
 interface Words extends ViewTexts {
@@ -32,6 +34,11 @@ interface Words extends ViewTexts {
   minutes: (n: number) => string;
   refusedStep: string;
   stepMap: (title: string) => string;
+  route: string;
+  routeTo: (title: string) => string;
+  notOpened: string;
+  seeMap: string;
+  seePhoto: string;
 }
 
 interface Step {
@@ -68,6 +75,8 @@ interface Answer {
   place?: { name: string; lat: number | null; lng: number | null } | null;
   /** The tiles the maps are drawn from (ADR 187), as the answer gives them. */
   map?: Tiles | null;
+  /** Where a route to a step is asked, as the answer gives it: the view holds no address. */
+  route?: Routes | null;
   progress: { currentStepId: string | null; completedStepIds: string[]; completedSteps: number };
 }
 
@@ -102,6 +111,11 @@ const TEXTS: { fr: Words; en: Words } = {
     minutes: n => `${n} min`,
     refusedStep: 'Cette étape n’a pas pu être enregistrée.',
     stepMap: title => `La carte de l’étape : ${title}`,
+    route: 'Itinéraire',
+    routeTo: title => `Itinéraire vers ${title}`,
+    notOpened: 'L’itinéraire ne s’est pas ouvert : réessayez.',
+    seeMap: 'Voir la carte',
+    seePhoto: 'Voir la photo',
   },
   en: {
     loading: 'The visit’s guide…',
@@ -133,10 +147,32 @@ const TEXTS: { fr: Words; en: Words } = {
     minutes: n => `${n} min`,
     refusedStep: 'This step could not be saved.',
     stepMap: title => `The step’s map: ${title}`,
+    route: 'Directions',
+    routeTo: title => `Directions to ${title}`,
+    notOpened: 'The directions did not open: try again.',
+    seeMap: 'See the map',
+    seePhoto: 'See the photo',
   },
 };
 
 const RATES = [1, 1.25, 1.5, 0.75];
+
+/** How long the device is given to say where the person is before the route is opened without it. */
+const POSITION_WAIT = 3000;
+
+/** Where the person is, when the device and the frame's host let the view know it: read here, never sent anywhere. */
+const whereAmI = (): Promise<Point | null> =>
+  new Promise(resolve => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null);
+    // A host that leaves the question unanswered must not hold the route back.
+    const late = setTimeout(() => resolve(null), POSITION_WAIT + 500);
+    const answer = (point: Point | null) => (clearTimeout(late), resolve(point));
+    navigator.geolocation.getCurrentPosition(
+      at => answer({ lat: at.coords.latitude, lng: at.coords.longitude }),
+      () => answer(null),
+      { timeout: POSITION_WAIT, maximumAge: 60000 },
+    );
+  });
 
 function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
   const { t } = kit;
@@ -144,6 +180,8 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
   const [open, setOpen] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [rate, setRate] = useState(1);
+  // The steps whose map is shown in the place of their photo: a step that has both shows one, and a double click the other.
+  const [mapped, setMapped] = useState<Record<string, boolean>>({});
   const turn = useRef(0);
   useEffect(() => setGuide(data), [data]);
   const steps = Array.isArray(guide.steps) ? guide.steps : [];
@@ -169,7 +207,7 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
   useEffect(() => {
     if (player.current) player.current.playbackRate = rate;
   }, [rate]);
-  useEffect(() => kit.resized(), [guide, open]);
+  useEffect(() => kit.resized(), [guide, open, mapped]);
 
   const act = async (tool: string, args: Record<string, unknown> = {}) => {
     const answer = await kit.command<Answer>(tool, { tripId: guide.tripId, visitId: guide.visitId, ...args });
@@ -222,6 +260,19 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
       ? { lat: guide.place.lat, lng: guide.place.lng }
       : null;
   const pointOf = (step: Step) => step.location ?? visitPoint;
+  // The route to a step: to its point, else to the visit's place by its name; on foot when the person is near it (their position
+  // when the device gives it, else the walk started says they are there).
+  const routes =
+    guide.route && typeof guide.route.url === 'string' && guide.route.url.includes('{to}') ? guide.route : null;
+  const goalOf = (step: Step): Point | string | null =>
+    routes ? (pointOf(step) ?? (guide.place?.name || null)) : null;
+  const route = async (step: Step) => {
+    const goal = goalOf(step);
+    if (!routes || !goal) return;
+    const onSite = !!current || progress.completedSteps > 0;
+    const url = wayTo({ url: routes.url, onFoot: String(routes.onFoot ?? '') }, goal, await whereAmI(), onSite);
+    if (!(await kit.openLink(url))) kit.status(t.notOpened);
+  };
   const sourcesOf = (step: Step) => guide.sources.filter(s => step.sourceIds.includes(s.id));
 
   return (
@@ -264,6 +315,24 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
           const isDone = done.has(step.id);
           const isCurrent = step.id === current;
           const isOpen = shown?.id === step.id;
+          const photo = step.photo ? (
+            <figure class="photo">
+              <img src={step.photo.url} alt={step.title} loading="lazy" referrerpolicy="no-referrer" />
+              <figcaption>{step.photo.credit}</figcaption>
+            </figure>
+          ) : null;
+          const map =
+            tiles && pointOf(step) ? (
+              <TileMap
+                tiles={tiles}
+                label={t.stepMap(step.title)}
+                points={[{ n: i + 1, label: step.title, kind: 'culture', ...pointOf(step)! }]}
+              />
+            ) : null;
+          // A step with a photo and a map shows one at a time: a double click on it, or its button, shows the other.
+          const both = !!photo && !!map;
+          const onMap = !!mapped[step.id];
+          const swap = () => setMapped(seen => ({ ...seen, [step.id]: !seen[step.id] }));
           return (
             <li class="step" data-done={String(isDone)} data-current={String(isCurrent)}>
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : step.id)}>
@@ -278,19 +347,19 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
               </button>
               {isOpen ? (
                 <div class="body">
-                  {step.photo ? (
-                    <figure class="photo">
-                      <img src={step.photo.url} alt={step.title} loading="lazy" referrerpolicy="no-referrer" />
-                      <figcaption>{step.photo.credit}</figcaption>
-                    </figure>
-                  ) : null}
-                  {tiles && pointOf(step) ? (
-                    <TileMap
-                      tiles={tiles}
-                      label={t.stepMap(step.title)}
-                      points={[{ n: i + 1, label: step.title, kind: 'culture', ...pointOf(step)! }]}
-                    />
-                  ) : null}
+                  {both ? (
+                    <div class="pane" onDblClick={swap}>
+                      {onMap ? map : photo}
+                      <button type="button" class="swap" onClick={swap}>
+                        {onMap ? t.seePhoto : t.seeMap}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {photo}
+                      {map}
+                    </>
+                  )}
                   <p>{step.history}</p>
                   {step.whatToSee.length ? (
                     <>
@@ -326,15 +395,22 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
                       ))}
                     </p>
                   ) : null}
-                  {isDone ? null : (
+                  {isDone && !goalOf(step) ? null : (
                     <div class="row">
-                      <button
-                        type="button"
-                        class="primary"
-                        onClick={() => void act('complete_trip_visit_guide_step', { stepId: step.id })}
-                      >
-                        {t.done}
-                      </button>
+                      {goalOf(step) ? (
+                        <button type="button" aria-label={t.routeTo(step.title)} onClick={() => void route(step)}>
+                          {t.route}
+                        </button>
+                      ) : null}
+                      {isDone ? null : (
+                        <button
+                          type="button"
+                          class="primary"
+                          onClick={() => void act('complete_trip_visit_guide_step', { stepId: step.id })}
+                        >
+                          {t.done}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

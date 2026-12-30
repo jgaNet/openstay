@@ -2,9 +2,9 @@
 <!--
   A visit's guide, an MCP Apps view (ADR 239): what show_trip_visit_guide answers — the steps in walking order with the person's own
   progress, the step they are at, what to see and know, the sources — and a narration bar that reads the step aloud with the device's
-  voice. Presentation only: starting, finishing a step and starting over are tools of the server called through the host
-  (tools/call), each answering the guide as it then is. It never sees a token and fetches nothing itself. What every view shares is
-  inlined when served.
+  voice, and the route to the step opened, at the address the answer gives. Presentation only: starting, finishing a step and starting
+  over are tools of the server called through the host (tools/call), each answering the guide as it then is. It never sees a token and
+  fetches nothing itself. What every view shares is inlined when served.
 -->
 <html lang="fr">
   <head>
@@ -18,6 +18,9 @@
       /* A step's photo (Wikimedia Commons, credited) and its map, drawn from the tiles the answer gives (ADR 187). */
       .photo { position: relative; margin: 0 0 8px; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--os-bg-2); }
       .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      /* A step with both shows one at a time: a double click, or the button, shows the other; a double tap does not zoom the page. */
+      .pane { position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+      .pane .swap { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font-size: .75rem; border-radius: 999px; }
       .photo figcaption { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: .68rem; color: #fff; background: rgb(0 0 0 / .5); border-top-left-radius: 6px; }
       .day-map {
         position: relative; overflow: hidden; aspect-ratio: 640 / 300; border-radius: 10px; border: 1px solid var(--os-border);
