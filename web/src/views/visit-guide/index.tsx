@@ -44,6 +44,8 @@ interface Step {
   minutes: number | null;
   location?: { lat: number; lng: number } | null;
   photo?: { url: string; credit: string; page: string | null } | null;
+  /** The step told by Akoste's own voice (ADR 240): played in its place of the device's voice when it is there. */
+  sound?: { url: string; seconds: number } | null;
   sourceIds: string[];
 }
 
@@ -151,13 +153,22 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
   const shown = steps.find(s => s.id === (open ?? current)) ?? steps.find(s => !done.has(s.id)) ?? steps[0];
   const finished = steps.length > 0 && progress.completedSteps === steps.length;
   const voice = typeof speechSynthesis !== 'undefined';
+  // The sound of a step Akoste's voice told, in one element the view keeps (ADR 240).
+  const player = useRef<HTMLAudioElement | null>(null);
+  const hush = () => {
+    if (voice) speechSynthesis.cancel();
+    player.current?.pause();
+  };
   useEffect(
     () => () => {
       turn.current++;
-      if (voice) speechSynthesis.cancel();
+      hush();
     },
     [],
   );
+  useEffect(() => {
+    if (player.current) player.current.playbackRate = rate;
+  }, [rate]);
   useEffect(() => kit.resized(), [guide, open]);
 
   const act = async (tool: string, args: Record<string, unknown> = {}) => {
@@ -166,10 +177,27 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
     else kit.status(t.refusedStep);
   };
   const speak = (step: Step | undefined) => {
-    if (!voice || !step) return kit.status(t.noVoice);
-    speechSynthesis.cancel();
+    hush();
     const mine = ++turn.current;
     if (speaking) return setSpeaking(false);
+    if (step?.sound && typeof Audio !== 'undefined') return play(step, step.sound.url, mine);
+    tell(step, mine);
+  };
+  // Akoste's voice: the step's sound; one that does not play leaves the step to the device's voice.
+  const play = (step: Step, url: string, mine: number) => {
+    const audio = (player.current ??= new Audio());
+    audio.src = url;
+    audio.playbackRate = rate;
+    audio.onended = () => turn.current === mine && setSpeaking(false);
+    audio.onerror = () => turn.current === mine && tell(step, mine);
+    setSpeaking(true);
+    audio.play().catch(() => turn.current === mine && tell(step, mine));
+  };
+  const tell = (step: Step | undefined, mine: number) => {
+    if (!voice || !step) {
+      setSpeaking(false);
+      return kit.status(t.noVoice);
+    }
     // Read in the pieces its writing asks for (ADR 239): the title, each paragraph, cut after an ellipsis, each with its pause;
     // a question said a little higher.
     const phrases = phrasing(step);

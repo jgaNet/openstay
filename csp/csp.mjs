@@ -73,6 +73,8 @@ export function policyOf(text, route = '') {
     ['script-src', ["'self'", "'unsafe-inline'", ...(map || qr ? [CDNJS] : []), ...(payouts ? STRIPE : [])]],
     ['style-src', ["'self'", "'unsafe-inline'", ...(map ? [CDNJS] : [])]],
     ['img-src', ["'self'", 'data:', 'blob:', 'https:']],
+    // The steps of a visit's guide told by Akoste's own voice (ADR 240): their MP3, in the photos' store.
+    ['media-src', ["'self'", 'blob:', 'https:']],
     ['font-src', ["'self'"]],
     [
       'connect-src',

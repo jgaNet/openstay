@@ -73,6 +73,8 @@ export type VisitGuide = {
     /** Its point, when a page read gave it; never guessed. */
     location?: { lat: number; lng: number } | null;
     photo?: { url: string; credit: string; page: string | null } | null;
+    /** The step told by Akoste's own voice (ADR 240): its MP3 and how long it lasts; none until it is made. */
+    sound?: { url: string; seconds: number } | null;
   }[];
   sources: { id: string; title: string; publisher: string | null; url: string; type: string }[];
 };

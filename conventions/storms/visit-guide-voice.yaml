@@ -6,7 +6,7 @@ intent: >-
   Each step of a visit's guide is told by the server's own voice, the same on every device and more natural than most devices' own:
   its narration is said once by the voice's deployable, the sound is kept, and the player and the conversation's widget play it; until
   it is there, or where the server has no voice, the device's voice tells the step as before.
-done: false
+done: true
 hotSpots:
   - question: Who makes the voice, and where?
     decision: >-
