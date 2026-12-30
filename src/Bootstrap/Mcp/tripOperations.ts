@@ -81,6 +81,7 @@ import {
   SuggestVisitsBodySchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
+import { MAP_TILES } from './apps';
 import { answer, listed, outcomeOf, underPath, type Answers, type JsonSchema, type Operation } from './table';
 
 type Input = Record<string, unknown>;
@@ -136,7 +137,20 @@ const VISIT_ID = {
   required: ['tripId', 'visitId'],
   properties: { tripId: { type: 'string' }, visitId: { type: 'string' } },
 } as JsonSchema;
-const GUIDE = answer(GetVisitGuideResSchema as unknown as Answers);
+// The guide, and for its view the tiles its steps' maps are drawn from (ADR 187): the view holds no address of its own.
+const GUIDE_ANSWER = answer(GetVisitGuideResSchema as unknown as Answers);
+const GUIDE: JsonSchema = {
+  ...GUIDE_ANSWER,
+  properties: {
+    ...(GUIDE_ANSWER.properties as Record<string, unknown>),
+    map: {
+      type: 'object',
+      required: ['url', 'attribution'],
+      properties: { url: { type: 'string' }, attribution: { type: 'string' } },
+      description: 'The tiles each step’s map is drawn from',
+    },
+  },
+};
 const saveGuide: Build = input =>
   SaveVisitGuideCommandEvent.set({
     tripId: String(input.tripId),
@@ -146,11 +160,13 @@ const saveGuide: Build = input =>
   });
 const removeGuide: Build = input =>
   RemoveVisitGuideCommandEvent.set({ tripId: String(input.tripId), visitId: String(input.visitId) });
-const readGuide = (application: Application, context: ExecutionContext, input: Input) =>
-  application
+const readGuide = async (application: Application, context: ExecutionContext, input: Input) => {
+  const read = await application
     .getModule('Trips')
     .getQuery(GetVisitGuideQueryHandler)
     .handle({ tripId: String(input.tripId), visitId: String(input.visitId) }, context);
+  return read.isFailure() ? read : Result.ok({ ...read.data, map: MAP_TILES });
+};
 
 const TRIP_ID = { type: 'object', required: ['tripId'], properties: { tripId: { type: 'string' } } } as JsonSchema;
 const tripId = (input: Input) => String(input.tripId);

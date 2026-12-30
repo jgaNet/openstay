@@ -109,6 +109,7 @@ type Guide = {
   id: string;
   version: number;
   steps: { id: string; title: string; sourceIds: string[]; photo: unknown }[];
+  place: unknown;
   sources: unknown[];
 };
 type TripRead = { visits: { id: string; note: string | null; guide: unknown }[] };
@@ -128,7 +129,17 @@ describe('Trips: the guide of a visit (the Fort Vauban incident)', () => {
     const added = await command(
       'POST',
       `/trips/${tripId}/visits`,
-      { visits: [{ title: 'Fort Vauban', day: today, time: '10:00', note: 'Parking derrière le fort.' }] },
+      {
+        visits: [
+          {
+            title: 'Fort Vauban',
+            day: today,
+            time: '10:00',
+            note: 'Parking derrière le fort.',
+            place: { name: 'Fouras', lat: 45.98, lng: -1.09 },
+          },
+        ],
+      },
       owner,
     );
     const visitId = added.result!.ids![0];
@@ -149,6 +160,8 @@ describe('Trips: the guide of a visit (the Fort Vauban incident)', () => {
       page: 'https://commons.wikimedia.org/wiki/File:Fort_Vauban_Fouras.jpg',
     });
     expect(guide.steps[1].photo).toBeNull();
+    // The visit's place beside it: where a step with no point of its own is shown on a map.
+    expect(guide.place).toEqual({ name: 'Fouras', lat: 45.98, lng: -1.09 });
     expect(guide.sources).toHaveLength(2);
 
     const trip = (await (await request('GET', `/trips/${tripId}`, undefined, owner)).json()) as TripRead;

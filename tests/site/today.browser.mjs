@@ -891,8 +891,6 @@ for (const { prefix, lang, t } of LANGS) {
           { name: 'Google Natural', lang: code, localService: false },
         ];
         // The maps drawn, as a test sees them: where each was asked to point.
-        window.__maps = [];
-        window.AkosteMap = { ...(window.AkosteMap || {}), place: async (_box, at) => window.__maps.push(at) };
       });
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       // Its first round button asks for its guide; it is validated by holding its round, not by a button.
@@ -1010,6 +1008,16 @@ for (const { prefix, lang, t } of LANGS) {
       const box = await player.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
       // Touched, the guide starts on the whole page, at the first step: the server keeps where the reader is.
+      // OpenStreetMap's tiles, answered here by an empty picture: the test reaches no outside server.
+      await page.route('https://tile.openstreetmap.org/**', route =>
+        route.fulfill({
+          contentType: 'image/png',
+          body: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+            'base64',
+          ),
+        }),
+      );
       await player.locator('[data-action="guide-start"]').click();
       const full = page.locator('dialog[data-guide-full]');
       await full.waitFor();
@@ -1036,11 +1044,14 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'Les gradins');
       assert.equal(await full.locator('[data-action="guide-next"]').isDisabled(), true);
       assert.match(await full.locator('.guide-times span').last().textContent(), /^\d+:\d\d$/);
-      assert.deepEqual(await page.evaluate(() => window.__maps.at(-1)), {
-        latitude: 43.835,
-        longitude: 4.36,
-        label: 'Les gradins',
-      });
+      // Its map, at its own point, drawn from OpenStreetMap's tiles with the step's number over them: no library to load.
+      const map = full.locator('.guide-art [data-guide-map]');
+      assert.deepEqual([await map.getAttribute('data-lat'), await map.getAttribute('data-lng')], ['43.835', '4.36']);
+      assert.match(
+        await map.locator('img.tile').first().getAttribute('src'),
+        /^https:\/\/tile\.openstreetmap\.org\/17\//,
+      );
+      assert.equal(await map.locator('.pin').textContent(), '2');
       await full.locator('.guide-queue li button').first().click();
       assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'La façade');
       // Autoplay, off by default; on, the step told leads to the next after a pause, and the choice is kept on the device.
@@ -1050,6 +1061,10 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await auto.getAttribute('aria-pressed'), 'true');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.auto')), 'on');
       await full.locator('[data-action="guide-listen"]').click();
+      // While the voice reads, the point moves along the line, even on a device whose voice never says where it is.
+      await page.waitForTimeout(800);
+      const told = await full.locator('.guide-scrub i').evaluate(i => parseFloat(i.style.width));
+      assert.ok(told > 0 && told < 100, `the line moves as the step is told (${told}%)`);
       await page.evaluate(() => window.__last.onend());
       await full.locator('.visit-guide-step-title', { hasText: 'Les gradins' }).waitFor({ timeout: 5000 });
       assert.equal(

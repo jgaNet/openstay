@@ -263,7 +263,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'visit-guide',
-    uri: 'ui://akoste/visit-guide-v1.html',
+    uri: 'ui://akoste/visit-guide-v2.html',
     title: 'Visit guide',
     description:
       "A visit's guide as a player (ADR 239): its steps in walking order with the person's own progress, the step they are at, the narration read aloud, the sources",
@@ -275,6 +275,9 @@ export const VIEWS: View[] = [
       'complete_trip_visit_guide_step',
       'reset_trip_visit_guide_progress',
     ],
+    // Each step's map, from the tiles the answer gives, and its photo from Wikimedia Commons.
+    maps: true,
+    pictures: true,
   },
 ];
 

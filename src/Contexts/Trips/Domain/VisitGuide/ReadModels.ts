@@ -1,5 +1,7 @@
 import { GuideProgressView } from '@Contexts/Trips/Domain/GuideProgress/GuideProgress';
 
+import { TripPlace } from '@Contexts/Trips/Domain/Trip/DTOs';
+
 import { GuideSource, GuideStep } from './DTOs';
 
 /** A visit's guide as its trip's members read it, all of it, at the version a writer saves over (ADR 238). */
@@ -18,6 +20,8 @@ export type VisitGuideView = {
   createdAt: string;
   updatedBy: string;
   updatedAt: string;
+  /** The visit's place, as the trip keeps it: where a step that gives no point of its own is shown on a map. */
+  place: TripPlace | null;
   /** Where the reader is in it: theirs alone (ADR 239). */
   progress: GuideProgressView;
 };
