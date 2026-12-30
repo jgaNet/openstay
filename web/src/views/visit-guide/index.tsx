@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
+import { TileMap } from '@web/components/molecules/TileMap';
+import type { Tiles } from '@web/lib/tripView';
 import { akosteView, type ViewProps, type ViewTexts } from '@web/view/bridge';
 import { Toolbar } from '@web/view/Toolbar';
 
@@ -28,6 +30,7 @@ interface Words extends ViewTexts {
   noVoice: string;
   minutes: (n: number) => string;
   refusedStep: string;
+  stepMap: (title: string) => string;
 }
 
 interface Step {
@@ -38,6 +41,8 @@ interface Step {
   whatToKnow: string[];
   narration: string | null;
   minutes: number | null;
+  location?: { lat: number; lng: number } | null;
+  photo?: { url: string; credit: string; page: string | null } | null;
   sourceIds: string[];
 }
 
@@ -56,6 +61,10 @@ interface Answer {
   minutes: number;
   steps: Step[];
   sources: Source[];
+  /** The visit's place: where a step that gives no point of its own is shown. */
+  place?: { name: string; lat: number | null; lng: number | null } | null;
+  /** The tiles the maps are drawn from (ADR 187), as the answer gives them. */
+  map?: Tiles | null;
   progress: { currentStepId: string | null; completedStepIds: string[]; completedSteps: number };
 }
 
@@ -89,6 +98,7 @@ const TEXTS: { fr: Words; en: Words } = {
     noVoice: 'Cet appareil ne lit pas à voix haute ici.',
     minutes: n => `${n} min`,
     refusedStep: 'Cette étape n’a pas pu être enregistrée.',
+    stepMap: title => `La carte de l’étape : ${title}`,
   },
   en: {
     loading: 'The visit’s guide…',
@@ -119,6 +129,7 @@ const TEXTS: { fr: Words; en: Words } = {
     noVoice: 'This device does not read aloud here.',
     minutes: n => `${n} min`,
     refusedStep: 'This step could not be saved.',
+    stepMap: title => `The step’s map: ${title}`,
   },
 };
 
@@ -158,6 +169,13 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
     setSpeaking(true);
     speechSynthesis.speak(said);
   };
+  // A step's map: at its own point when a page gave it, else at the visit's place; none without tiles or a point.
+  const tiles = guide.map && typeof guide.map.url === 'string' && guide.map.url.includes('{z}') ? guide.map : null;
+  const visitPoint =
+    guide.place && typeof guide.place.lat === 'number' && typeof guide.place.lng === 'number'
+      ? { lat: guide.place.lat, lng: guide.place.lng }
+      : null;
+  const pointOf = (step: Step) => step.location ?? visitPoint;
   const sourcesOf = (step: Step) => guide.sources.filter(s => step.sourceIds.includes(s.id));
 
   return (
@@ -214,6 +232,19 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
               </button>
               {isOpen ? (
                 <div class="body">
+                  {step.photo ? (
+                    <figure class="photo">
+                      <img src={step.photo.url} alt={step.title} loading="lazy" referrerpolicy="no-referrer" />
+                      <figcaption>{step.photo.credit}</figcaption>
+                    </figure>
+                  ) : null}
+                  {tiles && pointOf(step) ? (
+                    <TileMap
+                      tiles={tiles}
+                      label={t.stepMap(step.title)}
+                      points={[{ n: i + 1, label: step.title, kind: 'culture', ...pointOf(step)! }]}
+                    />
+                  ) : null}
                   <p>{step.history}</p>
                   {step.whatToSee.length ? (
                     <>

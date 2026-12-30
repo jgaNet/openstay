@@ -329,6 +329,16 @@ async function holdDown(page, selector) {
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const DESKTOP = { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 };
 
+/** The first request the page sent that matches, once it has reached the mocked server (within 3 seconds). */
+async function sentOnce(w, matches) {
+  for (let waited = 0; waited < 3000; waited += 50) {
+    const found = w.sent.find(matches);
+    if (found) return found;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error('the request was never sent');
+}
+
 async function open(path, { w = world(), colorScheme = 'light', device = DESKTOP, signedIn = true } = {}) {
   const context = await browser.newContext({ ...device, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
@@ -891,8 +901,6 @@ for (const { prefix, lang, t } of LANGS) {
           { name: 'Google Natural', lang: code, localService: false },
         ];
         // The maps drawn, as a test sees them: where each was asked to point.
-        window.__maps = [];
-        window.AkosteMap = { ...(window.AkosteMap || {}), place: async (_box, at) => window.__maps.push(at) };
       });
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       // Its first round button asks for its guide; it is validated by holding its round, not by a button.
@@ -1010,6 +1018,16 @@ for (const { prefix, lang, t } of LANGS) {
       const box = await player.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
       // Touched, the guide starts on the whole page, at the first step: the server keeps where the reader is.
+      // OpenStreetMap's tiles, answered here by an empty picture: the test reaches no outside server.
+      await page.route('https://tile.openstreetmap.org/**', route =>
+        route.fulfill({
+          contentType: 'image/png',
+          body: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+            'base64',
+          ),
+        }),
+      );
       await player.locator('[data-action="guide-start"]').click();
       const full = page.locator('dialog[data-guide-full]');
       await full.waitFor();
@@ -1036,11 +1054,14 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'Les gradins');
       assert.equal(await full.locator('[data-action="guide-next"]').isDisabled(), true);
       assert.match(await full.locator('.guide-times span').last().textContent(), /^\d+:\d\d$/);
-      assert.deepEqual(await page.evaluate(() => window.__maps.at(-1)), {
-        latitude: 43.835,
-        longitude: 4.36,
-        label: 'Les gradins',
-      });
+      // Its map, at its own point, drawn from OpenStreetMap's tiles with the step's number over them: no library to load.
+      const map = full.locator('.guide-art [data-guide-map]');
+      assert.deepEqual([await map.getAttribute('data-lat'), await map.getAttribute('data-lng')], ['43.835', '4.36']);
+      assert.match(
+        await map.locator('img.tile').first().getAttribute('src'),
+        /^https:\/\/tile\.openstreetmap\.org\/17\//,
+      );
+      assert.equal(await map.locator('.pin').textContent(), '2');
       await full.locator('.guide-queue li button').first().click();
       assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'La façade');
       // Autoplay, off by default; on, the step told leads to the next after a pause, and the choice is kept on the device.
@@ -1050,6 +1071,10 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await auto.getAttribute('aria-pressed'), 'true');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.auto')), 'on');
       await full.locator('[data-action="guide-listen"]').click();
+      // While the voice reads, the point moves along the line, even on a device whose voice never says where it is.
+      await page.waitForTimeout(800);
+      const told = await full.locator('.guide-scrub i').evaluate(i => parseFloat(i.style.width));
+      assert.ok(told > 0 && told < 100, `the line moves as the step is told (${told}%)`);
       await page.evaluate(() => window.__last.onend());
       await full.locator('.visit-guide-step-title', { hasText: 'Les gradins' }).waitFor({ timeout: 5000 });
       assert.equal(
@@ -1301,7 +1326,8 @@ for (const { prefix, lang, t } of LANGS) {
       await page.click(`${step('V1')} .tt-step-head`);
       await page.click(`${step('V1')} [data-action="visit-done"]`);
       await page.waitForSelector(step('V1'), { state: 'detached' });
-      assert.deepEqual(w.sent.find(x => x.path.endsWith('/done')).body, { done: true });
+      // The page takes the visit off the path before its request has reached the server: the test waits for the request.
+      assert.deepEqual((await sentOnce(w, x => x.path.endsWith('/done'))).body, { done: true });
       await page.click(`${step('V2')} .tt-step-head`);
       // Saved far down the page, the page stays where it stands: the confirmation does not take it back to the top.
       await page.evaluate(() => {
@@ -1314,7 +1340,7 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('#alert:not([hidden])');
       await page.waitForTimeout(300);
       assert.ok(before > 0 && Math.abs((await page.evaluate(() => window.scrollY)) - before) < 120, String(before));
-      assert.equal(w.sent.find(x => x.method === 'DELETE').path, '/trips/T1/visits/V2');
+      assert.equal((await sentOnce(w, x => x.method === 'DELETE')).path, '/trips/T1/visits/V2');
       // Past the stage it was planned at, a visit missed is not proposed again.
       w.today = '2027-07-14';
       w.trip.visits.push({ id: 'V9', title: 'Jardins de la Fontaine', day: '2027-07-12', time: null, addedBy: 'me' });

@@ -15,6 +15,25 @@
     <style data-include="shared/view.css"></style>
     <style>
       main { max-width: 560px; padding-bottom: 76px; }
+      /* A step's photo (Wikimedia Commons, credited) and its map, drawn from the tiles the answer gives (ADR 187). */
+      .photo { position: relative; margin: 0 0 8px; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--os-bg-2); }
+      .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .photo figcaption { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: .68rem; color: #fff; background: rgb(0 0 0 / .5); border-top-left-radius: 6px; }
+      .day-map {
+        position: relative; overflow: hidden; aspect-ratio: 640 / 300; border-radius: 10px; border: 1px solid var(--os-border);
+        background: var(--os-bg-2); margin: 0 0 8px;
+      }
+      .day-map .tile { position: absolute; max-width: none; user-select: none; }
+      .day-map .path { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .day-map .pin {
+        --kind: var(--os-accent); position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px; border-radius: 50%;
+        display: grid; place-items: center; font-size: .85rem; font-weight: 700; color: #fff; background: var(--kind);
+        border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .4);
+      }
+      .day-map .credit {
+        position: absolute; right: 0; bottom: 0; padding: 1px 5px; font-size: .68rem; color: #333; background: rgb(255 255 255 / .8);
+        border-top-left-radius: 6px;
+      }
       .kicker { margin: 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--os-accent); font-weight: 700; }
       h1 { margin: 2px 0 2px; font-size: 1.3rem; }
       .facts { margin: 0; }

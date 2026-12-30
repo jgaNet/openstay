@@ -9594,3 +9594,79 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .guide-cheer {
   z-index: 5;
 }
+/* A step's map (ADR 187): OpenStreetMap's tiles as images, the step's point numbered over them; as the artwork it fills the square,
+   cropped at its sides around the point, which stays at its centre. */
+.visit-guide-map .day-map {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 640 / 300;
+  background: color-mix(in srgb, var(--guide, #17707f) 20%, #dfe7ea);
+}
+.visit-guide-map .day-map .tile {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+}
+.visit-guide-map .day-map .path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.visit-guide-map .day-map .pin {
+  position: absolute;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--guide, #17707f);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+}
+.visit-guide-map .day-map .credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 5px;
+  border-top-left-radius: 6px;
+  background: rgb(255 255 255 / 80%);
+  color: #333;
+  font-size: 0.62rem;
+}
+.guide-art .visit-guide-map {
+  position: relative;
+  overflow: hidden;
+}
+.guide-art .visit-guide-map .day-map {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: auto;
+  height: 100%;
+  transform: translateX(-50%);
+}
+.guide-where .visit-guide-map {
+  height: auto;
+  border-radius: 10px;
+  overflow: hidden;
+}
+/* Cropped at its sides as the artwork, the map's credit is written in the square's corner instead. */
+.guide-art .visit-guide-map .day-map .credit {
+  display: none;
+}
+.guide-art .visit-guide-map::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 6px;
+  border-top-left-radius: 6px;
+  background: rgb(255 255 255 / 80%);
+  color: #333;
+  content: '© OpenStreetMap';
+  font-size: 0.62rem;
+}

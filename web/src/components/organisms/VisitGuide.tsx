@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { lang } from '@web/lib/akoste';
 import { S } from '@web/lib/akoste';
-import { MapBox } from '@web/components/atoms/MapBox';
+import { TileMap } from '@web/components/molecules/TileMap';
 import { located, type Place, type Visit, type VisitGuide, type VisitGuideSummary } from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
 
@@ -357,10 +357,14 @@ const canSpeak = () =>
 type Step = VisitGuide['steps'][number];
 
 /** The voice the person chose, kept on this device, by its name; none: the best this device has. */
+// Each step's map, drawn from OpenStreetMap's tiles as images (ADR 187): no library to load, the same as the assistant's view.
+const GUIDE_TILES = { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap' };
 const VOICE_KEY = 'akoste.guide.voice';
 // Autoplay, chosen by the reader and kept on the device: off, each step waits for the person; on, the next is told after a pause.
 const AUTO_KEY = 'akoste.guide.auto';
 const AUTO_PAUSE_MS = 2500;
+// How fast a device's voice reads, in characters a second at its normal rate: the point of the line when the voice says nothing of it.
+const CHARS_PER_SECOND = 14;
 const AUTO = 'M4 11V9a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 13v2a3 3 0 0 1-3 3H5m3 3-3-3 3-3';
 function autoKept(): boolean {
   try {
@@ -477,6 +481,7 @@ export function VisitGuideReader({
   const [cheer, setCheer] = useState(0);
   const autoNow = useRef(auto);
   const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const ticking = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const flipAuto = () => {
     const next = !auto;
     autoNow.current = next;
@@ -502,10 +507,19 @@ export function VisitGuideReader({
       /* a voice the browser no longer has: its own speaks */
     }
     say.rate = 0.9;
-    say.onboundary = e => setSpoken(e.charIndex);
+    // The voice says where it is on some devices only (onboundary): elsewhere the point moves with the time told, at the voice's
+    // usual pace, and never past the step's end before the voice has finished it.
+    const began = Date.now();
+    clearInterval(ticking.current);
+    ticking.current = setInterval(() => {
+      const guess = Math.floor(((Date.now() - began) / 1000) * CHARS_PER_SECOND * say.rate);
+      setSpoken(at => Math.max(at, Math.min(lengths[i] - 1, guess)));
+    }, 250);
+    say.onboundary = e => setSpoken(at => Math.max(at, e.charIndex));
     // The step told, the voice stops: the next one is the person's to ask for, by finishing this one (« Étape terminée »).
     // With autoplay, the next step is told after a pause, the reader moved to it; the last one ends the reading.
     say.onend = () => {
+      clearInterval(ticking.current);
       setSpoken(lengths[i]);
       if (autoNow.current && i < steps.length - 1) {
         later.current = setTimeout(() => {
@@ -526,6 +540,7 @@ export function VisitGuideReader({
   const toggle = () => {
     if (playing) {
       clearTimeout(later.current);
+      clearInterval(ticking.current);
       window.speechSynthesis.cancel();
       setPlaying(false);
     } else {
@@ -537,6 +552,7 @@ export function VisitGuideReader({
   useEffect(
     () => () => {
       clearTimeout(later.current);
+      clearInterval(ticking.current);
       if (canSpeak()) window.speechSynthesis.cancel();
     },
     [],
@@ -563,16 +579,13 @@ export function VisitGuideReader({
               </figcaption>
             </>
           ) : point ? (
-            <MapBox
-              key={`${step.id}@${point.lat},${point.lng}`}
-              class="visit-guide-map"
-              role="img"
-              aria-label={T.stepMap(step.title)}
-              data-guide-map
-              draw={box =>
-                (window as any).AkosteMap?.place(box, { latitude: point.lat, longitude: point.lng, label: step.title })
-              }
-            />
+            <div class="visit-guide-map" data-guide-map data-lat={point.lat} data-lng={point.lng}>
+              <TileMap
+                tiles={GUIDE_TILES}
+                label={T.stepMap(step.title)}
+                points={[{ n: n + 1, label: step.title, kind: 'culture', lat: point.lat, lng: point.lng }]}
+              />
+            </div>
           ) : (
             <div class="guide-art-plain" aria-hidden="true">
               <span class="guide-disc">
@@ -697,16 +710,13 @@ export function VisitGuideReader({
         </div>
         {step.photo && point && (
           <div class="guide-card guide-where">
-            <MapBox
-              key={`${step.id}@${point.lat},${point.lng}`}
-              class="visit-guide-map"
-              role="img"
-              aria-label={T.stepMap(step.title)}
-              data-guide-map
-              draw={box =>
-                (window as any).AkosteMap?.place(box, { latitude: point.lat, longitude: point.lng, label: step.title })
-              }
-            />
+            <div class="visit-guide-map" data-guide-map data-lat={point.lat} data-lng={point.lng}>
+              <TileMap
+                tiles={GUIDE_TILES}
+                label={T.stepMap(step.title)}
+                points={[{ n: n + 1, label: step.title, kind: 'culture', lat: point.lat, lng: point.lng }]}
+              />
+            </div>
           </div>
         )}
         <div class="guide-card guide-queue">

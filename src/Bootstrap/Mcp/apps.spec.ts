@@ -92,7 +92,7 @@ describe('the MCP Apps views', () => {
     expect(viewResource(preview, ['https://storage.googleapis.com'])._meta).toEqual(content._meta);
   });
 
-  it('let the trip’s view, which draws maps, load OpenStreetMap’s tiles beside the photos (ADR 187), and no other view', () => {
+  it('let the views that draw maps — the trip’s and the visit guide’s — load OpenStreetMap’s tiles beside the photos (ADR 187), and no other view', () => {
     const trip = viewNamed('trip')!;
     const policy = viewContent(trip, '', ['https://storage.googleapis.com'])._meta;
     expect(policy.ui).toEqual({
@@ -106,7 +106,17 @@ describe('the MCP Apps views', () => {
       connect_domains: [],
       resource_domains: ['https://storage.googleapis.com', 'https://tile.openstreetmap.org'],
     });
-    expect(VIEWS.filter(view => view.maps).map(view => view.name)).toEqual(['trip']);
+    expect(VIEWS.filter(view => view.maps).map(view => view.name)).toEqual(['trip', 'visit-guide']);
+    // The guide's steps carry their photo from Wikimedia Commons, which its frame loads too.
+    expect(viewContent(viewNamed('visit-guide')!, '', [])._meta.ui).toMatchObject({
+      csp: {
+        resourceDomains: [
+          'https://tile.openstreetmap.org',
+          'https://upload.wikimedia.org',
+          'https://thumb.wikimedia.org',
+        ],
+      },
+    });
   });
 
   it('take the photos’ origins from where they are stored: the bucket, its CDN, or the stand-in on a loopback host', () => {

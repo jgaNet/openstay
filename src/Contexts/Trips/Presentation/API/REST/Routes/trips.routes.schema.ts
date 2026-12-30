@@ -1151,6 +1151,7 @@ export const GetVisitGuideResSchema = {
       'createdAt',
       'updatedBy',
       'updatedAt',
+      'place',
     ],
     properties: {
       id: { type: 'string' },
@@ -1167,6 +1168,10 @@ export const GetVisitGuideResSchema = {
       createdAt: { type: 'string' },
       updatedBy: { type: 'string' },
       updatedAt: { type: 'string' },
+      place: {
+        anyOf: [PlaceView, { type: 'null' }],
+        description: "The visit's place, where a step with no point of its own is shown",
+      },
       progress: GuideProgressView,
     },
   },

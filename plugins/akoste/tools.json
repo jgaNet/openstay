@@ -9243,7 +9243,8 @@
           "createdBy",
           "createdAt",
           "updatedBy",
-          "updatedAt"
+          "updatedAt",
+          "place"
         ],
         "properties": {
           "id": {
@@ -9443,6 +9444,39 @@
           "updatedAt": {
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
           "progress": {
             "type": "object",
             "required": [
@@ -9481,6 +9515,22 @@
                 ]
               }
             }
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
           }
         }
       },
@@ -32612,7 +32662,8 @@
           "createdBy",
           "createdAt",
           "updatedBy",
-          "updatedAt"
+          "updatedAt",
+          "place"
         ],
         "properties": {
           "id": {
@@ -32812,6 +32863,39 @@
           "updatedAt": {
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
           "progress": {
             "type": "object",
             "required": [
@@ -32850,6 +32934,22 @@
                 ]
               }
             }
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
           }
         }
       },
@@ -47385,7 +47485,8 @@
           "createdBy",
           "createdAt",
           "updatedBy",
-          "updatedAt"
+          "updatedAt",
+          "place"
         ],
         "properties": {
           "id": {
@@ -47585,6 +47686,39 @@
           "updatedAt": {
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
           "progress": {
             "type": "object",
             "required": [
@@ -47623,6 +47757,22 @@
                 ]
               }
             }
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
           }
         }
       },
@@ -48274,7 +48424,8 @@
           "createdBy",
           "createdAt",
           "updatedBy",
-          "updatedAt"
+          "updatedAt",
+          "place"
         ],
         "properties": {
           "id": {
@@ -48474,6 +48625,39 @@
           "updatedAt": {
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
           "progress": {
             "type": "object",
             "required": [
@@ -48512,6 +48696,22 @@
                 ]
               }
             }
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
           }
         }
       },
@@ -68624,7 +68824,8 @@
           "createdBy",
           "createdAt",
           "updatedBy",
-          "updatedAt"
+          "updatedAt",
+          "place"
         ],
         "properties": {
           "id": {
@@ -68824,6 +69025,39 @@
           "updatedAt": {
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
           "progress": {
             "type": "object",
             "required": [
@@ -68862,6 +69096,22 @@
                 ]
               }
             }
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
           }
         }
       },
@@ -68887,13 +69137,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/visit-guide-v1.html",
+          "resourceUri": "ui://akoste/visit-guide-v2.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/visit-guide-v1.html",
+        "openai/outputTemplate": "ui://akoste/visit-guide-v2.html",
         "openai/widgetAccessible": true
       }
     },
@@ -69145,7 +69395,8 @@
           "createdBy",
           "createdAt",
           "updatedBy",
-          "updatedAt"
+          "updatedAt",
+          "place"
         ],
         "properties": {
           "id": {
@@ -69345,6 +69596,39 @@
           "updatedAt": {
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
           "progress": {
             "type": "object",
             "required": [
@@ -69383,6 +69667,22 @@
                 ]
               }
             }
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
           }
         }
       },

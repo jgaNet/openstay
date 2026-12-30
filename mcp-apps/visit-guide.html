@@ -16,6 +16,25 @@
     <style data-include="shared/view.css"></style>
     <style>
       main { max-width: 560px; padding-bottom: 76px; }
+      /* A step's photo (Wikimedia Commons, credited) and its map, drawn from the tiles the answer gives (ADR 187). */
+      .photo { position: relative; margin: 0 0 8px; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--os-bg-2); }
+      .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .photo figcaption { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: .68rem; color: #fff; background: rgb(0 0 0 / .5); border-top-left-radius: 6px; }
+      .day-map {
+        position: relative; overflow: hidden; aspect-ratio: 640 / 300; border-radius: 10px; border: 1px solid var(--os-border);
+        background: var(--os-bg-2); margin: 0 0 8px;
+      }
+      .day-map .tile { position: absolute; max-width: none; user-select: none; }
+      .day-map .path { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .day-map .pin {
+        --kind: var(--os-accent); position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px; border-radius: 50%;
+        display: grid; place-items: center; font-size: .85rem; font-weight: 700; color: #fff; background: var(--kind);
+        border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .4);
+      }
+      .day-map .credit {
+        position: absolute; right: 0; bottom: 0; padding: 1px 5px; font-size: .68rem; color: #333; background: rgb(255 255 255 / .8);
+        border-top-left-radius: 6px;
+      }
       .kicker { margin: 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--os-accent); font-weight: 700; }
       h1 { margin: 2px 0 2px; font-size: 1.3rem; }
       .facts { margin: 0; }
@@ -444,6 +463,82 @@
   }
   function D(n2, t2) {
     return "function" == typeof t2 ? t2(n2) : t2;
+  }
+  const KINDS = ["meal", "walk", "culture", "nature", "activity", "shopping", "transport", "other"];
+  const isKind = (kind) => KINDS.includes(kind);
+  const kindOf = (visit) => isKind(visit.kind) ? visit.kind : "other";
+  const STAGE_COLOURS = 8;
+  const MAP_W = 640;
+  const MAP_H = 300;
+  const TILE = 256;
+  const project = (lat, lng, zoom) => {
+    const scale = TILE * 2 ** zoom;
+    const sin = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180);
+    return { x: (lng + 180) / 360 * scale, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale };
+  };
+  const pc = (value, whole) => `${(value / whole * 100).toFixed(3)}%`;
+  function Tile({ src, left, top }) {
+    const [failed, setFailed] = d(false);
+    if (failed) return null;
+    return /* @__PURE__ */ u$1(
+      "img",
+      {
+        src,
+        alt: "",
+        loading: "lazy",
+        class: "tile",
+        draggable: false,
+        onError: () => setFailed(true),
+        style: { left: pc(left, MAP_W), top: pc(top, MAP_H), width: pc(TILE, MAP_W), height: pc(TILE, MAP_H) }
+      }
+    );
+  }
+  function TileMap({ points, tiles, label }) {
+    const fits = (zoom2) => {
+      const placed2 = points.map((point) => project(point.lat, point.lng, zoom2));
+      const xs2 = placed2.map((point) => point.x);
+      const ys2 = placed2.map((point) => point.y);
+      return Math.max(...xs2) - Math.min(...xs2) <= MAP_W - 80 && Math.max(...ys2) - Math.min(...ys2) <= MAP_H - 70;
+    };
+    let zoom = 17;
+    while (zoom > 2 && !fits(zoom)) zoom -= 1;
+    const placed = points.map((point) => ({ ...point, ...project(point.lat, point.lng, zoom) }));
+    const xs = placed.map((point) => point.x);
+    const ys = placed.map((point) => point.y);
+    const left = (Math.min(...xs) + Math.max(...xs)) / 2 - MAP_W / 2;
+    const top = (Math.min(...ys) + Math.max(...ys)) / 2 - MAP_H / 2;
+    const count = 2 ** zoom;
+    const images = [];
+    for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + MAP_H) / TILE); ty++) {
+      if (ty < 0 || ty >= count) continue;
+      for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + MAP_W) / TILE); tx++) {
+        const src = tiles.url.replace("{z}", String(zoom)).replace("{x}", String((tx % count + count) % count)).replace("{y}", String(ty));
+        images.push({ src, left: tx * TILE - left, top: ty * TILE - top });
+      }
+    }
+    const stages = placed.filter((point) => point.kind === "stage");
+    const order = [stages[0], ...placed.filter((point) => point.kind !== "stage"), stages[stages.length - 1]].filter(
+      Boolean
+    );
+    return /* @__PURE__ */ u$1("div", { class: "day-map", role: "img", "aria-label": label, children: [
+      images.map((image) => /* @__PURE__ */ u$1(Tile, { ...image }, image.src)),
+      /* @__PURE__ */ u$1("svg", { viewBox: `0 0 ${MAP_W} ${MAP_H}`, preserveAspectRatio: "none", "aria-hidden": "true", class: "path", children: order.length > 1 ? /* @__PURE__ */ u$1(
+        "polyline",
+        {
+          points: order.map((point) => `${(point.x - left).toFixed(1)},${(point.y - top).toFixed(1)}`).join(" ")
+        }
+      ) : null }),
+      placed.map((point) => /* @__PURE__ */ u$1(
+        "span",
+        {
+          class: point.kind === "stage" ? "pin stage" : point.kind === "leg" ? `pin stop s${(Number(point.n) - 1) % STAGE_COLOURS}` : `pin k-${kindOf(point)}`,
+          "aria-hidden": "true",
+          style: { left: pc(point.x - left, MAP_W), top: pc(point.y - top, MAP_H) },
+          children: point.kind === "stage" ? "⌂" : String(point.n)
+        }
+      )),
+      /* @__PURE__ */ u$1("small", { class: "credit", children: tiles.attribution })
+    ] });
   }
   function money(minor, currency = "EUR", locale = "fr") {
     try {
@@ -979,7 +1074,8 @@
       pause: "Pause",
       noVoice: "Cet appareil ne lit pas à voix haute ici.",
       minutes: (n2) => `${n2} min`,
-      refusedStep: "Cette étape n’a pas pu être enregistrée."
+      refusedStep: "Cette étape n’a pas pu être enregistrée.",
+      stepMap: (title) => `La carte de l’étape : ${title}`
     },
     en: {
       loading: "The visit’s guide…",
@@ -1009,7 +1105,8 @@
       pause: "Pause",
       noVoice: "This device does not read aloud here.",
       minutes: (n2) => `${n2} min`,
-      refusedStep: "This step could not be saved."
+      refusedStep: "This step could not be saved.",
+      stepMap: (title) => `The step’s map: ${title}`
     }
   };
   const RATES = [1, 1.25, 1.5, 0.75];
@@ -1046,6 +1143,9 @@
       setSpeaking(true);
       speechSynthesis.speak(said);
     };
+    const tiles = guide.map && typeof guide.map.url === "string" && guide.map.url.includes("{z}") ? guide.map : null;
+    const visitPoint = guide.place && typeof guide.place.lat === "number" && typeof guide.place.lng === "number" ? { lat: guide.place.lat, lng: guide.place.lng } : null;
+    const pointOf = (step) => step.location ?? visitPoint;
     const sourcesOf = (step) => guide.sources.filter((s2) => step.sourceIds.includes(s2.id));
     return /* @__PURE__ */ u$1(S, { children: [
       /* @__PURE__ */ u$1("p", { class: "kicker", children: t2.kicker }),
@@ -1088,6 +1188,18 @@
             step.minutes ? /* @__PURE__ */ u$1("small", { children: t2.minutes(step.minutes) }) : /* @__PURE__ */ u$1("span", {})
           ] }),
           isOpen ? /* @__PURE__ */ u$1("div", { class: "body", children: [
+            step.photo ? /* @__PURE__ */ u$1("figure", { class: "photo", children: [
+              /* @__PURE__ */ u$1("img", { src: step.photo.url, alt: step.title, loading: "lazy", referrerpolicy: "no-referrer" }),
+              /* @__PURE__ */ u$1("figcaption", { children: step.photo.credit })
+            ] }) : null,
+            tiles && pointOf(step) ? /* @__PURE__ */ u$1(
+              TileMap,
+              {
+                tiles,
+                label: t2.stepMap(step.title),
+                points: [{ n: i2 + 1, label: step.title, kind: "culture", ...pointOf(step) }]
+              }
+            ) : null,
             /* @__PURE__ */ u$1("p", { children: step.history }),
             step.whatToSee.length ? /* @__PURE__ */ u$1(S, { children: [
               /* @__PURE__ */ u$1("h3", { children: t2.see }),

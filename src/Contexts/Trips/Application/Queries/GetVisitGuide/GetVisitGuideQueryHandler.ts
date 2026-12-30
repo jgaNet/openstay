@@ -36,6 +36,7 @@ export class GetVisitGuideQueryHandler extends QueryHandler<ITripQueries, GetVis
     const mine = await this.progress.find(visitId, caller.data.value);
     return Result.ok({
       ...guide,
+      place: trip.visits.find(v => v.id === visitId)?.place ?? null,
       progress: progressView(
         mine,
         guide.steps.map(s => s.id),
