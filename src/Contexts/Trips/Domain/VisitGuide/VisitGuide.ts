@@ -5,10 +5,12 @@ import {
   VisitGuideRemovedEvent,
   VisitGuideRevisedEvent,
   VisitGuideSavedEvent,
+  VisitGuideSharedEvent,
   VisitGuideStepVoicedEvent,
+  VisitGuideUnsharedEvent,
   VisitGuideVoicedEvent,
 } from './VisitGuideEvents';
-import { GuideChanged } from './VisitGuideExceptions';
+import { GuideChanged, GuideWithoutCard, NotGuideAuthor } from './VisitGuideExceptions';
 import { checkGuide, narrationKey, sameContent, toldOf, VOICE_ATTEMPTS, voiced } from './VisitGuideRules';
 
 /** A step's narration still owed a sound (ADR 240): what to say, in which language, under which key. */
@@ -38,6 +40,9 @@ export class VisitGuide extends AggregateRoot {
   #removed = false;
   #voices: StepVoice[];
   #announceTo: string | null;
+  readonly #sourceId: string | null;
+  #sharedAt: string | null;
+  #retiredAt: string | null;
 
   private constructor(id: Id, version: number, s: Omit<VisitGuideSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -57,6 +62,9 @@ export class VisitGuide extends AggregateRoot {
     this.#updatedAt = s.updatedAt;
     this.#voices = s.voices ?? [];
     this.#announceTo = s.announceTo ?? null;
+    this.#sourceId = s.sourceId ?? null;
+    this.#sharedAt = s.sharedAt ?? null;
+    this.#retiredAt = s.retiredAt ?? null;
   }
 
   /** Writes the first guide of a visit, at the version expected if one is (0: none yet). Refused InvalidGuide, GuideChanged. */
@@ -66,6 +74,8 @@ export class VisitGuide extends AggregateRoot {
     by: string;
     guide: VisitGuideInput;
     expectedVersion?: number | null;
+    /** The id of the card the visit was kept from (ADR 242), if it was. */
+    sourceId?: string | null;
     at: Date;
   }): IResult<VisitGuide> {
     const expected = input.expectedVersion ?? null;
@@ -83,6 +93,9 @@ export class VisitGuide extends AggregateRoot {
       updatedAt: at,
       voices: [],
       announceTo: voiced(content.data.language) ? input.by : null,
+      sourceId: input.sourceId ?? null,
+      sharedAt: null,
+      retiredAt: null,
     });
     guide.record(
       VisitGuideSavedEvent.set({
@@ -118,6 +131,47 @@ export class VisitGuide extends AggregateRoot {
     return this.#removed;
   }
 
+  /** The id of the card its visit was kept from (ADR 242), if it was. */
+  get sourceId(): string | null {
+    return this.#sourceId;
+  }
+
+  /** Whether its author shares it with the travellers who keep the same card (ADR 242). */
+  get shared(): boolean {
+    return this.#sharedAt !== null;
+  }
+
+  /** Whether its author removed it while travellers followed it (ADR 242): it is no longer its visit's. */
+  get retired(): boolean {
+    return this.#retiredAt !== null;
+  }
+
+  /**
+   * Shares the guide with the travellers who keep the same card (ADR 242): only its author does, and only a guide of a visit kept from a
+   * card. Shared already, it records nothing. Refused NotGuideAuthor, GuideWithoutCard.
+   */
+  share(input: { by: string; at: Date }): IResult<string> {
+    if (input.by !== this.#createdBy) return Result.fail(new NotGuideAuthor());
+    if (!this.#sourceId) return Result.fail(new GuideWithoutCard());
+    if (this.#sharedAt !== null) return Result.ok(this.id);
+    const at = input.at.toISOString();
+    this.#sharedAt = at;
+    this.record(VisitGuideSharedEvent.set({ ...this.#fact(input.by, at), sourceId: this.#sourceId }));
+    return Result.ok(this.id);
+  }
+
+  /**
+   * Stops sharing the guide (ADR 242): those who took it keep it, no one else is offered it. Only its author does; not shared, it
+   * records nothing. Refused NotGuideAuthor.
+   */
+  unshare(input: { by: string; at: Date }): IResult<string> {
+    if (input.by !== this.#createdBy) return Result.fail(new NotGuideAuthor());
+    if (this.#sharedAt === null) return Result.ok(this.id);
+    this.#sharedAt = null;
+    this.record(VisitGuideUnsharedEvent.set(this.#fact(input.by, input.at.toISOString())));
+    return Result.ok(this.id);
+  }
+
   /**
    * Writes the guide again, all of it (ADR 238), at the version expected if one is: a step given its id, or the title of a step of
    * the guide, stays that step. The same guide given again changes nothing and records nothing, so a save sent twice is one save.
@@ -151,14 +205,22 @@ export class VisitGuide extends AggregateRoot {
     return Result.ok({ id: this.id, version: this.version + 1, changed: true });
   }
 
-  /** Removes the guide; its repository deletes it once saved. Removing it again records nothing. */
-  remove(input: { by: string; at: Date }): IResult<string> {
-    if (this.#removed) return Result.ok(this.id);
-    this.#removed = true;
+  /**
+   * Removes the guide from its visit; its repository deletes it once saved. One that travellers took (ADR 242) leaves its visit instead,
+   * is no longer shared and stays, sounds and all, to be read by them. Removing it again records nothing.
+   */
+  remove(input: { by: string; at: Date; taken?: boolean }): IResult<string> {
+    if (this.#removed || this.#retiredAt !== null) return Result.ok(this.id);
+    const at = input.at.toISOString();
+    if (input.taken) {
+      this.#retiredAt = at;
+      this.#sharedAt = null;
+      this.#announceTo = null;
+    } else this.#removed = true;
     this.record(
       VisitGuideRemovedEvent.set({
-        ...this.#fact(input.by, input.at.toISOString()),
-        soundFiles: this.#voices.map(v => v.file).filter((f): f is string => f !== null),
+        ...this.#fact(input.by, at),
+        soundFiles: input.taken ? [] : this.#voices.map(v => v.file).filter((f): f is string => f !== null),
       }),
     );
     return Result.ok(this.id);
@@ -273,6 +335,9 @@ export class VisitGuide extends AggregateRoot {
       updatedAt: this.#updatedAt,
       voices: this.#voices,
       announceTo: this.#announceTo,
+      sourceId: this.#sourceId,
+      sharedAt: this.#sharedAt,
+      retiredAt: this.#retiredAt,
     };
   }
 

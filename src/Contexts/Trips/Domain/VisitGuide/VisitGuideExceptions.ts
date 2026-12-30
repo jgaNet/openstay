@@ -28,3 +28,20 @@ export class GuideChanged extends Exception {
     );
   }
 }
+
+/** Only the member who wrote a guide shares it, or stops sharing it (ADR 242). */
+export class NotGuideAuthor extends Exception {
+  constructor() {
+    super(refusal('NotGuideAuthor', 'Only the member who wrote the guide shares it or stops sharing it'));
+  }
+}
+
+/**
+ * A guide is shared with the travellers who keep the same card (ADR 242): one of a visit written by hand, or kept before its card was
+ * kept, has no card to be found by.
+ */
+export class GuideWithoutCard extends Exception {
+  constructor() {
+    super(refusal('GuideWithoutCard', 'The guide’s visit was not kept from a card: no other traveller would find it'));
+  }
+}

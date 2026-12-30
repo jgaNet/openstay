@@ -4,7 +4,9 @@ import {
   VisitGuideRemovedEvent,
   VisitGuideRevisedEvent,
   VisitGuideSavedEvent,
+  VisitGuideSharedEvent,
   VisitGuideStepVoicedEvent,
+  VisitGuideUnsharedEvent,
   VisitGuideVoicedEvent,
 } from './VisitGuideEvents';
 
@@ -342,6 +344,46 @@ describe('VisitGuide: its steps told by the server’s voice (ADR 240)', () => {
       const [esplanade] = g.owedNarrations();
       g.keepNarration({ ...esplanade, answer: sound(9), at: LATER });
       expect(told(g)[0].payload).toMatchObject({ accountId: 'account-2', steps: 2 });
+    });
+  });
+
+  describe('shared with the travellers who keep the same card (ADR 242)', () => {
+    const ofCard = (sourceId: string | null = 'card-1') => {
+      const result = VisitGuide.write({ tripId: 'T1', visitId: 'V1', by: OWNER, guide: guide(), sourceId, at: AT });
+      if (result.isFailure()) throw new Error(result.error.message);
+      result.data.pullDomainEvents();
+      return result.data;
+    };
+
+    it('is shared by who wrote it, once, and stops being shared at their word', () => {
+      const g = ofCard();
+      expect(g.share({ by: OWNER, at: LATER }).isSuccess()).toBe(true);
+      expect(g.share({ by: OWNER, at: LATER }).isSuccess()).toBe(true);
+      expect(g.toSnapshot()).toMatchObject({ sourceId: 'card-1', sharedAt: LATER.toISOString() });
+      expect(g.unshare({ by: OWNER, at: LATER }).isSuccess()).toBe(true);
+      expect(g.toSnapshot().sharedAt).toBeNull();
+      expect(g.pullDomainEvents().map(e => e.constructor)).toEqual([VisitGuideSharedEvent, VisitGuideUnsharedEvent]);
+    });
+
+    it('is refused NotGuideAuthor to another member, and GuideWithoutCard for a visit kept from no card', () => {
+      expect(ofCard().share({ by: 'account-2', at: LATER }).error?.type).toBe('NotGuideAuthor');
+      expect(ofCard().unshare({ by: 'account-2', at: LATER }).error?.type).toBe('NotGuideAuthor');
+      expect(ofCard(null).share({ by: OWNER, at: LATER }).error?.type).toBe('GuideWithoutCard');
+    });
+
+    it('removed while travellers took it, leaves its visit and stays for them, sounds and all, no longer shared', () => {
+      const g = ofCard();
+      g.share({ by: OWNER, at: AT });
+      g.pullDomainEvents();
+      g.remove({ by: OWNER, at: LATER, taken: true });
+      expect(g.removed).toBe(false);
+      expect(g.retired).toBe(true);
+      expect(g.toSnapshot()).toMatchObject({ sharedAt: null, retiredAt: LATER.toISOString() });
+      const [removed] = g.pullDomainEvents();
+      expect(removed).toBeInstanceOf(VisitGuideRemovedEvent);
+      expect((removed as VisitGuideRemovedEvent).payload.soundFiles).toEqual([]);
+      g.remove({ by: OWNER, at: LATER, taken: true });
+      expect(g.pullDomainEvents()).toEqual([]);
     });
   });
 });

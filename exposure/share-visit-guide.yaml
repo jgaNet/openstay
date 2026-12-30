@@ -1,0 +1,16 @@
+operation: ShareVisitGuide
+context: Trips
+mcp:
+  name: share_trip_visit_guide
+  description: >-
+    Shares a visit's guide with the travellers who keep the same card later, once the person who wrote it agrees: they are offered it,
+    see their first name and rate it; never the trip nor its dates. Answers the guide. Refused NotGuideAuthor (only who wrote it shares
+    it), GuideWithoutCard (a visit written by hand), NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

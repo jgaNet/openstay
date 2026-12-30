@@ -37,6 +37,8 @@ export type Visit = {
   done?: boolean;
   /** What its guide is, when it has one (ADR 238): read it all with GET /trips/{id}/visits/{visitId}/guide. */
   guide?: VisitGuideSummary | null;
+  /** The card it was kept from (ADR 242): the guides others shared of that card are offered to it. */
+  sourceId?: string | null;
 };
 export type VisitGuideSummary = {
   guideId: string;
@@ -79,6 +81,30 @@ export type VisitGuide = {
   /** Whether Akoste's voice still owes one of its steps a sound (ADR 241): the player asks again until it owes none. */
   voicing?: boolean;
   sources: { id: string; title: string; publisher: string | null; url: string; type: string }[];
+  /** Shared with the travellers who keep the same card (ADR 242). */
+  shared?: boolean;
+  /** Taken from another trip's shared guide: the visit follows it. */
+  taken?: boolean;
+  /** Whether the reader may share it: they wrote it, and its visit was kept from a card. */
+  mayShare?: boolean;
+  /** The first name of who wrote it, for a guide taken; null for the trip's own. */
+  author?: string | null;
+  rating?: GuideRating;
+  /** The reader's own stars, for a guide taken. */
+  myStars?: number | null;
+};
+/** How a shared guide is rated by those who took it (ADR 242). */
+export type GuideRating = { average: number | null; count: number };
+/** A guide others shared of the same card, offered to a visit with none (GET /trips/{id}/visits/{visitId}/shared-guides). */
+export type SharedGuideCard = {
+  guideId: string;
+  language: string;
+  title: string;
+  steps: number;
+  minutes: number;
+  voiced: boolean;
+  author: string | null;
+  rating: GuideRating;
 };
 export type Suggestion = {
   id: string;

@@ -5,7 +5,14 @@ import { lang } from '@web/lib/akoste';
 import { S } from '@web/lib/akoste';
 import { TileMap } from '@web/components/molecules/TileMap';
 import { phrasing } from '@web/lib/narration';
-import { located, type Place, type Visit, type VisitGuide, type VisitGuideSummary } from '@web/lib/trip';
+import {
+  located,
+  type Place,
+  type SharedGuideCard,
+  type Visit,
+  type VisitGuide,
+  type VisitGuideSummary,
+} from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
 
 /** A spark: made by an assistant. */
@@ -60,6 +67,19 @@ const COPY = {
     copied: 'Demande copiée',
     ready: 'Le guide est prêt ? Actualiser',
     remake: 'Refaire le guide de la visite',
+    sharedTitle: 'Déjà écrits par des voyageurs',
+    sharedBy: (name: string | null) => (name ? `par ${name}` : 'par un voyageur'),
+    sharedSteps: (n: number, minutes: number) => `${n} étapes · ${minutes} min`,
+    take: 'Prendre',
+    orAsk: 'Ou faites écrire le vôtre :',
+    noRating: 'Pas encore noté',
+    ratings: (n: number) => `${n} avis`,
+    rateIt: 'Notez ce guide',
+    star: (n: number) => `${n} étoile${n > 1 ? 's' : ''}`,
+    leave: 'Quitter ce guide',
+    share: 'Partager avec les voyageurs',
+    unshare: 'Ne plus partager',
+    sharedNote: 'Proposé aux voyageurs qui gardent ce lieu, avec votre prénom.',
     prompt: (v: Visit, trip: { id: string; name: string }) =>
       [
         `Avec Akoste, prépare le guide de visite de « ${v.title} »${v.place?.name ? ` (${v.place.name})` : ''}, le ${v.day}${v.time ? ` à ${v.time}` : ''}, de mon voyage « ${trip.name} » (tripId ${trip.id}, visitId ${v.id}).`,
@@ -107,6 +127,19 @@ const COPY = {
     copied: 'Request copied',
     ready: 'Is the guide ready? Refresh',
     remake: 'Make the guide to the visit again',
+    sharedTitle: 'Already written by travellers',
+    sharedBy: (name: string | null) => (name ? `by ${name}` : 'by a traveller'),
+    sharedSteps: (n: number, minutes: number) => `${n} steps · ${minutes} min`,
+    take: 'Take',
+    orAsk: 'Or have your own written:',
+    noRating: 'Not rated yet',
+    ratings: (n: number) => `${n} rating${n > 1 ? 's' : ''}`,
+    rateIt: 'Rate this guide',
+    star: (n: number) => `${n} star${n > 1 ? 's' : ''}`,
+    leave: 'Leave this guide',
+    share: 'Share with travellers',
+    unshare: 'Stop sharing',
+    sharedNote: 'Offered to the travellers who keep this place, with your first name.',
     prompt: (v: Visit, trip: { id: string; name: string }) =>
       [
         `With Akoste, prepare the guide to the visit “${v.title}”${v.place?.name ? ` (${v.place.name})` : ''}, on ${v.day}${v.time ? ` at ${v.time}` : ''}, of my trip “${trip.name}” (tripId ${trip.id}, visitId ${v.id}).`,
@@ -211,6 +244,18 @@ export function VisitGuidePlayer({
     read.set(key, data);
     setGuide(data);
   };
+  // Shared with the travellers who keep the same card, taken from one, rated, left (ADR 242): the trip is read again after each.
+  const shareAct = async (what: 'share' | 'unshare' | 'leave' | 'rate', stars?: number) => {
+    const { command, auth } = useTrip.getState();
+    if (!command) return;
+    const answered = await command(`${path}/${what}`, { method: 'POST', body: stars ? { stars } : {}, auth });
+    if (!answered) return;
+    if (what === 'leave') return void useTrip.getState().reread(null);
+    const { status, data } = await S().call<VisitGuide>(path, { auth });
+    if (status !== 200 || !data) return;
+    read.set(key, data);
+    setGuide(data);
+  };
   if (!guide?.steps.length) return null;
   const done = (stepId: string) => void act('complete-step', stepId);
   const again = () => void act('reset');
@@ -225,12 +270,144 @@ export function VisitGuidePlayer({
         }}
         onDone={done}
       />
+      <GuideShareBar guide={guide} act={(what, stars) => void shareAct(what, stars)} />
       {full && (
         <VisitGuideFull title={guide.title} onClose={() => setFull(false)}>
           <VisitGuideReader guide={guide} place={place} full onDone={done} onAgain={again} />
         </VisitGuideFull>
       )}
     </>
+  );
+}
+
+/** A guide's rating as a line: its average in stars and how many rated it. */
+function RatingLine({ rating }: { rating?: { average: number | null; count: number } }) {
+  const T = COPY[lang()];
+  if (!rating?.count || rating.average === null) return <span class="muted">{T.noRating}</span>;
+  return (
+    <span data-rating>
+      ★ {rating.average.toLocaleString(lang(), { maximumFractionDigits: 1 })} · {T.ratings(rating.count)}
+    </span>
+  );
+}
+
+/**
+ * Under the player, one line (ADR 242): a guide taken says who wrote it, takes the reader's stars and can be left; the trip's own,
+ * written by the reader of a visit kept from a card, can be shared with the travellers who keep the same card, or no longer.
+ */
+function GuideShareBar({
+  guide,
+  act,
+}: {
+  guide: VisitGuide;
+  act: (what: 'share' | 'unshare' | 'leave' | 'rate', stars?: number) => void;
+}) {
+  const T = COPY[lang()];
+  if (guide.taken) {
+    return (
+      <div class="visit-guide-share" data-guide-taken>
+        <p>
+          {T.sharedBy(guide.author ?? null)} · <RatingLine rating={guide.rating} />
+        </p>
+        <div class="visit-guide-stars" role="group" aria-label={T.rateIt}>
+          {[1, 2, 3, 4, 5].map(n => (
+            <button
+              key={n}
+              type="button"
+              class={`visit-guide-star${(guide.myStars ?? 0) >= n ? ' on' : ''}`}
+              aria-label={T.star(n)}
+              aria-pressed={guide.myStars === n}
+              data-stars={n}
+              onClick={() => act('rate', n)}
+            >
+              ★
+            </button>
+          ))}
+        </div>
+        <button type="button" class="link-btn" data-action="guide-leave" onClick={() => act('leave')}>
+          {T.leave}
+        </button>
+      </div>
+    );
+  }
+  if (!guide.mayShare) return null;
+  return (
+    <div class="visit-guide-share" data-guide-own>
+      {guide.shared && (
+        <p class="muted">
+          {T.sharedNote} <RatingLine rating={guide.rating} />
+        </p>
+      )}
+      <button
+        type="button"
+        class="link-btn"
+        data-action={guide.shared ? 'guide-unshare' : 'guide-share'}
+        onClick={() => act(guide.shared ? 'unshare' : 'share')}
+      >
+        {guide.shared ? T.unshare : T.share}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The guides other travellers wrote of the card a visit was kept from, and shared (ADR 242), the best rated first: one is taken,
+ * and the visit follows it. None, nothing shows.
+ */
+function SharedGuides({ visit, trip }: { visit: Visit; trip: { id: string } }) {
+  const T = COPY[lang()];
+  const [offered, setOffered] = useState<SharedGuideCard[]>([]);
+  const [busy, setBusy] = useState(false);
+  const path = `/trips/${encodeURIComponent(trip.id)}/visits/${encodeURIComponent(visit.id)}`;
+  useEffect(() => {
+    if (!visit.sourceId || visit.guide) return;
+    let live = true;
+    void S()
+      .call<SharedGuideCard[]>(`${path}/shared-guides`, { auth: useTrip.getState().auth })
+      .then(({ status, data }) => live && status === 200 && Array.isArray(data) && setOffered(data.slice(0, 3)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [visit.id, visit.sourceId, !!visit.guide]);
+  if (!offered.length) return null;
+  const take = async (guideId: string) => {
+    const { command, auth } = useTrip.getState();
+    if (!command || busy) return;
+    setBusy(true);
+    const answered = await command(`${path}/guide/take`, { method: 'POST', body: { guideId }, auth });
+    setBusy(false);
+    if (answered) await useTrip.getState().reread(null);
+  };
+  return (
+    <section class="visit-guide-shared" data-shared-guides>
+      <h3>{T.sharedTitle}</h3>
+      <ul>
+        {offered.map(g => (
+          <li key={g.guideId} data-shared-guide={g.guideId}>
+            <span>
+              <strong>{g.title}</strong>
+              <small>
+                {T.sharedBy(g.author)} · {T.sharedSteps(g.steps, g.minutes)}
+              </small>
+              <small>
+                <RatingLine rating={g.rating} />
+              </small>
+            </span>
+            <button
+              type="button"
+              class="pill-btn primary"
+              disabled={busy}
+              data-action="take-shared-guide"
+              onClick={() => void take(g.guideId)}
+            >
+              {T.take}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p class="muted">{T.orAsk}</p>
+    </section>
   );
 }
 
@@ -325,6 +502,7 @@ export function VisitGuideDialog({
           <IconSvg path={CLOSE} />
         </button>
       </div>
+      <SharedGuides visit={visit} trip={trip} />
       <VisitGuideAsk visit={visit} trip={trip} />
     </dialog>
   );

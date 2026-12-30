@@ -12,6 +12,12 @@ import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/Cha
 import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
 import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
 import { StartVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/StartVisitGuide/StartVisitGuideCommandEvent';
+import { ShareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/ShareVisitGuide/ShareVisitGuideCommandEvent';
+import { UnshareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/UnshareVisitGuide/UnshareVisitGuideCommandEvent';
+import { TakeSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/TakeSharedGuide/TakeSharedGuideCommandEvent';
+import { LeaveSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveSharedGuide/LeaveSharedGuideCommandEvent';
+import { RateSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RateSharedGuide/RateSharedGuideCommandEvent';
+import { GetSharedGuidesQueryHandler } from '@Contexts/Trips/Application/Queries/GetSharedGuides/GetSharedGuidesQueryHandler';
 import { CompleteVisitGuideStepCommandEvent } from '@Contexts/Trips/Application/Commands/CompleteVisitGuideStep/CompleteVisitGuideStepCommandEvent';
 import { ResetVisitGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetVisitGuideProgress/ResetVisitGuideProgressCommandEvent';
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
@@ -79,6 +85,9 @@ import {
   StageEventsResSchema,
   StageSightsResSchema,
   SuggestVisitsBodySchema,
+  GetSharedGuidesResSchema,
+  RateSharedGuideBodySchema,
+  TakeSharedGuideBodySchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
 import { MAP_TILES } from './apps';
@@ -160,6 +169,8 @@ const saveGuide: Build = input =>
   });
 const removeGuide: Build = input =>
   RemoveVisitGuideCommandEvent.set({ tripId: String(input.tripId), visitId: String(input.visitId) });
+const leaveGuide: Build = input =>
+  LeaveSharedGuideCommandEvent.set({ tripId: String(input.tripId), visitId: String(input.visitId) });
 const readGuide = async (application: Application, context: ExecutionContext, input: Input) => {
   const read = await application
     .getModule('Trips')
@@ -359,9 +370,80 @@ export const tripOperations: Operation[] = [
       return outcome.isFailure() ? outcome : Result.ok({ id: String(input.visitId) });
     },
   },
+  // A guide shared with the travellers who keep the same card (ADR 242): the guides offered, then taken, left and rated.
+  {
+    name: 'GetSharedGuides',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: VISIT_ID,
+    output: {
+      type: 'object',
+      required: ['guides'],
+      properties: { guides: (GetSharedGuidesResSchema as unknown as Answers)[200] as JsonSchema },
+    },
+    async run(input, context, application): Promise<IResult<unknown>> {
+      const result = await application
+        .getModule('Trips')
+        .getQuery(GetSharedGuidesQueryHandler)
+        .handle({ tripId: String(input.tripId), visitId: String(input.visitId) }, context);
+      return result.isFailure() ? result : Result.ok({ guides: result.data });
+    },
+  },
+  {
+    name: 'LeaveSharedGuide',
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: false,
+    input: VISIT_ID,
+    output: DONE,
+    command: leaveGuide,
+    async run(input, context) {
+      const outcome = await outcomeOf(leaveGuide(input), context);
+      return outcome.isFailure() ? outcome : Result.ok({ id: String(input.visitId) });
+    },
+  },
   // A traveller's own place in a guide (ADR 239): each answers the guide with their progress, for the widget to draw it.
   ...(
     [
+      [
+        'ShareVisitGuide',
+        { type: 'object', properties: {} },
+        (input: Input) =>
+          ShareVisitGuideCommandEvent.set({ tripId: String(input.tripId), visitId: String(input.visitId) }),
+        true,
+      ],
+      [
+        'UnshareVisitGuide',
+        { type: 'object', properties: {} },
+        (input: Input) =>
+          UnshareVisitGuideCommandEvent.set({ tripId: String(input.tripId), visitId: String(input.visitId) }),
+        true,
+      ],
+      [
+        'TakeSharedGuide',
+        schema(TakeSharedGuideBodySchema),
+        (input: Input) =>
+          TakeSharedGuideCommandEvent.set({
+            tripId: String(input.tripId),
+            visitId: String(input.visitId),
+            guideId: String(input.guideId),
+          }),
+        true,
+      ],
+      [
+        'RateSharedGuide',
+        schema(RateSharedGuideBodySchema),
+        (input: Input) =>
+          RateSharedGuideCommandEvent.set({
+            tripId: String(input.tripId),
+            visitId: String(input.visitId),
+            stars: Number(input.stars),
+          }),
+        true,
+      ],
       [
         'StartVisitGuide',
         { type: 'object', properties: { stepId: { type: ['string', 'null'] } } },

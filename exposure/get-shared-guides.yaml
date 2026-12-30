@@ -1,0 +1,17 @@
+operation: GetSharedGuides
+context: Trips
+mcp:
+  name: get_shared_visit_guides
+  description: >-
+    The guides other travellers wrote of the same card as a visit (a place or an outing kept from get_stage_sights or search_activities)
+    and shared, the best rated first: title, language, length, whether Akoste's voice tells it, the author's first name and the rating.
+    Call it before writing a visit's guide, and offer to take one with take_shared_visit_guide instead. Empty for a visit written by
+    hand, or one that has a guide already. Refused NotATripMember. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

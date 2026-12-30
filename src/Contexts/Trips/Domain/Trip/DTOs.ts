@@ -115,6 +115,11 @@ export interface TripVisit {
   window?: VisitHours[] | null;
   /** Whether a member marked it done (a step of the day validated); a visit saved before it could be marked is not done. */
   done?: boolean;
+  /**
+   * The id of the card it was kept from (ADR 242): the same place for every trip that keeps it, whose shared guides it is offered. None
+   * for a visit written by hand, or kept before it was kept.
+   */
+  sourceId?: string | null;
   addedBy: string;
 }
 
@@ -134,6 +139,8 @@ export interface TripSuggestion {
   place: TripPlace | null;
   note: string | null;
   url: string | null;
+  /** The id of the card it was proposed from (ADR 242), kept by the visit it becomes. */
+  sourceId?: string | null;
   reason: string;
   suggestedBy: string;
   assistant: string | null;
@@ -224,6 +231,8 @@ export interface VisitInput {
   reservationRef?: string | null;
   /** The days and hours it can be done in, as its source gives them; kept with it, never changed. */
   window?: VisitHours[] | null;
+  /** The id of the card it is kept from (ADR 242); kept with it, never changed. */
+  sourceId?: string | null;
 }
 
 /** A visit proposed, as a caller gives it: for a stage, a day or none, and the reason it is proposed. */
@@ -237,6 +246,8 @@ export interface SuggestionInput {
   place?: PlaceInput | null;
   note?: string | null;
   url?: string | null;
+  /** The id of the card it is proposed from (ADR 242). */
+  sourceId?: string | null;
   reason: string;
 }
 

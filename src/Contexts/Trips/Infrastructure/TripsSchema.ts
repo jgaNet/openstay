@@ -81,6 +81,58 @@ export const VISIT_GUIDE_ANNOUNCE_SCHEMA = `
   ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS voice_announce_to TEXT;
 `;
 
+/**
+ * A guide shared with the travellers who keep the same card (ADR 242): the card its visit was kept from, when it was shared, and when
+ * its author removed it while travellers followed it. A visit keeps one live guide; a retired one stays for those who took it.
+ */
+export const VISIT_GUIDE_SHARE_SCHEMA = `
+  ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS source_id TEXT;
+  ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS shared_at TEXT;
+  ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS retired_at TEXT;
+  CREATE INDEX IF NOT EXISTS visit_guides_shared ON visit_guides (source_id) WHERE shared_at IS NOT NULL;
+`;
+
+/**
+ * A visit keeps one live guide (ADR 242): the uniqueness of a guide's visit holds for the guides not retired only, so that a visit whose
+ * guide stays for the travellers who took it can be written another. Nothing is lost: a constraint becomes a narrower one.
+ */
+export const VISIT_GUIDES_ONE_LIVE_PER_VISIT: [string, string] = [
+  '2026-12-30-visit-guides-one-live-per-visit',
+  `
+  CREATE UNIQUE INDEX IF NOT EXISTS visit_guides_live_visit ON visit_guides (visit_id) WHERE retired_at IS NULL;
+  ALTER TABLE visit_guides DROP CONSTRAINT IF EXISTS visit_guides_visit_id_key;
+`,
+];
+
+/**
+ * The visits that follow a guide another trip shared (ADR 242), one per visit, and the stars travellers gave the guides they took, one
+ * per person and guide: a second of either is refused by the database.
+ */
+export const SHARED_GUIDES_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS taken_guides (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    trip_id TEXT NOT NULL,
+    visit_id TEXT NOT NULL UNIQUE,
+    guide_id TEXT NOT NULL,
+    taken_by TEXT NOT NULL,
+    taken_at TEXT NOT NULL,
+    version INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS taken_guides_trip ON taken_guides (trip_id);
+  CREATE INDEX IF NOT EXISTS taken_guides_guide ON taken_guides (guide_id);
+  CREATE TABLE IF NOT EXISTS guide_ratings (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    guide_id TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    stars INTEGER NOT NULL,
+    rated_at TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    UNIQUE (guide_id, account_id)
+  );
+`;
+
 /** The guides written before the server's voice, in a language it tells, owe their sounds (ADR 240). */
 export const VISIT_GUIDES_OWE_VOICES: [string, string] = [
   '2026-12-30-visit-guides-owe-voices',

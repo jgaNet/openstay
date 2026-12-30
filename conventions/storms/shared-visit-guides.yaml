@@ -1,0 +1,74 @@
+# A visit's guide shared with the travellers who keep the same card later, taken and rated by them, as the owner asked it on
+# 30 December 2026 (ADR 242), its questions decided by the owner the same day.
+schemaVersion: 1
+feature: shared-visit-guides
+intent: >-
+  A traveller who keeps a card of a place (a site, an outing) that others kept before is offered the guides they wrote of it and
+  shared, the best rated first, and takes one instead of writing their own; whoever took a guide rates it.
+done: true
+hotSpots:
+  - question: How is the same place known from one trip to the next?
+    decision: >-
+      By the card it was kept from (the owner, 30 December 2026): a visit kept from a card keeps that card's id as its source, and its
+      guide is offered to a visit kept from the same card; a visit written by hand, or kept before its source was kept, is offered none.
+  - question: Which guides may strangers be offered?
+    decision: >-
+      Only those their author shared (the owner, 30 December 2026): a guide is private to its trip until the member who wrote it shares
+      it, and they can stop sharing it at any time.
+  - question: Can a card have several guides, and how many does a visit keep?
+    decision: >-
+      A card can have several, from different authors, offered the best rated first; a visit keeps one (the owner, 30 December 2026),
+      and can leave it for another.
+  - question: Who rates a guide, and how?
+    decision: >-
+      Who took it, from 1 to 5 stars, once per person and changed at will (the owner, 30 December 2026); the average and the number of
+      ratings are shown, never a comment.
+  - question: Does a visit that takes a guide get a copy, or follow the original?
+    decision: >-
+      It follows the original (the owner, 30 December 2026): its revisions and its sounds reach it, and every rating is of one guide.
+  - question: What happens to those who took a guide when its author stops sharing it or removes it?
+    decision: >-
+      They keep it (the owner, 30 December 2026): stopping sharing only keeps new travellers from taking it, and a removed guide that
+      someone took leaves its own visit and stays to be read by them.
+  - question: What does a traveller see of a shared guide's author?
+    decision: >-
+      Their first name (the owner, 30 December 2026), with the average rating and the number of ratings; never their trip nor its dates.
+  - question: Can a visit that has a guide of its own take a shared one?
+    decision: >-
+      No (the owner, 30 December 2026): shared guides are offered to a visit that has none, and a visit that follows one is not written
+      a guide of its own until it leaves it.
+contexts:
+  - id: Trips
+    commands:
+      - name: ShareVisitGuide
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/share
+        aggregate: VisitGuide
+        events: [VisitGuideShared]
+      - name: UnshareVisitGuide
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/unshare
+        aggregate: VisitGuide
+        events: [VisitGuideUnshared]
+      - name: TakeSharedGuide
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/take
+        aggregate: TakenGuide
+        events: [SharedGuideTaken]
+      - name: LeaveSharedGuide
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/leave
+        aggregate: TakenGuide
+        events: [SharedGuideLeft]
+      - name: RateSharedGuide
+        actor: a signed-in account
+        route: POST /trips/{param}/visits/{param}/guide/rate
+        aggregate: GuideRating
+        events: [SharedGuideRated]
+    queries:
+      - name: GetSharedGuides
+        actor: a signed-in account
+        route: GET /trips/{param}/visits/{param}/shared-guides
+    events: [VisitGuideShared, VisitGuideUnshared, SharedGuideTaken, SharedGuideLeft, SharedGuideRated]
+    policies: []
+links: []

@@ -696,6 +696,13 @@
             ],
             "description": "The days, with their hours, it can be done in, as its source gives them: it is kept and moved within them"
           },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the card it is kept from (get_stage_sights, search_activities): its shared guides are offered"
+          },
           "source": {
             "anyOf": [
               {
@@ -1531,6 +1538,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -1905,6 +1919,13 @@
                     }
                   ],
                   "description": "The days, with their hours, it can be done in, as its source gives them: it is kept and moved within them"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The id of the card it is kept from (get_stage_sights, search_activities): its shared guides are offered"
                 }
               }
             }
@@ -2355,6 +2376,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -3961,6 +3989,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -4604,6 +4639,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -6777,6 +6819,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -7425,6 +7474,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -8147,6 +8203,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -9245,7 +9308,13 @@
           "createdAt",
           "updatedBy",
           "updatedAt",
-          "place"
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
         ],
         "properties": {
           "id": {
@@ -9544,6 +9613,52 @@
                 ]
               }
             }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
           },
           "map": {
             "type": "object",
@@ -12247,6 +12362,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -17296,6 +17418,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -29723,6 +29852,121 @@
       }
     },
     {
+      "name": "get_shared_visit_guides",
+      "title": "get shared visit guides",
+      "description": "The guides other travellers wrote of the same card as a visit (a place or an outing kept from get_stage_sights or search_activities) and shared, the best rated first: title, language, length, whether Akoste's voice tells it, the author's first name and the rating. Call it before writing a visit's guide, and offer to take one with take_shared_visit_guide instead. Empty for a visit written by hand, or one that has a guide already. Refused NotATripMember. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "guides"
+        ],
+        "properties": {
+          "guides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "guideId",
+                "language",
+                "title",
+                "steps",
+                "minutes",
+                "voiced",
+                "author",
+                "rating"
+              ],
+              "properties": {
+                "guideId": {
+                  "type": "string",
+                  "description": "What take_shared_visit_guide takes"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "integer"
+                },
+                "minutes": {
+                  "type": "integer"
+                },
+                "voiced": {
+                  "type": "boolean",
+                  "description": "Whether Akoste's own voice tells it"
+                },
+                "author": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Its author's first name"
+                },
+                "rating": {
+                  "type": "object",
+                  "required": [
+                    "average",
+                    "count"
+                  ],
+                  "properties": {
+                    "average": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "How many rated it"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get shared visit guides…",
+        "openai/toolInvocation/invoked": "Get shared visit guides: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "GetSharedGuides",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "get_stage_events",
       "title": "get stage events",
       "description": "The outings to propose around a stage of a trip: the events DATAtourisme knows within 15 km, on its days from today on, soonest first, each with its kind, day, time, distance, summary, picture and page. Changes nothing: propose a few, and keep those the person chooses with add_trip_visits. Credit the source (DATAtourisme, Licence Ouverte 2.0). Refused StageNotLocated (give the stage a point with change_trip_stage); TourismNotConfigured and TourismUnavailable: the source cannot be read.",
@@ -31624,6 +31868,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -32419,6 +32670,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -32693,7 +32951,13 @@
           "createdAt",
           "updatedBy",
           "updatedAt",
-          "place"
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
         ],
         "properties": {
           "id": {
@@ -32992,6 +33256,52 @@
                 ]
               }
             }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
           },
           "map": {
             "type": "object",
@@ -33605,6 +33915,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -34246,6 +34563,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -34898,6 +35222,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -35083,6 +35414,59 @@
           ]
         },
         "openai/widgetAccessible": true
+      }
+    },
+    {
+      "name": "leave_shared_visit_guide",
+      "title": "leave shared visit guide",
+      "description": "The visit leaves the shared guide it follows, once the person asked for it: it has no guide until it takes another or is written one. Refused NoSharedGuide, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Leave shared visit guide…",
+        "openai/toolInvocation/invoked": "Leave shared visit guide: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "LeaveSharedGuide",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -38972,6 +39356,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -39622,6 +40013,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -41831,6 +42229,441 @@
       }
     },
     {
+      "name": "rate_shared_visit_guide",
+      "title": "rate shared visit guide",
+      "description": "Rates, from 1 to 5 stars, the shared guide a visit follows, as the person says it: once per person, changed by rating again; no comment. Answers the guide with its rating. Refused InvalidGuideRating, NoSharedGuide, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId",
+          "stars"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "stars": {
+            "type": "integer",
+            "description": "From 1 to 5"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "voicing",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt",
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "photo",
+                "sourceIds",
+                "sound"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Rate shared visit guide…",
+        "openai/toolInvocation/invoked": "Rate shared visit guide: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "RateSharedGuide",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "record_outside_stay",
       "title": "record outside stay",
       "description": "Records by hand a stay the host let elsewhere (by phone, directly, on another site) at a listing of theirs: its nights (from included, to excluded) are taken in the listing's calendar, with, optionally, its channel, the guest's name, the guests, the amount with its currency and notes. Refused NightsNotAvailable when a night is already taken, NotTheStayHost to anyone but the listing's host, and by name for a value not allowed. Answers the listing's stays taken elsewhere.",
@@ -43346,6 +44179,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -43989,6 +44829,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -44686,6 +45533,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -45424,6 +46278,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -47212,6 +48073,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -47545,7 +48413,13 @@
           "createdAt",
           "updatedBy",
           "updatedAt",
-          "place"
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
         ],
         "properties": {
           "id": {
@@ -47844,6 +48718,52 @@
                 ]
               }
             }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
           },
           "map": {
             "type": "object",
@@ -48513,7 +49433,13 @@
           "createdAt",
           "updatedBy",
           "updatedAt",
-          "place"
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
         ],
         "properties": {
           "id": {
@@ -48812,6 +49738,52 @@
                 ]
               }
             }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
           },
           "map": {
             "type": "object",
@@ -55934,6 +56906,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -64188,6 +65167,436 @@
       }
     },
     {
+      "name": "share_trip_visit_guide",
+      "title": "share trip visit guide",
+      "description": "Shares a visit's guide with the travellers who keep the same card later, once the person who wrote it agrees: they are offered it, see their first name and rate it; never the trip nor its dates. Answers the guide. Refused NotGuideAuthor (only who wrote it shares it), GuideWithoutCard (a visit written by hand), NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "voicing",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt",
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "photo",
+                "sourceIds",
+                "sound"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Share trip visit guide…",
+        "openai/toolInvocation/invoked": "Share trip visit guide: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "ShareVisitGuide",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "show_activity_search",
       "title": "show activity search",
       "description": "Shows the person things to do around a place on chosen days as cards, where the client renders views, with no trip needed; the person can pass, add to their calendar, see details or attach to a trip on that day. A card is said added only once Akoste answered it. Answers what search_activities answers, with the same arguments, and is refused as it is; a client with no view reads it as text.",
@@ -68942,7 +70351,13 @@
           "createdAt",
           "updatedBy",
           "updatedAt",
-          "place"
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
         ],
         "properties": {
           "id": {
@@ -69241,6 +70656,52 @@
                 ]
               }
             }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
           },
           "map": {
             "type": "object",
@@ -69542,7 +71003,13 @@
           "createdAt",
           "updatedBy",
           "updatedAt",
-          "place"
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
         ],
         "properties": {
           "id": {
@@ -69842,6 +71309,52 @@
               }
             }
           },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
+          },
           "map": {
             "type": "object",
             "required": [
@@ -70032,6 +71545,13 @@
                     "string",
                     "null"
                   ]
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The id of the card it is proposed from, as get_stage_sights or search_activities gave it"
                 },
                 "reason": {
                   "type": "string"
@@ -70485,6 +72005,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -71292,6 +72819,441 @@
         "openai/toolInvocation/invoked": "Suspend listing: done",
         "akoste/context": "Listings",
         "akoste/operation": "SuspendListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "take_shared_visit_guide",
+      "title": "take shared visit guide",
+      "description": "Takes for a visit, once the person chose it, a guide get_shared_visit_guides offered: the visit follows it from then on, with its author's revisions and Akoste's voice, and every member reads it. Answers the guide. Refused VisitHasGuide (remove or leave its guide first), GuideNotShared, GuideOfAnotherCard, VisitWithoutCard, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId",
+          "guideId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "guideId": {
+            "type": "string",
+            "description": "A guide get_shared_visit_guides offered"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "voicing",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt",
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "photo",
+                "sourceIds",
+                "sound"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Take shared visit guide…",
+        "openai/toolInvocation/invoked": "Take shared visit guide: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "TakeSharedGuide",
         "akoste/risk": "L2",
         "akoste/approval": "none"
       }
@@ -72239,6 +74201,436 @@
         "openai/toolInvocation/invoked": "Unfavourite listing: done",
         "akoste/context": "Listings",
         "akoste/operation": "UnfavouriteListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "unshare_trip_visit_guide",
+      "title": "unshare trip visit guide",
+      "description": "Stops sharing a visit's guide: no new traveller is offered it; those who took it keep it. Answers the guide. Refused NotGuideAuthor, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "tripId",
+          "visitId",
+          "version",
+          "language",
+          "title",
+          "introduction",
+          "minutes",
+          "steps",
+          "voicing",
+          "sources",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt",
+          "place",
+          "shared",
+          "taken",
+          "mayShare",
+          "author",
+          "rating",
+          "myStars"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "introduction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "history",
+                "whatToSee",
+                "whatToKnow",
+                "narration",
+                "minutes",
+                "location",
+                "photo",
+                "sourceIds",
+                "sound"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "string",
+                  "description": "What happened there, checked in the sources the step cites"
+                },
+                "whatToSee": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whatToKnow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "narration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "photo": {
+                  "description": "A photo of that very place from Wikimedia Commons: its file address, its author and licence, its page",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "credit"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "https://upload.wikimedia.org/…"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "description": "Author and licence, as the Commons page says them"
+                        },
+                        "page": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Its page on commons.wikimedia.org"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "sound": {
+                  "description": "The step told by the server's voice (ADR 240): its MP3 and how long it lasts; null until made",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "seconds"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "publisher",
+                "url",
+                "type",
+                "accessedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id its steps cite it by: s1, s2…"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A page actually opened, never made up"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "accessedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The day it was read, YYYY-MM-DD"
+                }
+              }
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lng": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit's place, where a step with no point of its own is shown"
+          },
+          "progress": {
+            "type": "object",
+            "required": [
+              "currentStepId",
+              "completedStepIds",
+              "completedSteps",
+              "startedAt",
+              "completedAt"
+            ],
+            "properties": {
+              "currentStepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedStepIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "completedSteps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared with the travellers who keep the same card (share_trip_visit_guide)"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Whether the visit took it from another trip (take_shared_visit_guide): it follows its author's revisions, and is rated"
+          },
+          "mayShare": {
+            "type": "boolean",
+            "description": "Whether the reader may share it, or stop sharing it: they wrote it, for a visit kept from a card"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its author's first name, for a guide the visit took"
+          },
+          "rating": {
+            "type": "object",
+            "required": [
+              "average",
+              "count"
+            ],
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The average of their stars, from 1 to 5; none before anyone rated it"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many rated it"
+              }
+            }
+          },
+          "myStars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The stars the reader gave it, for a guide the visit took"
+          },
+          "map": {
+            "type": "object",
+            "required": [
+              "url",
+              "attribution"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              }
+            },
+            "description": "The tiles each step’s map is drawn from"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Unshare trip visit guide…",
+        "openai/toolInvocation/invoked": "Unshare trip visit guide: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "UnshareVisitGuide",
         "akoste/risk": "L2",
         "akoste/approval": "none"
       }

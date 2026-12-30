@@ -133,6 +133,8 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
   if (given !== null && given.length > 120) return fail('its reservation reference is at most 120 characters');
   const window = checkWindow(input.window);
   if (window.isFailure()) return window;
+  const sourceId = typeof input.sourceId === 'string' && input.sourceId.trim() ? input.sourceId.trim() : null;
+  if (sourceId !== null && sourceId.length > 200) return fail('the id of its card is at most 200 characters');
   if (window.data && !fitsWindow(window.data, input.day, time))
     return Result.fail(new VisitOutsideItsHours(input.day, time));
   return Result.ok({
@@ -147,6 +149,7 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
     reservation: reservation as VisitReservation,
     reservationRef: given,
     window: window.data,
+    sourceId,
   });
 }
 

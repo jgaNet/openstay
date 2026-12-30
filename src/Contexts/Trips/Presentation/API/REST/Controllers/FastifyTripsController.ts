@@ -20,6 +20,12 @@ import { ResetVisitGuideProgressCommandEvent } from '@Contexts/Trips/Application
 import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
 import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
+import { GetSharedGuidesQueryHandler } from '@Contexts/Trips/Application/Queries/GetSharedGuides/GetSharedGuidesQueryHandler';
+import { ShareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/ShareVisitGuide/ShareVisitGuideCommandEvent';
+import { UnshareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/UnshareVisitGuide/UnshareVisitGuideCommandEvent';
+import { TakeSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/TakeSharedGuide/TakeSharedGuideCommandEvent';
+import { LeaveSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveSharedGuide/LeaveSharedGuideCommandEvent';
+import { RateSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RateSharedGuide/RateSharedGuideCommandEvent';
 import { VisitGuideInput } from '@Contexts/Trips/Domain/VisitGuide/DTOs';
 import { MarkVisitDoneCommandEvent } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
@@ -253,6 +259,48 @@ export class FastifyTripsController {
   async resetVisitGuideProgress(req: FastifyRequest<VisitId>, reply: FastifyReply) {
     return reply.acceptCommand(
       ResetVisitGuideProgressCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }),
+    );
+  }
+
+  /** The guides other trips shared of the card a visit was kept from, the best rated first (ADR 242). */
+  async getSharedGuides(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetSharedGuidesQueryHandler)
+      .handle({ tripId: req.params.id, visitId: req.params.visitId }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async shareVisitGuide(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    return reply.acceptCommand(ShareVisitGuideCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }));
+  }
+
+  async unshareVisitGuide(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      UnshareVisitGuideCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }),
+    );
+  }
+
+  async takeSharedGuide(req: FastifyRequest<VisitId & { Body: { guideId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      TakeSharedGuideCommandEvent.set({
+        tripId: req.params.id,
+        visitId: req.params.visitId,
+        guideId: req.body.guideId,
+      }),
+    );
+  }
+
+  async leaveSharedGuide(req: FastifyRequest<VisitId>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      LeaveSharedGuideCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId }),
+    );
+  }
+
+  async rateSharedGuide(req: FastifyRequest<VisitId & { Body: { stars: number } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      RateSharedGuideCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId, stars: req.body.stars }),
     );
   }
 

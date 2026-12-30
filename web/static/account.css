@@ -8831,6 +8831,74 @@ body[data-page='today'][data-daypart] .tt-tabs {
     animation: none;
   }
 }
+.visit-guide-shared {
+  margin-top: 12px;
+}
+.visit-guide-shared h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+.visit-guide-shared ul {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.visit-guide-shared li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.1);
+}
+.visit-guide-shared li > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.visit-guide-shared li strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visit-guide-shared small {
+  opacity: 0.75;
+}
+.visit-guide-shared .pill-btn {
+  flex: none;
+}
+.visit-guide-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+.visit-guide-share p {
+  margin: 0;
+  flex-basis: 100%;
+}
+.visit-guide-stars {
+  display: flex;
+}
+.visit-guide-star {
+  background: none;
+  border: 0;
+  padding: 4px;
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 1.2rem;
+  color: rgba(127, 127, 127, 0.55);
+  cursor: pointer;
+}
+.visit-guide-star.on {
+  color: #e8a317;
+}
 .visit-guide-ask {
   margin-top: 12px;
   line-height: 1.55;
