@@ -1023,7 +1023,11 @@ const GuideStepBody = {
     history: { type: 'string', description: 'What happened there, checked in the sources the step cites' },
     whatToSee: { type: ['array', 'null'], items: { type: 'string' } },
     whatToKnow: { type: ['array', 'null'], items: { type: 'string' } },
-    narration: { type: ['string', 'null'], description: 'The text to listen to, written to be heard' },
+    narration: {
+      type: ['string', 'null'],
+      description:
+        'Written to be heard: short sentences, a paragraph per idea (a pause between), « … » for a longer pause, no markup',
+    },
     minutes: { type: ['integer', 'null'] },
     location: {
       anyOf: [

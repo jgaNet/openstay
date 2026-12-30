@@ -116,7 +116,7 @@
       if (null != l2 && null != l2.__e) return n2.__e = n2.__c.base = l2.__e;
     }), P(n2);
   }
-  function A(n2) {
+  function A$1(n2) {
     (!n2.__d && (n2.__d = true) && i$1.push(n2) && !H.__r++ || r$1 != l$1.debounceRendering) && ((r$1 = l$1.debounceRendering) || o$1)(H);
   }
   function H() {
@@ -128,10 +128,10 @@
   }
   function L(n2, l2, u2, t2, i2, r2, o2, e2, f2, c2, a2) {
     var s2, h2, p2, v2, y2, _2, g2 = t2 && t2.__k || w$1, m2 = l2.length;
-    for (f2 = T(u2, l2, g2, f2, m2), s2 = 0; s2 < m2; s2++) null != (p2 = u2.__k[s2]) && (h2 = -1 != p2.__i && g2[p2.__i] || d$1, p2.__i = s2, _2 = q(n2, p2, h2, i2, r2, o2, e2, f2, c2, a2), v2 = p2.__e, p2.ref && h2.ref != p2.ref && (h2.ref && J(h2.ref, null, p2), a2.push(p2.ref, p2.__c || v2, p2)), null == y2 && null != v2 && (y2 = v2), 4 & p2.__u ? (f2 = j$1(p2, f2, n2), h2.__e && (h2.__e = null)) : "function" == typeof p2.type && void 0 !== _2 ? f2 = _2 : v2 && (f2 = v2.nextSibling), p2.__u &= -7);
+    for (f2 = T$1(u2, l2, g2, f2, m2), s2 = 0; s2 < m2; s2++) null != (p2 = u2.__k[s2]) && (h2 = -1 != p2.__i && g2[p2.__i] || d$1, p2.__i = s2, _2 = q(n2, p2, h2, i2, r2, o2, e2, f2, c2, a2), v2 = p2.__e, p2.ref && h2.ref != p2.ref && (h2.ref && J(h2.ref, null, p2), a2.push(p2.ref, p2.__c || v2, p2)), null == y2 && null != v2 && (y2 = v2), 4 & p2.__u ? (f2 = j$1(p2, f2, n2), h2.__e && (h2.__e = null)) : "function" == typeof p2.type && void 0 !== _2 ? f2 = _2 : v2 && (f2 = v2.nextSibling), p2.__u &= -7);
     return u2.__e = y2, f2;
   }
-  function T(n2, l2, u2, t2, i2) {
+  function T$1(n2, l2, u2, t2, i2) {
     var r2, o2, e2, f2, c2, a2 = u2.length, s2 = a2, h2 = 0;
     for (n2.__k = new Array(i2), r2 = 0; r2 < i2; r2++) null != (o2 = l2[r2]) && "boolean" != typeof o2 && "function" != typeof o2 ? ("string" == typeof o2 || "number" == typeof o2 || "bigint" == typeof o2 || o2.constructor == String ? o2 = n2.__k[r2] = x$1(null, o2, null, null, null) : g(o2) ? o2 = n2.__k[r2] = x$1(S, { children: o2 }, null, null, null) : void 0 === o2.constructor && o2.__b > 0 ? o2 = n2.__k[r2] = x$1(o2.type, o2.props, o2.key, o2.ref ? o2.ref : null, o2.__v) : n2.__k[r2] = o2, f2 = r2 + h2, o2.__ = n2, o2.__b = n2.__b + 1, e2 = null, -1 != (c2 = o2.__i = O(o2, u2, f2, s2)) && (s2--, (e2 = u2[c2]) && (e2.__u |= 2)), null == e2 || null == e2.__v ? (-1 == c2 && (i2 > a2 ? h2-- : i2 < a2 && h2++), "function" != typeof o2.type && (o2.__u |= 4)) : c2 != f2 && (c2 == f2 - 1 ? h2-- : c2 == f2 + 1 ? h2++ : (c2 > f2 ? h2-- : h2++, o2.__u |= 4))) : n2.__k[r2] = null;
     if (s2) for (r2 = 0; r2 < a2; r2++) null != (e2 = u2[r2]) && 0 == (2 & e2.__u) && (e2.__e == t2 && (t2 = $(e2)), K(e2, e2));
@@ -304,7 +304,7 @@
         u2 = null;
       }, this.shouldComponentUpdate = function(n4) {
         this.props.value != n4.value && u2.forEach(function(n5) {
-          n5.__e = true, A(n5);
+          n5.__e = true, A$1(n5);
         });
       }, this.sub = function(n4) {
         u2.add(n4);
@@ -327,9 +327,9 @@
     throw n2;
   } }, u$2 = 0, C$1.prototype.setState = function(n2, l2) {
     var u2;
-    u2 = null != this.__s && this.__s != this.state ? this.__s : this.__s = m$1({}, this.state), "function" == typeof n2 && (n2 = n2(m$1({}, u2), this.props)), n2 && m$1(u2, n2), null != n2 && this.__v && (l2 && this._sb.push(l2), A(this));
+    u2 = null != this.__s && this.__s != this.state ? this.__s : this.__s = m$1({}, this.state), "function" == typeof n2 && (n2 = n2(m$1({}, u2), this.props)), n2 && m$1(u2, n2), null != n2 && this.__v && (l2 && this._sb.push(l2), A$1(this));
   }, C$1.prototype.forceUpdate = function(n2) {
-    this.__v && (this.__e = true, n2 && this.__h.push(n2), A(this));
+    this.__v && (this.__e = true, n2 && this.__h.push(n2), A$1(this));
   }, C$1.prototype.render = S, i$1 = [], o$1 = "function" == typeof Promise ? Promise.prototype.then.bind(Promise.resolve()) : setTimeout, e$1 = function(n2, l2) {
     return n2.__v.__b - l2.__v.__b;
   }, H.__r = 0, f$2 = Math.random().toString(8), c$1 = "__d" + f$2, a$1 = "__a" + f$2, s$1 = /(PointerCapture)$|Capture$/i, h$1 = 0, p$1 = V(false), v$1 = V(true), y$1 = 0;
@@ -387,6 +387,15 @@
   function h(n2, u2) {
     var i2 = s(t++, 3);
     !c.__s && C(i2.__H, u2) && (i2.__ = n2, i2.u = u2, r.__H.__h.push(i2));
+  }
+  function A(n2) {
+    return o = 5, T(function() {
+      return { current: n2 };
+    }, []);
+  }
+  function T(n2, r2) {
+    var u2 = s(t++, 7);
+    return C(u2.__H, r2) && (u2.__ = n2(), u2.__H = r2, u2.__h = n2), u2.__;
   }
   function x(n2) {
     var u2 = r.context[n2.__c], i2 = s(t++, 9);
@@ -539,6 +548,30 @@
       )),
       /* @__PURE__ */ u$1("small", { class: "credit", children: tiles.attribution })
     ] });
+  }
+  const PAUSES = { title: 500, paragraph: 700, ellipsis: 1e3 };
+  function phrasing(step) {
+    const whole = `${step.title}. ${step.narration ?? step.history}`;
+    const phrases = [];
+    const title = `${step.title}.`;
+    phrases.push({ text: title, start: 0, pause: PAUSES.title, asks: false });
+    let from = title.length;
+    for (const paragraph of (step.narration ?? step.history).split(/\n+/)) {
+      const pieces = paragraph.split(/(?<=…|\.\.\.)\s+/);
+      pieces.forEach((piece, k2) => {
+        const text = piece.trim();
+        if (!text) return;
+        const start = whole.indexOf(text, from);
+        from = start + text.length;
+        phrases.push({
+          text,
+          start,
+          pause: k2 < pieces.length - 1 ? PAUSES.ellipsis : PAUSES.paragraph,
+          asks: /\?\s*[»"”]?$/.test(text)
+        });
+      });
+    }
+    return phrases;
   }
   function money(minor, currency = "EUR", locale = "fr") {
     try {
@@ -1116,6 +1149,7 @@
     const [open, setOpen] = d(null);
     const [speaking, setSpeaking] = d(false);
     const [rate, setRate] = d(1);
+    const turn = A(0);
     h(() => setGuide(data), [data]);
     const steps = Array.isArray(guide.steps) ? guide.steps : [];
     const progress = guide.progress ?? { currentStepId: null, completedStepIds: [], completedSteps: 0 };
@@ -1124,7 +1158,13 @@
     const shown = steps.find((s2) => s2.id === (open ?? current)) ?? steps.find((s2) => !done.has(s2.id)) ?? steps[0];
     const finished = steps.length > 0 && progress.completedSteps === steps.length;
     const voice = typeof speechSynthesis !== "undefined";
-    h(() => () => voice ? speechSynthesis.cancel() : void 0, []);
+    h(
+      () => () => {
+        turn.current++;
+        if (voice) speechSynthesis.cancel();
+      },
+      []
+    );
     h(() => kit.resized(), [guide, open]);
     const act = async (tool, args = {}) => {
       const answer = await kit.command(tool, { tripId: guide.tripId, visitId: guide.visitId, ...args });
@@ -1134,14 +1174,22 @@
     const speak = (step) => {
       if (!voice || !step) return kit.status(t2.noVoice);
       speechSynthesis.cancel();
+      const mine = ++turn.current;
       if (speaking) return setSpeaking(false);
-      const said = new SpeechSynthesisUtterance(`${step.title}. ${step.narration ?? step.history}`);
-      said.lang = kit.locale;
-      said.rate = rate;
-      said.onend = () => setSpeaking(false);
-      said.onerror = () => setSpeaking(false);
+      const phrases = phrasing(step);
+      const piece = (k2) => {
+        if (turn.current !== mine) return;
+        if (k2 >= phrases.length) return setSpeaking(false);
+        const said = new SpeechSynthesisUtterance(phrases[k2].text);
+        said.lang = kit.locale;
+        said.rate = rate;
+        said.pitch = phrases[k2].asks ? 1.1 : 1;
+        said.onend = () => setTimeout(() => piece(k2 + 1), k2 < phrases.length - 1 ? phrases[k2].pause : 0);
+        said.onerror = () => setSpeaking(false);
+        speechSynthesis.speak(said);
+      };
       setSpeaking(true);
-      speechSynthesis.speak(said);
+      piece(0);
     };
     const tiles = guide.map && typeof guide.map.url === "string" && guide.map.url.includes("{z}") ? guide.map : null;
     const visitPoint = guide.place && typeof guide.place.lat === "number" && typeof guide.place.lng === "number" ? { lat: guide.place.lat, lng: guide.place.lng } : null;

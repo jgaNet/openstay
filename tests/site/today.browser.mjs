@@ -329,6 +329,19 @@ async function holdDown(page, selector) {
 const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const DESKTOP = { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 };
 
+/** The voice's pieces told to the end, one after the other: each ends, and the next comes after its pause, until none does. */
+async function tell(page) {
+  for (;;) {
+    const before = await page.evaluate(() => window.__said.length);
+    await page.evaluate(() => window.__last.onend());
+    try {
+      await page.waitForFunction(n => window.__said.length > n, before, { timeout: 1500 });
+    } catch {
+      return;
+    }
+  }
+}
+
 /** The first request the page sent that matches, once it has reached the mocked server (within 3 seconds). */
 async function sentOnce(w, matches) {
   for (let waited = 0; waited < 3000; waited += 50) {
@@ -891,6 +904,7 @@ for (const { prefix, lang, t } of LANGS) {
         };
         window.speechSynthesis.speak = u => {
           window.__said.push([u.text, u.lang, u.voice ? u.voice.name : null]);
+          window.__pitch = [...(window.__pitch || []), u.pitch];
           window.__last = u;
         };
         window.speechSynthesis.cancel = () => {};
@@ -955,7 +969,7 @@ for (const { prefix, lang, t } of LANGS) {
               history: 'Un amphithéâtre romain de la fin du Ier siècle.',
               whatToSee: ['Les arcades du premier niveau'],
               whatToKnow: [],
-              narration: null,
+              narration: 'Vous êtes devant la façade.\nVoyez-vous les arcades ?\nAttendez… levez les yeux.',
               photo: {
                 url: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Arenes_de_Nimes.jpg',
                 credit: 'Jean Dupont, CC BY-SA 4.0',
@@ -1003,18 +1017,28 @@ for (const { prefix, lang, t } of LANGS) {
       // Listened to: the step shown, in the page's language, with the richest voice of the device.
       await player.locator('[data-action="guide-listen"]').click();
       assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'true');
+      // Read in the pieces its writing asks for: the title first, alone.
       assert.deepEqual(await page.evaluate(() => window.__said), [
-        [
-          'La façade. Un amphithéâtre romain de la fin du Ier siècle.',
-          lang === 'en' ? 'en-GB' : 'fr-FR',
-          'Google Natural',
-        ],
+        ['La façade.', lang === 'en' ? 'en-GB' : 'fr-FR', 'Google Natural'],
       ]);
-      // The step told, the voice stops there: the next step is never read on its own.
+      // A pause after each piece: the next one is not said at once.
       await page.evaluate(() => window.__last.onend());
+      assert.equal(await page.evaluate(() => window.__said.length), 1);
+      await page.waitForFunction(() => window.__said.length === 2);
+      // Then each paragraph, cut after an ellipsis; a question said a little higher.
+      await tell(page);
+      assert.deepEqual(await page.evaluate(() => window.__said.map(([text]) => text)), [
+        'La façade.',
+        'Vous êtes devant la façade.',
+        'Voyez-vous les arcades ?',
+        'Attendez…',
+        'levez les yeux.',
+      ]);
+      assert.deepEqual(await page.evaluate(() => window.__pitch), [1, 1, 1.1, 1, 1]);
+      // The step told, the voice stops there: the next step is never read on its own.
       assert.equal(await player.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
       assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'La façade');
-      assert.equal(await page.evaluate(() => window.__said.length), 1);
+      assert.equal(await page.evaluate(() => window.__said.length), 5);
       const box = await player.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= 375, `within the screen (${box.x}, ${box.width})`);
       // Touched, the guide starts on the whole page, at the first step: the server keeps where the reader is.
@@ -1075,13 +1099,11 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForTimeout(800);
       const told = await full.locator('.guide-scrub i').evaluate(i => parseFloat(i.style.width));
       assert.ok(told > 0 && told < 100, `the line moves as the step is told (${told}%)`);
-      await page.evaluate(() => window.__last.onend());
+      await tell(page);
       await full.locator('.visit-guide-step-title', { hasText: 'Les gradins' }).waitFor({ timeout: 5000 });
-      assert.equal(
-        await page.evaluate(() => window.__said.at(-1)[0]),
-        'Les gradins. Ils accueillaient environ 24 000 spectateurs.',
-      );
-      await page.evaluate(() => window.__last.onend());
+      await page.waitForFunction(() => window.__said.at(-1)[0] === 'Les gradins.');
+      await tell(page);
+      assert.equal(await page.evaluate(() => window.__said.at(-1)[0]), 'Ils accueillaient environ 24 000 spectateurs.');
       assert.equal(await full.locator('[data-action="guide-listen"]').getAttribute('aria-pressed'), 'false');
       await auto.click();
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.auto')), 'off');

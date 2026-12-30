@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { TileMap } from '@web/components/molecules/TileMap';
+import { phrasing } from '@web/lib/narration';
 import type { Tiles } from '@web/lib/tripView';
 import { akosteView, type ViewProps, type ViewTexts } from '@web/view/bridge';
 import { Toolbar } from '@web/view/Toolbar';
@@ -141,6 +142,7 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
   const [open, setOpen] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [rate, setRate] = useState(1);
+  const turn = useRef(0);
   useEffect(() => setGuide(data), [data]);
   const steps = Array.isArray(guide.steps) ? guide.steps : [];
   const progress = guide.progress ?? { currentStepId: null, completedStepIds: [], completedSteps: 0 };
@@ -149,7 +151,13 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
   const shown = steps.find(s => s.id === (open ?? current)) ?? steps.find(s => !done.has(s.id)) ?? steps[0];
   const finished = steps.length > 0 && progress.completedSteps === steps.length;
   const voice = typeof speechSynthesis !== 'undefined';
-  useEffect(() => () => (voice ? speechSynthesis.cancel() : undefined), []);
+  useEffect(
+    () => () => {
+      turn.current++;
+      if (voice) speechSynthesis.cancel();
+    },
+    [],
+  );
   useEffect(() => kit.resized(), [guide, open]);
 
   const act = async (tool: string, args: Record<string, unknown> = {}) => {
@@ -160,14 +168,24 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
   const speak = (step: Step | undefined) => {
     if (!voice || !step) return kit.status(t.noVoice);
     speechSynthesis.cancel();
+    const mine = ++turn.current;
     if (speaking) return setSpeaking(false);
-    const said = new SpeechSynthesisUtterance(`${step.title}. ${step.narration ?? step.history}`);
-    said.lang = kit.locale;
-    said.rate = rate;
-    said.onend = () => setSpeaking(false);
-    said.onerror = () => setSpeaking(false);
+    // Read in the pieces its writing asks for (ADR 239): the title, each paragraph, cut after an ellipsis, each with its pause;
+    // a question said a little higher.
+    const phrases = phrasing(step);
+    const piece = (k: number) => {
+      if (turn.current !== mine) return;
+      if (k >= phrases.length) return setSpeaking(false);
+      const said = new SpeechSynthesisUtterance(phrases[k].text);
+      said.lang = kit.locale;
+      said.rate = rate;
+      said.pitch = phrases[k].asks ? 1.1 : 1;
+      said.onend = () => setTimeout(() => piece(k + 1), k < phrases.length - 1 ? phrases[k].pause : 0);
+      said.onerror = () => setSpeaking(false);
+      speechSynthesis.speak(said);
+    };
     setSpeaking(true);
-    speechSynthesis.speak(said);
+    piece(0);
   };
   // A step's map: at its own point when a page gave it, else at the visit's place; none without tiles or a point.
   const tiles = guide.map && typeof guide.map.url === 'string' && guide.map.url.includes('{z}') ? guide.map : null;
