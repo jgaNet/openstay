@@ -76,6 +76,8 @@ export type VisitGuide = {
     /** The step told by Akoste's own voice (ADR 240): its MP3 and how long it lasts; none until it is made. */
     sound?: { url: string; seconds: number } | null;
   }[];
+  /** Whether Akoste's voice still owes one of its steps a sound (ADR 241): the player asks again until it owes none. */
+  voicing?: boolean;
   sources: { id: string; title: string; publisher: string | null; url: string; type: string }[];
 };
 export type Suggestion = {

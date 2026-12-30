@@ -10,6 +10,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * sound; a step whose narration is revised is told again, its old sound removed from the store; a voice that does not answer leaves
  * the step without one, never an error. The voice is the test's, answering over HTTP as the deployable does: the sound and its length.
  */
+const mails: string[] = [];
 const voice = { down: false, said: [] as { text: string; language: string }[] };
 let voiceServer: Server;
 let app: FastifyApplication;
@@ -35,6 +36,9 @@ beforeAll(async () => {
     photosLocal: true,
     voiceUrl: `http://127.0.0.1:${(voiceServer.address() as AddressInfo).port}`,
     jobsIntervalSeconds: 1,
+    // A notice service, so that notices are owed: one that sends no email for a guide (ADR 241) is seen sending none.
+    mailFrom: 'Akoste <akoste@exostic.test>',
+    mailer: async (mail: { subject?: string }) => void mails.push(mail.subject ?? ''),
   });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
@@ -84,6 +88,7 @@ async function account(email: string): Promise<string> {
 
 type Guide = {
   version: number;
+  voicing: boolean;
   steps: {
     id: string;
     title: string;
@@ -92,6 +97,16 @@ type Guide = {
     sound: { url: string; seconds: number } | null;
   }[];
 };
+
+type Notification = { kind: string; title: string; body: string; url: string };
+
+/** The owner's notifications that a guide's voice is ready. */
+const guidesVoiced = (token: string) => async () =>
+  (
+    (await (await request('GET', '/accounts/me/notifications', undefined, token)).json()) as {
+      notifications: Notification[];
+    }
+  ).notifications.filter(n => n.kind === 'guide-voiced');
 
 async function until<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -131,9 +146,17 @@ describe('Trips: a visit’s guide told by Akoste’s own voice (ADR 240)', () =
     // Saved, its steps are told by the device until their sounds are there.
     const first = await read();
     expect(first.steps.map(s => s.sound)).toEqual([null, null]);
+    expect(first.voicing).toBe(true);
 
     const told = await until(read, guide => guide.steps.every(s => s.sound));
     expect(told.steps.map(s => s.sound!.seconds)).toEqual([12.5, 12.5]);
+    expect(told.voicing).toBe(false);
+    // Who saved it is told once, in the inbox, where the guide plays (ADR 241).
+    const voiced = await until(guidesVoiced(owner), notices => notices.length === 1);
+    // The account reads in English, the language it signed up in.
+    expect(voiced[0]).toMatchObject({ title: 'The guide’s voice is ready', url: `/en/today/#${tripId}` });
+    expect(voiced[0].body).toContain('Fort Vauban');
+    expect(mails.filter(subject => subject.includes('guide'))).toEqual([]);
     // Said as the player says it: the title on its own line, then the narration, or the history without one.
     expect(voice.said.slice(0, 2)).toEqual([
       { text: 'L’esplanade.\nLe fort domine l’estuaire.', language: 'fr' },
@@ -159,6 +182,8 @@ describe('Trips: a visit’s guide told by Akoste’s own voice (ADR 240)', () =
       async () => (await fetch(told.steps[1].sound!.url)).status,
       status => status === 404,
     );
+    // The revision is told too, once: two notices in all.
+    await until(guidesVoiced(owner), notices => notices.length === 2);
   });
 
   it('leaves a step without a sound while the voice does not answer, and never answers an error for it', async () => {

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { expect } from '@jest/globals';
+import { expect, jest } from '@jest/globals';
 
 import { ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
@@ -16,6 +16,7 @@ import {
   NarrationVoiceUnavailable,
 } from '@Contexts/Trips/Application/Ports/INarrationVoice';
 import { VisitGuideInput } from '@Contexts/Trips/Domain/VisitGuide/DTOs';
+import { VisitGuideVoicedEvent } from '@Contexts/Trips/Domain/VisitGuide/VisitGuideEvents';
 import { VisitGuide } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
 import { VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS } from '@Contexts/Trips/Infrastructure/TripsSchema';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
@@ -122,6 +123,25 @@ describe('VoiceVisitGuidesCommandHandler (ADR 240)', () => {
     expect(await guides.owingVoices(10)).toEqual([]);
     expect(await run()).toEqual({ voiced: 0, missed: 0 });
     expect(voice.said).toHaveLength(2);
+  });
+
+  it('tells who saved the guide once its every step is said (ADR 241), with the guide it is about', async () => {
+    const guide = await saved();
+    const told: VisitGuideVoicedEvent[] = [];
+    const pull = VisitGuide.prototype.pullDomainEvents;
+    const spy = jest.spyOn(VisitGuide.prototype, 'pullDomainEvents').mockImplementation(function (this: VisitGuide) {
+      const events = pull.call(this);
+      told.push(...events.filter((e): e is VisitGuideVoicedEvent => e instanceof VisitGuideVoicedEvent));
+      return events;
+    });
+    try {
+      await run();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(told.map(e => e.payload)).toEqual([
+      expect.objectContaining({ guideId: guide.id, accountId: 'owner', tripId: 'T1', visitId: 'V1', steps: 2 }),
+    ]);
   });
 
   it('asks a narration the voice did not say again at the next run, three times at most', async () => {

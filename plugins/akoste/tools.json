@@ -9239,6 +9239,7 @@
           "introduction",
           "minutes",
           "steps",
+          "voicing",
           "sources",
           "createdBy",
           "createdAt",
@@ -9412,6 +9413,10 @@
                 }
               }
             }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
           },
           "sources": {
             "type": "array",
@@ -32682,6 +32687,7 @@
           "introduction",
           "minutes",
           "steps",
+          "voicing",
           "sources",
           "createdBy",
           "createdAt",
@@ -32855,6 +32861,10 @@
                 }
               }
             }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
           },
           "sources": {
             "type": "array",
@@ -47529,6 +47539,7 @@
           "introduction",
           "minutes",
           "steps",
+          "voicing",
           "sources",
           "createdBy",
           "createdAt",
@@ -47702,6 +47713,10 @@
                 }
               }
             }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
           },
           "sources": {
             "type": "array",
@@ -48492,6 +48507,7 @@
           "introduction",
           "minutes",
           "steps",
+          "voicing",
           "sources",
           "createdBy",
           "createdAt",
@@ -48665,6 +48681,10 @@
                 }
               }
             }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
           },
           "sources": {
             "type": "array",
@@ -68916,6 +68936,7 @@
           "introduction",
           "minutes",
           "steps",
+          "voicing",
           "sources",
           "createdBy",
           "createdAt",
@@ -69089,6 +69110,10 @@
                 }
               }
             }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
           },
           "sources": {
             "type": "array",
@@ -69511,6 +69536,7 @@
           "introduction",
           "minutes",
           "steps",
+          "voicing",
           "sources",
           "createdBy",
           "createdAt",
@@ -69684,6 +69710,10 @@
                 }
               }
             }
+          },
+          "voicing": {
+            "type": "boolean",
+            "description": "Whether the server's voice still owes one of its steps a sound: a player asks again until it owes none"
           },
           "sources": {
             "type": "array",

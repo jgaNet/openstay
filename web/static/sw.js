@@ -77,6 +77,10 @@ self.addEventListener('push', event => {
   event.waitUntil(
     Promise.all([
       bump(),
+      // The open pages hear of it too: one waiting for what the push says (a guide's voice, ADR 241) asks for it at once.
+      self.clients
+        .matchAll({ type: 'window' })
+        .then(pages => pages.forEach(page => page.postMessage({ type: 'akoste-push', tag: notice.tag ?? null }))),
       self.registration.showNotification(title, {
         body: typeof notice.body === 'string' ? notice.body : '',
         icon: ICON,

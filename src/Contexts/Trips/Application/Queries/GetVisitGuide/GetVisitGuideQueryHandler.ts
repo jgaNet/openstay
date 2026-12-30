@@ -9,7 +9,7 @@ import { progressView } from '@Contexts/Trips/Domain/GuideProgress/GuideProgress
 import { IGuideProgressQueries } from '@Contexts/Trips/Domain/GuideProgress/Ports/IGuideProgressQueries';
 import { IVisitGuideQueries } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideQueries';
 import { VisitGuideView } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
-import { soundsOf } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
+import { owesNarrations, soundsOf } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
 
 export type GetVisitGuideQuery = { tripId: string; visitId: string };
 
@@ -36,12 +36,14 @@ export class GetVisitGuideQueryHandler extends QueryHandler<ITripQueries, GetVis
     if (!guide || guide.tripId !== trip.id) return Result.fail(new NotFoundException('Trips', 'Guide not found'));
     const mine = await this.progress.find(visitId, caller.data.value);
     const sounds = soundsOf(guide);
-    // The sounds' files and attempts are the sweep's: a reader gets each step's sound, or none.
-    const { voices, ...kept } = guide;
+    // The sounds' files and attempts, and whom to tell, are the sweep's: a reader gets each step's sound, or none.
+    const { voices, announceTo, ...kept } = guide;
     void voices;
+    void announceTo;
     return Result.ok({
       ...kept,
       steps: guide.steps.map(step => ({ ...step, sound: sounds.get(step.id) ?? null })),
+      voicing: owesNarrations(guide),
       place: trip.visits.find(v => v.id === visitId)?.place ?? null,
       progress: progressView(
         mine,

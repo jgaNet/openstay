@@ -281,6 +281,11 @@ export class VisitGuide extends AggregateRoot {
   }
 }
 
+/** Whether the server's voice still owes a guide as it is kept a step's sound (ADR 241). */
+export function owesNarrations(guide: VisitGuideSnapshot): boolean {
+  return VisitGuide.fromSnapshot(guide).owedNarrations().length > 0;
+}
+
 /** Each step's sound in a guide as it is kept, when it was made for what the step says now (ADR 240), by step id. */
 export function soundsOf(guide: Pick<VisitGuideSnapshot, 'language' | 'steps' | 'voices'>): Map<string, StepSound> {
   const sounds = new Map<string, StepSound>();
