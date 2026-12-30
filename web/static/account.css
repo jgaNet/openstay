@@ -9046,28 +9046,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
   height: 28px;
   stroke: none;
 }
-.guide-done,
-.guide-done-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  margin: 0 0 18px;
-  padding: 12px;
-  border-radius: 999px;
-  font-weight: 700;
-}
-.guide-done {
-  border: 0;
-  background: var(--guide);
-  color: #fff;
-}
-.guide-done-note {
-  color: var(--guide);
-}
-.guide-done svg,
-.guide-done-note svg,
 .guide-queue-n svg,
 .guide-about .visit-guide-checked svg {
   width: 18px;
@@ -9495,22 +9473,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
     box-shadow: 0 0 0 18px transparent;
   }
 }
-.guide-done {
-  background: linear-gradient(90deg, var(--guide), color-mix(in srgb, var(--guide) 50%, var(--guide-warm)));
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--guide) 35%, transparent);
-  transition: transform 0.15s;
-}
-.guide-done:active {
-  transform: scale(0.97);
-}
-.guide-done-note svg {
-  animation: guide-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.6);
-}
-@keyframes guide-pop {
-  from {
-    transform: scale(0);
-  }
-}
 .guide-stage {
   position: relative;
 }
@@ -9583,8 +9545,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
   .guide-stage.playing .guide-art,
   .guide-stage.playing .guide-disc,
   .guide-stage.playing .guide-play,
-  .guide-mini.playing .guide-mini-art,
-  .guide-done-note svg {
+  .guide-mini.playing .guide-mini-art {
     animation: none;
   }
   .guide-cheer {

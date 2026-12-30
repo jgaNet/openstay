@@ -480,6 +480,15 @@ export function VisitGuideReader({
   const [auto, setAuto] = useState(autoKept);
   // A step finished, a burst of confetti: its key changes so that it plays again.
   const [cheer, setCheer] = useState(0);
+  // A step the reader leaves forward is a step they did (ADR 239): ⏭, or autoplay moving on, finishes it on the server.
+  const doneNow = useRef({ onDone, finished });
+  doneNow.current = { onDone, finished };
+  const finishStep = (stepId: string) => {
+    const { onDone: tell, finished: did } = doneNow.current;
+    if (!tell || did.has(stepId)) return;
+    setCheer(c => c + 1);
+    tell(stepId);
+  };
   const autoNow = useRef(auto);
   const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ticking = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
@@ -505,11 +514,12 @@ export function VisitGuideReader({
     const mine = ++turn.current;
     const phrases = phrasing(steps[i]);
     const voice = chosenVoice(lang());
-    // The step told, the voice stops: the next one is the person's to ask for, by finishing this one (« Étape terminée »).
-    // With autoplay, the next step is told after a pause, the reader moved to it; the last one ends the reading.
+    // The step told, the voice stops: the next one is the person's to ask for, with ⏭, which finishes this one.
+    // With autoplay, the step told is finished and the next is told after a pause, the reader moved to it; the last one ends the reading.
     const finish = () => {
       setSpoken(lengths[i]);
       if (autoNow.current && i < steps.length - 1) {
+        finishStep(steps[i].id);
         later.current = setTimeout(() => {
           setAt(i + 1);
           speak(i + 1);
@@ -557,6 +567,12 @@ export function VisitGuideReader({
     setSpoken(0);
     if (playing) speak(i);
   };
+  // Forward: the step is finished, and the reader moves on; on the last step, finishing it is all that is left.
+  const forward = () => {
+    finishStep(step.id);
+    if (n < steps.length - 1) go(n + 1);
+  };
+  const lastDone = n >= steps.length - 1 && (!onDone || finished.has(step.id));
   const toggle = () => {
     if (playing) {
       turn.current++;
@@ -669,34 +685,14 @@ export function VisitGuideReader({
           <button
             type="button"
             class="guide-skip"
-            aria-label={T.next}
+            aria-label={n >= steps.length - 1 ? T.stepDone : T.next}
             data-action="guide-next"
-            disabled={n >= steps.length - 1}
-            onClick={() => go(n + 1)}
+            disabled={lastDone}
+            onClick={forward}
           >
-            <IconSvg path={NEXT} />
+            <IconSvg path={n >= steps.length - 1 ? CHECK : NEXT} />
           </button>
         </div>
-        {onDone &&
-          (finished.has(step.id) ? (
-            <p class="guide-done-note">
-              <IconSvg path={CHECK} />
-              {T.stepIsDone}
-            </p>
-          ) : (
-            <button
-              type="button"
-              class="guide-done"
-              data-action="guide-step-done"
-              onClick={() => {
-                setCheer(c => c + 1);
-                onDone(step.id);
-              }}
-            >
-              <IconSvg path={CHECK} />
-              {T.stepDone}
-            </button>
-          ))}
         {cheer > 0 && (
           <span class="guide-cheer" key={cheer} aria-hidden="true">
             {Array.from({ length: 14 }, (_, i) => (
@@ -857,11 +853,11 @@ export function VisitGuideReader({
           <button
             type="button"
             class="guide-mini-check"
-            aria-label={T.stepDone}
-            data-action="guide-step-done"
+            aria-label={n >= steps.length - 1 ? T.stepDone : T.next}
+            data-action="guide-next"
             onClick={() => onDone(step.id)}
           >
-            <IconSvg path={CHECK} />
+            <IconSvg path={n >= steps.length - 1 ? CHECK : NEXT} />
           </button>
         ))}
       {canSpeak() && (
