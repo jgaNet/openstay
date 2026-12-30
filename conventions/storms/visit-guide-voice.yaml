@@ -10,7 +10,7 @@ done: false
 hotSpots:
   - question: Who makes the voice, and where?
     decision: >-
-      Our own server, with Kokoro, in a deployable of its own built from this repository and its image, which only answers the API
+      Our own server, with Kokoro, in a deployable of its own built from this repository (in Python, the one runtime whose Kokoro speaks French), which only answers the API
       inside the cluster (the owner, 30 December 2026; ADR 240). Trips asks through a port in its own words, never Kokoro.
   - question: >-
       When is a step's sound made: by a sweep, soon after the guide is saved or revised (the saving answers at once and a step is told by

@@ -2,7 +2,7 @@ import { GuideProgressView } from '@Contexts/Trips/Domain/GuideProgress/GuidePro
 
 import { TripPlace } from '@Contexts/Trips/Domain/Trip/DTOs';
 
-import { GuideSource, GuideStep } from './DTOs';
+import { GuideSource, GuideStep, StepSound } from './DTOs';
 
 /** A visit's guide as its trip's members read it, all of it, at the version a writer saves over (ADR 238). */
 export type VisitGuideView = {
@@ -14,7 +14,8 @@ export type VisitGuideView = {
   title: string;
   introduction: string | null;
   minutes: number;
-  steps: GuideStep[];
+  /** Its steps, each with its sound when the server's voice told it (ADR 240). */
+  steps: (GuideStep & { sound: StepSound | null })[];
   sources: GuideSource[];
   createdBy: string;
   createdAt: string;

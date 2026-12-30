@@ -283,6 +283,11 @@ import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@C
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
 import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
+import { HttpNarrationVoice } from '@Contexts/Trips/Infrastructure/HttpNarrationVoice';
+import { NoNarrationVoice } from '@Contexts/Trips/Infrastructure/NoNarrationVoice';
+import { INarrationVoice } from '@Contexts/Trips/Application/Ports/INarrationVoice';
+import { StoredNarrationSounds } from '@Contexts/Trips/Infrastructure/StoredNarrationSounds';
+import { VoiceVisitGuidesCommandEvent } from '@Contexts/Trips/Application/Commands/VoiceVisitGuides/VoiceVisitGuidesCommandEvent';
 import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 import { NoTravelTimes } from '@Contexts/Booking/Infrastructure/NoTravelTimes';
@@ -456,6 +461,8 @@ export async function createApplication({
   gcsServiceAccountKey = process.env.GCS_SERVICE_ACCOUNT_KEY || '',
   gcsPhotosPublicUrl = process.env.GCS_PHOTOS_PUBLIC_URL || undefined,
   photosLocal = process.env.PHOTOS_LOCAL === 'true',
+  voiceUrl = process.env.VOICE_URL || undefined,
+  narrationVoice,
   publicUrl = process.env.PUBLIC_URL || undefined,
   listingPhotoFiles,
   mcpPhotoOrigins = [],
@@ -568,6 +575,10 @@ export async function createApplication({
   gcsPhotosPublicUrl?: string;
   /** The local stand-in for the bucket: the bytes in the database, served by this server (`PHOTOS_LOCAL=true`). */
   photosLocal?: boolean;
+  /** The server's own voice, its deployable inside the cluster (`VOICE_URL`, ADR 240): none, and the guides are told by the device's. */
+  voiceUrl?: string;
+  /** The voice itself, for a suite that gives its own; otherwise the deployable at `voiceUrl`, or none. */
+  narrationVoice?: INarrationVoice;
   publicUrl?: string;
   /** The object store itself, for a suite that gives its own; otherwise the bucket, the stand-in, or none, as the options say. */
   listingPhotoFiles?: IListingPhotoFiles;
@@ -948,6 +959,12 @@ export async function createApplication({
       : new NoTripRoutes(),
     // A test account reads a trip's « now » on another day (ADR 230).
     new AccountsTripTesters(accounts.accountQueries),
+    // The guides' narrations are told by the server's own voice, its deployable at VOICE_URL, and kept in the photos' store (ADR 240);
+    // without a voice or a store, the guides are told by the device's voice.
+    photoFiles instanceof NoListingPhotoFiles
+      ? new NoNarrationVoice()
+      : (narrationVoice ?? (voiceUrl ? new HttpNarrationVoice(voiceUrl) : new NoNarrationVoice())),
+    new StoredNarrationSounds(photoFiles),
   );
   const distribution = distributionWiring(
     database,
@@ -1472,6 +1489,7 @@ export async function createApplication({
       RewriteListingPhotosCommandEvent.set({}),
       RecoverStalledApprovalsCommandEvent.set({}),
       SweepFeatureReservationsCommandEvent.set({}),
+      VoiceVisitGuidesCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

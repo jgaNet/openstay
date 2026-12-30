@@ -21,14 +21,20 @@ acknowledge them undelivered.
 
 ## Decision
 
-- **One repository, one image, several deployables.** A deployable is an entry point under `src/Bootstrap/<Name>/application.ts`, the
-  process it starts, and a Deployment of its own in `deployments/k8s`. Each gets its own command, its own resources and its own number of
-  replicas. The code is one tree, held to one contract and tested together: a module is moved to another process by its wiring, never by
-  copying it. The API stays `src/Bootstrap/Fastify/application.ts`.
-- **The voice is a deployable that answers, never one that listens.** `src/Bootstrap/Voice/application.ts` serves the narration voice
-  over HTTP inside the cluster only. It has no database, no outbox, no bus and no sweep, and nothing outside the cluster reaches it (a
-  NetworkPolicy lets only the API's pods in). It loads Kokoro once at start. It is ready once the model has loaded (ADR 200), and stops
-  cleanly at the orchestrator's signal.
+- **One repository, several deployables.** A deployable is a process with an entry point of its own, a Deployment of its own in
+  `deployments/k8s`, its own command, its own resources and its own number of replicas. It is built from this repository and released
+  with it, by the same pipeline, in the same pull request as the code that calls it. The application's code is one tree, held to one
+  contract and tested together: a module of it is moved to another process by its wiring, never by copying it. The API stays
+  `src/Bootstrap/Fastify/application.ts`, in the image built from `Dockerfile`.
+- **A deployable is written in the language its work needs.** The voice is written in Python, in `voice/` at the root, with its own
+  `Dockerfile` and its own tests. Kokoro's French needs the phonemes espeak-ng gives it, and only its Python runtime (kokoro-onnx) has
+  them; the Node one (kokoro-js) speaks English alone. It is not a context and holds no rule of the application: it turns a text into a
+  sound and nothing else, as a mailer turns a message into a mail.
+- **The voice is a deployable that answers, never one that listens.** It serves the narration voice over HTTP inside the cluster only.
+  It has no database, no outbox, no bus and no sweep, and nothing outside the cluster reaches it (a NetworkPolicy lets only the API's
+  pods in). It loads Kokoro once at start. It is ready once the model has loaded (ADR 200), and stops cleanly at the orchestrator's
+  signal. It says a text as the player reads one (ADR 239's pieces): its title, each paragraph, cut after an ellipsis, each with its
+  pause.
 - **Trips does not know Kokoro.** It owns a port named for what it decides, `INarrationVoice`: say this text in this language, and answer
   the sound and how long it lasts, or `NarrationVoiceUnavailable`. That is DOMAIN-NON-DETERMINISM: the voice proposes and the guide keeps
   what it answers. In the API, the adapter calls the voice's deployable. In tests, a voice made in memory answers. A server where no voice
@@ -51,7 +57,8 @@ acknowledge them undelivered.
 - A guide sounds the same on every device, and better than most devices' own voices, at no cost per character and with no provider's key.
 - The API's replicas never wait behind a narration. The voice's deployable is sized for Kokoro alone, and can be stopped without stopping
   the API: the guides are then told by the device's voice.
-- The image grows by the model (about 90 MB, quantized to int8). Each deployable is one more Deployment to watch.
+- The voice's image carries the model (about 90 MB, quantized to int8) and the API's image does not grow. Each deployable is one more
+  image to build and one more Deployment to watch.
 - A later heavy or isolated piece of work (an import, a model) follows the same shape: a deployable that answers, behind a port of the
   context that needs it.
 - Not decided here: Kokoro's French has one voice and its English several; a better French voice, or another model, would replace the

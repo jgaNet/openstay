@@ -88,6 +88,23 @@ export type GuideContent = {
   sources: GuideSource[];
 };
 
+/**
+ * A step's sound, as the server's voice made it (ADR 240): for what the step said when it was made (its key), the file it is kept as in
+ * the store and its public address, how long it lasts, and how many times this narration was asked of the voice. No file yet is a sound
+ * still owed, or given up after the attempts.
+ */
+export type StepVoice = {
+  stepId: string;
+  key: string;
+  file: string | null;
+  url: string | null;
+  seconds: number | null;
+  attempts: number;
+};
+
+/** A step's sound as the players read it: where to fetch it and how long it lasts. */
+export type StepSound = { url: string; seconds: number };
+
 export type VisitGuideSnapshot = GuideContent & {
   id: string;
   version: number;
@@ -97,6 +114,8 @@ export type VisitGuideSnapshot = GuideContent & {
   createdAt: string;
   updatedBy: string;
   updatedAt: string;
+  /** Its steps' sounds (ADR 240); none until the server's voice told them. */
+  voices: StepVoice[];
 };
 
 /**

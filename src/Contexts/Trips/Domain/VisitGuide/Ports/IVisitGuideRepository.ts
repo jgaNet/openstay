@@ -6,6 +6,8 @@ import { VisitGuide } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
 export interface IVisitGuideRepository {
   /** The guide of a visit, or null when it has none. */
   findByVisit(visitId: string): Promise<VisitGuide | null>;
+  /** The guides that still owe a step's sound (ADR 240), the oldest first, at most `limit`. */
+  owingVoices(limit: number): Promise<VisitGuide[]>;
   /** The guides of a trip's visits. */
   findByTrip(tripId: string): Promise<VisitGuide[]>;
   /**

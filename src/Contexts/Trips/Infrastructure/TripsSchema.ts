@@ -66,6 +66,22 @@ export const VISIT_GUIDES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS visit_guides_trip ON visit_guides (trip_id);
 `;
 
+/**
+ * A guide's steps' sounds, as the server's voice made them (ADR 240), and whether it still owes one: the sweep reads the guides that
+ * owe, never the others. A guide's repository says it when it saves the guide.
+ */
+export const VISIT_GUIDE_VOICES_SCHEMA = `
+  ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS voices JSONB NOT NULL DEFAULT '[]'::jsonb;
+  ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS voice_owed BOOLEAN NOT NULL DEFAULT false;
+  CREATE INDEX IF NOT EXISTS visit_guides_voice_owed ON visit_guides (seq) WHERE voice_owed;
+`;
+
+/** The guides written before the server's voice, in a language it tells, owe their sounds (ADR 240). */
+export const VISIT_GUIDES_OWE_VOICES: [string, string] = [
+  '2026-12-30-visit-guides-owe-voices',
+  `UPDATE visit_guides SET voice_owed = true WHERE split_part(lower(content->>'language'), '-', 1) IN ('fr', 'en')`,
+];
+
 /** A guide written while it was a field of its visit moves to its own row, and the field leaves the visit (ADR 238). */
 export const VISIT_GUIDES_FROM_VISITS: [string, string] = [
   '2026-12-30-visit-guides-from-visits',

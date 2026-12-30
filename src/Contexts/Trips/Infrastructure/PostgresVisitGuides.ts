@@ -1,11 +1,16 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { GuideContent, VisitGuideSnapshot } from '@Contexts/Trips/Domain/VisitGuide/DTOs';
+import { GuideContent, StepVoice, VisitGuideSnapshot } from '@Contexts/Trips/Domain/VisitGuide/DTOs';
 import { IVisitGuideRepository } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideRepository';
 import { VisitGuide } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
 
-import { VISIT_GUIDES_FROM_VISITS, VISIT_GUIDES_SCHEMA } from './TripsSchema';
+import {
+  VISIT_GUIDE_VOICES_SCHEMA,
+  VISIT_GUIDES_FROM_VISITS,
+  VISIT_GUIDES_OWE_VOICES,
+  VISIT_GUIDES_SCHEMA,
+} from './TripsSchema';
 
 /** One guide row, as the database keeps it (ADR 238). */
 export type VisitGuideRow = {
@@ -18,6 +23,7 @@ export type VisitGuideRow = {
   updated_by: string;
   updated_at: string;
   version: number;
+  voices: StepVoice[];
 };
 
 /** A row as the guide it was saved as, with its version. */
@@ -34,6 +40,7 @@ export function visitGuideSnapshotOf(row: VisitGuideRow): VisitGuideSnapshot {
     createdAt: row.created_at,
     updatedBy: row.updated_by,
     updatedAt: row.updated_at,
+    voices: row.voices ?? [],
   };
 }
 
@@ -42,6 +49,17 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('trips', VISIT_GUIDES_SCHEMA);
     database.migration(VISIT_GUIDES_FROM_VISITS[0], 'trips', VISIT_GUIDES_FROM_VISITS[1]);
+    database.declare('trips', VISIT_GUIDE_VOICES_SCHEMA);
+    database.migration(VISIT_GUIDES_OWE_VOICES[0], 'trips', VISIT_GUIDES_OWE_VOICES[1]);
+  }
+
+  /** The guides that still owe a step's sound (ADR 240), the oldest first, at most `limit`. */
+  async owingVoices(limit: number): Promise<VisitGuide[]> {
+    const rows = await this.database.all<VisitGuideRow>(
+      'SELECT * FROM visit_guides WHERE voice_owed ORDER BY seq LIMIT ?',
+      limit,
+    );
+    return rows.map(row => VisitGuide.fromSnapshot(visitGuideSnapshotOf(row)));
   }
 
   async findByVisit(visitId: string): Promise<VisitGuide | null> {
@@ -67,14 +85,16 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
       steps: s.steps,
       sources: s.sources,
     };
+    // Whether the server's voice still owes it a step's sound: the sweep reads only those (ADR 240).
+    const owed = guide.owedNarrations().length > 0;
     let changes: number;
     if (guide.removed) {
       if (s.version === 0) return Result.ok(undefined);
       changes = await this.database.run('DELETE FROM visit_guides WHERE id = ? AND version = ?', s.id, s.version);
     } else if (s.version === 0) {
       changes = await this.database.run(
-        `INSERT INTO visit_guides (id, trip_id, visit_id, content, created_by, created_at, updated_by, updated_at, version)
-         VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING`,
+        `INSERT INTO visit_guides (id, trip_id, visit_id, content, created_by, created_at, updated_by, updated_at, version, voices, voice_owed)
+         VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, 1, ?::jsonb, ?) ON CONFLICT DO NOTHING`,
         s.id,
         s.tripId,
         s.visitId,
@@ -83,14 +103,19 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
         s.createdAt,
         s.updatedBy,
         s.updatedAt,
+        JSON.stringify(s.voices),
+        owed,
       );
     } else {
       changes = await this.database.run(
-        'UPDATE visit_guides SET content = ?::jsonb, updated_by = ?, updated_at = ?, version = ? WHERE id = ? AND version = ?',
+        `UPDATE visit_guides SET content = ?::jsonb, updated_by = ?, updated_at = ?, version = ?, voices = ?::jsonb, voice_owed = ?
+         WHERE id = ? AND version = ?`,
         JSON.stringify(content),
         s.updatedBy,
         s.updatedAt,
         s.version + 1,
+        JSON.stringify(s.voices),
+        owed,
         s.id,
         s.version,
       );

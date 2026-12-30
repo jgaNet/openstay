@@ -1,9 +1,20 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
-import { GuideContent, VisitGuideInput, VisitGuideSnapshot } from './DTOs';
-import { VisitGuideRemovedEvent, VisitGuideRevisedEvent, VisitGuideSavedEvent } from './VisitGuideEvents';
+import { GuideContent, StepSound, StepVoice, VisitGuideInput, VisitGuideSnapshot } from './DTOs';
+import {
+  VisitGuideRemovedEvent,
+  VisitGuideRevisedEvent,
+  VisitGuideSavedEvent,
+  VisitGuideStepVoicedEvent,
+} from './VisitGuideEvents';
 import { GuideChanged } from './VisitGuideExceptions';
-import { checkGuide, sameContent } from './VisitGuideRules';
+import { checkGuide, narrationKey, sameContent, toldOf, VOICE_ATTEMPTS, voiced } from './VisitGuideRules';
+
+/** A step's narration still owed a sound (ADR 240): what to say, in which language, under which key. */
+export type NarrationOwed = { stepId: string; key: string; language: string; text: string };
+
+/** What the voice answered for a narration: the sound kept in the store, or nothing (it did not answer). */
+export type NarrationAnswer = { file: string; url: string; seconds: number } | null;
 
 /** What saving a guide did: its id, the version it is now at, and whether anything changed. */
 export type GuideSaved = { id: string; version: number; changed: boolean };
@@ -24,6 +35,7 @@ export class VisitGuide extends AggregateRoot {
   #updatedBy: string;
   #updatedAt: string;
   #removed = false;
+  #voices: StepVoice[];
 
   private constructor(id: Id, version: number, s: Omit<VisitGuideSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -41,6 +53,7 @@ export class VisitGuide extends AggregateRoot {
     this.#createdAt = s.createdAt;
     this.#updatedBy = s.updatedBy;
     this.#updatedAt = s.updatedAt;
+    this.#voices = s.voices ?? [];
   }
 
   /** Writes the first guide of a visit, at the version expected if one is (0: none yet). Refused InvalidGuide, GuideChanged. */
@@ -65,6 +78,7 @@ export class VisitGuide extends AggregateRoot {
       createdAt: at,
       updatedBy: input.by,
       updatedAt: at,
+      voices: [],
     });
     guide.record(
       VisitGuideSavedEvent.set({
@@ -136,8 +150,83 @@ export class VisitGuide extends AggregateRoot {
   remove(input: { by: string; at: Date }): IResult<string> {
     if (this.#removed) return Result.ok(this.id);
     this.#removed = true;
-    this.record(VisitGuideRemovedEvent.set(this.#fact(input.by, input.at.toISOString())));
+    this.record(
+      VisitGuideRemovedEvent.set({
+        ...this.#fact(input.by, input.at.toISOString()),
+        soundFiles: this.#voices.map(v => v.file).filter((f): f is string => f !== null),
+      }),
+    );
     return Result.ok(this.id);
+  }
+
+  /**
+   * The steps whose narration the server's voice still owes a sound (ADR 240): in a language it tells, with no sound made for what the
+   * step says now, and not given up after the attempts for this narration. A revised narration is owed again.
+   */
+  owedNarrations(): NarrationOwed[] {
+    if (!voiced(this.#content.language)) return [];
+    const owed: NarrationOwed[] = [];
+    for (const step of this.#content.steps) {
+      const text = toldOf(step);
+      const key = narrationKey(this.#content.language, text);
+      const voice = this.#voices.find(v => v.stepId === step.id);
+      if (voice && voice.key === key && (voice.file !== null || voice.attempts >= VOICE_ATTEMPTS)) continue;
+      owed.push({ stepId: step.id, key, language: this.#content.language, text });
+    }
+    return owed;
+  }
+
+  /**
+   * Keeps what the voice answered for a step's narration (ADR 240): its sound, recorded as told (VisitGuideStepVoiced), or one more
+   * attempt when it did not answer. An answer for a narration the step no longer says, or for a step the guide no longer has, changes
+   * nothing. Answers the files no step tells any more, to remove from the store once the guide is saved.
+   */
+  keepNarration(input: { stepId: string; key: string; answer: NarrationAnswer; at: Date }): string[] {
+    const step = this.#content.steps.find(s => s.id === input.stepId);
+    if (!step || narrationKey(this.#content.language, toldOf(step)) !== input.key) {
+      return input.answer ? [input.answer.file] : [];
+    }
+    const before = this.#voices.find(v => v.stepId === input.stepId);
+    const same = before?.key === input.key ? before : undefined;
+    const attempts = (same?.attempts ?? 0) + 1;
+    let voice: StepVoice;
+    let unused: string[];
+    if (input.answer) {
+      voice = { stepId: step.id, key: input.key, ...input.answer, attempts };
+      unused = before?.file ? [before.file] : [];
+    } else {
+      voice = same
+        ? { ...same, attempts }
+        : { stepId: step.id, key: input.key, file: null, url: null, seconds: null, attempts };
+      unused = !same && before?.file ? [before.file] : [];
+    }
+    this.#voices = [...this.#voices.filter(v => v.stepId !== step.id), voice];
+    if (input.answer) {
+      this.record(
+        VisitGuideStepVoicedEvent.set({
+          guideId: this.id,
+          tripId: this.#tripId,
+          visitId: this.#visitId,
+          stepId: step.id,
+          seconds: input.answer.seconds,
+          at: input.at.toISOString(),
+        }),
+      );
+    }
+    return unused;
+  }
+
+  /** Forgets the sounds of the steps a revision removed (ADR 240), and answers their files, to remove from the store once saved. */
+  forgetUntoldSounds(): string[] {
+    const steps = new Set(this.#content.steps.map(s => s.id));
+    const untold = this.#voices.filter(v => !steps.has(v.stepId));
+    this.#voices = this.#voices.filter(v => steps.has(v.stepId));
+    return untold.map(v => v.file).filter((f): f is string => f !== null);
+  }
+
+  /** Each step's sound, when the server's voice made one for what the step says now (ADR 240), by step id. */
+  sounds(): Map<string, StepSound> {
+    return soundsOf(this.toSnapshot());
   }
 
   toSnapshot(): VisitGuideSnapshot {
@@ -151,10 +240,23 @@ export class VisitGuide extends AggregateRoot {
       createdAt: this.#createdAt,
       updatedBy: this.#updatedBy,
       updatedAt: this.#updatedAt,
+      voices: this.#voices,
     };
   }
 
   #fact(by: string, at: string) {
     return { guideId: this.id, tripId: this.#tripId, visitId: this.#visitId, by, at };
   }
+}
+
+/** Each step's sound in a guide as it is kept, when it was made for what the step says now (ADR 240), by step id. */
+export function soundsOf(guide: Pick<VisitGuideSnapshot, 'language' | 'steps' | 'voices'>): Map<string, StepSound> {
+  const sounds = new Map<string, StepSound>();
+  for (const step of guide.steps) {
+    const voice = guide.voices.find(v => v.stepId === step.id);
+    if (!voice?.url || voice.seconds === null) continue;
+    if (voice.key !== narrationKey(guide.language, toldOf(step))) continue;
+    sounds.set(step.id, { url: voice.url, seconds: voice.seconds });
+  }
+  return sounds;
 }
