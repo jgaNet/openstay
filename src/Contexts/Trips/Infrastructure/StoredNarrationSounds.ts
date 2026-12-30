@@ -13,22 +13,22 @@ export interface ObjectStore {
 export class StoredNarrationSounds implements INarrationSounds {
   constructor(private readonly store: ObjectStore) {}
 
-  keep(file: string, bytes: Uint8Array): Promise<IResult<{ url: string }>> {
+  keepSound(file: string, bytes: Uint8Array): Promise<IResult<{ url: string }>> {
     return this.store.put(file, { type: 'audio/mpeg', bytes });
   }
 
-  remove(file: string): Promise<IResult<undefined>> {
+  dropSound(file: string): Promise<IResult<undefined>> {
     return this.store.remove(file);
   }
 }
 
 /** No store: nothing is kept, and a file to remove was never there. */
 export class NoNarrationSounds implements INarrationSounds {
-  async keep(): Promise<IResult<{ url: string }>> {
+  async keepSound(): Promise<IResult<{ url: string }>> {
     return Result.fail(new NarrationVoiceUnavailable('no store is configured for the sounds'));
   }
 
-  async remove(): Promise<IResult<undefined>> {
+  async dropSound(): Promise<IResult<undefined>> {
     return Result.ok(undefined);
   }
 }

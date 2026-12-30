@@ -55,11 +55,11 @@ class TestVoice implements INarrationVoice {
 /** A store in memory. */
 class TestSounds implements INarrationSounds {
   files = new Map<string, Uint8Array>();
-  async keep(file: string, bytes: Uint8Array) {
+  async keepSound(file: string, bytes: Uint8Array) {
     this.files.set(file, bytes);
     return Result.ok({ url: `https://store.test/${file}` });
   }
-  async remove(file: string) {
+  async dropSound(file: string) {
     this.files.delete(file);
     return Result.ok(undefined);
   }

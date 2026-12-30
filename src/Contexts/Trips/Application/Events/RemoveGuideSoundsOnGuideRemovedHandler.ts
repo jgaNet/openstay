@@ -14,7 +14,7 @@ export class RemoveGuideSoundsOnGuideRemovedHandler extends EventHandler<VisitGu
   }
 
   async execute(event: VisitGuideRemovedEvent): Promise<IResult<unknown>> {
-    for (const file of event.payload.soundFiles ?? []) await this.sounds.remove(file);
+    for (const file of event.payload.soundFiles ?? []) await this.sounds.dropSound(file);
     return Result.ok();
   }
 }

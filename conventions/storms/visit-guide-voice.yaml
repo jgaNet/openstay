@@ -42,8 +42,14 @@ hotSpots:
       Removed from the store (the owner, 30 December 2026), when the step's narration changes or its guide is removed.
 contexts:
   - id: Trips
+    # The step's sound is recorded by the jobs' sweep VoiceVisitGuides, which no client sends: like every sweep, it is no command of
+    # the storm's (a command a client cannot send is not a feature).
     commands: []
     queries: []
     events: [VisitGuideStepVoiced]
-    policies: []
+    policies:
+      - 'on': VisitGuideRemoved
+        kind: domain-event
+        publishes: []
+        events: []
 links: []

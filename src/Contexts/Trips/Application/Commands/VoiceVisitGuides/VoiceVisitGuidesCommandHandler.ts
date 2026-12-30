@@ -44,13 +44,10 @@ export class VoiceVisitGuidesCommandHandler extends CommandHandler<VoiceVisitGui
   }
 
   async handle(operation: IOperation<VoiceVisitGuidesCommandEvent>): Promise<IOperation<VoiceVisitGuidesCommandEvent>> {
+    // The answers are kept by the command's event, which the operation drops when it ends: nothing to forget by hand.
     if (this.#running || !this.voice.configured) {
       this.#answered.set(operation.event, []);
-      try {
-        return await super.handle(operation);
-      } finally {
-        this.#answered.delete(operation.event);
-      }
+      return super.handle(operation);
     }
     this.#running = true;
     try {
@@ -63,8 +60,6 @@ export class VoiceVisitGuidesCommandHandler extends CommandHandler<VoiceVisitGui
       await this.removeAll(done.status === OperationStatus.SUCCESS ? (this.#unused.get(operation.event) ?? []) : made);
       return done;
     } finally {
-      this.#answered.delete(operation.event);
-      this.#unused.delete(operation.event);
       this.#running = false;
     }
   }
@@ -110,7 +105,7 @@ export class VoiceVisitGuidesCommandHandler extends CommandHandler<VoiceVisitGui
         let answer: NarrationAnswer = null;
         if (said.isSuccess()) {
           const file = `guides/${guide.id}/${owed.stepId}-${owed.key}.mp3`;
-          const kept = await this.sounds.keep(file, said.data.bytes);
+          const kept = await this.sounds.keepSound(file, said.data.bytes);
           if (kept.isSuccess()) answer = { file, url: kept.data.url, seconds: said.data.seconds };
         }
         answered.push({ visitId: guide.visitId, stepId: owed.stepId, key: owed.key, answer });
@@ -121,6 +116,6 @@ export class VoiceVisitGuidesCommandHandler extends CommandHandler<VoiceVisitGui
   }
 
   private async removeAll(files: string[]): Promise<void> {
-    for (const file of files) await this.sounds.remove(file);
+    for (const file of files) await this.sounds.dropSound(file);
   }
 }

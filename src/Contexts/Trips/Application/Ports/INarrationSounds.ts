@@ -6,7 +6,7 @@ import { IResult } from '@Architecture/Domain';
  */
 export interface INarrationSounds {
   /** Keeps the MP3 under the file name, and answers its public address. */
-  keep(file: string, bytes: Uint8Array): Promise<IResult<{ url: string }>>;
+  keepSound(file: string, bytes: Uint8Array): Promise<IResult<{ url: string }>>;
   /** Removes the file. */
-  remove(file: string): Promise<IResult<undefined>>;
+  dropSound(file: string): Promise<IResult<undefined>>;
 }
