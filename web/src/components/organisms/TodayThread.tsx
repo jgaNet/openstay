@@ -1016,7 +1016,7 @@ export function TodayThread({
                 )}
                 {s.acts && (s.note || s.extra) && (open === s.id || leaving === s.id) && (
                   <div class={`tt-step-note${open === s.id ? '' : ' leaving'}`}>
-                    {s.note && <p>{s.note}</p>}
+                    {s.note && <StepNote text={s.note} more={W.noteMore} less={W.noteLess} />}
                     {s.extra}
                   </div>
                 )}
@@ -1052,5 +1052,42 @@ export function TodayThread({
         />
       )}
     </>
+  );
+}
+
+/**
+ * A visit's description in its bubble: a lighter text than the page's, its paragraphs kept, three lines at first so that the day stays
+ * short on a phone; a longer one opens in place.
+ */
+function StepNote({ text, more, less }: { text: string; more: string; less: string }) {
+  const [whole, setWhole] = useState(false);
+  const [long, setLong] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && !whole) setLong(el.scrollHeight > el.clientHeight + 2);
+  }, [text, whole]);
+  return (
+    <div class="tt-note-text">
+      <div ref={box} class={whole ? 'whole' : undefined} data-note-text>
+        {text
+          .split(/\n+/)
+          .filter(line => line.trim())
+          .map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+      </div>
+      {(long || whole) && (
+        <button
+          type="button"
+          class="tt-note-more"
+          data-action="note-more"
+          aria-expanded={whole}
+          onClick={() => setWhole(w => !w)}
+        >
+          {whole ? less : more}
+        </button>
+      )}
+    </div>
   );
 }
