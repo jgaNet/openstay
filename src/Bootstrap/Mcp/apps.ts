@@ -51,6 +51,15 @@ export const MAP_TILES = {
   attribution: '© OpenStreetMap',
 } as const;
 
+/**
+ * The address a view asks a route to a point at, from where the person is, and what says it is walked: the answer carries them, as it
+ * carries the tiles, and the view holds no address. `{to}` is the destination, a point (`lat,lng`) or a place's name.
+ */
+export const ROUTE_TO = {
+  url: 'https://www.google.com/maps/dir/?api=1&destination={to}',
+  onFoot: '&travelmode=walking',
+} as const;
+
 /** Whether the view shows a field of the answer. */
 const shows = (view: View, key: string): boolean => !view.omit.includes(key) && (!view.pick || view.pick.includes(key));
 

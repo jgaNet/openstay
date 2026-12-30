@@ -90,7 +90,7 @@ import {
   TakeSharedGuideBodySchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
-import { MAP_TILES } from './apps';
+import { MAP_TILES, ROUTE_TO } from './apps';
 import { answer, listed, outcomeOf, underPath, type Answers, type JsonSchema, type Operation } from './table';
 
 type Input = Record<string, unknown>;
@@ -146,7 +146,8 @@ const VISIT_ID = {
   required: ['tripId', 'visitId'],
   properties: { tripId: { type: 'string' }, visitId: { type: 'string' } },
 } as JsonSchema;
-// The guide, and for its view the tiles its steps' maps are drawn from (ADR 187): the view holds no address of its own.
+// The guide, and for its view the tiles its steps' maps are drawn from (ADR 187) and the address a route to a step is asked at: the
+// view holds no address of its own.
 const GUIDE_ANSWER = answer(GetVisitGuideResSchema as unknown as Answers);
 const GUIDE: JsonSchema = {
   ...GUIDE_ANSWER,
@@ -157,6 +158,13 @@ const GUIDE: JsonSchema = {
       required: ['url', 'attribution'],
       properties: { url: { type: 'string' }, attribution: { type: 'string' } },
       description: 'The tiles each step’s map is drawn from',
+    },
+    route: {
+      type: 'object',
+      required: ['url', 'onFoot'],
+      properties: { url: { type: 'string' }, onFoot: { type: 'string' } },
+      description:
+        'Where the view asks the route to a step from where the person is ({to}: the step’s point), and what it adds when it is walked',
     },
   },
 };
@@ -176,7 +184,7 @@ const readGuide = async (application: Application, context: ExecutionContext, in
     .getModule('Trips')
     .getQuery(GetVisitGuideQueryHandler)
     .handle({ tripId: String(input.tripId), visitId: String(input.visitId) }, context);
-  return read.isFailure() ? read : Result.ok({ ...read.data, map: MAP_TILES });
+  return read.isFailure() ? read : Result.ok({ ...read.data, map: MAP_TILES, route: ROUTE_TO });
 };
 
 const TRIP_ID = { type: 'object', required: ['tripId'], properties: { tripId: { type: 'string' } } } as JsonSchema;

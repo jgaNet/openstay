@@ -3,9 +3,9 @@
 <!--
   A visit's guide, an MCP Apps view (ADR 239): what show_trip_visit_guide answers — the steps in walking order with the person's own
   progress, the step they are at, what to see and know, the sources — and a narration bar that reads the step aloud with the device's
-  voice. Presentation only: starting, finishing a step and starting over are tools of the server called through the host
-  (tools/call), each answering the guide as it then is. It never sees a token and fetches nothing itself. What every view shares is
-  inlined when served.
+  voice, and the route to the step opened, at the address the answer gives. Presentation only: starting, finishing a step and starting
+  over are tools of the server called through the host (tools/call), each answering the guide as it then is. It never sees a token and
+  fetches nothing itself. What every view shares is inlined when served.
 -->
 <html lang="fr">
   <head>
@@ -19,6 +19,9 @@
       /* A step's photo (Wikimedia Commons, credited) and its map, drawn from the tiles the answer gives (ADR 187). */
       .photo { position: relative; margin: 0 0 8px; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--os-bg-2); }
       .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      /* A step with both shows one at a time: a double click, or the button, shows the other; a double tap does not zoom the page. */
+      .pane { position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+      .pane .swap { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font-size: .75rem; border-radius: 999px; }
       .photo figcaption { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: .68rem; color: #fff; background: rgb(0 0 0 / .5); border-top-left-radius: 6px; }
       .day-map {
         position: relative; overflow: hidden; aspect-ratio: 640 / 300; border-radius: 10px; border: 1px solid var(--os-border);
@@ -573,6 +576,17 @@
     }
     return phrases;
   }
+  const WALKABLE_KM = 2;
+  const kmBetween = (a2, b2) => {
+    const rad = (deg) => deg * Math.PI / 180;
+    const h2 = Math.sin(rad(b2.lat - a2.lat) / 2) ** 2 + Math.cos(rad(a2.lat)) * Math.cos(rad(b2.lat)) * Math.sin(rad(b2.lng - a2.lng) / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h2)));
+  };
+  const wayTo = (routes, to, from, onSite) => {
+    const destination = typeof to === "string" ? to : `${to.lat},${to.lng}`;
+    const near = from && typeof to !== "string" ? kmBetween(from, to) <= WALKABLE_KM : onSite;
+    return `${routes.url.replace("{to}", encodeURIComponent(destination))}${near ? routes.onFoot : ""}`;
+  };
   function money(minor, currency = "EUR", locale = "fr") {
     try {
       const format = new Intl.NumberFormat(locale, { style: "currency", currency });
@@ -1108,7 +1122,12 @@
       noVoice: "Cet appareil ne lit pas à voix haute ici.",
       minutes: (n2) => `${n2} min`,
       refusedStep: "Cette étape n’a pas pu être enregistrée.",
-      stepMap: (title) => `La carte de l’étape : ${title}`
+      stepMap: (title) => `La carte de l’étape : ${title}`,
+      route: "Itinéraire",
+      routeTo: (title) => `Itinéraire vers ${title}`,
+      notOpened: "L’itinéraire ne s’est pas ouvert : réessayez.",
+      seeMap: "Voir la carte",
+      seePhoto: "Voir la photo"
     },
     en: {
       loading: "The visit’s guide…",
@@ -1139,16 +1158,33 @@
       noVoice: "This device does not read aloud here.",
       minutes: (n2) => `${n2} min`,
       refusedStep: "This step could not be saved.",
-      stepMap: (title) => `The step’s map: ${title}`
+      stepMap: (title) => `The step’s map: ${title}`,
+      route: "Directions",
+      routeTo: (title) => `Directions to ${title}`,
+      notOpened: "The directions did not open: try again.",
+      seeMap: "See the map",
+      seePhoto: "See the photo"
     }
   };
   const RATES = [1, 1.25, 1.5, 0.75];
+  const POSITION_WAIT = 3e3;
+  const whereAmI = () => new Promise((resolve) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return resolve(null);
+    const late = setTimeout(() => resolve(null), POSITION_WAIT + 500);
+    const answer = (point) => (clearTimeout(late), resolve(point));
+    navigator.geolocation.getCurrentPosition(
+      (at) => answer({ lat: at.coords.latitude, lng: at.coords.longitude }),
+      () => answer(null),
+      { timeout: POSITION_WAIT, maximumAge: 6e4 }
+    );
+  });
   function VisitGuide({ data, kit }) {
     const { t: t2 } = kit;
     const [guide, setGuide] = d(data);
     const [open, setOpen] = d(null);
     const [speaking, setSpeaking] = d(false);
     const [rate, setRate] = d(1);
+    const [mapped, setMapped] = d({});
     const turn = A(0);
     h(() => setGuide(data), [data]);
     const steps = Array.isArray(guide.steps) ? guide.steps : [];
@@ -1173,7 +1209,7 @@
     h(() => {
       if (player.current) player.current.playbackRate = rate;
     }, [rate]);
-    h(() => kit.resized(), [guide, open]);
+    h(() => kit.resized(), [guide, open, mapped]);
     const act = async (tool, args = {}) => {
       const answer = await kit.command(tool, { tripId: guide.tripId, visitId: guide.visitId, ...args });
       if (answer.data && Array.isArray(answer.data.steps)) setGuide(answer.data);
@@ -1218,6 +1254,15 @@
     const tiles = guide.map && typeof guide.map.url === "string" && guide.map.url.includes("{z}") ? guide.map : null;
     const visitPoint = guide.place && typeof guide.place.lat === "number" && typeof guide.place.lng === "number" ? { lat: guide.place.lat, lng: guide.place.lng } : null;
     const pointOf = (step) => step.location ?? visitPoint;
+    const routes = guide.route && typeof guide.route.url === "string" && guide.route.url.includes("{to}") ? guide.route : null;
+    const goalOf = (step) => routes ? pointOf(step) ?? (guide.place?.name || null) : null;
+    const route = async (step) => {
+      const goal = goalOf(step);
+      if (!routes || !goal) return;
+      const onSite = !!current || progress.completedSteps > 0;
+      const url = wayTo({ url: routes.url, onFoot: String(routes.onFoot ?? "") }, goal, await whereAmI(), onSite);
+      if (!await kit.openLink(url)) kit.status(t2.notOpened);
+    };
     const sourcesOf = (step) => guide.sources.filter((s2) => step.sourceIds.includes(s2.id));
     return /* @__PURE__ */ u$1(S, { children: [
       /* @__PURE__ */ u$1("p", { class: "kicker", children: t2.kicker }),
@@ -1250,6 +1295,21 @@
         const isDone = done.has(step.id);
         const isCurrent = step.id === current;
         const isOpen = shown?.id === step.id;
+        const photo = step.photo ? /* @__PURE__ */ u$1("figure", { class: "photo", children: [
+          /* @__PURE__ */ u$1("img", { src: step.photo.url, alt: step.title, loading: "lazy", referrerpolicy: "no-referrer" }),
+          /* @__PURE__ */ u$1("figcaption", { children: step.photo.credit })
+        ] }) : null;
+        const map = tiles && pointOf(step) ? /* @__PURE__ */ u$1(
+          TileMap,
+          {
+            tiles,
+            label: t2.stepMap(step.title),
+            points: [{ n: i2 + 1, label: step.title, kind: "culture", ...pointOf(step) }]
+          }
+        ) : null;
+        const both = !!photo && !!map;
+        const onMap = !!mapped[step.id];
+        const swap = () => setMapped((seen) => ({ ...seen, [step.id]: !seen[step.id] }));
         return /* @__PURE__ */ u$1("li", { class: "step", "data-done": String(isDone), "data-current": String(isCurrent), children: [
           /* @__PURE__ */ u$1("button", { type: "button", "aria-expanded": isOpen, onClick: () => setOpen(isOpen ? "" : step.id), children: [
             /* @__PURE__ */ u$1("span", { class: "mark", "aria-hidden": "true", children: isDone ? "✓" : isCurrent ? "▶" : i2 + 1 }),
@@ -1260,18 +1320,13 @@
             step.minutes ? /* @__PURE__ */ u$1("small", { children: t2.minutes(step.minutes) }) : /* @__PURE__ */ u$1("span", {})
           ] }),
           isOpen ? /* @__PURE__ */ u$1("div", { class: "body", children: [
-            step.photo ? /* @__PURE__ */ u$1("figure", { class: "photo", children: [
-              /* @__PURE__ */ u$1("img", { src: step.photo.url, alt: step.title, loading: "lazy", referrerpolicy: "no-referrer" }),
-              /* @__PURE__ */ u$1("figcaption", { children: step.photo.credit })
-            ] }) : null,
-            tiles && pointOf(step) ? /* @__PURE__ */ u$1(
-              TileMap,
-              {
-                tiles,
-                label: t2.stepMap(step.title),
-                points: [{ n: i2 + 1, label: step.title, kind: "culture", ...pointOf(step) }]
-              }
-            ) : null,
+            both ? /* @__PURE__ */ u$1("div", { class: "pane", onDblClick: swap, children: [
+              onMap ? map : photo,
+              /* @__PURE__ */ u$1("button", { type: "button", class: "swap", onClick: swap, children: onMap ? t2.seePhoto : t2.seeMap })
+            ] }) : /* @__PURE__ */ u$1(S, { children: [
+              photo,
+              map
+            ] }),
             /* @__PURE__ */ u$1("p", { children: step.history }),
             step.whatToSee.length ? /* @__PURE__ */ u$1(S, { children: [
               /* @__PURE__ */ u$1("h3", { children: t2.see }),
@@ -1289,15 +1344,18 @@
                 /* @__PURE__ */ u$1("a", { href: s2.url, onClick: (e2) => (e2.preventDefault(), void kit.openLink(s2.url)), children: s2.publisher ?? s2.title })
               ] }))
             ] }) : null,
-            isDone ? null : /* @__PURE__ */ u$1("div", { class: "row", children: /* @__PURE__ */ u$1(
-              "button",
-              {
-                type: "button",
-                class: "primary",
-                onClick: () => void act("complete_trip_visit_guide_step", { stepId: step.id }),
-                children: t2.done
-              }
-            ) })
+            isDone && !goalOf(step) ? null : /* @__PURE__ */ u$1("div", { class: "row", children: [
+              goalOf(step) ? /* @__PURE__ */ u$1("button", { type: "button", "aria-label": t2.routeTo(step.title), onClick: () => void route(step), children: t2.route }) : null,
+              isDone ? null : /* @__PURE__ */ u$1(
+                "button",
+                {
+                  type: "button",
+                  class: "primary",
+                  onClick: () => void act("complete_trip_visit_guide_step", { stepId: step.id }),
+                  children: t2.done
+                }
+              )
+            ] })
           ] }) : null
         ] });
       }) }),
