@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Protocol
 
 from .phrasing import Piece, phrasing
+from .reading import read_aloud
 
 #: The longest text the voice says in one narration: a long step, well beyond what a guide's step holds.
 MAX_TEXT = 8000
@@ -58,7 +59,7 @@ class Narrator:
             return _refused(HTTPStatus.UNPROCESSABLE_ENTITY, "LanguageNotSpoken", f"the voice does not speak {language!r}")
         if len(text) > MAX_TEXT:
             return _refused(HTTPStatus.UNPROCESSABLE_ENTITY, "TextTooLong", f"at most {MAX_TEXT} characters")
-        pieces = phrasing(text)
+        pieces = phrasing(read_aloud(text, primary))
         if not pieces:
             return _refused(HTTPStatus.UNPROCESSABLE_ENTITY, "NothingToSay", "the text says nothing")
         with self._lock:
