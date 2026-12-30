@@ -5,7 +5,7 @@ feature: shared-visit-guides
 intent: >-
   A traveller who keeps a card of a place (a site, an outing) that others kept before is offered the guides they wrote of it and
   shared, the best rated first, and takes one instead of writing their own; whoever took a guide rates it.
-done: false
+done: true
 hotSpots:
   - question: How is the same place known from one trip to the next?
     decision: >-

@@ -52,6 +52,8 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
           note: card.summary ? card.summary.slice(0, 2000) : null,
           url: httpLink(card.url),
           window: windowOf(card),
+          // The card it is kept from (ADR 242): the guides other travellers shared of it are offered to the visit.
+          sourceId: card.id.slice(0, 200),
         };
         done = await command!(`${base}/visits`, { body: { visits: [visit] }, auth });
       } else {

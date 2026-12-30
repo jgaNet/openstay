@@ -204,9 +204,10 @@ describe('Trips: a visit’s guide shared with the travellers who keep the same 
       myStars: null,
     });
     const trip = (await (await request('GET', `/trips/${second.tripId}`, undefined, traveller)).json()) as {
-      visits: { id: string; guide: { guideId: string } | null }[];
+      visits: { id: string; sourceId?: string | null; guide: { guideId: string } | null }[];
     };
     expect(trip.visits.find(v => v.id === second.visitId)?.guide?.guideId).toBe(mine.id);
+    expect(trip.visits.find(v => v.id === second.visitId)?.sourceId).toBe(card);
     expect(await offers()).toEqual([]);
     // Walked as its own: the traveller's progress, on the author's steps.
     expect((await command('POST', `${path}/start`, {}, traveller)).status).toBe('SUCCESS');

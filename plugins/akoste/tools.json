@@ -1538,6 +1538,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -2369,6 +2376,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -3975,6 +3989,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -4618,6 +4639,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -6791,6 +6819,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -7439,6 +7474,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -8161,6 +8203,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -12313,6 +12362,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -17362,6 +17418,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -31805,6 +31868,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -32599,6 +32669,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -33839,6 +33916,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -34479,6 +34563,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -35130,6 +35221,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -39258,6 +39356,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -39908,6 +40013,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -44067,6 +44179,13 @@
                 "addedBy": {
                   "type": "string"
                 },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -44710,6 +44829,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -45407,6 +45533,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -46145,6 +46278,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -47932,6 +48072,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -56759,6 +56906,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -71851,6 +72005,13 @@
                 },
                 "addedBy": {
                   "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",

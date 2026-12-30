@@ -359,6 +359,10 @@ const VisitView = {
     window: WindowView,
     done: { type: 'boolean', description: 'Whether a member marked it done: a step of the day validated' },
     addedBy: { type: 'string' },
+    sourceId: {
+      type: ['string', 'null'],
+      description: 'The card it was kept from: get_shared_visit_guides offers the guides others shared of it',
+    },
     guide: {
       description: "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
       anyOf: [

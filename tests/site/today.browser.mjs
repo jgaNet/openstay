@@ -182,6 +182,30 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       guide.progress = { currentStepId: next ? next.id : null, completedStepIds: done, completedSteps: done.length };
       return accept({ id: walked[1] });
     }
+    // The guides others shared of the card a visit was kept from (ADR 242), taken, rated and left.
+    const offered = /^\/trips\/T1\/visits\/([^/]+)\/shared-guides$/.exec(path);
+    if (offered && method === 'GET') return json(200, w.shared?.[offered[1]] ?? []);
+    const shared = /^\/trips\/T1\/visits\/([^/]+)\/guide\/(take|rate|leave|share|unshare)$/.exec(path);
+    if (shared && method === 'POST') {
+      w.sent.push({ path, body });
+      const [, visitId, what] = shared;
+      const visit = w.trip.visits.find(v => v.id === visitId);
+      if (what === 'take') {
+        const card = w.shared[visitId].find(g => g.guideId === body.guideId);
+        visit.guide = { guideId: card.guideId, language: card.language, title: card.title, steps: card.steps, minutes: card.minutes, version: 1 }; // prettier-ignore
+        w.guides = { ...w.guides, [visitId]: w.sharedGuide(card) };
+      }
+      if (what === 'rate') {
+        const guide = w.guides[visitId];
+        guide.myStars = body.stars;
+        guide.rating = { average: body.stars, count: 1 };
+      }
+      if (what === 'leave') {
+        visit.guide = null;
+        delete w.guides[visitId];
+      }
+      return accept({ id: visitId });
+    }
     if (path.match(/^\/trips\/T[02]$/))
       return json(200, { ...w.trip, id: path.slice(7), name: path.endsWith('2') ? 'Lisbonne' : 'Bretagne', stages: [], visits: [] }); // prettier-ignore
     if (path.match(/^\/trips\/T[012]\/now$/)) return json(200, { ...now(), trip: { id: path.split('/')[2] } });
@@ -881,6 +905,70 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(moved.body.day >= '2027-07-12', JSON.stringify(moved.body));
       // Moved to today or later, it is no longer missed.
       await page.waitForSelector('#panel-today [data-stop="missed:V1"]', { state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): a visit kept from a card is offered the guides others shared of it, takes one, rates it and leaves it`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    w.trip.visits.find(v => v.id === 'V1').sourceId = 'card-arenes';
+    w.shared = {
+      V1: [
+        { guideId: 'GS1', language: 'fr', title: 'Les Arènes en 6 étapes', steps: 6, minutes: 45, voiced: true, author: 'Camille D.', rating: { average: 4.5, count: 12 } }, // prettier-ignore
+        { guideId: 'GS2', language: 'fr', title: 'Arènes express', steps: 4, minutes: 20, voiced: false, author: null, rating: { average: null, count: 0 } }, // prettier-ignore
+      ],
+    };
+    w.sharedGuide = card => ({
+      id: card.guideId,
+      version: 1,
+      title: card.title,
+      introduction: null,
+      minutes: card.minutes,
+      steps: [{ id: 'gs-1', title: 'La façade', history: 'Un amphithéâtre romain.', whatToSee: [], whatToKnow: [], narration: null, sourceIds: ['s1'] }], // prettier-ignore
+      progress: { currentStepId: null, completedStepIds: [], completedSteps: 0 },
+      sources: [{ id: 's1', title: 'Arènes', publisher: null, url: 'https://www.arenes-nimes.com/', type: 'monument' }],
+      shared: true,
+      taken: true,
+      mayShare: false,
+      author: card.author,
+      rating: card.rating,
+      myStars: null,
+    });
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-acts [data-action="visit-guide"]');
+      const sheet = page.locator('dialog.visit-guide-sheet[open]');
+      // The guides others shared come first, the best rated first, with who wrote them; asking an assistant stays below.
+      const offers = sheet.locator('[data-shared-guide]');
+      await offers.first().waitFor();
+      assert.equal(await offers.count(), 2);
+      assert.match(await offers.first().textContent(), lang === 'fr' ? /Les Arènes en 6 étapes.*par Camille D\..*6 étapes · 45 min.*4[,.]5 · 12 avis/s : /Les Arènes en 6 étapes.*by Camille D\..*6 steps · 45 min.*4\.5 · 12 ratings/s); // prettier-ignore
+      assert.match(await offers.nth(1).textContent(), lang === 'fr' ? /Pas encore noté/ : /Not rated yet/);
+      assert.equal(await sheet.locator('[data-assistant]').count(), 2);
+      // On a phone the list fits the width.
+      const width = await sheet.locator('[data-shared-guides]').evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+      assert.ok(width);
+      // Taken: the window closes on the visit's player, the guide's author and rating below it.
+      await offers.first().locator('[data-action="take-shared-guide"]').click();
+      await page.waitForSelector('dialog.visit-guide-sheet', { state: 'detached' });
+      assert.deepEqual(w.sent.find(x => x.path.endsWith('/guide/take')).body, { guideId: 'GS1' });
+      const bar = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-taken]');
+      await bar.waitFor();
+      assert.match(await bar.textContent(), lang === 'fr' ? /par Camille D\./ : /by Camille D\./);
+      // Rated: four stars lit.
+      await bar.locator('[data-stars="4"]').click();
+      await page.waitForSelector('#panel-today [data-guide-taken] [data-stars="4"].on');
+      assert.equal(await bar.locator('.visit-guide-star.on').count(), 4);
+      assert.deepEqual(w.sent.find(x => x.path.endsWith('/guide/rate')).body, { stars: 4 });
+      // Left: the visit has no guide again.
+      await bar.locator('[data-action="guide-leave"]').click();
+      await page.waitForSelector('#panel-today [data-stop="visit:V1"] [data-guide-player]', { state: 'detached' });
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

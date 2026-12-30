@@ -342,6 +342,8 @@ export const useTravellerToday = create<TodayState>((set, get) => {
         note: thing.summary ? thing.summary.slice(0, 2000) : null,
         url: httpLink(thing.url),
         window: windowOf(thing),
+        // The card it is kept from (ADR 242): the guides other travellers shared of it are offered to the visit.
+        sourceId: thing.id.slice(0, 200),
       };
       const done = await command(`/trips/${encodeURIComponent(read.trip.id)}/visits`, {
         body: { visits: [visit] },
