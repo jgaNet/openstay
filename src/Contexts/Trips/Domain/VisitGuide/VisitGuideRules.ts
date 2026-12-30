@@ -259,8 +259,14 @@ export function toldOf(step: Pick<GuideStep, 'title' | 'narration' | 'history'>)
  * The key of what a step says in a language: two FNV-1a hashes of 32 bits over its text, in hexadecimal. A step whose sound was made
  * under another key says something else now: its sound is no longer its own.
  */
+/**
+ * How the voice reads a narration: raised when it reads one differently (2: its numbers written for the ear, the owner, 30 December
+ * 2026), which makes every narration owed again, said anew, and the sounds read the old way removed.
+ */
+export const VOICE_READING = 2;
+
 export function narrationKey(language: string, told: string): string {
-  const text = `${language.split('-')[0].toLowerCase()}\n${told}`;
+  const text = `${language.split('-')[0].toLowerCase()}\n${VOICE_READING}\n${told}`;
   let a = 0x811c9dc5;
   let b = 0x01000193 ^ text.length;
   for (let i = 0; i < text.length; i++) {

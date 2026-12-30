@@ -86,6 +86,12 @@ export const VISIT_GUIDES_OWE_VOICES: [string, string] = [
  * The attempts counted while no voice could be asked (30 December 2026: the API deployed before the voice's deployable existed, each
  * run counting one against a step) are forgotten once: a step's voice that has no sound goes, and its guide owes that step again.
  */
+/** The voice reads its narrations anew (VOICE_READING 2, the owner, 30 December 2026): every guide of its languages owes them again. */
+export const VISIT_GUIDES_READ_NUMBERS_ALOUD: [string, string] = [
+  '2026-12-30-visit-guides-read-numbers-aloud',
+  `UPDATE visit_guides SET voice_owed = true WHERE split_part(lower(content->>'language'), '-', 1) IN ('fr', 'en')`,
+];
+
 export const VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS: [string, string] = [
   '2026-12-30-visit-guides-forget-unheard-attempts',
   `UPDATE visit_guides

@@ -10,6 +10,7 @@ import {
   VISIT_GUIDES_FROM_VISITS,
   VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS,
   VISIT_GUIDES_OWE_VOICES,
+  VISIT_GUIDES_READ_NUMBERS_ALOUD,
   VISIT_GUIDES_SCHEMA,
 } from './TripsSchema';
 
@@ -53,6 +54,7 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
     database.declare('trips', VISIT_GUIDE_VOICES_SCHEMA);
     database.migration(VISIT_GUIDES_OWE_VOICES[0], 'trips', VISIT_GUIDES_OWE_VOICES[1]);
     database.migration(VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[0], 'trips', VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[1]);
+    database.migration(VISIT_GUIDES_READ_NUMBERS_ALOUD[0], 'trips', VISIT_GUIDES_READ_NUMBERS_ALOUD[1]);
   }
 
   /** The guides that still owe a step's sound (ADR 240), the oldest first, at most `limit`. */
