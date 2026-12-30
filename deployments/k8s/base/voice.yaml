@@ -80,15 +80,17 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3
-          # Measured: about 210 MiB once loaded, a narration of a step in about two seconds of one core. It may take a whole core
-          # while it speaks, and gives it back between narrations.
+          # Measured: about 210 MiB once loaded, idle, and a whole core while it speaks, given back between narrations. Saying a long
+          # step takes far more: at 768 MiB the voice was OOMKilled four times in ten minutes on 30 December 2026, each kill a narration
+          # cut off and an attempt counted. 1.5 GiB until the peak of a long step is measured; the cluster's one node has about 1 GiB
+          # free beside it.
           resources:
             requests:
               cpu: 100m
-              memory: 320Mi
+              memory: 512Mi
             limits:
               cpu: '1'
-              memory: 768Mi
+              memory: 1536Mi
       volumes:
         - name: tmp
           emptyDir:
