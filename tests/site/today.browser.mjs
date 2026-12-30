@@ -1072,11 +1072,19 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await full.locator('.visit-guide-points li').first().textContent(), 'Les arcades du premier niveau');
       assert.match(await full.locator('.visit-guide-sources li').first().textContent(), /Ville de Nîmes/);
       assert.equal(await full.locator('.visit-guide-sources a').getAttribute('href'), 'https://www.arenes-nimes.com/');
-      // One step after the other, like the tracks of a player; each its map, at its own point when a page gave it.
+      // One step after the other, like the tracks of a player; each its map, at its own point when a page gave it. Moving
+      // on finishes the step: the server keeps it, the count says it.
       assert.equal(await full.locator('[data-action="guide-prev"]').isDisabled(), true);
+      assert.equal(await full.locator('[data-action="guide-step-done"]').count(), 0);
       await full.locator('[data-action="guide-next"]').click();
       assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'Les gradins');
-      assert.equal(await full.locator('[data-action="guide-next"]').isDisabled(), true);
+      await full.locator('[data-guide-done]', { hasText: lang === 'en' ? '1 of 2' : '1 sur 2' }).waitFor();
+      assert.deepEqual((await sentOnce(w, x => x.path.endsWith('/complete-step'))).body, { stepId: 'st1' });
+      // On the last step, the same button finishes it: a check, no step after.
+      assert.equal(
+        await full.locator('[data-action="guide-next"]').getAttribute('aria-label'),
+        lang === 'en' ? 'Step done' : 'Étape terminée',
+      );
       assert.match(await full.locator('.guide-times span').last().textContent(), /^\d+:\d\d$/);
       // Its map, at its own point, drawn from OpenStreetMap's tiles with the step's number over them: no library to load.
       const map = full.locator('.guide-art [data-guide-map]');
@@ -1113,19 +1121,16 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await voice.inputValue(), 'Google Natural');
       await voice.selectOption('Plain');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.voice')), 'Plain');
-      // The step finished: the server keeps it, the reader moves to the next one, the count says it.
-      await full.locator('[data-action="guide-step-done"]').click();
-      await full.locator('[data-guide-done]', { hasText: lang === 'en' ? '1 of 2' : '1 sur 2' }).waitFor();
-      assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'Les gradins');
       assert.equal(await full.locator('.guide-queue button[data-done]').count(), 1);
-      assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/visits/V1/guide/complete-step', body: { stepId: 'st1' } });
+      await full.locator('.guide-queue li button').last().click();
+      assert.equal(await full.locator('.visit-guide-step-title').textContent(), 'Les gradins');
       // Closed, back to the visit, the mini player is at the next step and says how far the reader went.
       await full.locator('[data-action="guide-close"]').click();
       await full.waitFor({ state: 'detached' });
       assert.match(await player.locator('[data-guide-done]').textContent(), lang === 'en' ? /1 done/ : /1 terminée/);
       assert.equal(await player.locator('.visit-guide-step-title').textContent(), 'Les gradins');
-      // Finished from the mini player too, with its round check.
-      await player.locator('[data-action="guide-step-done"]').click();
+      // Finished from the mini player too: on the last step, its round button is a check.
+      await player.locator('[data-action="guide-next"]').click();
       await player.locator('[data-guide-done]', { hasText: lang === 'en' ? '2 done' : '2 terminées' }).waitFor();
       assert.equal(await player.locator('.guide-mini-check.done').count(), 1);
       assert.deepEqual(errors, []);
