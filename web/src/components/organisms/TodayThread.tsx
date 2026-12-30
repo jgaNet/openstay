@@ -16,7 +16,17 @@ import {
 import { longDay, shortDay } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import { pageLink } from '@web/stores/travellerToday';
-import { KIND_ICONS, MODE_ICONS, MODE_OF_ROUTE, directions, kindOf, pointOf } from '@web/lib/trip';
+import {
+  KIND_ICONS,
+  MODE_ICONS,
+  MODE_OF_ROUTE,
+  directions,
+  kindOf,
+  pointOf,
+  walkMinutes,
+  walkingTo,
+  type Place,
+} from '@web/lib/trip';
 import type { Stage, TodoItem, Trip, TripNow } from '@web/lib/travellerToday';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { todoLine } from '@web/components/organisms/TodaySide';
@@ -314,13 +324,22 @@ export function TodayThread({
       line: W.due,
       body: dueCard,
     });
+  // On foot from the visit before it that day (the owner, 31 December 2026): about how long, when that is a reasonable walk.
+  const walkFromBefore = (day: { place?: Place | null }[], n: number): number | null =>
+    n > 0 ? walkMinutes(day[n - 1].place, day[n].place) : null;
+  const walkLine = (place: string | null, walk: number | null): string | null =>
+    [place, walk !== null ? W.walkFrom(walk) : null].filter(Boolean).join(' · ') || null;
   // A visit's round buttons: its guide asked of the traveller's assistant (made again once it has one), the way to it when it has a
   // place, and the trip where it is. It is validated, or taken back, by holding its round.
-  const visitActs = (v: {
-    id: string;
-    place?: { lat?: number | null; lng?: number | null; name?: string } | null;
-    guide?: { steps: number } | null;
-  }): Act[] => {
+  const visitActs = (
+    v: {
+      id: string;
+      place?: { lat?: number | null; lng?: number | null; name?: string } | null;
+      guide?: { steps: number } | null;
+    },
+    /** Minutes on foot from the visit before it that day, when that is a reasonable walk: the way there is then on foot. */
+    walk: number | null = null,
+  ): Act[] => {
     const to = pointOf(v.place as Parameters<typeof pointOf>[0]);
     const guided = !!v.guide?.steps;
     return [
@@ -332,7 +351,17 @@ export function TodayThread({
         mark: { 'data-action': 'visit-guide' },
       },
       ...(to
-        ? [{ icon: ICONS.route, label: W.route, href: directions(null, to), away: true, mark: { 'data-route': '' } }]
+        ? [
+            walk !== null
+              ? { icon: ICONS.route, label: W.routeWalking, href: walkingTo(to), away: true, mark: { 'data-route': 'walking' } } // prettier-ignore
+              : {
+                  icon: ICONS.route,
+                  label: W.route,
+                  href: directions(null, to),
+                  away: true,
+                  mark: { 'data-route': '' },
+                },
+          ]
         : []),
       // A gear: the trip, opened where this visit is, to change it there.
       { icon: ICONS.settings, label: W.editInTrip, href: pageLink('trips/', { at: `visit:${v.id}` }, trip.id) },
@@ -410,7 +439,8 @@ export function TodayThread({
       });
     });
   let nextSeen = false;
-  for (const v of visits) {
+  for (const [n, v] of visits.entries()) {
+    const walk = walkFromBefore(visits, n);
     const start = minutesOf(v.time);
     let when: When = 'later';
     if (start == null) when = 'day';
@@ -431,9 +461,9 @@ export function TodayThread({
       kind,
       time: v.time ?? W.allDayShort,
       title: v.title,
-      line: v.place?.name ?? null,
+      line: walkLine(v.place?.name ?? null, walk),
       body: null,
-      acts: visitActs(v),
+      acts: visitActs(v, walk),
       late: !marked && when === 'done',
       note: v.note ?? null,
       // Its guide, read step by step or listened to; none yet, asked of the traveller's assistant (the storm visit-guide).
@@ -683,8 +713,9 @@ export function TodayThread({
           </div>
         ),
       };
-      const visitSteps: Step[] = onDay.map(v => {
+      const visitSteps: Step[] = onDay.map((v, n) => {
         const kind = kindOf(v);
+        const walk = walkFromBefore(onDay, n);
         return {
           id: `later-visit:${v.id}`,
           at: tail,
@@ -694,10 +725,10 @@ export function TodayThread({
           kind,
           time: v.time ?? W.allDayShort,
           title: v.title,
-          line: v.place?.name ?? null,
+          line: walkLine(v.place?.name ?? null, walk),
           day: d,
           body: null,
-          acts: visitActs(v),
+          acts: visitActs(v, walk),
           note: v.note ?? null,
           // Its guide, ready before the day: one line, which opens it (the owner, 31 December 2026).
           extra: v.guide?.steps ? (

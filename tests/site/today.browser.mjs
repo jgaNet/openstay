@@ -911,6 +911,43 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit a short walk from the one before says about how long on foot, and its way there is on foot`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    // The Maison Carrée, some 500 m from the arena: a walk; the Pont du Gard, 20 km away: not one.
+    Object.assign(w.trip.visits.find(v => v.id === 'V2'), { time: '12:00', place: { name: 'Maison Carrée', lat: 43.8384, lng: 4.3561 } }); // prettier-ignore
+    w.trip.visits.push({ id: 'V9', title: 'Pont du Gard', kind: 'culture', day: '2027-07-11', time: '15:00', addedBy: 'me', place: { name: 'Vers-Pont-du-Gard', lat: 43.9475, lng: 4.5354 } }); // prettier-ignore
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const head = id => `#panel-today [data-stop="visit:${id}"] .tt-step-head`;
+      await page.waitForSelector(head('V2'));
+      assert.match(
+        await text(page, head('V2')),
+        lang === 'fr' ? /Maison Carrée · ≈ \d+ min à pied/ : /Maison Carrée · ≈ \d+ min walk/,
+      );
+      const minutes = Number((await text(page, head('V2'))).match(/≈ (\d+) min/)[1]);
+      assert.ok(minutes >= 5 && minutes <= 12, String(minutes));
+      // The first visit of the day and the one too far say no walk, and keep the usual way there.
+      assert.doesNotMatch(await text(page, head('V1')), /min (à pied|walk)/);
+      assert.doesNotMatch(await text(page, head('V9')), /min (à pied|walk)/);
+      await page.click(head('V2'));
+      const route = page.locator('#panel-today [data-stop="visit:V2"] [data-route]');
+      await route.waitFor();
+      assert.equal(await route.getAttribute('data-route'), 'walking');
+      assert.match(await route.getAttribute('href'), /travelmode=walking/);
+      assert.equal(await route.getAttribute('aria-label'), lang === 'fr' ? 'Itinéraire à pied' : 'Walking directions');
+      await page.click(head('V9'));
+      const far = page.locator('#panel-today [data-stop="visit:V9"] [data-route]');
+      await far.waitFor();
+      assert.doesNotMatch(await far.getAttribute('href'), /travelmode/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): a visit of a day to come says in one line that its guide is ready, and opens it`, async () => {
     const w = world();
     w.today = '2027-07-11';
