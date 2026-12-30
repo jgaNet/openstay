@@ -42,3 +42,71 @@ export const AGENDAS_SCHEMA = `
   );
   ALTER TABLE agendas ADD COLUMN IF NOT EXISTS passed JSONB NOT NULL DEFAULT '[]'::jsonb;
 `;
+
+/**
+ * The guides of visits (ADR 238): one row per visit, what it says kept as one JSON document, saved at one version. The visit is a
+ * column of its own, unique: a second guide for one visit is refused by the database.
+ *
+ * A guide written while it was a field of its visit moves here once (VISIT_GUIDES_FROM_VISITS): its steps become steps telling their
+ * text, its sources s1, s2… cited by every step, its language French; the field leaves the visit.
+ */
+export const VISIT_GUIDES_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS visit_guides (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    trip_id TEXT NOT NULL,
+    visit_id TEXT NOT NULL UNIQUE,
+    content JSONB NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    version INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS visit_guides_trip ON visit_guides (trip_id);
+`;
+
+/** A guide written while it was a field of its visit moves to its own row, and the field leaves the visit (ADR 238). */
+export const VISIT_GUIDES_FROM_VISITS: [string, string] = [
+  '2026-12-30-visit-guides-from-visits',
+  `
+  DO $$
+  BEGIN
+    IF to_regclass('trips') IS NOT NULL AND EXISTS (
+      SELECT 1 FROM trips, jsonb_array_elements(trips.visits) v WHERE jsonb_typeof(v->'guide') = 'object'
+    ) THEN
+      INSERT INTO visit_guides (id, trip_id, visit_id, content, created_by, created_at, updated_by, updated_at, version)
+      SELECT gen_random_uuid()::text, t.id, v->>'id',
+        jsonb_build_object(
+          'language', 'fr',
+          'title', left(v->>'title', 120),
+          'introduction', NULL,
+          'minutes', GREATEST(1, jsonb_array_length(v->'guide'->'steps') * 3),
+          'steps', (
+            SELECT jsonb_agg(jsonb_build_object(
+              'id', gen_random_uuid()::text, 'title', s->>'title', 'history', s->>'text', 'whatToSee', '[]'::jsonb,
+              'whatToKnow', '[]'::jsonb, 'narration', NULL, 'minutes', NULL, 'location', NULL,
+              'sourceIds', (SELECT jsonb_agg('s' || n) FROM generate_series(1, jsonb_array_length(v->'guide'->'sources')) n)
+            ) ORDER BY i)
+            FROM jsonb_array_elements(v->'guide'->'steps') WITH ORDINALITY st(s, i)
+          ),
+          'sources', (
+            SELECT jsonb_agg(jsonb_build_object(
+              'id', 's' || i, 'title', COALESCE(NULLIF(src->>'title', ''), src->>'url'), 'publisher', NULL, 'url', src->>'url',
+              'type', 'other', 'accessedAt', NULL
+            ) ORDER BY i)
+            FROM jsonb_array_elements(v->'guide'->'sources') WITH ORDINALITY so(src, i)
+          )
+        ),
+        t.owner_id, t.created_at, t.owner_id, t.created_at, 1
+      FROM trips t, jsonb_array_elements(t.visits) v
+      WHERE jsonb_typeof(v->'guide') = 'object'
+      ON CONFLICT (visit_id) DO NOTHING;
+      UPDATE trips SET visits = (
+        SELECT jsonb_agg(v - 'guide' ORDER BY i) FROM jsonb_array_elements(trips.visits) WITH ORDINALITY e(v, i)
+      )
+      WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(trips.visits) v WHERE v->'guide' IS NOT NULL);
+    END IF;
+  END $$;
+`,
+];

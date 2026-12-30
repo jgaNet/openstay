@@ -313,10 +313,10 @@ export function TodayThread({
   const visitActs = (v: {
     id: string;
     place?: { lat?: number | null; lng?: number | null; name?: string } | null;
-    guide?: { steps: unknown[] } | null;
+    guide?: { steps: number } | null;
   }): Act[] => {
     const to = pointOf(v.place as Parameters<typeof pointOf>[0]);
-    const guided = !!v.guide?.steps?.length;
+    const guided = !!v.guide?.steps;
     return [
       {
         icon: GUIDE_SPARK,
@@ -431,7 +431,7 @@ export function TodayThread({
       late: !marked && when === 'done',
       note: v.note ?? null,
       // Its guide, read step by step or listened to; none yet, asked of the traveller's assistant (the storm visit-guide).
-      extra: v.guide?.steps?.length ? <VisitGuidePlayer guide={v.guide} /> : null,
+      extra: v.guide?.steps ? <VisitGuidePlayer tripId={trip.id} visitId={v.id} summary={v.guide} /> : null,
     });
   }
   if (arrival && arrivalCard && arrival.checkIn > day) {

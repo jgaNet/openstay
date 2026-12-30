@@ -35,12 +35,34 @@ export type Visit = {
   window?: { day: string; opens: string | null; closes: string | null }[] | null;
   /** Marked done by a member of the trip (PUT /trips/{id}/visits/{visitId}/done). */
   done?: boolean;
-  /** Its guide, step by step, with the sources its facts were checked in (PATCH /trips/{id}/visits/{visitId}). */
-  guide?: VisitGuide | null;
+  /** What its guide is, when it has one (ADR 238): read it all with GET /trips/{id}/visits/{visitId}/guide. */
+  guide?: VisitGuideSummary | null;
 };
+export type VisitGuideSummary = {
+  guideId: string;
+  language: string;
+  title: string;
+  steps: number;
+  minutes: number;
+  version: number;
+};
+/** A visit's guide, all of it (GET /trips/{id}/visits/{visitId}/guide). */
 export type VisitGuide = {
-  steps: { title: string; text: string }[];
-  sources: { title: string | null; url: string }[];
+  id: string;
+  version: number;
+  title: string;
+  introduction: string | null;
+  minutes: number;
+  steps: {
+    id: string;
+    title: string;
+    history: string;
+    whatToSee: string[];
+    whatToKnow: string[];
+    narration: string | null;
+    sourceIds: string[];
+  }[];
+  sources: { id: string; title: string; publisher: string | null; url: string; type: string }[];
 };
 export type Suggestion = {
   id: string;

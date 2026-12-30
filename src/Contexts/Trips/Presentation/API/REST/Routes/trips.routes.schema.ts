@@ -303,44 +303,7 @@ export const InviteCompanionBodySchema = {
 export const KeepSuggestionBodySchema = {
   anyOf: [{ type: 'object', properties: { day: { type: ['string', 'null'] } } }, { type: 'null' }],
 } as const;
-/** A visit's guide, its shape only: how many steps and sources, how long each is, is the trip's to decide. */
-const VisitGuideSchema = {
-  type: 'object',
-  required: ['steps', 'sources'],
-  properties: {
-    steps: {
-      type: 'array',
-      description: 'In the order of the visit: where to stand or what to see, and what is worth knowing there',
-      items: {
-        type: 'object',
-        required: ['title', 'text'],
-        properties: {
-          title: { type: 'string' },
-          text: { type: 'string', description: 'Plain text, checked facts only' },
-        },
-      },
-    },
-    sources: {
-      type: 'array',
-      description: 'The pages its facts were checked in, one at least',
-      items: {
-        type: 'object',
-        required: ['url'],
-        properties: { title: { type: ['string', 'null'] }, url: { type: 'string' } },
-      },
-    },
-  },
-} as const;
-export const ChangeVisitBodySchema = {
-  type: 'object',
-  properties: {
-    ...VisitChangeProperties,
-    guide: {
-      anyOf: [VisitGuideSchema, { type: 'null' }],
-      description: 'Its guide, read step by step on the spot: replaced whole, null removes it',
-    },
-  },
-} as const;
+export const ChangeVisitBodySchema = { type: 'object', properties: VisitChangeProperties } as const;
 /** A visit marked done, or not done again. */
 export const MarkVisitDoneBodySchema = {
   type: 'object',
@@ -386,35 +349,25 @@ const VisitView = {
     reservationRef: { type: ['string', 'null'] },
     window: WindowView,
     done: { type: 'boolean', description: 'Whether a member marked it done: a step of the day validated' },
+    addedBy: { type: 'string' },
     guide: {
+      description: "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
       anyOf: [
         {
           type: 'object',
-          required: ['steps', 'sources'],
+          required: ['guideId', 'language', 'title', 'steps', 'minutes', 'version'],
           properties: {
-            steps: {
-              type: 'array',
-              items: {
-                type: 'object',
-                required: ['title', 'text'],
-                properties: { title: { type: 'string' }, text: { type: 'string' } },
-              },
-            },
-            sources: {
-              type: 'array',
-              items: {
-                type: 'object',
-                required: ['title', 'url'],
-                properties: { title: { type: ['string', 'null'] }, url: { type: 'string' } },
-              },
-            },
+            guideId: { type: 'string' },
+            language: { type: 'string' },
+            title: { type: 'string' },
+            steps: { type: 'integer' },
+            minutes: { type: 'integer' },
+            version: { type: 'integer' },
           },
         },
         { type: 'null' },
       ],
-      description: 'Its guide, step by step, with the sources its facts were checked in; null when none is written',
     },
-    addedBy: { type: 'string' },
   },
 } as const;
 
@@ -946,7 +899,7 @@ export const AddAgendaEntryBodySchema = {
   required: ['title', 'day'],
   properties: { ...VisitBodyProperties, source: SourceSchema },
 } as const;
-export const ChangeAgendaEntryBodySchema = { type: 'object', properties: VisitChangeProperties } as const;
+export const ChangeAgendaEntryBodySchema = ChangeVisitBodySchema;
 export const AttachAgendaEntryBodySchema = {
   type: 'object',
   required: ['tripId'],
@@ -1056,5 +1009,126 @@ export const SearchActivitiesResSchema = {
   },
   400: Refused,
   401: Refused,
+  404: Refused,
+} as const;
+
+/** One stop of a visit's guide, as it is written (ADR 238): the shape alone; what each value may be is the guide's to decide. */
+const GuideStepBody = {
+  type: 'object',
+  required: ['title', 'history'],
+  properties: {
+    id: { type: ['string', 'null'], description: 'Its id when revising a step of the guide; none for a new step' },
+    title: { type: 'string' },
+    history: { type: 'string', description: 'What happened there, checked in the sources the step cites' },
+    whatToSee: { type: ['array', 'null'], items: { type: 'string' } },
+    whatToKnow: { type: ['array', 'null'], items: { type: 'string' } },
+    narration: { type: ['string', 'null'], description: 'The text to listen to, written to be heard' },
+    minutes: { type: ['integer', 'null'] },
+    location: {
+      anyOf: [
+        { type: 'object', required: ['lat', 'lng'], properties: { lat: { type: 'number' }, lng: { type: 'number' } } },
+        { type: 'null' },
+      ],
+    },
+    sourceIds: { type: ['array', 'null'], items: { type: 'string' }, description: 'Ids of the sources it was read in' },
+  },
+} as const;
+
+const GuideSourceBody = {
+  type: 'object',
+  required: ['id', 'title', 'url'],
+  properties: {
+    id: { type: 'string', description: 'The id its steps cite it by: s1, s2…' },
+    title: { type: 'string' },
+    publisher: { type: ['string', 'null'] },
+    url: { type: 'string', description: 'A page actually opened, never made up' },
+    type: {
+      type: ['string', 'null'],
+      description: 'institution, monument, tourism-office, museum, encyclopedia, academic or other',
+    },
+    accessedAt: { type: ['string', 'null'], description: 'The day it was read, YYYY-MM-DD' },
+  },
+} as const;
+
+/** A visit's guide, all of it at once (ADR 238). */
+export const SaveVisitGuideBodySchema = {
+  type: 'object',
+  required: ['guide'],
+  properties: {
+    guide: {
+      type: 'object',
+      required: ['language', 'title', 'steps', 'sources'],
+      properties: {
+        language: { type: 'string', description: 'fr, en, fr-FR…' },
+        title: { type: 'string' },
+        introduction: { type: ['string', 'null'] },
+        minutes: { type: ['integer', 'null'], description: 'How long the walk takes' },
+        steps: { type: 'array', items: GuideStepBody, description: 'In walking order, 1 to 20' },
+        sources: { type: 'array', items: GuideSourceBody, description: 'The pages actually read, 1 to 30' },
+      },
+    },
+    expectedVersion: {
+      type: ['integer', 'null'],
+      description: 'The version read (0: no guide yet), so that another writer is not overwritten',
+    },
+  },
+} as const;
+
+const GuideStepView = {
+  type: 'object',
+  required: ['id', 'title', 'history', 'whatToSee', 'whatToKnow', 'narration', 'minutes', 'location', 'sourceIds'],
+  properties: {
+    ...GuideStepBody.properties,
+    id: { type: 'string' },
+    whatToSee: { type: 'array', items: { type: 'string' } },
+    whatToKnow: { type: 'array', items: { type: 'string' } },
+    sourceIds: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+const GuideSourceView = {
+  type: 'object',
+  required: ['id', 'title', 'publisher', 'url', 'type', 'accessedAt'],
+  properties: { ...GuideSourceBody.properties, type: { type: 'string' } },
+} as const;
+
+export const GetVisitGuideResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'id',
+      'tripId',
+      'visitId',
+      'version',
+      'language',
+      'title',
+      'introduction',
+      'minutes',
+      'steps',
+      'sources',
+      'createdBy',
+      'createdAt',
+      'updatedBy',
+      'updatedAt',
+    ],
+    properties: {
+      id: { type: 'string' },
+      tripId: { type: 'string' },
+      visitId: { type: 'string' },
+      version: { type: 'integer' },
+      language: { type: 'string' },
+      title: { type: 'string' },
+      introduction: { type: ['string', 'null'] },
+      minutes: { type: 'integer' },
+      steps: { type: 'array', items: GuideStepView },
+      sources: { type: 'array', items: GuideSourceView },
+      createdBy: { type: 'string' },
+      createdAt: { type: 'string' },
+      updatedBy: { type: 'string' },
+      updatedAt: { type: 'string' },
+    },
+  },
+  401: Refused,
+  403: Refused,
   404: Refused,
 } as const;

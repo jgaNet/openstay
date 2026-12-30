@@ -10,8 +10,6 @@ import {
   TripVisit,
   VISIT_KINDS,
   VISIT_RESERVATIONS,
-  VisitGuide,
-  VisitGuideInput,
   VisitInput,
   VisitKind,
   VisitHours,
@@ -137,8 +135,6 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
   if (window.isFailure()) return window;
   if (window.data && !fitsWindow(window.data, input.day, time))
     return Result.fail(new VisitOutsideItsHours(input.day, time));
-  const guide = checkVisitGuide(input.guide);
-  if (guide.isFailure()) return guide;
   return Result.ok({
     title,
     kind: kind as VisitKind,
@@ -151,39 +147,7 @@ export function checkVisit(input: VisitInput): IResult<Omit<TripVisit, 'id' | 'a
     reservation: reservation as VisitReservation,
     reservationRef: given,
     window: window.data,
-    guide: guide.data,
   });
-}
-
-/** The most a visit's guide holds. */
-export const VISIT_GUIDE_LIMITS = { steps: 20, title: 120, text: 3000, sources: 12, sourceTitle: 200, total: 30000 };
-
-/**
- * A visit's guide: 1 to 20 steps in order, each a title and its text; 1 to 12 sources, each an http or https address, since what it
- * says is checked; 30,000 characters in all. Refused InvalidVisit, naming what is wrong; none when it is null or not given.
- */
-export function checkVisitGuide(input: VisitGuideInput | null | undefined): IResult<VisitGuide | null> {
-  if (input === undefined || input === null) return Result.ok(null);
-  const fail = (reason: string) => Result.fail(new InvalidVisit(reason));
-  const L = VISIT_GUIDE_LIMITS;
-  const text = (value: unknown) => (typeof value === 'string' ? value.trim().replace(/\r\n?/g, '\n') : '');
-  if (!Array.isArray(input.steps) || input.steps.length < 1 || input.steps.length > L.steps)
-    return fail(`its guide has 1 to ${L.steps} steps`);
-  const steps = input.steps.map(step => ({ title: text(step?.title), text: text(step?.text) }));
-  if (steps.some(step => step.title.length < 1 || step.title.length > L.title))
-    return fail(`each step of its guide has a title of 1 to ${L.title} characters`);
-  if (steps.some(step => step.text.length < 1 || step.text.length > L.text))
-    return fail(`each step of its guide has a text of 1 to ${L.text} characters`);
-  if (!Array.isArray(input.sources) || input.sources.length < 1 || input.sources.length > L.sources)
-    return fail(`its guide names 1 to ${L.sources} sources, where what it says was checked`);
-  const sources = input.sources.map(source => ({ title: text(source?.title) || null, url: text(source?.url) }));
-  if (sources.some(source => !isWebLink(source.url)))
-    return fail('each source of its guide is an http or https address');
-  if (sources.some(source => (source.title?.length ?? 0) > L.sourceTitle))
-    return fail(`each source of its guide has a title of at most ${L.sourceTitle} characters`);
-  const total = steps.reduce((sum, step) => sum + step.title.length + step.text.length, 0);
-  if (total > L.total) return fail(`its guide is at most ${L.total} characters`);
-  return Result.ok({ steps, sources });
 }
 
 /** The days and hours a visit can be done in: 62 days at most, each once, in order, with hours HH:MM or unknown. */

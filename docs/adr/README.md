@@ -243,6 +243,7 @@ why, what it costs, and when to revisit it.
 | [235](0235-the-app-has-a-traveller-s-space-and-a-host-s.md) | The app has a traveller's space and a host's |
 | [236](0236-the-home-page-asks-three-questions.md) | The home page asks three questions |
 | [237](0237-a-companion-is-invited-by-email-with-a-temporary-password.md) | A companion is invited by email, with a temporary password |
+| [238](0238-a-visit-guide-is-an-aggregate-of-its-own.md) | A visit's guide is an aggregate of its own, saved whole on the traveller's word |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

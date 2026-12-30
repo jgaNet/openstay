@@ -1,0 +1,29 @@
+import { GuideSource, GuideStep } from './DTOs';
+
+/** A visit's guide as its trip's members read it, all of it, at the version a writer saves over (ADR 238). */
+export type VisitGuideView = {
+  id: string;
+  tripId: string;
+  visitId: string;
+  version: number;
+  language: string;
+  title: string;
+  introduction: string | null;
+  minutes: number;
+  steps: GuideStep[];
+  sources: GuideSource[];
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+};
+
+/** What a trip says of a visit's guide: enough to show there is one and how long it is, never its text (ADR 238). */
+export type VisitGuideSummary = {
+  guideId: string;
+  language: string;
+  title: string;
+  steps: number;
+  minutes: number;
+  version: number;
+};

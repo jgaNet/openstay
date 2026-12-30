@@ -1,0 +1,111 @@
+/** What kind of publisher a guide's source is: the guide's reader weighs a monument's own site above an encyclopedia's page. */
+export const SOURCE_TYPES = [
+  'institution',
+  'monument',
+  'tourism-office',
+  'museum',
+  'encyclopedia',
+  'academic',
+  'other',
+] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+
+/** A page a guide was written from: an id the guide's steps name it by, what it is, who publishes it, where it is read. */
+export type GuideSource = {
+  id: string;
+  title: string;
+  publisher: string | null;
+  url: string;
+  type: SourceType;
+  /** The day it was read (YYYY-MM-DD), as the writer says it; the server never fetches a source. */
+  accessedAt: string | null;
+};
+
+/** A point of a guide's walk, when the writer knows where it is. Never made up: a step without one is fine. */
+export type GuidePoint = { lat: number; lng: number };
+
+/**
+ * One stop of a guide's walk (ADR 238): its id, born here and kept while it is revised, so that where a traveller is in the walk
+ * survives a revision; what it tells, what to look at and to know there, the text to listen to, and the sources it was read in.
+ */
+export type GuideStep = {
+  id: string;
+  title: string;
+  history: string;
+  whatToSee: string[];
+  whatToKnow: string[];
+  /** The text written to be heard; the history is read when there is none. */
+  narration: string | null;
+  minutes: number | null;
+  location: GuidePoint | null;
+  sourceIds: string[];
+};
+
+/** A step as it is given: its id when it is one of the guide's already, none when it is new. */
+export type GuideStepInput = Pick<GuideStep, 'title' | 'history'> & {
+  sourceIds?: string[] | null;
+  id?: string | null;
+  narration?: string | null;
+  minutes?: number | null;
+  location?: GuidePoint | null;
+  whatToSee?: string[] | null;
+  whatToKnow?: string[] | null;
+};
+
+export type GuideSourceInput = Omit<GuideSource, 'publisher' | 'type' | 'accessedAt'> & {
+  publisher?: string | null;
+  type?: SourceType | null;
+  accessedAt?: string | null;
+};
+
+/** A guide as an assistant or a person writes it, all of it at once. */
+export type VisitGuideInput = {
+  language: string;
+  title: string;
+  introduction?: string | null;
+  minutes?: number | null;
+  steps: GuideStepInput[];
+  sources: GuideSourceInput[];
+};
+
+/** What a guide says, once checked: its language, its title, its introduction, how long it takes, its steps and its sources. */
+export type GuideContent = {
+  language: string;
+  title: string;
+  introduction: string | null;
+  minutes: number;
+  steps: GuideStep[];
+  sources: GuideSource[];
+};
+
+export type VisitGuideSnapshot = GuideContent & {
+  id: string;
+  version: number;
+  tripId: string;
+  visitId: string;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+};
+
+/**
+ * How much a guide may say (ADR 238): enough for a long walk read aloud, few enough that a trip's guides stay a reading, not a
+ * book. A visit's note keeps its own 2,000 characters; a guide is not a note.
+ */
+export const GUIDE_LIMITS = {
+  steps: 20,
+  sources: 30,
+  title: 120,
+  introduction: 3000,
+  history: 5000,
+  narration: 5000,
+  points: 10,
+  point: 300,
+  sourceTitle: 200,
+  publisher: 120,
+  url: 2000,
+  minutes: 600,
+  stepMinutes: 240,
+  total: 80000,
+} as const;

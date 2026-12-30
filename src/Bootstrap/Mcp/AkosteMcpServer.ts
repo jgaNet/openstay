@@ -258,7 +258,8 @@ export const INSTRUCTIONS =
   'Before you act in one of these parts, read its topic of get_akoste_guide: widgets (which show_ view answers what; a ' +
   'view books, pays and cancels nothing), traveller (arrival, claims, the passport photo), host (creating a listing with ' +
   'get_listing_checklist, one step at a time, values only from its options, nothing invented, the preview shown before ' +
-  'publishing; photos; another site’s listing, which Akoste never fetches), rules (statuses, deadlines, refunds) and ' +
+  'publishing; photos; another site’s listing, which Akoste never fetches), rules (statuses, deadlines, refunds), guides ' +
+  '(a visit’s guide or audioguide: sources read, shown, saved with save_trip_visit_guide, never in a note) and ' +
   'administrators (moderation, messages to accounts, acting as an account, feature reservations, each on their approval).';
 
 /** A tool of the catalogue: its fragment, its operation, its input's validator, its answer's projector and its view. */

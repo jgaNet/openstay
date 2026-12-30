@@ -22,6 +22,7 @@ export const GUIDE_TOPICS = {
   host: 'Host journey',
   rules: 'Bookings and money rules',
   suggestions: 'Proactive suggestions',
+  guides: 'Visit guides',
   administrators: 'Administrators',
   refusals: 'Refusals',
 } as const;
@@ -59,7 +60,7 @@ export const GUIDE_TOOL: Tool = {
   name: GUIDE_TOOL_NAME,
   title: 'get akoste guide',
   description:
-    'How Akoste works and how to advise with it, the same for everyone, no account needed. Read it when a conversation about Akoste starts and whenever unsure which tool to use or what to propose. A topic answers one part (overview, widgets, traveller, host, rules, suggestions, administrators, refusals); none answers the whole guide.',
+    'How Akoste works and how to advise with it, the same for everyone, no account needed. Read it when a conversation about Akoste starts and whenever unsure which tool to use or what to propose. A topic answers one part (overview, widgets, traveller, host, rules, suggestions, guides, administrators, refusals); none answers the whole guide.',
   inputSchema: {
     type: 'object',
     properties: {

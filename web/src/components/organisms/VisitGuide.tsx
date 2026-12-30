@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { lang } from '@web/lib/akoste';
-import type { Visit } from '@web/lib/trip';
+import { S } from '@web/lib/akoste';
+import type { Visit, VisitGuide, VisitGuideSummary } from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
 
 /** A spark: made by an assistant. */
@@ -36,6 +37,8 @@ const COPY = {
     askNeeds: 'Il faut avoir connecté Akoste à votre assistant.',
     openIn: (name: string) => `Préparer avec ${name}`,
     copyAsk: 'Copier la demande',
+    see: 'À voir',
+    know: 'À savoir',
     copied: 'Demande copiée',
     ready: 'Le guide est prêt ? Actualiser',
     remake: 'Refaire le guide de la visite',
@@ -44,10 +47,13 @@ const COPY = {
         `Avec Akoste, prépare le guide de visite de « ${v.title} »${v.place?.name ? ` (${v.place.name})` : ''}, le ${v.day}${v.time ? ` à ${v.time}` : ''}, de mon voyage « ${trip.name} » (tripId ${trip.id}, visitId ${v.id}).`,
         'Suis le skill trip-guide d’Akoste : des étapes dans l’ordre de la visite, chacune avec son histoire, ce qu’il faut voir et ce qu’il faut savoir, en français, à lire ou à écouter sur place.',
         'Vérifie chaque fait dans des sources fiables que tu cites (site officiel, monument, office de tourisme, encyclopédie), n’invente rien, puis montre-moi le guide avant de l’enregistrer sur la visite.',
+        'Sans le skill, lis get_akoste_guide (sujet guides), et enregistre le guide avec save_trip_visit_guide, jamais dans la note.',
       ].join('\n'),
   },
   en: {
     read: 'Guide',
+    see: 'To see',
+    know: 'To know',
     create: 'Create the guide to the visit',
     close: 'Close',
     stepOf: (n: number, of: number) => `Step ${n} of ${of}`,
@@ -72,6 +78,7 @@ const COPY = {
         `With Akoste, prepare the guide to the visit “${v.title}”${v.place?.name ? ` (${v.place.name})` : ''}, on ${v.day}${v.time ? ` at ${v.time}` : ''}, of my trip “${trip.name}” (tripId ${trip.id}, visitId ${v.id}).`,
         'Follow Akoste’s trip-guide skill: steps in the order of the visit, each with its history, what to see and what to know, in English, to read or listen to on the spot.',
         'Check every fact in reliable sources you name (the official site, the monument, the tourist office, an encyclopaedia), invent nothing, then show me the guide before you save it on the visit.',
+        'Without the skill, read get_akoste_guide (topic guides), and save the guide with save_trip_visit_guide, never in the note.',
       ].join('\n'),
   },
 };
@@ -88,9 +95,42 @@ export const guideActLabel = (guided: boolean) => (guided ? COPY[lang()].remake 
 /** A spark, the round button that asks an assistant for a visit's guide. */
 export const GUIDE_SPARK = SPARK;
 
-/** A visit's guide in the bubble the visit opens on « Aujourd'hui »: its player (the storm visit-guide). */
-export function VisitGuidePlayer({ guide }: { guide: NonNullable<Visit['guide']> }) {
-  return <VisitGuideReader guide={guide} />;
+/** The guides read so far, by id and version: a bubble opened again does not read its guide again. */
+const read = new Map<string, VisitGuide>();
+
+/**
+ * A visit's guide in the bubble the visit opens on « Aujourd'hui »: its player (ADR 238). The trip says only that there is one; the
+ * guide itself is read when the bubble opens, once per version.
+ */
+export function VisitGuidePlayer({
+  tripId,
+  visitId,
+  summary,
+}: {
+  tripId: string;
+  visitId: string;
+  summary: VisitGuideSummary;
+}) {
+  const key = `${summary.guideId}@${summary.version}`;
+  const [guide, setGuide] = useState<VisitGuide | null>(read.get(key) ?? null);
+  useEffect(() => {
+    if (read.has(key)) return setGuide(read.get(key)!);
+    let live = true;
+    void S()
+      .call<VisitGuide>(`/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`, {
+        auth: useTrip.getState().auth,
+      })
+      .then(({ status, data }) => {
+        if (status !== 200 || !data) return;
+        read.set(key, data);
+        if (live) setGuide(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return guide?.steps.length ? <VisitGuideReader guide={guide} /> : null;
 }
 
 export function VisitGuideDialog({
@@ -104,7 +144,7 @@ export function VisitGuideDialog({
 }) {
   const T = COPY[lang()];
   const dialog = useRef<HTMLDialogElement>(null);
-  const had = useRef(visit.guide);
+  const had = useRef(visit.guide?.version ?? 0);
   useEffect(() => {
     const box = dialog.current;
     if (box && !box.open) {
@@ -114,7 +154,7 @@ export function VisitGuideDialog({
   }, []);
   // The guide the assistant saved arrives: the window closes on the player.
   useEffect(() => {
-    if (visit.guide?.steps?.length && visit.guide !== had.current) onClose();
+    if (visit.guide && visit.guide.version !== had.current) onClose();
   }, [visit.guide]);
   return (
     <dialog
@@ -194,11 +234,13 @@ function VisitGuideAsk({ visit, trip }: { visit: Visit; trip: { id: string; name
 const canSpeak = () =>
   typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
-/** What is said of a step: its title, then its text. */
-const said = (step: { title: string; text: string }) => `${step.title}. ${step.text}`;
+type Step = VisitGuide['steps'][number];
+
+/** What is said of a step: its title, then the text written to be heard, else its history. */
+const said = (step: Step) => `${step.title}. ${step.narration ?? step.history}`;
 
 /** About how many seconds a guide lasts read aloud: some 150 words a minute. */
-export const guideSeconds = (steps: { title: string; text: string }[]) =>
+export const guideSeconds = (steps: Step[]) =>
   Math.max(1, Math.round((steps.reduce((sum, step) => sum + said(step).split(/\s+/).length, 0) / 150) * 60));
 
 /** A duration as a player shows it: m:ss. */
@@ -211,7 +253,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.ro
  * were checked in on demand. Read aloud from the step shown, on to the next until the last, by the browser's own voice in the page's
  * language.
  */
-export function VisitGuideReader({ guide }: { guide: NonNullable<Visit['guide']> }) {
+export function VisitGuideReader({ guide }: { guide: VisitGuide }) {
   const T = COPY[lang()];
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -331,12 +373,30 @@ export function VisitGuideReader({ guide }: { guide: NonNullable<Visit['guide']>
         <span>{clock(seconds)}</span>
       </div>
       <div class={`visit-guide-text${open ? ' long' : ''}`}>
-        {step.text
+        {step.history
           .split(/\n+/)
           .filter(line => line.trim())
           .map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+        {open &&
+          (
+            [
+              [T.see, step.whatToSee],
+              [T.know, step.whatToKnow],
+            ] as const
+          )
+            .filter(([, points]) => points.length)
+            .map(([label, points]) => (
+              <div key={label} class="visit-guide-points">
+                <strong>{label}</strong>
+                <ul>
+                  {points.map(point => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
       </div>
       <button
         type="button"
@@ -357,10 +417,11 @@ export function VisitGuideReader({ guide }: { guide: NonNullable<Visit['guide']>
       {open && (
         <ul class="visit-guide-sources">
           {guide.sources.map(source => (
-            <li key={source.url}>
+            <li key={source.id}>
               <a href={source.url} target="_blank" rel="noopener noreferrer">
-                {source.title || new URL(source.url).hostname}
+                {source.title}
               </a>
+              {source.publisher && <small> · {source.publisher}</small>}
             </li>
           ))}
         </ul>

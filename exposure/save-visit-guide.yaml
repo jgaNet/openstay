@@ -1,0 +1,17 @@
+operation: SaveVisitGuide
+context: Trips
+mcp:
+  name: save_trip_visit_guide
+  description: >-
+    Saves a visit's guide in one call, once the person saw it and agreed: steps in walking order (history, whatToSee, whatToKnow,
+    narration written to be heard, sourceIds) and the sources actually read. Never in a visit's note. The same guide sent again
+    saves nothing. expectedVersion: from get_trip_visit_guide, 0 when none. Read get_akoste_guide topic guides first. Refused
+    InvalidGuide (its reason says which part), GuideChanged, NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

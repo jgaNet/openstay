@@ -1,0 +1,55 @@
+# A visit's guide is its own thing, saved whole on the traveller's word, as the owner decided it on 30 December 2026 (ADR 238).
+schemaVersion: 1
+feature: visit-guide
+intent: >-
+  A traveller asks their assistant for a guide of a visit — a walk in steps, its history, what to see and to know, a text to listen
+  to, the sources it was read in — and, once they agree to what they are shown, the assistant saves it whole beside the visit; every
+  member reads it, the trip says only that there is one, and it goes with its visit.
+done: true
+hotSpots:
+  - question: Is a guide a field of its visit, or a thing of its own?
+    decision: >-
+      A thing of its own (the owner, 30 December 2026): the aggregate VisitGuide, one per visit, at its own version, so that a trip
+      changed does not rewrite its guides and a guide does not lock its trip; the trip carries only its summary.
+  - question: Does saving a guide run on Akoste's approval?
+    decision: >-
+      No (the owner, 30 December 2026): a guide engages nothing; it is shown in the conversation and saved once the person agrees,
+      as a message to a host is. Saving is idempotent and refuses a writer on a stale version (GuideChanged).
+  - question: How does an assistant without the plugin learn how to write a guide?
+    decision: >-
+      From the MCP server itself (the owner, 30 December 2026): a topic of get_akoste_guide, named in the instructions and in the
+      save tool's description; the plugin's skill says the same for Claude.
+  - question: What happens to a guide when its visit goes?
+    decision: It goes with it, and with its trip deleted.
+  - question: Is a traveller's progress in a guide part of this storm?
+    decision: >-
+      Not yet (the owner, 30 December 2026): P0 is the model and its tools; each traveller's own progress, the native widget and
+      resuming a walk come next, in a storm of their own.
+contexts:
+  - id: Trips
+    commands:
+      - name: SaveVisitGuide
+        actor: a signed-in account
+        route: PUT /trips/{param}/visits/{param}/guide
+        aggregate: VisitGuide
+        events: [VisitGuideSaved, VisitGuideRevised]
+      - name: RemoveVisitGuide
+        actor: a signed-in account
+        route: DELETE /trips/{param}/visits/{param}/guide
+        aggregate: VisitGuide
+        events: [VisitGuideRemoved]
+    queries:
+      - name: GetVisitGuide
+        actor: a signed-in account
+        route: GET /trips/{param}/visits/{param}/guide
+    events: [VisitGuideSaved, VisitGuideRevised, VisitGuideRemoved]
+    policies:
+      - 'on': VisitRemoved
+        kind: domain-event
+        publishes: []
+        events: [VisitGuideRemoved]
+      - 'on': TripDeleted
+        kind: domain-event
+        publishes: []
+        events: [VisitGuideRemoved]
+links: []
