@@ -236,6 +236,29 @@ export const daysOf = (from: string, to: string): string[] => {
 export const located = (place: Place | null | undefined): place is Place & { lat: number; lng: number } =>
   !!place && Number.isFinite(place.lat) && Number.isFinite(place.lng);
 
+/** The longest walk worth proposing between two visits, in minutes; further, another way is more likely. */
+export const WALK_AT_MOST_MINUTES = 40;
+
+/**
+ * About how many minutes one walks from a place to another (the owner, 31 December 2026): the distance as the crow flies, a third
+ * longer for the streets, at 4.5 km an hour. Null when either has no point, when they are the same place, or when the walk would
+ * take longer than is reasonable.
+ */
+export const walkMinutes = (from: Place | null | undefined, to: Place | null | undefined): number | null => {
+  if (!located(from) || !located(to)) return null;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(to.lat - from.lat);
+  const dLng = rad(to.lng - from.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(dLng / 2) ** 2;
+  const km = 2 * 6371 * Math.asin(Math.sqrt(h));
+  if (km < 0.05) return null;
+  const minutes = Math.max(1, Math.round(((km * 1.3) / 4.5) * 60));
+  return minutes <= WALK_AT_MOST_MINUTES ? minutes : null;
+};
+
+/** The way on foot to a place, from where the person is. */
+export const walkingTo = (to: string): string => `${directions(null, to)}&travelmode=walking`;
+
 // A route on a map (the same address as a search's journey): from a place to another, or to a place from where the person is.
 export const pointOf = (place: Place | null | undefined): string | null | undefined =>
   located(place) ? `${place.lat},${place.lng}` : place && place.name;

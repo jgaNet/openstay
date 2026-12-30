@@ -92,6 +92,8 @@ const FR = {
       .filter(Boolean)
       .join(' · '),
   route: 'Itinéraire',
+  walkFrom: (minutes: number) => `≈ ${minutes} min à pied`,
+  routeWalking: 'Itinéraire à pied',
   routeTo: (place: string) => `Itinéraire vers ${place}`,
   calendar: 'Ajouter à mon agenda',
   subscribe: 'S’abonner (Apple, Outlook…)',
@@ -427,6 +429,8 @@ const EN: TodayWords = {
       .filter(Boolean)
       .join(' · '),
   route: 'Directions',
+  walkFrom: (minutes: number) => `≈ ${minutes} min walk`,
+  routeWalking: 'Walking directions',
   routeTo: (place: string) => `Directions to ${place}`,
   calendar: 'Add to my calendar',
   subscribe: 'Subscribe (Apple, Outlook…)',
