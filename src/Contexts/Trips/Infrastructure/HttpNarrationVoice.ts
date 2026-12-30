@@ -3,16 +3,21 @@ import { IResult, Result } from '@Architecture/Domain';
 import {
   INarrationVoice,
   NarrationSaid,
+  NarrationVoiceAbsent,
   NarrationVoiceUnavailable,
 } from '@Contexts/Trips/Application/Ports/INarrationVoice';
+
+/** The errors of a connection that never reached a voice: its name unknown, nobody listening, the way refused. */
+const UNREACHED = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH']);
 
 /** How long a narration may take to be said: a long step, on a voice that is busy with another. */
 const TIMEOUT_MS = 180_000;
 
 /**
  * The server's own voice (ADR 240), answered by its deployable inside the cluster (`voice/`, Kokoro): `POST <url>/narrations` with the
- * text and its language answers the MP3, and how long it lasts in `x-narration-seconds`. A refusal, a silence or an answer that cannot
- * be read is NarrationVoiceUnavailable: the sweep asks again later.
+ * text and its language answers the MP3, and how long it lasts in `x-narration-seconds`. A voice that cannot be reached, or answers
+ * 503 (not ready: its model still loading), is NarrationVoiceAbsent, which counts no attempt; any other refusal, a silence or an
+ * answer that cannot be read is NarrationVoiceUnavailable: one attempt, asked again later.
  */
 export class HttpNarrationVoice implements INarrationVoice {
   readonly configured = true;
@@ -36,6 +41,7 @@ export class HttpNarrationVoice implements INarrationVoice {
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
+        if (response.status === 503) return Result.fail(new NarrationVoiceAbsent('the voice is not ready'));
         return Result.fail(new NarrationVoiceUnavailable(`the voice answered ${response.status}`));
       }
       const seconds = Number(response.headers.get('x-narration-seconds'));
@@ -44,6 +50,9 @@ export class HttpNarrationVoice implements INarrationVoice {
         return Result.fail(new NarrationVoiceUnavailable('the voice answered no sound it described'));
       return Result.ok({ bytes, seconds: Math.round(seconds * 10) / 10 });
     } catch (error) {
+      const code = (error as { cause?: { code?: string } })?.cause?.code;
+      if (code && UNREACHED.has(code))
+        return Result.fail(new NarrationVoiceAbsent(`the voice cannot be reached (${code})`));
       return Result.fail(new NarrationVoiceUnavailable(error instanceof Error ? error.message : 'no answer'));
     }
   }

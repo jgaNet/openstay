@@ -63,3 +63,11 @@ acknowledge them undelivered.
   context that needs it.
 - Not decided here: Kokoro's French has one voice and its English several; a better French voice, or another model, would replace the
   voice's deployable and leave the port and Trips unchanged.
+
+## Addendum, 30 December 2026: a voice not there counts no attempt
+
+The first deploy updated the API before the voice's deployable existed: the deployer may change the objects it holds and create
+none (ADR 158), so an administrator creates a new deployable's objects once, then the deploy keeps them up to date. Meanwhile each
+run counted an attempt against a step. A voice that cannot be reached, or answers that it is not ready, now counts none
+(`NarrationVoiceAbsent`); only a voice asked and failing does (`NarrationVoiceUnavailable`). The attempts counted that day are
+forgotten once by a migration.

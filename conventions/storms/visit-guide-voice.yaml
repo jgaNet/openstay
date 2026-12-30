@@ -23,7 +23,8 @@ hotSpots:
       after a few tries, leaving that step to the device's voice?
     decision: >-
       Asked again at the next sweep, at most three times for one narration (the owner, 30 December 2026); then that step is left to the device's voice
-      until its narration changes. A voice that does not answer is never a 5xx: the step is simply not voiced yet.
+      until its narration changes. A voice that does not answer is never a 5xx: the step is simply not voiced yet. A voice that cannot be reached or is not ready yet counts no attempt (the owner, 30 December 2026, after the first deploy ran
+      the API before the voice existed): only a voice that was asked and failed does.
   - question: >-
       Which languages: French with Kokoro's one French voice (ff_siwis) and English with one of its English voices, every other language
       left to the device's voice?

@@ -17,7 +17,7 @@ describe('HttpNarrationVoice', () => {
 
   it('is unavailable when the deployable refuses, answers no sound, or does not answer', async () => {
     const answers = [
-      async () => new Response('busy', { status: 503 }),
+      async () => new Response('broken', { status: 500 }),
       async () => new Response(new Uint8Array([1]), { headers: {} }),
       async () => {
         throw new Error('connect ECONNREFUSED');
@@ -26,6 +26,20 @@ describe('HttpNarrationVoice', () => {
     for (const answer of answers) {
       const said = await new HttpNarrationVoice('http://voice.test', answer as never).say('Bonjour.', 'fr');
       expect(said.isFailure() && said.error.type).toBe('NarrationVoiceUnavailable');
+    }
+  });
+
+  it('is absent, which counts no attempt, when no voice can be reached or it is not ready yet', async () => {
+    const unreached = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+    const answers = [
+      async () => {
+        throw unreached;
+      },
+      async () => new Response('loading', { status: 503 }),
+    ];
+    for (const answer of answers) {
+      const said = await new HttpNarrationVoice('http://voice.test', answer as never).say('Bonjour.', 'fr');
+      expect(said.isFailure() && said.error.type).toBe('NarrationVoiceAbsent');
     }
   });
 });

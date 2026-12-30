@@ -27,7 +27,7 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: ['']
     resources: [services]
-    resourceNames: [akoste-api, postgres, akoste-api-metrics, alertmanager]
+    resourceNames: [akoste-api, postgres, akoste-api-metrics, alertmanager, akoste-voice]
     verbs: [update, patch]
   - apiGroups: ['']
     resources: [pods, events]
@@ -37,7 +37,7 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames: [akoste-api, prometheus, alertmanager]
+    resourceNames: [akoste-api, prometheus, alertmanager, akoste-voice]
     verbs: [update, patch]
   - apiGroups: [apps]
     resources: [statefulsets]
@@ -65,7 +65,7 @@ rules:
     resources: [networkpolicies]
     resourceNames:
       [default-deny, allow-dns, akoste-api, postgres, acme-http01-solver, postgres-backup, postgres-from-backup, prometheus,
-       akoste-api-from-prometheus, alertmanager]
+       akoste-api-from-prometheus, alertmanager, akoste-voice]
     verbs: [update, patch]
   # Prometheus's volume (ADR 211), once an administrator made it: read, and kept as it is.
   - apiGroups: ['']
