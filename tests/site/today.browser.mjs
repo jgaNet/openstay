@@ -911,6 +911,58 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit of a day to come says in one line that its guide is ready, and opens it`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    w.trip.visits.find(v => v.id === 'V3').guide = { guideId: 'G3', language: 'fr', title: 'Musée Réattu', steps: 6, minutes: 40, version: 1 }; // prettier-ignore
+    w.guides = {
+      V3: {
+        id: 'G3',
+        version: 1,
+        title: 'Musée Réattu',
+        introduction: null,
+        minutes: 40,
+        steps: [{ id: 'r1', title: 'Le grand prieuré', history: 'Un ancien prieuré de l’ordre de Malte.', whatToSee: [], whatToKnow: [], narration: null, sourceIds: ['s1'] }], // prettier-ignore
+        progress: { currentStepId: null, completedStepIds: [], completedSteps: 0 },
+        sources: [
+          {
+            id: 's1',
+            title: 'Musée Réattu',
+            publisher: null,
+            url: 'https://www.museereattu.arles.fr/',
+            type: 'museum',
+          },
+        ],
+      },
+    };
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      while (!(await page.locator('#panel-today [data-stop="later-visit:V3"]').count()))
+        await page.click('#panel-today [data-action="more-days"]');
+      await page.click('#panel-today [data-stop="later-visit:V3"] .tt-step-head');
+      const line = page.locator('#panel-today [data-stop="later-visit:V3"] [data-guide-ahead]');
+      await line.waitFor();
+      assert.match(
+        await line.textContent(),
+        lang === 'fr' ? /Guide prêt · 6 étapes · 40 min/ : /Guide ready · 6 steps · 40 min/,
+      );
+      // One line, not the player: the day stays short; the guide is read only once touched.
+      assert.equal(await page.locator('#panel-today [data-stop="later-visit:V3"] [data-guide-player]').count(), 0);
+      assert.equal(w.sent.filter(x => x.path?.includes('/guide')).length, 0);
+      await line.click();
+      const full = page.locator('dialog[data-guide-full]');
+      await full.waitFor();
+      assert.equal(await full.locator('.visit-guide-step-title').first().textContent(), 'Le grand prieuré');
+      await full.locator('[data-action="guide-close"]').click();
+      await page.waitForSelector('dialog[data-guide-full]', { state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): a visit kept from a card is offered the guides others shared of it, takes one, rates it and leaves it`, async () => {
     const w = world();
     w.today = '2027-07-11';

@@ -8766,6 +8766,27 @@ body[data-page='today'][data-daypart] .tt-tabs {
   font-size: 0.8rem;
   cursor: pointer;
 }
+.visit-guide-ahead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  color: var(--guide);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.visit-guide-ahead svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
 .visit-guide-more-read,
 .visit-guide-checked {
   display: inline-flex;
