@@ -8845,6 +8845,112 @@ body[data-page='today'][data-daypart] .tt-tabs {
   font-size: 0.85rem;
 }
 .visit-guide-progress .pill-btn svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visit-guide-progress [data-action='guide-start'] svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* A visit's guide: the map of the step, and the voice chosen (ADR 239). */
+.visit-guide-map {
+  height: 150px;
+  margin: 8px 0 2px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.visit-guide-voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+.visit-guide-voice select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.visit-guide-voice option {
+  color: #111;
+}
+
+/* A visit's guide full page (ADR 239): opened when the guide starts. */
+.visit-guide-full[open] {
+  display: block;
+}
+.visit-guide-full .visit-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.visit-guide-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.visit-guide-player.full {
+  margin: 6px 0 0;
+  padding-bottom: 14px;
+}
+.visit-guide-full-title {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+}
+.visit-guide-full-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  overflow: hidden;
+}
+.visit-guide-full-bar i {
+  display: block;
+  height: 100%;
+  background: var(--guide);
+}
+.visit-guide-steps {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+.visit-guide-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.visit-guide-steps button[aria-current='step'] {
+  border-color: var(--guide);
+  box-shadow: inset 0 0 0 1px var(--guide);
+}
+.visit-guide-steps button[data-done] span {
+  color: var(--guide);
+}
+.visit-guide-full .visit-guide-map {
+  height: 200px;
+}
+.visit-guide-more[hidden] {
+  display: none;
 }

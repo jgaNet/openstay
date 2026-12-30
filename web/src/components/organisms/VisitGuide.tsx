@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { lang } from '@web/lib/akoste';
 import { S } from '@web/lib/akoste';
-import type { Visit, VisitGuide, VisitGuideSummary } from '@web/lib/trip';
+import { MapBox } from '@web/components/atoms/MapBox';
+import { located, type Place, type Visit, type VisitGuide, type VisitGuideSummary } from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
 
 /** A spark: made by an assistant. */
@@ -31,6 +32,13 @@ const COPY = {
     sources: (n: number) => `${n} source${n > 1 ? 's' : ''} vérifiée${n > 1 ? 's' : ''}`,
     readAll: 'Lire tout',
     stepDone: 'Étape terminée',
+    startGuide: 'Commencer le guide',
+    resumeGuide: 'Reprendre le guide',
+    kicker: 'Guide de visite',
+    steps: 'Les étapes',
+    voice: 'Voix',
+    voiceAuto: 'Automatique',
+    stepMap: (title: string) => `Carte : ${title}`,
     doneOf: (done: number, all: number) => `${done} sur ${all} terminées`,
     again: 'Recommencer',
     less: 'Réduire',
@@ -67,6 +75,13 @@ const COPY = {
     sources: (n: number) => `${n} checked source${n > 1 ? 's' : ''}`,
     readAll: 'Read all',
     stepDone: 'Step done',
+    startGuide: 'Start the guide',
+    resumeGuide: 'Resume the guide',
+    kicker: 'Visit guide',
+    steps: 'The steps',
+    voice: 'Voice',
+    voiceAuto: 'Automatic',
+    stepMap: (title: string) => `Map: ${title}`,
     doneOf: (done: number, all: number) => `${done} of ${all} done`,
     again: 'Start over',
     less: 'Show less',
@@ -112,10 +127,13 @@ export function VisitGuidePlayer({
   tripId,
   visitId,
   summary,
+  place,
 }: {
   tripId: string;
   visitId: string;
   summary: VisitGuideSummary;
+  /** The visit's place: the map of a step without a point of its own shows it. */
+  place?: Place | null;
 }) {
   const key = `${summary.guideId}@${summary.version}`;
   const [guide, setGuide] = useState<VisitGuide | null>(read.get(key) ?? null);
@@ -138,7 +156,8 @@ export function VisitGuidePlayer({
   }, [key]);
   const path = `/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`;
   // A step finished or the walk started over (ADR 239): the reader's own progress, read again as the server keeps it.
-  const act = async (what: 'complete-step' | 'reset', stepId?: string) => {
+  const [full, setFull] = useState(false);
+  const act = async (what: 'start' | 'complete-step' | 'reset', stepId?: string) => {
     const { command, auth } = useTrip.getState();
     if (!command) return;
     const answered = await command(`${path}/${what}`, { method: 'POST', body: stepId ? { stepId } : {}, auth });
@@ -148,13 +167,65 @@ export function VisitGuidePlayer({
     read.set(key, data);
     setGuide(data);
   };
-  return guide?.steps.length ? (
-    <VisitGuideReader
-      guide={guide}
-      onDone={stepId => void act('complete-step', stepId)}
-      onAgain={() => void act('reset')}
-    />
-  ) : null;
+  if (!guide?.steps.length) return null;
+  const done = (stepId: string) => void act('complete-step', stepId);
+  const again = () => void act('reset');
+  return (
+    <>
+      <VisitGuideReader
+        guide={guide}
+        place={place}
+        onStart={() => {
+          setFull(true);
+          void act('start');
+        }}
+      />
+      {full && (
+        <VisitGuideFull onClose={() => setFull(false)}>
+          <VisitGuideReader guide={guide} place={place} full onDone={done} onAgain={again} />
+        </VisitGuideFull>
+      )}
+    </>
+  );
+}
+
+/** The player full page (ADR 239): opened when the guide starts, the walk on the whole screen, closed back to the visit. */
+function VisitGuideFull({ onClose, children }: { onClose: () => void; children: preact.ComponentChildren }) {
+  const T = COPY[lang()];
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const box = dialog.current;
+    if (box && !box.open) {
+      if (box.showModal) box.showModal();
+      else box.setAttribute('open', '');
+    }
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      class="visit-guide-sheet visit-guide-full"
+      aria-label={T.kicker}
+      data-guide-full
+      onCancel={e => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <div class="visit-guide-head">
+        <small class="visit-guide-kicker">{T.kicker}</small>
+        <button
+          type="button"
+          class="visit-guide-icon-btn"
+          aria-label={T.close}
+          data-action="guide-close"
+          onClick={onClose}
+        >
+          <IconSvg path={CLOSE} />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
 }
 
 export function VisitGuideDialog({
@@ -260,6 +331,31 @@ const canSpeak = () =>
 
 type Step = VisitGuide['steps'][number];
 
+/** The voice the person chose, kept on this device, by its name; none: the best this device has. */
+const VOICE_KEY = 'akoste.guide.voice';
+/** The voices of the page's language, the better first: a neural or enhanced voice before the device's plain one. */
+const RICH = /natural|neural|premium|enhanced|online|google|siri|wavenet|studio/i;
+const voicesOf = (code: string): SpeechSynthesisVoice[] =>
+  canSpeak()
+    ? window.speechSynthesis
+        .getVoices()
+        .filter(v => v.lang.toLowerCase().startsWith(code))
+        .sort(
+          (a, b) =>
+            Number(RICH.test(b.name)) - Number(RICH.test(a.name)) || Number(b.localService) - Number(a.localService),
+        )
+    : [];
+const chosenVoice = (code: string): SpeechSynthesisVoice | undefined => {
+  const all = voicesOf(code);
+  let kept: string | null = null;
+  try {
+    kept = localStorage.getItem(VOICE_KEY);
+  } catch {
+    kept = null;
+  }
+  return all.find(v => v.name === kept) ?? all[0];
+};
+
 /** What is said of a step: its title, then the text written to be heard, else its history. */
 const said = (step: Step) => `${step.title}. ${step.narration ?? step.history}`;
 
@@ -279,10 +375,17 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.ro
  */
 export function VisitGuideReader({
   guide,
+  place,
+  full = false,
+  onStart,
   onDone,
   onAgain,
 }: {
   guide: VisitGuide;
+  place?: Place | null;
+  /** The full page: the guide's title, its progress, its steps to go to, every step's text at length. */
+  full?: boolean;
+  onStart?: () => void;
   onDone?: (stepId: string) => void;
   onAgain?: () => void;
 }) {
@@ -302,7 +405,7 @@ export function VisitGuideReader({
   }, [mine?.currentStepId]);
   const [playing, setPlaying] = useState(false);
   const [spoken, setSpoken] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(full);
   const steps = guide.steps;
   const n = Math.min(at, steps.length - 1);
   const step = steps[n];
@@ -311,6 +414,30 @@ export function VisitGuideReader({
   const before = (i: number) => lengths.slice(0, i).reduce((sum, length) => sum + length, 0);
   const progress = total ? Math.min(1, (before(n) + spoken) / total) : 0;
   const seconds = guideSeconds(steps);
+  // The device's voices arrive late on some browsers: the list is read again when they do.
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => voicesOf(lang()));
+  const [voiceName, setVoiceName] = useState(() => chosenVoice(lang())?.name ?? '');
+  useEffect(() => {
+    if (!canSpeak()) return;
+    const again = () => {
+      setVoices(voicesOf(lang()));
+      setVoiceName(name => name || chosenVoice(lang())?.name || '');
+    };
+    window.speechSynthesis.addEventListener?.('voiceschanged', again);
+    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', again);
+  }, []);
+  const pickVoice = (name: string) => {
+    try {
+      if (name) localStorage.setItem(VOICE_KEY, name);
+      else localStorage.removeItem(VOICE_KEY);
+    } catch {
+      /* a private window keeps nothing: the choice holds for this page */
+    }
+    setVoiceName(name || chosenVoice(lang())?.name || '');
+    if (playing) speak(n);
+  };
+  // The step's own point when a page gave it, else the visit's place.
+  const point = step.location ?? (located(place) ? { lat: place.lat, lng: place.lng } : null);
   const speak = (i: number) => {
     if (!canSpeak()) return;
     const synth = window.speechSynthesis;
@@ -318,16 +445,18 @@ export function VisitGuideReader({
     setSpoken(0);
     const say = new SpeechSynthesisUtterance(said(steps[i]));
     say.lang = lang() === 'en' ? 'en-GB' : 'fr-FR';
-    say.rate = 0.95;
+    const voice = chosenVoice(lang());
+    try {
+      if (voice) say.voice = voice;
+    } catch {
+      /* a voice the browser no longer has: its own speaks */
+    }
+    say.rate = 0.9;
     say.onboundary = e => setSpoken(e.charIndex);
+    // The step told, the voice stops: the next one is the person's to ask for, by finishing this one (« Étape terminée »).
     say.onend = () => {
-      if (i + 1 < steps.length) {
-        setAt(i + 1);
-        speak(i + 1);
-      } else {
-        setSpoken(lengths[i]);
-        setPlaying(false);
-      }
+      setSpoken(lengths[i]);
+      setPlaying(false);
     };
     synth.speak(say);
   };
@@ -356,7 +485,34 @@ export function VisitGuideReader({
   // Gone from the page, it stops talking.
   useEffect(() => () => void (canSpeak() && window.speechSynthesis.cancel()), []);
   return (
-    <section class={`visit-guide-player${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player>
+    <section
+      class={`visit-guide-player${playing ? ' playing' : ''}${full ? ' full' : ''}`}
+      aria-label={T.read}
+      data-guide-player={full ? 'full' : ''}
+    >
+      {full && (
+        <>
+          <h2 class="visit-guide-full-title">{guide.title}</h2>
+          <div class="visit-guide-full-bar" aria-hidden="true">
+            <i style={{ width: `${((mine?.completedSteps ?? 0) / steps.length) * 100}%` }} />
+          </div>
+          <ol class="visit-guide-steps" aria-label={T.steps}>
+            {steps.map((s, i) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  aria-current={i === n ? 'step' : undefined}
+                  data-done={finished.has(s.id) ? 'true' : undefined}
+                  onClick={() => go(i)}
+                >
+                  <span aria-hidden="true">{finished.has(s.id) ? '✓' : i + 1}</span>
+                  {s.title}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
       <div class="visit-guide-bar">
         {canSpeak() && (
           <button
@@ -420,6 +576,15 @@ export function VisitGuideReader({
         <span>{clock(progress * seconds)}</span>
         <span>{clock(seconds)}</span>
       </div>
+      {onStart && (
+        <div class="visit-guide-progress">
+          <small data-guide-done>{T.doneOf(mine?.completedSteps ?? 0, steps.length)}</small>
+          <button type="button" class="pill-btn primary" data-action="guide-start" onClick={onStart}>
+            <IconSvg path={PLAY} />
+            {mine?.completedSteps ? T.resumeGuide : T.startGuide}
+          </button>
+        </div>
+      )}
       {onDone && (
         <div class="visit-guide-progress">
           <small data-guide-done>{T.doneOf(mine?.completedSteps ?? 0, steps.length)}</small>
@@ -437,6 +602,18 @@ export function VisitGuideReader({
             </button>
           )}
         </div>
+      )}
+      {point && (
+        <MapBox
+          key={`${step.id}@${point.lat},${point.lng}`}
+          class="visit-guide-map"
+          role="img"
+          aria-label={T.stepMap(step.title)}
+          data-guide-map
+          draw={box =>
+            (window as any).AkosteMap?.place(box, { latitude: point.lat, longitude: point.lng, label: step.title })
+          }
+        />
       )}
       <div class={`visit-guide-text${open ? ' long' : ''}`}>
         {step.history
@@ -466,6 +643,7 @@ export function VisitGuideReader({
       </div>
       <button
         type="button"
+        hidden={full}
         class="visit-guide-more"
         data-action="guide-more"
         aria-expanded={open}
@@ -480,6 +658,18 @@ export function VisitGuideReader({
           {T.sources(guide.sources.length)}
         </span>
       </button>
+      {open && voices.length > 1 && (
+        <label class="visit-guide-voice">
+          {T.voice}
+          <select data-guide-voice value={voiceName} onChange={e => pickVoice((e.target as HTMLSelectElement).value)}>
+            {voices.map(v => (
+              <option key={v.name} value={v.name}>
+                {v.name.replace(/^(Microsoft|Google|Apple)\s+/, '')}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {open && (
         <ul class="visit-guide-sources">
           {guide.sources.map(source => (
