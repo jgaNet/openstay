@@ -6,7 +6,13 @@ import { Scene, skyNow } from '@web/components/molecules/TodayWeather';
 import { MoveVisit, daysAhead } from '@web/components/molecules/MoveVisit';
 import { wanderHere } from '@web/components/molecules/WanderHere';
 import { useWholeTrip } from '@web/components/organisms/TodayProgram';
-import { GUIDE_SPARK, VisitGuideDialog, VisitGuidePlayer, guideActLabel } from '@web/components/organisms/VisitGuide';
+import {
+  GUIDE_SPARK,
+  VisitGuideAhead,
+  VisitGuideDialog,
+  VisitGuidePlayer,
+  guideActLabel,
+} from '@web/components/organisms/VisitGuide';
 import { longDay, shortDay } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import { pageLink } from '@web/stores/travellerToday';
@@ -724,6 +730,10 @@ export function TodayThread({
           body: null,
           acts: visitActs(v, walk),
           note: v.note ?? null,
+          // Its guide, ready before the day: one line, which opens it (the owner, 31 December 2026).
+          extra: v.guide?.steps ? (
+            <VisitGuideAhead tripId={trip.id} visitId={v.id} summary={v.guide} place={v.place} />
+          ) : null,
         };
       });
       // The way back takes its place among the day's visits by its time, last when it has none.
