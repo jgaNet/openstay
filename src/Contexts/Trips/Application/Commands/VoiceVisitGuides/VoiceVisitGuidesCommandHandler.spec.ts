@@ -12,10 +12,12 @@ import { INarrationSounds } from '@Contexts/Trips/Application/Ports/INarrationSo
 import {
   INarrationVoice,
   NarrationSaid,
+  NarrationVoiceAbsent,
   NarrationVoiceUnavailable,
 } from '@Contexts/Trips/Application/Ports/INarrationVoice';
 import { VisitGuideInput } from '@Contexts/Trips/Domain/VisitGuide/DTOs';
 import { VisitGuide } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
+import { VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS } from '@Contexts/Trips/Infrastructure/TripsSchema';
 import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
 import { PostgresVisitGuides } from '@Contexts/Trips/Infrastructure/PostgresVisitGuides';
 import { RemoveGuideSoundsOnGuideRemovedHandler } from '@Contexts/Trips/Application/Events/RemoveGuideSoundsOnGuideRemovedHandler';
@@ -44,8 +46,10 @@ const input = (narration = 'Levez les yeux… Voyez-vous les arcades ?', languag
 class TestVoice implements INarrationVoice {
   configured = true;
   down = false;
+  absent = false;
   said: { text: string; language: string }[] = [];
   async say(text: string, language: string): Promise<IResult<NarrationSaid>> {
+    if (this.absent) return Result.fail(new NarrationVoiceAbsent('ENOTFOUND'));
     this.said.push({ text, language });
     if (this.down) return Result.fail(new NarrationVoiceUnavailable('down'));
     return Result.ok({ bytes: new TextEncoder().encode(text), seconds: text.length / 10 });
@@ -136,6 +140,34 @@ describe('VoiceVisitGuidesCommandHandler (ADR 240)', () => {
       'Le donjon.',
     ]);
     expect((await guides.findByVisit('V1'))!.sounds().size).toBe(1);
+    expect(await guides.owingVoices(10)).toEqual([]);
+  });
+
+  it('counts no attempt while there is no voice to ask, and says every narration once there is one', async () => {
+    await saved();
+    voice.absent = true;
+    for (let i = 0; i < 5; i++) expect(await run()).toEqual({ voiced: 0, missed: 0 });
+    voice.absent = false;
+    expect(await run()).toEqual({ voiced: 2, missed: 0 });
+    expect((await guides.findByVisit('V1'))!.sounds().size).toBe(2);
+  });
+
+  it('forgets once the attempts counted while no voice could be asked', async () => {
+    await saved();
+    voice.down = true;
+    for (let i = 0; i < 3; i++) await run();
+    expect(await guides.owingVoices(10)).toHaveLength(1);
+    await database.exec(`SET search_path TO trips; ${VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[1]}; RESET search_path`);
+    voice.down = false;
+    expect(await run()).toEqual({ voiced: 2, missed: 0 });
+  });
+
+  it('clears the flag of a guide read as owing a sound that owes none', async () => {
+    await saved();
+    await run();
+    await database.exec(`UPDATE trips.visit_guides SET voice_owed = true`);
+    expect(await guides.owingVoices(10)).toHaveLength(1);
+    await run();
     expect(await guides.owingVoices(10)).toEqual([]);
   });
 
