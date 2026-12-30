@@ -108,8 +108,8 @@ describe('VoiceVisitGuidesCommandHandler (ADR 240)', () => {
     const guide = await saved();
     expect(await run()).toEqual({ voiced: 2, missed: 0 });
     expect(voice.said).toEqual([
-      { text: 'L’esplanade. Le fort domine l’estuaire.', language: 'fr' },
-      { text: 'Le donjon. Levez les yeux… Voyez-vous les arcades ?', language: 'fr' },
+      { text: 'L’esplanade.\nLe fort domine l’estuaire.', language: 'fr' },
+      { text: 'Le donjon.\nLevez les yeux… Voyez-vous les arcades ?', language: 'fr' },
     ]);
     const sound = (await guides.findByVisit('V1'))!.sounds();
     expect([...sound.values()].map(s => s.url)).toEqual([...sounds.files.keys()].map(f => `https://store.test/${f}`));
@@ -128,12 +128,12 @@ describe('VoiceVisitGuidesCommandHandler (ADR 240)', () => {
     expect(await run()).toEqual({ voiced: 0, missed: 1 });
     voice.down = false;
     expect(await run()).toEqual({ voiced: 1, missed: 0 });
-    expect(voice.said.map(s => s.text.split('.')[0])).toEqual([
-      'L’esplanade',
-      'L’esplanade',
-      'L’esplanade',
-      'Le donjon',
-      'Le donjon',
+    expect(voice.said.map(s => s.text.split('\n')[0])).toEqual([
+      'L’esplanade.',
+      'L’esplanade.',
+      'L’esplanade.',
+      'Le donjon.',
+      'Le donjon.',
     ]);
     expect((await guides.findByVisit('V1'))!.sounds().size).toBe(1);
     expect(await guides.owingVoices(10)).toEqual([]);
@@ -155,7 +155,7 @@ describe('VoiceVisitGuidesCommandHandler (ADR 240)', () => {
     });
     expect((await guides.save(guide)).isSuccess()).toBe(true);
     expect(await run()).toEqual({ voiced: 1, missed: 0 });
-    expect(voice.said.at(-1)!.text).toBe('Le donjon. Regardez en haut.');
+    expect(voice.said.at(-1)!.text).toBe('Le donjon.\nRegardez en haut.');
     const after = new Set(sounds.files.keys());
     expect(after.size).toBe(2);
     expect([...before].filter(f => !after.has(f))).toHaveLength(1);

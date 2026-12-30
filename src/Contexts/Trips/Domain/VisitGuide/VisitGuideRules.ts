@@ -247,9 +247,12 @@ export function voiced(language: string): boolean {
   return (VOICE_LANGUAGES as readonly string[]).includes(language.split('-')[0].toLowerCase());
 }
 
-/** What a step says aloud, as the player reads it (ADR 239): its title, then its narration, or its history when it has none. */
+/**
+ * What a step says aloud, as the player reads it (ADR 239): its title on a line of its own, then its narration, or its history when it
+ * has none, a paragraph a line; the voice pauses after the title and after each paragraph, as the player does.
+ */
 export function toldOf(step: Pick<GuideStep, 'title' | 'narration' | 'history'>): string {
-  return `${step.title}. ${step.narration ?? step.history}`;
+  return `${step.title}.\n${step.narration ?? step.history}`;
 }
 
 /**

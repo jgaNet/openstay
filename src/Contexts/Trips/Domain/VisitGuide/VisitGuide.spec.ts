@@ -213,7 +213,7 @@ describe('VisitGuide: its steps told by the server’s voice (ADR 240)', () => {
     const g = written();
     g.pullDomainEvents();
     const owed = g.owedNarrations();
-    expect(owed.map(o => o.text)).toEqual(['L’esplanade. Le fort domine l’estuaire.', 'Le donjon. Levez les yeux.']);
+    expect(owed.map(o => o.text)).toEqual(['L’esplanade.\nLe fort domine l’estuaire.', 'Le donjon.\nLevez les yeux.']);
     expect(owed[0].language).toBe('fr');
     expect(g.keepNarration({ ...owed[0], answer: sound(1), at: LATER })).toEqual([]);
     expect(g.owedNarrations().map(o => o.stepId)).toEqual([owed[1].stepId]);
@@ -258,7 +258,7 @@ describe('VisitGuide: its steps told by the server’s voice (ADR 240)', () => {
     // The sound said the old narration: it is no longer the step's, and the step owes a new one.
     expect(g.sounds().has(donjon.stepId)).toBe(false);
     const again = g.owedNarrations().find(o => o.stepId === donjon.stepId)!;
-    expect(again.text).toBe('Le donjon. Regardez en haut.');
+    expect(again.text).toBe('Le donjon.\nRegardez en haut.');
     expect(g.keepNarration({ ...again, answer: sound(2), at: LATER })).toEqual([sound(1).file]);
     // An answer for a narration the step no longer says changes nothing, and its own file is to remove.
     expect(g.keepNarration({ ...donjon, answer: sound(3), at: LATER })).toEqual([sound(3).file]);

@@ -6,6 +6,7 @@
 #   outside calendars, the photos added from an address, the authorization server's keys and the clients' metadata), never an
 #   address of a private range (the cluster, the node, the cloud's metadata service): a URL a person gives cannot reach inside;
 # - PostgreSQL is reached by the API alone, and reaches nothing;
+# - the voice (ADR 240) is reached by the API alone, on its port, and reaches nothing: its model is in its image;
 # - cert-manager's HTTP-01 solver, which it starts in this namespace to renew the certificate, is reached by ingress-nginx.
 # The cluster's network plugin must enforce NetworkPolicy (OVH's Managed Kubernetes does, with Calico/Canal): see README.md.
 apiVersion: networking.k8s.io/v1
@@ -56,6 +57,12 @@ spec:
       ports:
         - { protocol: TCP, port: 5432 }
     - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: akoste-voice
+      ports:
+        - { protocol: TCP, port: 10001 }
+    - to:
         - ipBlock:
             cidr: 0.0.0.0/0
             except:
@@ -87,6 +94,23 @@ spec:
               app.kubernetes.io/name: akoste-api
       ports:
         - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: akoste-voice
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: akoste-voice
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: akoste-api
+      ports:
+        - { protocol: TCP, port: 10001 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

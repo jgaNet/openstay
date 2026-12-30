@@ -1,0 +1,8 @@
+# The voice's dependencies, pinned (ADR 240): Kokoro on onnxruntime, its phonemes by the espeak-ng its loader carries (French
+# among them, which no JavaScript Kokoro speaks), and lameenc for the MP3.
+kokoro-onnx==0.7.0
+onnxruntime==1.32.0
+numpy==2.6.0
+phonemizer==3.6.0
+espeakng-loader==0.2.4
+lameenc==1.9.0

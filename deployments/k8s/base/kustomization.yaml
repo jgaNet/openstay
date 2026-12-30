@@ -9,4 +9,5 @@ labels:
 resources:
   - postgres.yaml
   - api.yaml
+  - voice.yaml
   - network-policies.yaml
