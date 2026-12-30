@@ -726,14 +726,19 @@
       }
     );
   }
-  function TileMap({ points, tiles, label }) {
+  function TileMap({
+    points,
+    tiles,
+    label,
+    zoom: closest = 17
+  }) {
     const fits = (zoom2) => {
       const placed2 = points.map((point) => project(point.lat, point.lng, zoom2));
       const xs2 = placed2.map((point) => point.x);
       const ys2 = placed2.map((point) => point.y);
       return Math.max(...xs2) - Math.min(...xs2) <= MAP_W - 80 && Math.max(...ys2) - Math.min(...ys2) <= MAP_H - 70;
     };
-    let zoom = 17;
+    let zoom = closest;
     while (zoom > 2 && !fits(zoom)) zoom -= 1;
     const placed = points.map((point) => ({ ...point, ...project(point.lat, point.lng, zoom) }));
     const xs = placed.map((point) => point.x);

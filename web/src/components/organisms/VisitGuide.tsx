@@ -26,6 +26,8 @@ const NEXT = 'M18 5.5v13M5 6v12l9.5-6z';
 const CHEVRON = 'M6 9l6 6 6-6';
 const CHECK = 'm5 12.5 4.5 4.5L19 7.5';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
+const MAP = 'M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20';
+const PHOTO = 'M4 6h16v12H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9.5h.01';
 
 const COPY = {
   fr: {
@@ -53,6 +55,10 @@ const COPY = {
     voice: 'Voix',
     voiceAkoste: 'Voix d’Akoste',
     stepMap: (title: string) => `Carte : ${title}`,
+    showMap: 'Voir la carte',
+    showPhoto: 'Voir la photo',
+    zoomIn: 'Rapprocher la carte',
+    zoomOut: 'Éloigner la carte',
     doneOf: (done: number, all: number) => `${done} sur ${all} terminées`,
     again: 'Recommencer',
     less: 'Réduire',
@@ -116,6 +122,10 @@ const COPY = {
     voice: 'Voice',
     voiceAkoste: 'Akoste’s voice',
     stepMap: (title: string) => `Map: ${title}`,
+    showMap: 'Show the map',
+    showPhoto: 'Show the photo',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
     doneOf: (done: number, all: number) => `${done} of ${all} done`,
     again: 'Start over',
     less: 'Show less',
@@ -278,6 +288,48 @@ export function VisitGuidePlayer({
           <VisitGuideReader guide={guide} place={place} full onDone={done} onAgain={again} />
         </VisitGuideFull>
       )}
+    </>
+  );
+}
+
+/** How close a step's map opens, and how close or far it can be brought: a building, down to the town around it. */
+const MAP_ZOOM = { start: 18, closest: 19, farthest: 13 };
+
+/**
+ * A step's map (the owner, 31 December 2026): it opens close on the building, since a phone shows it smaller than drawn, and
+ * « + » and « − » bring it closer or show the streets around.
+ */
+function GuideMap({ title, n, point }: { title: string; n: number; point: { lat: number; lng: number } }) {
+  const T = COPY[lang()];
+  const [zoom, setZoom] = useState(MAP_ZOOM.start);
+  return (
+    <>
+      <TileMap
+        tiles={GUIDE_TILES}
+        label={T.stepMap(title)}
+        zoom={zoom}
+        points={[{ n, label: title, kind: 'culture', lat: point.lat, lng: point.lng }]}
+      />
+      <div class="visit-guide-zoom" data-zoom={zoom}>
+        <button
+          type="button"
+          aria-label={T.zoomIn}
+          disabled={zoom >= MAP_ZOOM.closest}
+          data-action="map-zoom-in"
+          onClick={() => setZoom(z => Math.min(MAP_ZOOM.closest, z + 1))}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          aria-label={T.zoomOut}
+          disabled={zoom <= MAP_ZOOM.farthest}
+          data-action="map-zoom-out"
+          onClick={() => setZoom(z => Math.max(MAP_ZOOM.farthest, z - 1))}
+        >
+          −
+        </button>
+      </div>
     </>
   );
 }
@@ -749,6 +801,13 @@ export function VisitGuideReader({
   };
   // The step's own point when a page gave it, else the visit's place.
   const point = step.location ?? (located(place) ? { lat: place.lat, lng: place.lng } : null);
+  // The step's photo turned over shows its map (the owner, 31 December 2026); each step opens on its photo.
+  const [flipped, setFlipped] = useState(false);
+  const [turned, setTurned] = useState(false);
+  useEffect(() => {
+    setFlipped(false);
+    setTurned(false);
+  }, [step.id]);
   const [auto, setAuto] = useState(autoKept);
   // A step finished, a burst of confetti: its key changes so that it plays again.
   const [cheer, setCheer] = useState(0);
@@ -899,8 +958,23 @@ export function VisitGuideReader({
     const allDone = (mine?.completedSteps ?? 0) >= steps.length;
     return (
       <section class={`guide-stage${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player="full">
-        <figure class="guide-art">
-          {step.photo ? (
+        <figure class={`guide-art${turned ? ' turned' : ''}`} key={`${step.id}:${flipped}`}>
+          {step.photo && point && (
+            <button
+              type="button"
+              class="guide-flip"
+              aria-label={flipped ? T.showPhoto : T.showMap}
+              aria-pressed={flipped}
+              data-action="guide-flip"
+              onClick={() => {
+                setTurned(true);
+                setFlipped(f => !f);
+              }}
+            >
+              <IconSvg path={flipped ? PHOTO : MAP} />
+            </button>
+          )}
+          {step.photo && !flipped ? (
             <>
               <img src={step.photo.url} alt={step.title} loading="lazy" referrerpolicy="no-referrer" data-guide-photo />
               <figcaption>
@@ -915,11 +989,7 @@ export function VisitGuideReader({
             </>
           ) : point ? (
             <div class="visit-guide-map" data-guide-map data-lat={point.lat} data-lng={point.lng}>
-              <TileMap
-                tiles={GUIDE_TILES}
-                label={T.stepMap(step.title)}
-                points={[{ n: n + 1, label: step.title, kind: 'culture', lat: point.lat, lng: point.lng }]}
-              />
+              <GuideMap title={step.title} n={n + 1} point={point} />
             </div>
           ) : (
             <div class="guide-art-plain" aria-hidden="true">
@@ -1023,17 +1093,6 @@ export function VisitGuideReader({
               </div>
             ))}
         </div>
-        {step.photo && point && (
-          <div class="guide-card guide-where">
-            <div class="visit-guide-map" data-guide-map data-lat={point.lat} data-lng={point.lng}>
-              <TileMap
-                tiles={GUIDE_TILES}
-                label={T.stepMap(step.title)}
-                points={[{ n: n + 1, label: step.title, kind: 'culture', lat: point.lat, lng: point.lng }]}
-              />
-            </div>
-          </div>
-        )}
         <div class="guide-card guide-queue">
           <h3>
             {T.queue}
