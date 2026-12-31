@@ -4573,11 +4573,11 @@ html :where(.fold, .subfold) p {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-/* Back to the trip: a round button over the card's top left corner, which takes no line of its own. */
+/* Closing the cards: a round cross over the card's top right corner, which takes no line of its own. */
 .deck-back {
   position: absolute;
   top: calc(max(14px, env(safe-area-inset-top, 0px)) + 24px);
-  left: 26px;
+  right: 26px;
   z-index: 3;
   display: inline-grid;
   place-items: center;
@@ -4694,8 +4694,8 @@ html :where(.fold, .subfold) p {
 }
 .trip-deck-sheet .deck-top {
   top: 16px;
-  left: 60px;
-  right: 16px;
+  left: 16px;
+  right: 60px;
 }
 .trip-deck-sheet .deck-top .deck-chip {
   white-space: nowrap;
@@ -9037,6 +9037,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
   display: grid;
   /* The button's own width on each side and a gap: the title is cut short before the chevron, never drawn over it. */
   grid-template-columns: 44px minmax(0, 1fr) 44px;
+  /* The cross is in the last column; the head's sides are as wide as it is. */
   gap: 10px;
   align-items: center;
   text-align: center;
@@ -9443,41 +9444,42 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .guide-mini.playing .guide-mini-art img {
   filter: brightness(0.55);
 }
-/* Autoplay (ADR 239): at the left of the controls, like a music app's repeat; lit, with its dot, when it is on. */
-.guide-controls {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto 1fr;
-  gap: 26px;
+/* Autoplay (ADR 239): a pill under the controls, its name beside its icon; lit in the guide's colour when it is on. */
+.guide-auto-row {
+  display: flex;
+  justify-content: center;
+  margin: -4px 0 16px;
 }
-.guide-controls .guide-auto {
-  position: relative;
-  justify-self: start;
-  opacity: 0.6;
+.guide-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  opacity: 0.75;
+  cursor: pointer;
 }
-.guide-controls .guide-auto svg {
-  width: 24px;
-  height: 24px;
+.guide-auto svg {
+  width: 18px;
+  height: 18px;
   fill: none;
+  stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.guide-controls .guide-auto.on {
+.guide-auto.on {
+  border-color: var(--guide);
+  background: color-mix(in srgb, var(--guide) 14%, transparent);
   color: var(--guide);
+  font-weight: 600;
   opacity: 1;
-}
-.guide-controls .guide-auto.on::after {
-  position: absolute;
-  bottom: -8px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
-  transform: translateX(-50%);
-}
-.guide-controls .guide-skip:first-child {
-  grid-column: 2;
 }
 /* A guide with some fun in it (ADR 239): two warm and cool lights drifting behind the stage, the artwork breathing while it is
    told, a record spinning when a step has no picture, the play button in the guide's colours, confetti when a step is done. */
@@ -9777,7 +9779,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .guide-flip {
   position: absolute;
   top: 10px;
-  right: 10px;
+  /* Top left: the corner the close cross does not cross when the photo reaches the top of the screen. */
+  left: 10px;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -9833,4 +9836,33 @@ body[data-page='today'][data-daypart] .tt-tabs {
   animation:
     guide-flip 0.35s ease-out,
     guide-breathe 3.2s ease-in-out 0.35s infinite;
+}
+/* Two taps turn a step's photo over: the phone keeps neither for zooming. */
+.guide-art {
+  touch-action: manipulation;
+}
+
+/*
+ * Closing the guide or the cards (the owner, 31 December 2026): a cross at the top right that stays there as the window scrolls,
+ * on a phone. At rest it is where the page leaves it room — the head's last column, the card's top right corner, the chips moved
+ * to the left — and it hides nothing; scrolled, it floats on its own disc, readable over whatever passes under it.
+ */
+.guide-close {
+  background: var(--surface, var(--bg));
+  box-shadow: 0 2px 10px rgb(11 36 51 / 0.18);
+}
+/* Each child of the guide's page is a layer of its own: the head's, which holds the cross, is above the rest. */
+.visit-guide-full > .guide-stage-head {
+  z-index: 6;
+}
+@media (max-width: 760px) {
+  .visit-guide-full .guide-close {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top, 0px));
+    right: 18px;
+    z-index: 6;
+  }
+  .trip-deck-sheet .deck-back {
+    position: fixed;
+  }
 }

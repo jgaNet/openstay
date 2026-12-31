@@ -557,6 +557,17 @@
       /* @__PURE__ */ u$1("small", { class: "credit", children: tiles.attribution })
     ] });
   }
+  function onDoubleTap(act, within = 350) {
+    return (event) => {
+      const zone = event.currentTarget;
+      if (!zone || event.target?.closest?.("button, a, select, input")) return;
+      const last = Number(zone.dataset.tappedAt || 0);
+      if (last && event.timeStamp - last < within) {
+        delete zone.dataset.tappedAt;
+        act();
+      } else zone.dataset.tappedAt = String(event.timeStamp);
+    };
+  }
   const PAUSES = { title: 500, paragraph: 700, ellipsis: 1e3 };
   function phrasing(step) {
     const whole = `${step.title}. ${step.narration ?? step.history}`;
@@ -1325,7 +1336,7 @@
             step.minutes ? /* @__PURE__ */ u$1("small", { children: t2.minutes(step.minutes) }) : /* @__PURE__ */ u$1("span", {})
           ] }),
           isOpen ? /* @__PURE__ */ u$1("div", { class: "body", children: [
-            both ? /* @__PURE__ */ u$1("div", { class: "pane", onDblClick: swap, children: [
+            both ? /* @__PURE__ */ u$1("div", { class: "pane", onClick: onDoubleTap(swap), children: [
               onMap ? map : photo,
               /* @__PURE__ */ u$1("button", { type: "button", class: "swap", onClick: swap, children: onMap ? t2.seePhoto : t2.seeMap })
             ] }) : /* @__PURE__ */ u$1(S, { children: [
