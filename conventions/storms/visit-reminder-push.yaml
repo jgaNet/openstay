@@ -1,0 +1,55 @@
+# A member's reminder before a visit told on their devices, as the owner asked it on 31 December 2026: on Android, a calendar followed
+# by its link does not ring the alarms it carries, so Akoste tells the reminder itself, from the server; its questions decided by the
+# owner the same day.
+schemaVersion: 1
+feature: visit-reminder-push
+intent: >-
+  When the time a member asked to be warned before a visit has come, Akoste tells it on their devices, as well as the alarm in their
+  calendar of the trip.
+done: true
+hotSpots:
+  - question: Is the reminder told from the device alone, while Akoste is open, or from the server?
+    decision: >-
+      From the server (the owner, 31 December 2026): a web page cannot wake on a phone at a set time, so a reminder told by the page
+      alone would ring only while Akoste is open.
+  - question: Does the server's work grow with the number of travellers?
+    decision: >-
+      It grows with the reminders near their time, not with the trips (the owner, 31 December 2026): each trip keeps the day of its next
+      reminder still to be told, and each run reads only the trips whose next reminder falls by tomorrow, once a minute.
+  - question: On which clocks is a visit's hour read?
+    decision: >-
+      Its place's: the time zone of the visit's place, or else of the stage slept at that night, or else of the trip's first stage with
+      a point; Akoste's own zone (Europe/Paris) when nothing in the trip says where.
+  - question: Through which channel is it told?
+    decision: >-
+      On the member's devices only (the owner chose Akoste's notification): never by email, nor in the inbox, where a reminder past its
+      time says nothing.
+  - question: A reminder set after its time has come, or a visit moved or given another delay after it rang?
+    decision: >-
+      Set after its delay began but before the visit, it is told at once; once the visit has begun, it is not told. Moved to another day
+      or hour, or given another delay, it rings again; told once for each.
+contexts:
+  - id: Trips
+    # The reminders are told by the jobs' sweep RemindVisits, which no client sends: like every sweep, it is no command of the storm's.
+    commands: []
+    queries: []
+    events: [VisitReminderDue]
+    policies:
+      - 'on': VisitReminderDue
+        kind: domain-event
+        publishes: [VisitReminderDue]
+        events: []
+  - id: Notifications
+    commands: []
+    queries: []
+    events: []
+    policies:
+      - 'on': VisitReminderDue
+        kind: integration-event
+        publishes: []
+        events: [NoticeOwed]
+links:
+  - mechanism: integration-event
+    upstream: Trips
+    downstream: Notifications
+    contracts: [VisitReminderDue]

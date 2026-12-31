@@ -301,6 +301,20 @@ function columnsOf(body: NoticeBody) {
     };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'visit-reminder') {
+    const rest = {
+      accountId: body.accountId,
+      tripId: body.tripId,
+      visitId: body.visitId,
+      title: body.title,
+      place: body.place,
+      day: body.day,
+      time: body.time,
+      minutes: body.minutes,
+      tripUrl: body.tripUrl,
+    };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'feature-reservation-ending') {
     const rest = {
       accountId: body.accountId,
@@ -523,6 +537,7 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'telling-given-up' ||
     row.kind === 'feature-reservation-ending' ||
     row.kind === 'guide-voiced' ||
+    row.kind === 'visit-reminder' ||
     row.kind === 'welcome' ||
     row.kind === 'terms-announced' ||
     row.kind === 'moderation-decided' ||

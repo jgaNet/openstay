@@ -510,6 +510,25 @@ export interface GuideVoicedNoticeBody {
   lang: string;
 }
 
+/**
+ * A member's reminder before a visit fell due (the storm visit-reminder-push): told on their devices only, never by email nor in the
+ * inbox. `title` and `place` are the visit's, `time` its hour on its place's clocks, `minutes` how long before it the member asked to
+ * be warned, `tripUrl` the page of the day.
+ */
+export interface VisitReminderNoticeBody {
+  kind: 'visit-reminder';
+  accountId: string;
+  tripId: string;
+  visitId: string;
+  title: string;
+  place: string | null;
+  day: string;
+  time: string;
+  minutes: number;
+  tripUrl: string;
+  lang: string;
+}
+
 export type NoticeBody =
   | BookingNoticeBody
   | BookingLapsedNoticeBody
@@ -544,7 +563,8 @@ export type NoticeBody =
   | ListingReinstatedNoticeBody
   | BankDetailsChangedNoticeBody
   | HostDebtIncurredNoticeBody
-  | GuideVoicedNoticeBody;
+  | GuideVoicedNoticeBody
+  | VisitReminderNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

@@ -43,6 +43,11 @@ import { MarkVisitDoneCommandEvent } from '@Contexts/Trips/Application/Commands/
 import { MarkVisitDoneCommandHandler } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandHandler';
 import { RemindVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemindVisit/RemindVisitCommandEvent';
 import { RemindVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemindVisit/RemindVisitCommandHandler';
+import { RemindVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/RemindVisits/RemindVisitsCommandEvent';
+import { RemindVisitsCommandHandler } from '@Contexts/Trips/Application/Commands/RemindVisits/RemindVisitsCommandHandler';
+import { VisitReminderDueHandler } from '@Contexts/Trips/Application/Events/VisitReminderDueHandler';
+import { VisitReminderDueEvent } from '@Contexts/Trips/Domain/Trip/TripEvents';
+import { BoundariesVisitTimeZones } from '@Contexts/Trips/Infrastructure/BoundariesVisitTimeZones';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { RemoveVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandHandler';
 import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
@@ -206,6 +211,10 @@ export function tripsWiring(
       { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock, weather)] },
       { event: MarkVisitDoneCommandEvent, handlers: [new MarkVisitDoneCommandHandler(trips, clock)] },
       { event: RemindVisitCommandEvent, handlers: [new RemindVisitCommandHandler(trips, clock)] },
+      {
+        event: RemindVisitsCommandEvent,
+        handlers: [new RemindVisitsCommandHandler(trips, new BoundariesVisitTimeZones(), clock)],
+      },
       { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
       { event: SuggestVisitsCommandEvent, handlers: [new SuggestVisitsCommandHandler(trips, clock)] },
       { event: KeepSuggestionCommandEvent, handlers: [new KeepSuggestionCommandHandler(trips, clock)] },
@@ -290,6 +299,7 @@ export function tripsWiring(
     domainEvents: [
       { event: CompanionInvitedEvent, handlers: [new CompanionInvitedHandler(site, members)] },
       { event: VisitGuideVoicedEvent, handlers: [new VisitGuideVoicedHandler(site)] },
+      { event: VisitReminderDueEvent, handlers: [new VisitReminderDueHandler(site)] },
       {
         event: TripDeletedEvent,
         handlers: [

@@ -46,6 +46,7 @@ const PUSHED = new Set([
   'outside-calendar-answering',
   'bank-details-changed',
   'guide-voiced',
+  'visit-reminder',
 ]);
 
 /** A day: a push the device has not fetched by then is dropped by the push service; the email still says it. */
@@ -204,6 +205,17 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
         url: page(`today/#${encodeURIComponent(notice.tripId)}`),
         tag: `guide-voiced-${notice.guideId}`,
       };
+    // A reminder before a visit the member asked for (the storm visit-reminder-push): its title, how soon, its hour and its place.
+    case 'visit-reminder': {
+      const soon = notice.minutes === 60 ? '1 h' : `${notice.minutes} min`;
+      const where = notice.place ? ` · ${notice.place}` : '';
+      return {
+        title: fr ? `${notice.title} dans ${soon}` : `${notice.title} in ${soon}`,
+        body: fr ? `À ${notice.time}${where}` : `At ${notice.time}${where}`,
+        url: page(`today/#${encodeURIComponent(notice.tripId)}`),
+        tag: `visit-reminder-${notice.visitId}`,
+      };
+    }
     // A change of IBAN (ADR 156): a host who did not make it must hear it before travellers pay to it.
     case 'bank-details-changed':
       return {
