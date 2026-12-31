@@ -1866,7 +1866,7 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
-  test(`today (${lang}): a visit at a time has a bell among its buttons, the member's own reminder in the trip's calendar`, async () => {
+  test(`today (${lang}): a visit at a time has a reminder pill under its buttons, the member's own in the trip's calendar`, async () => {
     const w = world();
     w.today = '2027-07-11';
     w.phase = 'during';
@@ -1884,7 +1884,9 @@ for (const { prefix, lang, t } of LANGS) {
           ? ['Aucun rappel', '15 min avant', '30 min avant', '1 h avant']
           : ['No reminder', '15 min before', '30 min before', '1 h before'],
       );
-      // Chosen: sent to Akoste, and the bell is lit with what it is.
+      assert.equal(await bell.locator('span').textContent(), lang === 'fr' ? 'Rappel' : 'Reminder');
+      assert.equal(await page.locator('#panel-today [data-stop="visit:V1"] .tt-step-bell').count(), 0);
+      // Chosen: sent to Akoste, the pill is lit with what it is, and a bell is beside the hour.
       await choice.selectOption('30');
       await page.waitForSelector('#panel-today [data-stop="visit:V1"] [data-action="visit-reminder"].on');
       assert.deepEqual(
@@ -1898,7 +1900,11 @@ for (const { prefix, lang, t } of LANGS) {
         ),
         lang === 'fr' ? 'Rappel 30 min avant' : 'Reminder 30 min before',
       );
-      // A visit of the whole day has no bell: nothing rings for it.
+      assert.equal(
+        await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-head .tt-step-bell', 'data-reminder'),
+        '30',
+      );
+      // A visit of the whole day has no reminder: nothing rings for it.
       await page.click('#panel-today [data-stop="visit:V2"] .tt-step-head');
       await page.locator('#panel-today [data-stop="visit:V2"] .tt-acts').waitFor();
       assert.equal(await page.locator('#panel-today [data-stop="visit:V2"] [data-action="visit-reminder"]').count(), 0);
@@ -2192,16 +2198,16 @@ for (const { prefix, lang, t } of LANGS) {
       // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.
       assert.match(await text(page, '#panel-today [data-stop="visit:V1"] .tt-step-text small'), /^10:00\s*12°$/);
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-wx', 'data-sky'), 'rain');
-      // Touched, a visit opens on round buttons: its guide asked of an assistant, a reminder before its time, the way to it, the
-      // trip where it is changed or removed (it is validated by holding its round).
+      // Touched, a visit opens on three round buttons: its guide asked of an assistant, the way to it, the trip where it is changed
+      // or removed (it is validated by holding its round); a reminder before its time is a small pill under them.
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       const acts = '#panel-today [data-stop="visit:V1"] .tt-acts .tt-act';
       await page.waitForSelector(acts);
       assert.deepEqual(
-        await page.$$eval(acts, xs => xs.map(x => x.getAttribute('aria-label') ?? x.getAttribute('title'))),
+        await page.$$eval(acts, xs => xs.map(x => x.getAttribute('aria-label'))),
         lang === 'fr'
-          ? ['Créer le guide de la visite', 'Rappel', 'Itinéraire', 'Modifier dans le voyage']
-          : ['Create the guide to the visit', 'Reminder', 'Directions', 'Change in the trip'],
+          ? ['Créer le guide de la visite', 'Itinéraire', 'Modifier dans le voyage']
+          : ['Create the guide to the visit', 'Directions', 'Change in the trip'],
       );
       // A gear opens the trip where the visit is, to change it there.
       assert.match(await page.getAttribute(`${acts}:last-child`, 'href'), /^\.\.\/trips\/\?(.*&)?at=visit%3AV1#T1$/);

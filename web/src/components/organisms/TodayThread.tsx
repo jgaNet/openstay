@@ -123,8 +123,6 @@ type Act = {
   onClick?: () => void;
   /** A button that is on or off (a visit done): said to a reader. */
   pressed?: boolean;
-  /** A choice among a few, made in the device's own picker (a reminder before a visit): its value now, and what a choice does. */
-  choose?: { value: string; options: [string, string][]; onChange: (value: string) => void };
 };
 
 type Step = {
@@ -149,6 +147,11 @@ type Step = {
   note?: string | null;
   /** More to do under it when opened, beside its round buttons: moving a visit to another moment. */
   extra?: ComponentChildren;
+  /**
+   * A visit at a time: the member's own reminder before it (the storm visit-reminders), its minutes or null, chosen in a small pill
+   * under the step's buttons rather than a fourth round one.
+   */
+  remind?: { minutes: number | null; set: (minutes: number | null) => void };
   /** Touched, it does this instead of opening: a stage ahead opens the search for what to do there. */
   action?: () => void;
   /** A visit of the trip: held down (or « Fait » in it), it is marked done, or not done again. */
@@ -345,8 +348,6 @@ export function TodayThread({
       id: string;
       place?: { lat?: number | null; lng?: number | null; name?: string } | null;
       guide?: { steps: number } | null;
-      time?: string | null;
-      reminder?: number | null;
     },
     /** Minutes on foot from the visit before it that day, when that is a reasonable walk: the way there is then on foot. */
     walk: number | null = null,
@@ -361,22 +362,6 @@ export function TodayThread({
         onClick: () => setGuideFor(v.id),
         mark: { 'data-action': 'visit-guide' },
       },
-      // A bell, on a visit at a time: the member's own reminder before it, in their calendar of the trip.
-      ...(v.time
-        ? [
-            {
-              icon: ICONS.bell,
-              label: W.reminder(v.reminder ?? null),
-              pressed: !!v.reminder,
-              mark: { 'data-action': 'visit-reminder' },
-              choose: {
-                value: v.reminder ? String(v.reminder) : '',
-                options: W.reminderChoices,
-                onChange: (value: string) => void remind(v.id, value ? Number(value) : null),
-              },
-            },
-          ]
-        : []),
       ...(to
         ? [
             walk !== null
@@ -491,6 +476,7 @@ export function TodayThread({
       line: walkLine(v.place?.name ?? null, walk),
       body: null,
       acts: visitActs(v, walk),
+      remind: v.time ? { minutes: v.reminder ?? null, set: minutes => void remind(v.id, minutes) } : undefined,
       late: !marked && when === 'done',
       note: v.note ?? null,
       // Its guide, read step by step or listened to; none yet, asked of the traveller's assistant (the storm visit-guide).
@@ -759,6 +745,7 @@ export function TodayThread({
           day: d,
           body: null,
           acts: visitActs(v, walk),
+          remind: v.time ? { minutes: v.reminder ?? null, set: minutes => void remind(v.id, minutes) } : undefined,
           note: v.note ?? null,
           // Its guide, ready before the day: one line, which opens it (the owner, 31 December 2026).
           extra: v.guide?.steps ? (
@@ -1039,6 +1026,11 @@ export function TodayThread({
                     {(s.time || (s.day && fMood)) && (
                       <small>
                         {s.time}
+                        {s.remind?.minutes ? (
+                          <span class="tt-step-bell" data-reminder={s.remind.minutes}>
+                            <IconSvg path={ICONS.bell} />
+                          </span>
+                        ) : null}
                         {fMood && (
                           <span class="tt-step-wx" data-sky={fMood}>
                             <IconSvg path={fMood === 'sun' && fNight ? ICONS.moon : skyPath(fMood)} />
@@ -1054,27 +1046,7 @@ export function TodayThread({
                 {s.acts && (open === s.id || leaving === s.id) && (
                   <div class={`tt-acts${open === s.id ? '' : ' leaving'}`} role="group" aria-label={s.title}>
                     {s.acts.map((a, n) =>
-                      a.choose ? (
-                        // The device's own list over the round button: a tap opens it, as short as a phone makes it.
-                        <label
-                          key={a.label}
-                          class={`tt-act tt-act-choose${a.pressed ? ' on' : ''}`}
-                          style={{ '--i': n }}
-                          title={a.label}
-                          {...(a.mark ?? {})}
-                        >
-                          <IconSvg path={a.icon} />
-                          <select
-                            aria-label={a.label}
-                            value={a.choose.value}
-                            onChange={e => a.choose!.onChange((e.currentTarget as HTMLSelectElement).value)}
-                          >
-                            {a.choose.options.map(([value, label]) => (
-                              <option value={value}>{label}</option>
-                            ))}
-                          </select>
-                        </label>
-                      ) : a.onClick ? (
+                      a.onClick ? (
                         <button
                           type="button"
                           key={a.label}
@@ -1105,8 +1077,27 @@ export function TodayThread({
                     )}
                   </div>
                 )}
-                {s.acts && (s.note || s.extra) && (open === s.id || leaving === s.id) && (
+                {s.acts && (s.note || s.extra || s.remind) && (open === s.id || leaving === s.id) && (
                   <div class={`tt-step-note${open === s.id ? '' : ' leaving'}`}>
+                    {s.remind && (
+                      // The device's own list over a small pill: a tap opens it, as short as a phone makes it.
+                      <label class={`tt-remind${s.remind.minutes ? ' on' : ''}`} data-action="visit-reminder">
+                        <IconSvg path={ICONS.bell} />
+                        <span>{W.reminder(s.remind.minutes)}</span>
+                        <select
+                          aria-label={W.reminder(s.remind.minutes)}
+                          value={s.remind.minutes ? String(s.remind.minutes) : ''}
+                          onChange={e => {
+                            const value = (e.currentTarget as HTMLSelectElement).value;
+                            s.remind!.set(value ? Number(value) : null);
+                          }}
+                        >
+                          {W.reminderChoices.map(([value, label]) => (
+                            <option value={value}>{label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {s.note && <StepNote text={s.note} more={W.noteMore} less={W.noteLess} />}
                     {s.extra}
                   </div>

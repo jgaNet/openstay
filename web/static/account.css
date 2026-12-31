@@ -9867,14 +9867,41 @@ body[data-page='today'][data-daypart] .tt-tabs {
   }
 }
 /*
- * A reminder before a visit (the storm visit-reminders): a round bell among the visit's buttons, lit when one is set; the device's
- * own list lies over it, unseen, and opens at a tap.
+ * A reminder before a visit (the storm visit-reminders): a small pill under the visit's three round buttons, lit when one is set;
+ * the device's own list lies over it, unseen, and opens at a tap. A bell beside the hour says one is set.
  */
-.tt-act-choose {
+.tt-remind {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 32px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.82rem;
   cursor: pointer;
 }
-.tt-act-choose select {
+.tt-remind svg,
+.tt-step-bell svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tt-remind.on {
+  border-color: var(--teal);
+  color: var(--teal);
+  font-weight: 600;
+}
+.tt-remind select {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -9883,12 +9910,12 @@ body[data-page='today'][data-daypart] .tt-tabs {
   cursor: pointer;
   font-size: 16px;
 }
-.tt-act-choose.on {
-  background: var(--teal, #17707f);
-  border-color: transparent;
-  color: #fff;
-}
-.tt-act-choose:focus-within {
+.tt-remind:focus-within {
   outline: 3px solid var(--teal-soft);
   outline-offset: 2px;
+}
+.tt-step-bell {
+  display: inline-flex;
+  margin-left: 4px;
+  vertical-align: -2px;
 }
