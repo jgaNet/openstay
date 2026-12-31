@@ -9035,7 +9035,9 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .guide-stage-head {
   display: grid;
-  grid-template-columns: 40px 1fr 40px;
+  /* The button's own width on each side and a gap: the title is cut short before the chevron, never drawn over it. */
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 10px;
   align-items: center;
   text-align: center;
 }
