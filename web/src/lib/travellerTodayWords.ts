@@ -94,6 +94,17 @@ const FR = {
   route: 'Itinéraire',
   walkFrom: (minutes: number) => `≈ ${minutes} min à pied`,
   routeWalking: 'Itinéraire à pied',
+  // A reminder before a visit at a time (the storm visit-reminders): an alarm in the member's own calendar of the trip.
+  reminder: (minutes: number | null) =>
+    minutes ? `Rappel ${minutes === 60 ? '1 h' : `${minutes} min`} avant` : 'Rappel',
+  reminderChoices: [
+    ['', 'Aucun rappel'],
+    ['15', '15 min avant'],
+    ['30', '30 min avant'],
+    ['60', '1 h avant'],
+  ] as [string, string][],
+  reminderSaved: 'Rappel enregistré : il sonne dans l’agenda du voyage ajouté à ton téléphone.',
+  reminderRemoved: 'Rappel retiré.',
   routeTo: (place: string) => `Itinéraire vers ${place}`,
   calendar: 'Ajouter à mon agenda',
   subscribe: 'S’abonner (Apple, Outlook…)',
@@ -431,6 +442,16 @@ const EN: TodayWords = {
   route: 'Directions',
   walkFrom: (minutes: number) => `≈ ${minutes} min walk`,
   routeWalking: 'Walking directions',
+  reminder: (minutes: number | null) =>
+    minutes ? `Reminder ${minutes === 60 ? '1 h' : `${minutes} min`} before` : 'Reminder',
+  reminderChoices: [
+    ['', 'No reminder'],
+    ['15', '15 min before'],
+    ['30', '30 min before'],
+    ['60', '1 h before'],
+  ] as [string, string][],
+  reminderSaved: 'Reminder saved: it rings in the trip’s calendar added to your phone.',
+  reminderRemoved: 'Reminder removed.',
   routeTo: (place: string) => `Directions to ${place}`,
   calendar: 'Add to my calendar',
   subscribe: 'Subscribe (Apple, Outlook…)',

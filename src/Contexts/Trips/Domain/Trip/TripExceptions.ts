@@ -53,6 +53,18 @@ export class InvalidJourneyEnd extends Exception {
   }
 }
 
+/** A reminder before a visit is 15, 30 or 60 minutes before its time (the storm visit-reminders), or none. */
+export class InvalidReminder extends Exception {
+  constructor(minutes: number) {
+    super(
+      refusal('InvalidReminder', 'A reminder is 15, 30 or 60 minutes before the visit, or none', {
+        minutes,
+        allowed: [15, 30, 60],
+      }),
+    );
+  }
+}
+
 /** Two stages of a trip do not share a night. */
 export class StagesOverlap extends Exception {
   constructor(checkIn: string, checkOut: string) {

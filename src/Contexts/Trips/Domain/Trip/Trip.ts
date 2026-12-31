@@ -4,6 +4,7 @@ import {
   AgendaOrigin,
   BookedElsewhereInput,
   JOURNEY_MODES,
+  REMINDER_MINUTES,
   JourneyEnds,
   JourneyEndsInput,
   JourneyMode,
@@ -27,6 +28,7 @@ import {
   CompanionInvitedEvent,
   InvitationRenewedEvent,
   JourneyEndsSetEvent,
+  VisitReminderSetEvent,
   MemberJoinedEvent,
   MemberLeftEvent,
   TripMemberRemovedEvent,
@@ -55,6 +57,7 @@ import {
   BookingDatesDiffer,
   TooManyInvitations,
   InvalidJourneyEnd,
+  InvalidReminder,
   InvalidSuggestion,
   InvalidVisit,
   NotATripMember,
@@ -93,6 +96,11 @@ export interface BookingToAttach {
   travellerId: string;
   checkIn: string;
   checkOut: string;
+}
+
+/** A member's reminders without the one of a visit. */
+function withoutVisit(reminders: Record<string, number>, visitId: string): Record<string, number> {
+  return Object.fromEntries(Object.entries(reminders).filter(([id]) => id !== visitId));
 }
 
 /**
@@ -648,6 +656,11 @@ export class Trip extends AggregateRoot {
       return Result.fail(new NotFoundException('Trips', 'Visit not found'));
     this.#visits = this.#visits.filter(v => v.id !== input.visitId);
     this.#fromAgendas = this.#fromAgendas.filter(o => o.visitId !== input.visitId);
+    // The members' reminders of it go with it.
+    this.#members = this.#members.map(m => {
+      if (!m.reminders || !(input.visitId in m.reminders)) return m;
+      return { ...m, reminders: withoutVisit(m.reminders, input.visitId) };
+    });
     this.record(
       VisitRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),
     );
@@ -994,6 +1007,37 @@ export class Trip extends AggregateRoot {
       }),
     );
     return Result.ok(ends);
+  }
+
+  /**
+   * A member's own reminder before a visit (the storm visit-reminders): 15, 30 or 60 minutes before its time, or null for none; their
+   * calendar of the trip warns them then. Kept while the visit moves; a visit with no time keeps it and warns once it has one. Set as
+   * it already is, it changes nothing and records nothing. Refused InvalidReminder, NotATripMember; an unknown visit, not found.
+   */
+  remindVisit(input: { by: string; visitId: string; minutes: number | null; at: Date }): IResult<number | null> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (!this.#visits.some(v => v.id === input.visitId))
+      return Result.fail(new NotFoundException('Trips', 'Visit not found'));
+    if (input.minutes !== null && !(REMINDER_MINUTES as readonly number[]).includes(input.minutes))
+      return Result.fail(new InvalidReminder(input.minutes));
+    const current = member.data.reminders?.[input.visitId] ?? null;
+    if (current === input.minutes) return Result.ok(current);
+    this.#members = this.#members.map(m => {
+      if (m.accountId !== input.by) return m;
+      const others = withoutVisit(m.reminders ?? {}, input.visitId);
+      return { ...m, reminders: input.minutes === null ? others : { ...others, [input.visitId]: input.minutes } };
+    });
+    this.record(
+      VisitReminderSetEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        visitId: input.visitId,
+        minutes: input.minutes,
+      }),
+    );
+    return Result.ok(input.minutes);
   }
 
   /** A member renews their own calendar link: the old one answers no more. Answers the new one. */

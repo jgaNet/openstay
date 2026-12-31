@@ -41,6 +41,8 @@ import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/Ch
 import { ChangeVisitCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandHandler';
 import { MarkVisitDoneCommandEvent } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandEvent';
 import { MarkVisitDoneCommandHandler } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandHandler';
+import { RemindVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemindVisit/RemindVisitCommandEvent';
+import { RemindVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemindVisit/RemindVisitCommandHandler';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { RemoveVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandHandler';
 import { SuggestVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/SuggestVisits/SuggestVisitsCommandEvent';
@@ -203,6 +205,7 @@ export function tripsWiring(
       { event: AddVisitsCommandEvent, handlers: [new AddVisitsCommandHandler(trips, clock)] },
       { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock, weather)] },
       { event: MarkVisitDoneCommandEvent, handlers: [new MarkVisitDoneCommandHandler(trips, clock)] },
+      { event: RemindVisitCommandEvent, handlers: [new RemindVisitCommandHandler(trips, clock)] },
       { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
       { event: SuggestVisitsCommandEvent, handlers: [new SuggestVisitsCommandHandler(trips, clock)] },
       { event: KeepSuggestionCommandEvent, handlers: [new KeepSuggestionCommandHandler(trips, clock)] },

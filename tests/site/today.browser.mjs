@@ -330,6 +330,12 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       if (visit) visit.done = body.done;
       return accept({ id: m[1] });
     }
+    if (method === 'PUT' && (m = /^\/trips\/T1\/visits\/([^/]+)\/reminder$/.exec(path))) {
+      w.sent.push({ path, body });
+      const visit = w.trip.visits.find(v => v.id === m[1]);
+      if (visit) visit.reminder = body.minutes;
+      return accept({ id: m[1], minutes: body.minutes });
+    }
     if ((method === 'DELETE' || method === 'PATCH') && (m = /^\/trips\/T1\/visits\/([^/]+)$/.exec(path))) {
       w.sent.push({ method, path, body });
       if (method === 'DELETE') w.trip.visits = w.trip.visits.filter(v => v.id !== m[1]);
@@ -1860,6 +1866,54 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): a visit at a time has a reminder pill under its buttons, the member's own in the trip's calendar`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
+      const bell = page.locator('#panel-today [data-stop="visit:V1"] [data-action="visit-reminder"]');
+      await bell.waitFor();
+      const choice = bell.locator('select');
+      assert.equal(await choice.inputValue(), '');
+      assert.deepEqual(
+        await choice.locator('option').allTextContents(),
+        lang === 'fr'
+          ? ['Aucun rappel', '15 min avant', '30 min avant', '1 h avant']
+          : ['No reminder', '15 min before', '30 min before', '1 h before'],
+      );
+      assert.equal(await bell.locator('span').textContent(), lang === 'fr' ? 'Rappel' : 'Reminder');
+      assert.equal(await page.locator('#panel-today [data-stop="visit:V1"] .tt-step-bell').count(), 0);
+      // Chosen: sent to Akoste, the pill is lit with what it is, and a bell is beside the hour.
+      await choice.selectOption('30');
+      await page.waitForSelector('#panel-today [data-stop="visit:V1"] [data-action="visit-reminder"].on');
+      assert.deepEqual(
+        w.sent.filter(x => x.path.endsWith('/reminder')).map(x => [x.path, x.body]),
+        [['/trips/T1/visits/V1/reminder', { minutes: 30 }]],
+      );
+      assert.equal(
+        await page.getAttribute(
+          '#panel-today [data-stop="visit:V1"] [data-action="visit-reminder"] select',
+          'aria-label',
+        ),
+        lang === 'fr' ? 'Rappel 30 min avant' : 'Reminder 30 min before',
+      );
+      assert.equal(
+        await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-head .tt-step-bell', 'data-reminder'),
+        '30',
+      );
+      // A visit of the whole day has no reminder: nothing rings for it.
+      await page.click('#panel-today [data-stop="visit:V2"] .tt-step-head');
+      await page.locator('#panel-today [data-stop="visit:V2"] .tt-acts').waitFor();
+      assert.equal(await page.locator('#panel-today [data-stop="visit:V2"] [data-action="visit-reminder"]').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}): a visit held down is marked done, and held down again is not`, async () => {
     const w = world();
     w.today = '2027-07-11';
@@ -2144,8 +2198,8 @@ for (const { prefix, lang, t } of LANGS) {
       // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.
       assert.match(await text(page, '#panel-today [data-stop="visit:V1"] .tt-step-text small'), /^10:00\s*12°$/);
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-wx', 'data-sky'), 'rain');
-      // Touched, a visit opens on round buttons: its guide asked of an assistant, the way to it, the trip where it is changed or
-      // removed (it is validated by holding its round).
+      // Touched, a visit opens on three round buttons: its guide asked of an assistant, the way to it, the trip where it is changed
+      // or removed (it is validated by holding its round); a reminder before its time is a small pill under them.
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       const acts = '#panel-today [data-stop="visit:V1"] .tt-acts .tt-act';
       await page.waitForSelector(acts);

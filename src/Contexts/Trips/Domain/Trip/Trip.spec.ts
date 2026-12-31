@@ -880,3 +880,73 @@ describe('Trip: a visit marked done', () => {
     expect(doneOf(trip, id)).toBe(false);
   });
 });
+
+describe('Trip: a member reminded of a visit (the storm visit-reminders)', () => {
+  const withVisit = () => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    const [id] = trip.addVisits({
+      by: OWNER,
+      visits: [{ title: 'Aquarium', day: '2027-07-11', time: '10:00' }],
+      at: AT,
+    }).data!;
+    trip.pullDomainEvents();
+    return { trip, id };
+  };
+  const remindersOf = (trip: Trip, accountId: string) =>
+    trip.toSnapshot().members.find(m => m.accountId === accountId)!.reminders ?? {};
+
+  it('keeps a member’s own reminder, changes it, takes it away, each recording VisitReminderSet', () => {
+    const { trip, id } = withVisit();
+    expect(trip.remindVisit({ by: FRIEND, visitId: id, minutes: 30, at: AT }).data).toBe(30);
+    expect(remindersOf(trip, FRIEND)).toEqual({ [id]: 30 });
+    expect(remindersOf(trip, OWNER)).toEqual({});
+    const [set] = trip.pullDomainEvents();
+    expect(set.name).toBe('VisitReminderSetEvent');
+    expect(set.payload).toEqual({ tripId: trip.id, by: FRIEND, at: AT.toISOString(), visitId: id, minutes: 30 });
+    trip.remindVisit({ by: FRIEND, visitId: id, minutes: 60, at: AT });
+    expect(remindersOf(trip, FRIEND)).toEqual({ [id]: 60 });
+    trip.remindVisit({ by: FRIEND, visitId: id, minutes: null, at: AT });
+    expect(remindersOf(trip, FRIEND)).toEqual({});
+    expect(names(trip)).toEqual(['VisitReminderSetEvent', 'VisitReminderSetEvent']);
+  });
+
+  it('set as it already is, changes nothing and records nothing', () => {
+    const { trip, id } = withVisit();
+    expect(trip.remindVisit({ by: OWNER, visitId: id, minutes: null, at: AT }).isSuccess()).toBe(true);
+    trip.remindVisit({ by: OWNER, visitId: id, minutes: 15, at: AT });
+    trip.pullDomainEvents();
+    expect(trip.remindVisit({ by: OWNER, visitId: id, minutes: 15, at: AT }).data).toBe(15);
+    expect(names(trip)).toEqual([]);
+  });
+
+  it('refuses another delay InvalidReminder, a visit the trip has not, and anyone not a member', () => {
+    const { trip, id } = withVisit();
+    expect(refusal(trip.remindVisit({ by: OWNER, visitId: id, minutes: 45, at: AT }))).toBe('InvalidReminder');
+    expect(trip.remindVisit({ by: OWNER, visitId: 'nope', minutes: 30, at: AT }).isFailure()).toBe(true);
+    expect(refusal(trip.remindVisit({ by: 'stranger', visitId: id, minutes: 30, at: AT }))).toBe('NotATripMember');
+    expect(names(trip)).toEqual([]);
+  });
+
+  it('is an alarm in the member’s calendar that many minutes before the visit’s time, and none for a visit of the whole day', () => {
+    const { trip, id } = withVisit();
+    const s = trip.toSnapshot();
+    const calendar = (reminders: Record<string, number>) =>
+      renderTripCalendar({ id: s.id, name: s.name, stages: s.stages, visits: s.visits, reminders }, AT);
+    expect(calendar({ [id]: 15 })).toContain(
+      'BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Aquarium\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT',
+    );
+    expect(calendar({})).not.toContain('VALARM');
+    const allDay = { ...s, visits: s.visits.map(v => ({ ...v, time: null })) };
+    expect(renderTripCalendar({ ...allDay, reminders: { [id]: 15 } }, AT)).not.toContain('VALARM');
+  });
+
+  it('keeps it as the visit moves, and lets it go with the visit removed', () => {
+    const { trip, id } = withVisit();
+    trip.remindVisit({ by: OWNER, visitId: id, minutes: 30, at: AT });
+    trip.changeVisit({ by: OWNER, visitId: id, changes: { time: '15:00' }, at: AT, offsetSeconds: 0 });
+    expect(remindersOf(trip, OWNER)).toEqual({ [id]: 30 });
+    trip.removeVisit({ by: FRIEND, visitId: id, at: AT });
+    expect(remindersOf(trip, OWNER)).toEqual({});
+  });
+});

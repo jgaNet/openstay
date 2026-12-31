@@ -1,0 +1,17 @@
+operation: RemindVisit
+context: Trips
+mcp:
+  name: remind_trip_visit
+  description: >-
+    Sets the signed-in member's own reminder before a visit of the trip that has a time: minutes 15, 30 or 60 before it, or null
+    for none. Their calendar of the trip (get_trip_calendar_link, followed in their phone's calendar) then carries an alarm at
+    that time; nothing is sent by Akoste. get_trip says their reminder of each visit. Refused InvalidReminder, NotFound,
+    NotATripMember.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
