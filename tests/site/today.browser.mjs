@@ -2192,16 +2192,16 @@ for (const { prefix, lang, t } of LANGS) {
       // Each step with its hour says it, with the weather forecast for that hour: rain and 12° at 10:00.
       assert.match(await text(page, '#panel-today [data-stop="visit:V1"] .tt-step-text small'), /^10:00\s*12°$/);
       assert.equal(await page.getAttribute('#panel-today [data-stop="visit:V1"] .tt-step-wx', 'data-sky'), 'rain');
-      // Touched, a visit opens on round buttons: its guide asked of an assistant, the way to it, the trip where it is changed or
-      // removed (it is validated by holding its round).
+      // Touched, a visit opens on round buttons: its guide asked of an assistant, a reminder before its time, the way to it, the
+      // trip where it is changed or removed (it is validated by holding its round).
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       const acts = '#panel-today [data-stop="visit:V1"] .tt-acts .tt-act';
       await page.waitForSelector(acts);
       assert.deepEqual(
-        await page.$$eval(acts, xs => xs.map(x => x.getAttribute('aria-label'))),
+        await page.$$eval(acts, xs => xs.map(x => x.getAttribute('aria-label') ?? x.getAttribute('title'))),
         lang === 'fr'
-          ? ['Créer le guide de la visite', 'Itinéraire', 'Modifier dans le voyage']
-          : ['Create the guide to the visit', 'Directions', 'Change in the trip'],
+          ? ['Créer le guide de la visite', 'Rappel', 'Itinéraire', 'Modifier dans le voyage']
+          : ['Create the guide to the visit', 'Reminder', 'Directions', 'Change in the trip'],
       );
       // A gear opens the trip where the visit is, to change it there.
       assert.match(await page.getAttribute(`${acts}:last-child`, 'href'), /^\.\.\/trips\/\?(.*&)?at=visit%3AV1#T1$/);
