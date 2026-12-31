@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { TileMap } from '@web/components/molecules/TileMap';
+import { onDoubleTap } from '@web/lib/doubleTap';
 import { phrasing } from '@web/lib/narration';
 import type { Tiles } from '@web/lib/tripView';
 import { wayTo, type Point, type Routes } from '@web/lib/wayTo';
@@ -348,7 +349,7 @@ function VisitGuide({ data, kit }: ViewProps<Answer, Words>) {
               {isOpen ? (
                 <div class="body">
                   {both ? (
-                    <div class="pane" onDblClick={swap}>
+                    <div class="pane" onClick={onDoubleTap(swap)}>
                       {onMap ? map : photo}
                       <button type="button" class="swap" onClick={swap}>
                         {onMap ? t.seePhoto : t.seeMap}

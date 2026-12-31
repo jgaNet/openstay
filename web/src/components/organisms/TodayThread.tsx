@@ -523,10 +523,13 @@ export function TodayThread({
         </div>
       ),
     });
+  // On the trip's last day, what to do there comes before the way back, by its hour (the owner, 31 December 2026): nobody wanders
+  // in a town they have left.
+  const backAt = during && day === trip.to ? minutesOf(mine?.endTime) : null;
   if (focus && outingsCard)
     steps.push({
       id: 'outings',
-      at: Math.max(...steps.map(s => s.at), 18 * 60) + 2,
+      at: Math.min(Math.max(...steps.map(s => s.at), 18 * 60) + 2, backAt == null ? Infinity : backAt - 0.5),
       when: 'info',
       icon: ICONS.outings,
       kind: 'outings',

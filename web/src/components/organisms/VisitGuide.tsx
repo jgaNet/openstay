@@ -4,6 +4,7 @@ import { IconSvg } from '@web/components/atoms/IconSvg';
 import { lang } from '@web/lib/akoste';
 import { S } from '@web/lib/akoste';
 import { TileMap } from '@web/components/molecules/TileMap';
+import { onDoubleTap } from '@web/lib/doubleTap';
 import { phrasing } from '@web/lib/narration';
 import {
   located,
@@ -23,7 +24,7 @@ const PAUSE = 'M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z';
 /** Skip back and forward, a player's. */
 const PREV = 'M6 5.5v13M19 6v12l-9.5-6z';
 const NEXT = 'M18 5.5v13M5 6v12l9.5-6z';
-const CHEVRON = 'M6 9l6 6 6-6';
+const CROSS = 'M6 6l12 12M18 6 6 18';
 const CHECK = 'm5 12.5 4.5 4.5L19 7.5';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
 const MAP = 'M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20';
@@ -540,21 +541,23 @@ function VisitGuideFull({
         onClose();
       }}
     >
+      {/* A cross at the top right, which stays there as the page scrolls (the owner, 31 December 2026); at rest it stands in the
+          head's last column, beside the title and over nothing. */}
       <div class="guide-stage-head">
-        <button
-          type="button"
-          class="visit-guide-icon-btn"
-          aria-label={T.close}
-          data-action="guide-close"
-          onClick={onClose}
-        >
-          <IconSvg path={CHEVRON} />
-        </button>
+        <span class="guide-stage-head-end" aria-hidden="true" />
         <span>
           <small class="visit-guide-kicker">{T.kicker}</small>
           <strong>{title}</strong>
         </span>
-        <span class="guide-stage-head-end" aria-hidden="true" />
+        <button
+          type="button"
+          class="visit-guide-icon-btn guide-close"
+          aria-label={T.close}
+          data-action="guide-close"
+          onClick={onClose}
+        >
+          <IconSvg path={CROSS} />
+        </button>
       </div>
       {children}
     </dialog>
@@ -662,6 +665,18 @@ function VisitGuideAsk({ visit, trip }: { visit: Visit; trip: { id: string; name
 /** Whether this browser can read aloud. */
 const canSpeak = () =>
   typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+/** The phone's media controls, where the browser offers them (the lock screen, the notifications, a headset's buttons). */
+const mediaSession = (): MediaSession | null =>
+  typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof MediaMetadata !== 'undefined'
+    ? navigator.mediaSession
+    : null;
+/** Akoste's icon, beside the manifest that names it: the picture of a step without a photo. */
+const appIcon = (): MediaImage[] => {
+  const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href;
+  return manifest
+    ? [{ src: new URL('brand/akoste-icon-512.png', manifest).href, sizes: '512x512', type: 'image/png' }]
+    : [];
+};
 /** Whether this browser plays a sound. */
 const canPlay = () => typeof window !== 'undefined' && typeof Audio !== 'undefined';
 
@@ -804,6 +819,11 @@ export function VisitGuideReader({
   // The step's photo turned over shows its map (the owner, 31 December 2026); each step opens on its photo.
   const [flipped, setFlipped] = useState(false);
   const [turned, setTurned] = useState(false);
+  // Its icon, or two taps on the photo or the map, turn it over.
+  const turnOver = () => {
+    setTurned(true);
+    setFlipped(f => !f);
+  };
   useEffect(() => {
     setFlipped(false);
     setTurned(false);
@@ -866,7 +886,10 @@ export function VisitGuideReader({
       if (canSpeak()) tell(i, mine);
       else setPlaying(false);
     };
-    audio.play().catch(() => turn.current === mine && audio.onerror?.(new Event('error')));
+    audio
+      .play()
+      .then(() => turn.current === mine && announce(i))
+      .catch(() => turn.current === mine && audio.onerror?.(new Event('error')));
   };
   // The step told, the voice stops: the next one is the person's to ask for, with ⏭, which finishes this one.
   // With autoplay, the step told is finished and the next is told after a pause, the reader moved to it; the last one ends the reading.
@@ -943,11 +966,65 @@ export function VisitGuideReader({
       speak(n);
     }
   };
-  // Gone from the page, it stops talking.
+  // On the lock screen and in the notifications (the owner, 31 December 2026): while Akoste's voice plays, the phone shows the step
+  // and its guide, and its buttons play, pause, go back a step or move on, the person in another app, Google Maps say. The device's
+  // own voice has no such controls: the phone stops it when the page leaves the screen.
+  const controls = useRef({ play: () => {}, pause: () => {}, back: () => {}, next: () => {} });
+  controls.current = {
+    play: () => !playing && toggle(),
+    pause: () => playing && toggle(),
+    back: () => n > 0 && go(n - 1),
+    next: () => !lastDone && forward(),
+  };
+  const ours = useRef(false);
+  const announce = (i: number) => {
+    const session = mediaSession();
+    if (!session) return;
+    ours.current = true;
+    const s = steps[i];
+    try {
+      session.metadata = new MediaMetadata({
+        title: s.title,
+        artist: guide.title,
+        album: 'Akoste',
+        artwork: s.photo ? [{ src: s.photo.url }] : appIcon(),
+      });
+      session.playbackState = 'playing';
+    } catch {
+      /* a browser that refuses a field keeps the rest */
+    }
+    const on = (action: MediaSessionAction, act: () => void) => {
+      try {
+        session.setActionHandler(action, act);
+      } catch {
+        /* an action this browser does not know */
+      }
+    };
+    on('play', () => controls.current.play());
+    on('pause', () => controls.current.pause());
+    on('previoustrack', () => controls.current.back());
+    on('nexttrack', () => controls.current.next());
+  };
+  useEffect(() => {
+    const session = mediaSession();
+    if (session && ours.current) session.playbackState = playing ? 'playing' : 'paused';
+  }, [playing]);
+  // Gone from the page, it stops talking, and leaves the phone's controls.
   useEffect(
     () => () => {
       turn.current++;
       hush();
+      const session = mediaSession();
+      if (!session || !ours.current) return;
+      session.metadata = null;
+      session.playbackState = 'none';
+      for (const action of ['play', 'pause', 'previoustrack', 'nexttrack'] as MediaSessionAction[]) {
+        try {
+          session.setActionHandler(action, null);
+        } catch {
+          /* an action this browser does not know */
+        }
+      }
     },
     [],
   );
@@ -958,7 +1035,11 @@ export function VisitGuideReader({
     const allDone = (mine?.completedSteps ?? 0) >= steps.length;
     return (
       <section class={`guide-stage${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player="full">
-        <figure class={`guide-art${turned ? ' turned' : ''}`} key={`${step.id}:${flipped}`}>
+        <figure
+          class={`guide-art${turned ? ' turned' : ''}`}
+          key={`${step.id}:${flipped}`}
+          onClick={step.photo && point ? onDoubleTap(turnOver) : undefined}
+        >
           {step.photo && point && (
             <button
               type="button"
@@ -966,10 +1047,7 @@ export function VisitGuideReader({
               aria-label={flipped ? T.showPhoto : T.showMap}
               aria-pressed={flipped}
               data-action="guide-flip"
-              onClick={() => {
-                setTurned(true);
-                setFlipped(f => !f);
-              }}
+              onClick={turnOver}
             >
               <IconSvg path={flipped ? PHOTO : MAP} />
             </button>

@@ -750,6 +750,23 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}): on the trip's last day, what to do in town comes before the way back`, async () => {
+    const w = world();
+    w.today = '2027-07-17';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      await page.waitForSelector('#panel-today [data-stop="journey:back"]');
+      await page.waitForSelector('#panel-today [data-stop="outings"]');
+      const stops = await page.$$eval('#panel-today #program [data-stop]', lis => lis.map(li => li.dataset.stop));
+      assert.ok(stops.indexOf('outings') < stops.indexOf('journey:back'), stops.join(', '));
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}, phone): « Ajouter au voyage » opens the stage's outings one card at a time, and a card kept is a visit`, async () => {
     const { page, context, errors, w } = await open(`${prefix}/today/`, { device: PHONE });
     try {
@@ -760,6 +777,10 @@ for (const { prefix, lang, t } of LANGS) {
       // The finder's sheet gives way to the cards' window, on its first card.
       await page.waitForSelector('.trip-deck-sheet[open] .deck-card');
       assert.equal(await page.locator('#finder-sheet[open]').count(), 0);
+      // Its cross is at the top right of the card, and the card's chips keep clear of it.
+      const cross = await page.locator('.trip-deck-sheet[open] [data-action="deck-close"]').boundingBox();
+      const chips = await page.locator('.trip-deck-sheet[open] .deck-card .deck-top').boundingBox();
+      assert.ok(cross.x + cross.width > 330 && chips.x + chips.width <= cross.x, JSON.stringify([cross, chips]));
       await page.click('[data-action="deck-keep"]');
       await page.waitForFunction(
         () => document.querySelector('[data-deck-count]') || document.querySelector('[data-deck-end]'),
@@ -1273,6 +1294,14 @@ for (const { prefix, lang, t } of LANGS) {
       await full.locator('[data-action="guide-flip"]').click();
       await full.locator('[data-guide-photo]').waitFor();
       assert.equal(await full.locator('[data-guide-map]').count(), 0);
+      // Two taps on the photo turn it over too, as a phone sends them: two clicks, no double click; two more turn it back.
+      await full.locator('[data-guide-photo]').click();
+      await full.locator('[data-guide-photo]').click({ delay: 20 });
+      await full.locator('.guide-art [data-guide-map]').waitFor();
+      const ground = full.locator('.guide-art [data-guide-map]');
+      await ground.click({ position: { x: 120, y: 40 } });
+      await ground.click({ position: { x: 120, y: 40 } });
+      await full.locator('[data-guide-photo]').waitFor();
       const whole = await full.boundingBox();
       assert.ok(whole.width >= 370 && whole.height >= 600, `on the whole page (${whole.width}×${whole.height})`);
       // The story of the step, what to see, the sources with their publisher.
@@ -1424,6 +1453,9 @@ for (const { prefix, lang, t } of LANGS) {
         window.speechSynthesis.cancel = () => {};
         const code = document.documentElement.lang.startsWith('en') ? 'en-GB' : 'fr-FR';
         window.speechSynthesis.getVoices = () => [{ name: 'Plain', lang: code, localService: true }];
+        // The phone's media controls, as the lock screen presses them.
+        window.__media = {};
+        navigator.mediaSession.setActionHandler = (action, act) => (window.__media[action] = act);
       });
       await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
       const player = page.locator('#panel-today [data-stop="visit:V1"] [data-guide-player]');
@@ -1432,6 +1464,21 @@ for (const { prefix, lang, t } of LANGS) {
       await player.locator('[data-action="guide-listen"]').click();
       assert.deepEqual(await page.evaluate(() => window.__played), [SOUND]);
       assert.deepEqual(await page.evaluate(() => window.__said), []);
+      // On the lock screen: the step and its guide, and the buttons to pause, play, go back and move on.
+      await page.waitForFunction(() => navigator.mediaSession.playbackState === 'playing');
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const m = navigator.mediaSession.metadata;
+          return [m.title, m.artist, Object.keys(window.__media).sort()];
+        }),
+        ['La façade', 'Arènes de Nîmes', ['nexttrack', 'pause', 'play', 'previoustrack']],
+      );
+      await page.evaluate(() => window.__media.pause());
+      await player.locator('[data-action="guide-listen"][aria-pressed="false"]').waitFor();
+      assert.equal(await page.evaluate(() => navigator.mediaSession.playbackState), 'paused');
+      await page.evaluate(() => window.__media.play());
+      await player.locator('[data-action="guide-listen"][aria-pressed="true"]').waitFor();
+      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND, SOUND]);
       // Played to its end, the step is told and the voice stops there.
       await page.evaluate(() => window.__audio.onended());
       await player.locator('[data-action="guide-listen"][aria-pressed="false"]').waitFor();
@@ -1441,6 +1488,21 @@ for (const { prefix, lang, t } of LANGS) {
       const full = page.locator('dialog[data-guide-full]');
       await full.waitFor();
       assert.equal(await full.locator('.guide-times span').last().textContent(), '1:14');
+      // Its cross is at the top right, beside the title and over nothing; scrolled, it stays there, above the page.
+      const cross = full.locator('[data-action="guide-close"]');
+      const title = await full.locator('.guide-stage-head strong').boundingBox();
+      const atRest = await cross.boundingBox();
+      assert.ok(atRest.x >= title.x + title.width && atRest.x + atRest.width > 330, JSON.stringify([atRest, title]));
+      await full.evaluate(e => e.scrollTo(0, 300));
+      assert.deepEqual(await cross.boundingBox(), atRest);
+      assert.ok(
+        await cross.evaluate(b => {
+          const r = b.getBoundingClientRect();
+          return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }),
+        'the cross is above the page scrolled under it',
+      );
+      await full.evaluate(e => e.scrollTo(0, 0));
       const voice = full.locator('[data-guide-voice]');
       assert.equal(await voice.inputValue(), '');
       assert.deepEqual(await voice.locator('option').allTextContents(), [
@@ -1458,13 +1520,13 @@ for (const { prefix, lang, t } of LANGS) {
       await full.locator('.guide-queue li button').first().click();
       await full.locator('[data-action="guide-listen"]').click();
       assert.equal(await page.evaluate(() => window.__said.at(-1)), 'La façade.');
-      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND]);
+      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND, SOUND]);
       // Akoste's voice chosen again: the choice of the device is forgotten.
       await full.locator('[data-action="guide-listen"]').click();
       await voice.selectOption('');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.guide.voice')), null);
       await full.locator('[data-action="guide-listen"]').click();
-      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND, SOUND]);
+      assert.deepEqual(await page.evaluate(() => window.__played), [SOUND, SOUND, SOUND]);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
