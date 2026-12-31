@@ -1273,6 +1273,17 @@ for (const { prefix, lang, t } of LANGS) {
       await full.locator('[data-action="guide-flip"]').click();
       await full.locator('[data-guide-photo]').waitFor();
       assert.equal(await full.locator('[data-guide-map]').count(), 0);
+      // Two touches on the photo turn it over too, and two on the map bring the photo back; one alone turns nothing.
+      await full.locator('[data-guide-photo]').click();
+      assert.equal(await full.locator('[data-guide-map]').count(), 0);
+      await page.waitForTimeout(500);
+      await full.locator('[data-guide-photo]').dblclick();
+      await turned.waitFor();
+      assert.equal(await full.locator('[data-guide-photo]').count(), 0);
+      await page.waitForTimeout(500);
+      await turned.dblclick({ position: { x: 40, y: 40 } });
+      await full.locator('[data-guide-photo]').waitFor();
+      assert.equal(await full.locator('[data-guide-map]').count(), 0);
       const whole = await full.boundingBox();
       assert.ok(whole.width >= 370 && whole.height >= 600, `on the whole page (${whole.width}×${whole.height})`);
       // The story of the step, what to see, the sources with their publisher.

@@ -23,6 +23,8 @@ const PAUSE = 'M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z';
 /** Skip back and forward, a player's. */
 const PREV = 'M6 5.5v13M19 6v12l-9.5-6z';
 const NEXT = 'M18 5.5v13M5 6v12l9.5-6z';
+/** How soon a second touch must follow the first to turn a step's picture over, in milliseconds. */
+const DOUBLE_TOUCH = 350;
 const CHEVRON = 'M6 9l6 6 6-6';
 const CHECK = 'm5 12.5 4.5 4.5L19 7.5';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
@@ -804,6 +806,20 @@ export function VisitGuideReader({
   // The step's photo turned over shows its map (the owner, 31 December 2026); each step opens on its photo.
   const [flipped, setFlipped] = useState(false);
   const [turned, setTurned] = useState(false);
+  const flip = () => {
+    setTurned(true);
+    setFlipped(f => !f);
+  };
+  // Two touches on the photo or the map, one soon after the other, turn it over as its icon does: counted here, since a phone
+  // does not always say a double click. A touch on a button or a link of the picture (the icon, the zoom, the credit) is its own.
+  const touched = useRef(0);
+  const touchArt = (e: MouseEvent) => {
+    if (!step.photo || !point) return;
+    if (e.target instanceof Element && e.target.closest('button, a')) return;
+    const twice = e.timeStamp - touched.current < DOUBLE_TOUCH;
+    touched.current = twice ? 0 : e.timeStamp;
+    if (twice) flip();
+  };
   useEffect(() => {
     setFlipped(false);
     setTurned(false);
@@ -958,7 +974,7 @@ export function VisitGuideReader({
     const allDone = (mine?.completedSteps ?? 0) >= steps.length;
     return (
       <section class={`guide-stage${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player="full">
-        <figure class={`guide-art${turned ? ' turned' : ''}`} key={`${step.id}:${flipped}`}>
+        <figure class={`guide-art${turned ? ' turned' : ''}`} key={`${step.id}:${flipped}`} onClick={touchArt}>
           {step.photo && point && (
             <button
               type="button"
@@ -966,10 +982,7 @@ export function VisitGuideReader({
               aria-label={flipped ? T.showPhoto : T.showMap}
               aria-pressed={flipped}
               data-action="guide-flip"
-              onClick={() => {
-                setTurned(true);
-                setFlipped(f => !f);
-              }}
+              onClick={flip}
             >
               <IconSvg path={flipped ? PHOTO : MAP} />
             </button>
