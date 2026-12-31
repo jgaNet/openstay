@@ -1092,19 +1092,6 @@ export function VisitGuideReader({
           <span>{clock(stepSeconds)}</span>
         </div>
         <div class="guide-controls">
-          {(canSpeak() || voiced) && (
-            <button
-              type="button"
-              class={`guide-auto${auto ? ' on' : ''}`}
-              aria-label={T.auto}
-              title={T.auto}
-              aria-pressed={auto}
-              data-action="guide-auto"
-              onClick={flipAuto}
-            >
-              <IconSvg path={AUTO} />
-            </button>
-          )}
           <button
             type="button"
             class="guide-skip"
@@ -1138,6 +1125,22 @@ export function VisitGuideReader({
             <IconSvg path={n >= steps.length - 1 ? CHECK : NEXT} />
           </button>
         </div>
+        {/* Autoplay under the controls, named (the owner, 31 December 2026): the three controls stay centred on the play button, and
+            what the switch does is read, not guessed from an icon. */}
+        {(canSpeak() || voiced) && (
+          <div class="guide-auto-row">
+            <button
+              type="button"
+              class={`guide-auto${auto ? ' on' : ''}`}
+              aria-pressed={auto}
+              data-action="guide-auto"
+              onClick={flipAuto}
+            >
+              <IconSvg path={AUTO} />
+              <span>{T.auto}</span>
+            </button>
+          </div>
+        )}
         {cheer > 0 && (
           <span class="guide-cheer" key={cheer} aria-hidden="true">
             {Array.from({ length: 14 }, (_, i) => (

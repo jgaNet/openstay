@@ -9444,41 +9444,42 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .guide-mini.playing .guide-mini-art img {
   filter: brightness(0.55);
 }
-/* Autoplay (ADR 239): at the left of the controls, like a music app's repeat; lit, with its dot, when it is on. */
-.guide-controls {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto 1fr;
-  gap: 26px;
+/* Autoplay (ADR 239): a pill under the controls, its name beside its icon; lit in the guide's colour when it is on. */
+.guide-auto-row {
+  display: flex;
+  justify-content: center;
+  margin: -4px 0 16px;
 }
-.guide-controls .guide-auto {
-  position: relative;
-  justify-self: start;
-  opacity: 0.6;
+.guide-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  opacity: 0.75;
+  cursor: pointer;
 }
-.guide-controls .guide-auto svg {
-  width: 24px;
-  height: 24px;
+.guide-auto svg {
+  width: 18px;
+  height: 18px;
   fill: none;
+  stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.guide-controls .guide-auto.on {
+.guide-auto.on {
+  border-color: var(--guide);
+  background: color-mix(in srgb, var(--guide) 14%, transparent);
   color: var(--guide);
+  font-weight: 600;
   opacity: 1;
-}
-.guide-controls .guide-auto.on::after {
-  position: absolute;
-  bottom: -8px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
-  transform: translateX(-50%);
-}
-.guide-controls .guide-skip:first-child {
-  grid-column: 2;
 }
 /* A guide with some fun in it (ADR 239): two warm and cool lights drifting behind the stage, the artwork breathing while it is
    told, a record spinning when a step has no picture, the play button in the guide's colours, confetti when a step is done. */
