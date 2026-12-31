@@ -28,6 +28,7 @@ import {
   ChangeTripBodySchema,
   ChangeVisitBodySchema,
   MarkVisitDoneBodySchema,
+  RemindVisitBodySchema,
   CreateTripBodySchema,
   ExportTripCalendarResSchema,
   GetTripInvitationResSchema,
@@ -170,6 +171,11 @@ export const tripRoutes = function (
     '/trips/:id/visits/:visitId/done',
     { schema: { tags, params: VisitParamsSchema, body: MarkVisitDoneBodySchema } },
     trips.markVisitDone.bind(trips),
+  );
+  fastify.put(
+    '/trips/:id/visits/:visitId/reminder',
+    { schema: { tags, params: VisitParamsSchema, body: RemindVisitBodySchema } },
+    trips.remindVisit.bind(trips),
   );
   fastify.get(
     '/trips/:id/visits/:visitId/guide',

@@ -9866,3 +9866,29 @@ body[data-page='today'][data-daypart] .tt-tabs {
     position: fixed;
   }
 }
+/*
+ * A reminder before a visit (the storm visit-reminders): a round bell among the visit's buttons, lit when one is set; the device's
+ * own list lies over it, unseen, and opens at a tap.
+ */
+.tt-act-choose {
+  position: relative;
+  cursor: pointer;
+}
+.tt-act-choose select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.tt-act-choose.on {
+  background: var(--teal, #17707f);
+  border-color: transparent;
+  color: #fff;
+}
+.tt-act-choose:focus-within {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 2px;
+}

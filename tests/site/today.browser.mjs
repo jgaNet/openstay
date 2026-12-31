@@ -330,6 +330,12 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       if (visit) visit.done = body.done;
       return accept({ id: m[1] });
     }
+    if (method === 'PUT' && (m = /^\/trips\/T1\/visits\/([^/]+)\/reminder$/.exec(path))) {
+      w.sent.push({ path, body });
+      const visit = w.trip.visits.find(v => v.id === m[1]);
+      if (visit) visit.reminder = body.minutes;
+      return accept({ id: m[1], minutes: body.minutes });
+    }
     if ((method === 'DELETE' || method === 'PATCH') && (m = /^\/trips\/T1\/visits\/([^/]+)$/.exec(path))) {
       w.sent.push({ method, path, body });
       if (method === 'DELETE') w.trip.visits = w.trip.visits.filter(v => v.id !== m[1]);
@@ -1854,6 +1860,48 @@ for (const { prefix, lang, t } of LANGS) {
       await holdDown(page, head);
       await page.waitForSelector(`${head}[data-done="true"]`);
       assert.equal(await page.locator(`${head}[data-late]`).count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): a visit at a time has a bell among its buttons, the member's own reminder in the trip's calendar`, async () => {
+    const w = world();
+    w.today = '2027-07-11';
+    w.phase = 'during';
+    w.localTime = '09:00';
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      await page.click('#panel-today [data-stop="visit:V1"] .tt-step-head');
+      const bell = page.locator('#panel-today [data-stop="visit:V1"] [data-action="visit-reminder"]');
+      await bell.waitFor();
+      const choice = bell.locator('select');
+      assert.equal(await choice.inputValue(), '');
+      assert.deepEqual(
+        await choice.locator('option').allTextContents(),
+        lang === 'fr'
+          ? ['Aucun rappel', '15 min avant', '30 min avant', '1 h avant']
+          : ['No reminder', '15 min before', '30 min before', '1 h before'],
+      );
+      // Chosen: sent to Akoste, and the bell is lit with what it is.
+      await choice.selectOption('30');
+      await page.waitForSelector('#panel-today [data-stop="visit:V1"] [data-action="visit-reminder"].on');
+      assert.deepEqual(
+        w.sent.filter(x => x.path.endsWith('/reminder')).map(x => [x.path, x.body]),
+        [['/trips/T1/visits/V1/reminder', { minutes: 30 }]],
+      );
+      assert.equal(
+        await page.getAttribute(
+          '#panel-today [data-stop="visit:V1"] [data-action="visit-reminder"] select',
+          'aria-label',
+        ),
+        lang === 'fr' ? 'Rappel 30 min avant' : 'Reminder 30 min before',
+      );
+      // A visit of the whole day has no bell: nothing rings for it.
+      await page.click('#panel-today [data-stop="visit:V2"] .tt-step-head');
+      await page.locator('#panel-today [data-stop="visit:V2"] .tt-acts').waitFor();
+      assert.equal(await page.locator('#panel-today [data-stop="visit:V2"] [data-action="visit-reminder"]').count(), 0);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

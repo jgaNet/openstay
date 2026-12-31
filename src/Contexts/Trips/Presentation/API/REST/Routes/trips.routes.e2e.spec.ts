@@ -75,6 +75,7 @@ type TripView = {
     reservation: string;
     reservationRef: string | null;
     addedBy: string;
+    reminder?: number | null;
   }[];
 };
 
@@ -276,6 +277,31 @@ describe('Trips', () => {
     expect(ics).toContain('SUMMARY:La Rochelle');
     expect(ics).toContain('DTSTART:20270505T100000');
     expect(ics).toContain('SUMMARY:Old port');
+
+    // A reminder is the member's own (the storm visit-reminders): the friend's 30 minutes is an alarm in their calendar only, and
+    // the trip read by each says their own; another delay is refused, by its name.
+    expect(
+      (await command('PUT', `/trips/${tripId}/visits/${phare}/reminder`, { minutes: 45 }, friend.token)).error,
+    ).toBe('InvalidReminder');
+    expect(
+      (await command('PUT', `/trips/${tripId}/visits/${phare}/reminder`, { minutes: 30 }, friend.token)).status,
+    ).toBe('SUCCESS');
+    const reminded = (await tripOf(tripId, friend.token)).body.visits.find(v => v.id === phare) as {
+      reminder: unknown;
+    };
+    expect(reminded.reminder).toBe(30);
+    const ownersView = (await tripOf(tripId, owner.token)).body.visits.find(v => v.id === phare) as {
+      reminder: unknown;
+    };
+    expect(ownersView.reminder).toBeNull();
+    expect(await (await fetch(link.url)).text()).toContain('BEGIN:VALARM\r\nACTION:DISPLAY\r\n');
+    expect(await (await fetch(link.url)).text()).toContain('TRIGGER:-PT30M');
+    const ownersLink = (await (
+      await request('GET', `/trips/${tripId}/calendar-link`, undefined, owner.token)
+    ).json()) as {
+      url: string;
+    };
+    expect(await (await fetch(ownersLink.url)).text()).not.toContain('VALARM');
 
     // The booking is cancelled: the stage stays, marked so, with the visits.
     expect((await command('POST', `/bookings/${bookingId}/cancel`, {}, owner.token)).status).toBe('SUCCESS');

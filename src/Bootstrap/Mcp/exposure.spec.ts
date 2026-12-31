@@ -228,6 +228,7 @@ describe('the exposure fragments', () => {
       'refuse_setting_proposal',
       'reinstate_listing',
       'release_hold',
+      'remind_trip_visit',
       'remove_calendar_entry',
       'remove_feature_beneficiary',
       'remove_listing_photo',

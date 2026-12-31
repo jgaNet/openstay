@@ -87,6 +87,8 @@ export class CompanionInvitedEvent extends DomainEvent<
 export class JourneyEndsSetEvent extends DomainEvent<
   TripFact & { startPlace: string | null; endPlace: string | null }
 > {}
+/** A member set, changed or removed their own reminder before a visit: the minutes before its time, or null for none. */
+export class VisitReminderSetEvent extends DomainEvent<TripFact & { visitId: string; minutes: number | null }> {}
 /** A member renewed their own calendar link of a trip: the old one answers no more. */
 export class TripCalendarLinkRenewedEvent extends DomainEvent<TripFact> {}
 /** A member detached a visit from the trip (ADR 193): it went back to their own agenda, with the same id. */

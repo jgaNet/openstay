@@ -320,6 +320,17 @@ export const MarkVisitDoneBodySchema = {
   properties: { done: { type: 'boolean', description: 'Whether the visit is done' } },
 } as const;
 
+export const RemindVisitBodySchema = {
+  type: 'object',
+  required: ['minutes'],
+  properties: {
+    minutes: {
+      type: ['integer', 'null'],
+      description: "Minutes before the visit's time their calendar of the trip warns them: 15, 30 or 60; null for none",
+    },
+  },
+} as const;
+
 const PlaceView = {
   type: 'object',
   required: ['name', 'lat', 'lng'],
@@ -362,6 +373,11 @@ const VisitView = {
     sourceId: {
       type: ['string', 'null'],
       description: 'The card it was kept from: get_shared_visit_guides offers the guides others shared of it',
+    },
+    reminder: {
+      type: ['integer', 'null'],
+      description:
+        "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null",
     },
     guide: {
       description: "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",

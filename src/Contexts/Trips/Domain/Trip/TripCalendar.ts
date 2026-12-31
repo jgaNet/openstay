@@ -44,10 +44,17 @@ function elsewhere(stay: { name: string | null; address: string | null; referenc
     .join('\n');
 }
 
+/** The alarm of a visit at a time, that many minutes before it (RFC 5545, 3.6.6); none for a visit of the whole day. */
+function alarm(visit: { title: string; time?: string | null }, minutes: number | undefined): string[] {
+  if (!visit.time || !minutes) return [];
+  return ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text(visit.title)}`, `TRIGGER:-PT${minutes}M`, 'END:VALARM'];
+}
+
 /**
  * A trip as an iCalendar file (RFC 5545, ADR 179): each stage an event over its nights, each visit an event at its time (for its
  * duration, an hour if none is given) or over its day. UIDs are the stages' and visits' own ids, so that a calendar following the
- * link sees them move rather than doubled.
+ * link sees them move rather than doubled. A visit at a time the member asked to be reminded of carries an alarm that many minutes
+ * before it (the storm visit-reminders): the calendar following their own link warns them.
  */
 export function renderTripCalendar(source: TripCalendarSource, at: Date): string {
   const stamp = `${at.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`;
@@ -99,6 +106,7 @@ export function renderTripCalendar(source: TripCalendarSource, at: Date): string
         : []),
       ...(description ? [`DESCRIPTION:${text(description)}`] : []),
       ...(visit.url ? [`URL:${visit.url}`] : []),
+      ...alarm(visit, source.reminders?.[visit.id]),
       'END:VEVENT',
     );
   }

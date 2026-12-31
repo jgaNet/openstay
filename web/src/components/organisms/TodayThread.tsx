@@ -50,6 +50,7 @@ const ICONS = {
   day: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 10h16M8 2v4M16 2v4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z',
   route: 'M3 11 22 2l-9 19-2-8-8-2Z',
+  bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
   trip: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14',
 };
 
@@ -122,6 +123,8 @@ type Act = {
   onClick?: () => void;
   /** A button that is on or off (a visit done): said to a reader. */
   pressed?: boolean;
+  /** A choice among a few, made in the device's own picker (a reminder before a visit): its value now, and what a choice does. */
+  choose?: { value: string; options: [string, string][]; onChange: (value: string) => void };
 };
 
 type Step = {
@@ -331,11 +334,19 @@ export function TodayThread({
     [place, walk !== null ? W.walkFrom(walk) : null].filter(Boolean).join(' · ') || null;
   // A visit's round buttons: its guide asked of the traveller's assistant (made again once it has one), the way to it when it has a
   // place, and the trip where it is. It is validated, or taken back, by holding its round.
+  const remind = async (visitId: string, minutes: number | null) => {
+    const { command, auth, reread } = useTrip.getState();
+    const path = `/trips/${encodeURIComponent(trip.id)}/visits/${encodeURIComponent(visitId)}/reminder`;
+    if (await command!(path, { method: 'PUT', body: { minutes }, auth }))
+      await reread(minutes ? W.reminderSaved : W.reminderRemoved);
+  };
   const visitActs = (
     v: {
       id: string;
       place?: { lat?: number | null; lng?: number | null; name?: string } | null;
       guide?: { steps: number } | null;
+      time?: string | null;
+      reminder?: number | null;
     },
     /** Minutes on foot from the visit before it that day, when that is a reasonable walk: the way there is then on foot. */
     walk: number | null = null,
@@ -350,6 +361,22 @@ export function TodayThread({
         onClick: () => setGuideFor(v.id),
         mark: { 'data-action': 'visit-guide' },
       },
+      // A bell, on a visit at a time: the member's own reminder before it, in their calendar of the trip.
+      ...(v.time
+        ? [
+            {
+              icon: ICONS.bell,
+              label: W.reminder(v.reminder ?? null),
+              pressed: !!v.reminder,
+              mark: { 'data-action': 'visit-reminder' },
+              choose: {
+                value: v.reminder ? String(v.reminder) : '',
+                options: W.reminderChoices,
+                onChange: (value: string) => void remind(v.id, value ? Number(value) : null),
+              },
+            },
+          ]
+        : []),
       ...(to
         ? [
             walk !== null
@@ -1027,7 +1054,27 @@ export function TodayThread({
                 {s.acts && (open === s.id || leaving === s.id) && (
                   <div class={`tt-acts${open === s.id ? '' : ' leaving'}`} role="group" aria-label={s.title}>
                     {s.acts.map((a, n) =>
-                      a.onClick ? (
+                      a.choose ? (
+                        // The device's own list over the round button: a tap opens it, as short as a phone makes it.
+                        <label
+                          key={a.label}
+                          class={`tt-act tt-act-choose${a.pressed ? ' on' : ''}`}
+                          style={{ '--i': n }}
+                          title={a.label}
+                          {...(a.mark ?? {})}
+                        >
+                          <IconSvg path={a.icon} />
+                          <select
+                            aria-label={a.label}
+                            value={a.choose.value}
+                            onChange={e => a.choose!.onChange((e.currentTarget as HTMLSelectElement).value)}
+                          >
+                            {a.choose.options.map(([value, label]) => (
+                              <option value={value}>{label}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : a.onClick ? (
                         <button
                           type="button"
                           key={a.label}

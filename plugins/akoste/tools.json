@@ -1545,6 +1545,13 @@
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -2383,6 +2390,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -3996,6 +4010,13 @@
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -4646,6 +4667,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -6826,6 +6854,13 @@
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -7481,6 +7516,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -8210,6 +8252,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -12385,6 +12434,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -17441,6 +17497,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -31891,6 +31954,13 @@
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -32692,6 +32762,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -33955,6 +34032,13 @@
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -34602,6 +34686,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -35260,6 +35351,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -39395,6 +39493,13 @@
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -40052,6 +40157,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -43301,6 +43413,672 @@
       }
     },
     {
+      "name": "remind_trip_visit",
+      "title": "remind trip visit",
+      "description": "Sets the signed-in member's own reminder before a visit of the trip that has a time: minutes 15, 30 or 60 before it, or null for none. Their calendar of the trip (get_trip_calendar_link, followed in their phone's calendar) then carries an alarm at that time; nothing is sent by Akoste. get_trip says their reminder of each visit. Refused InvalidReminder, NotFound, NotATripMember.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "visitId",
+          "minutes"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Minutes before the visit's time their calendar of the trip warns them: 15, 30 or 60; null for none"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits",
+          "suggestions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt",
+                "startPlace",
+                "startMode",
+                "startTime",
+                "endPlace",
+                "endMode",
+                "endTime"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                },
+                "startPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endPlace": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endMode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endTime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "bookedElsewhere",
+                "guide",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "guide": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is worth knowing at this stage, in plain text; null when none is"
+                },
+                "bookedElsewhere": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "reference"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reservation",
+                "reservationRef",
+                "window",
+                "done",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservation": {
+                  "type": "string"
+                },
+                "reservationRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "window": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "opens",
+                          "closes"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "opens": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days, with their hours, it can be moved within, as its source gave them when it was kept; none: any day"
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "Whether a member marked it done: a step of the day validated"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
+                "guide": {
+                  "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "guideId",
+                        "language",
+                        "title",
+                        "steps",
+                        "minutes",
+                        "version"
+                      ],
+                      "properties": {
+                        "guideId": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "steps": {
+                          "type": "integer"
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "completedSteps": {
+                          "type": "integer",
+                          "description": "How many of its steps the reader finished"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stageId",
+                "title",
+                "kind",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "reason",
+                "suggestedBy",
+                "assistant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "suggestedBy": {
+                  "type": "string"
+                },
+                "assistant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Remind trip visit…",
+        "openai/toolInvocation/invoked": "Remind trip visit: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "RemindVisit",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "remove_calendar_entry",
       "title": "remove calendar entry",
       "description": "Removes an entry from the person's own calendar (entryId). Ask before removing; an entry that is not the person's is NotFound. A visit of a trip is removed from the trip (remove_trip_visit), or detached into the calendar (detach_calendar_entry_from_trip).",
@@ -44234,6 +45012,13 @@
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
                 },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
+                },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
                   "anyOf": [
@@ -44884,6 +45669,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -45588,6 +46380,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -46333,6 +47132,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -48127,6 +48933,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -56993,6 +57806,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",
@@ -72140,6 +72960,13 @@
                     "null"
                   ],
                   "description": "The card it was kept from: get_shared_visit_guides offers the guides others shared of it"
+                },
+                "reminder": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The caller's own reminder: minutes before the visit's time their calendar of the trip warns them, or null"
                 },
                 "guide": {
                   "description": "What the visit's guide is, when it has one; get_trip_visit_guide reads it all",

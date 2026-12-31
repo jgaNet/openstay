@@ -39,6 +39,8 @@ export type Visit = {
   guide?: VisitGuideSummary | null;
   /** The card it was kept from (ADR 242): the guides others shared of that card are offered to it. */
   sourceId?: string | null;
+  /** The reader's own reminder before it, in minutes (the storm visit-reminders): an alarm in their calendar of the trip. */
+  reminder?: number | null;
 };
 export type VisitGuideSummary = {
   guideId: string;

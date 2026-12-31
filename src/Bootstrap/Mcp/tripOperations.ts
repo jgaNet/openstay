@@ -38,6 +38,7 @@ import { PassSuggestionCommandEvent } from '@Contexts/Trips/Application/Commands
 import { InviteCompanionCommandEvent } from '@Contexts/Trips/Application/Commands/InviteCompanion/InviteCompanionCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
+import { RemindVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemindVisit/RemindVisitCommandEvent';
 import { SetJourneyEndsCommandEvent } from '@Contexts/Trips/Application/Commands/SetJourneyEnds/SetJourneyEndsCommandEvent';
 import { AddAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AddAgendaEntry/AddAgendaEntryCommandEvent';
 import { AttachAgendaEntryCommandEvent } from '@Contexts/Trips/Application/Commands/AttachAgendaEntry/AttachAgendaEntryCommandEvent';
@@ -69,6 +70,7 @@ import {
   AttachBookingBodySchema,
   CalendarLinkResSchema,
   ChangeStageBodySchema,
+  RemindVisitBodySchema,
   SetJourneyEndsBodySchema,
   PreviewStageMoveQuerySchema,
   PreviewStageMoveResSchema,
@@ -499,6 +501,14 @@ export const tripOperations: Operation[] = [
   })),
   onTrip('RemoveVisit', underPath(['tripId', 'visitId'], { type: 'object', properties: {} }), input =>
     RemoveVisitCommandEvent.set({ tripId: tripId(input), visitId: String(input.visitId) }),
+  ),
+  // A member's own reminder before a visit (the storm visit-reminders): an alarm in their calendar of the trip.
+  onTrip('RemindVisit', underPath(['tripId', 'visitId'], schema(RemindVisitBodySchema)), input =>
+    RemindVisitCommandEvent.set({
+      tripId: tripId(input),
+      visitId: String(input.visitId),
+      minutes: (input.minutes as number | null) ?? null,
+    }),
   ),
   onTrip('SuggestVisits', underPath(['tripId'], schema(SuggestVisitsBodySchema)), input =>
     SuggestVisitsCommandEvent.set({ tripId: tripId(input), suggestions: input.suggestions as never }),
