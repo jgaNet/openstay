@@ -20,7 +20,15 @@ export interface TripMember {
   startTime?: string | null;
   endMode?: JourneyMode | null;
   endTime?: string | null;
+  /**
+   * Their own reminders (the storm visit-reminders): how many minutes before a visit's time their calendar of the trip warns them,
+   * by the visit's id. A visit with none is not there.
+   */
+  reminders?: Record<string, number>;
 }
+
+/** How long before a visit's time a member may be reminded of it (the storm visit-reminders), in minutes. */
+export const REMINDER_MINUTES = [15, 30, 60] as const;
 
 /** How a member travels to the trip and back (the storm journey-ends). */
 export const JOURNEY_MODES = ['car', 'train', 'plane', 'bus', 'boat', 'bike', 'walk'] as const;

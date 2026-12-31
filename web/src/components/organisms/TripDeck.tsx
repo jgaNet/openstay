@@ -10,7 +10,7 @@ import { useAlert } from '@web/stores/alert';
 import { useTrip, type Deck } from '@web/stores/trip';
 
 // The chevron that closes the visit guide's player: one sign for « refermer » on both.
-const CLOSE_ICON = 'M6 9l6 6 6-6';
+const CLOSE_ICON = 'M6 6l12 12M18 6 6 18';
 const PASS_ICON = 'M6 6l12 12M18 6 6 18';
 const KEEP_ICON =
   'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.2 1.7-2 3.2-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z';
@@ -141,8 +141,8 @@ export function TripDeck({ trip, stage }: { trip: Trip; stage: Stage }) {
 }
 
 /**
- * The deck's window closed (what was kept goes to the plan): a round « ‹ » floating at the top left, over the card, so that the
- * card starts at the top of the screen; the deck's title is said to a screen reader, not shown.
+ * The deck's window closed (what was kept goes to the plan): a round « × » at the top right, over the card, which stays there as
+ * the card scrolls (the owner, 31 December 2026); the deck's title is said to a screen reader, not shown.
  */
 const DONE_ICON = 'M20 6 9 17l-5-5';
 const NO_EVENT_ICON =

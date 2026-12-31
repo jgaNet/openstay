@@ -111,7 +111,11 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
             : null,
         };
       }),
-      visits: withGuides(trip.visits, guides, progress),
+      // Each visit with the caller's own reminder of it (the storm visit-reminders).
+      visits: withGuides(trip.visits, guides, progress).map(v => ({
+        ...v,
+        reminder: trip.members.find(m => m.accountId === caller.data.value)?.reminders?.[v.id] ?? null,
+      })),
       suggestions: trip.suggestions,
     });
   }

@@ -50,6 +50,7 @@ const ICONS = {
   day: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 10h16M8 2v4M16 2v4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z',
   route: 'M3 11 22 2l-9 19-2-8-8-2Z',
+  bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
   trip: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14',
 };
 
@@ -146,6 +147,11 @@ type Step = {
   note?: string | null;
   /** More to do under it when opened, beside its round buttons: moving a visit to another moment. */
   extra?: ComponentChildren;
+  /**
+   * A visit at a time: the member's own reminder before it (the storm visit-reminders), its minutes or null, chosen in a small pill
+   * under the step's buttons rather than a fourth round one.
+   */
+  remind?: { minutes: number | null; set: (minutes: number | null) => void };
   /** Touched, it does this instead of opening: a stage ahead opens the search for what to do there. */
   action?: () => void;
   /** A visit of the trip: held down (or « Fait » in it), it is marked done, or not done again. */
@@ -331,6 +337,12 @@ export function TodayThread({
     [place, walk !== null ? W.walkFrom(walk) : null].filter(Boolean).join(' · ') || null;
   // A visit's round buttons: its guide asked of the traveller's assistant (made again once it has one), the way to it when it has a
   // place, and the trip where it is. It is validated, or taken back, by holding its round.
+  const remind = async (visitId: string, minutes: number | null) => {
+    const { command, auth, reread } = useTrip.getState();
+    const path = `/trips/${encodeURIComponent(trip.id)}/visits/${encodeURIComponent(visitId)}/reminder`;
+    if (await command!(path, { method: 'PUT', body: { minutes }, auth }))
+      await reread(minutes ? W.reminderSaved : W.reminderRemoved);
+  };
   const visitActs = (
     v: {
       id: string;
@@ -464,6 +476,7 @@ export function TodayThread({
       line: walkLine(v.place?.name ?? null, walk),
       body: null,
       acts: visitActs(v, walk),
+      remind: v.time ? { minutes: v.reminder ?? null, set: minutes => void remind(v.id, minutes) } : undefined,
       late: !marked && when === 'done',
       note: v.note ?? null,
       // Its guide, read step by step or listened to; none yet, asked of the traveller's assistant (the storm visit-guide).
@@ -523,10 +536,13 @@ export function TodayThread({
         </div>
       ),
     });
+  // On the trip's last day, what to do there comes before the way back, by its hour (the owner, 31 December 2026): nobody wanders
+  // in a town they have left.
+  const backAt = during && day === trip.to ? minutesOf(mine?.endTime) : null;
   if (focus && outingsCard)
     steps.push({
       id: 'outings',
-      at: Math.max(...steps.map(s => s.at), 18 * 60) + 2,
+      at: Math.min(Math.max(...steps.map(s => s.at), 18 * 60) + 2, backAt == null ? Infinity : backAt - 0.5),
       when: 'info',
       icon: ICONS.outings,
       kind: 'outings',
@@ -729,6 +745,7 @@ export function TodayThread({
           day: d,
           body: null,
           acts: visitActs(v, walk),
+          remind: v.time ? { minutes: v.reminder ?? null, set: minutes => void remind(v.id, minutes) } : undefined,
           note: v.note ?? null,
           // Its guide, ready before the day: one line, which opens it (the owner, 31 December 2026).
           extra: v.guide?.steps ? (
@@ -1009,6 +1026,11 @@ export function TodayThread({
                     {(s.time || (s.day && fMood)) && (
                       <small>
                         {s.time}
+                        {s.remind?.minutes ? (
+                          <span class="tt-step-bell" data-reminder={s.remind.minutes}>
+                            <IconSvg path={ICONS.bell} />
+                          </span>
+                        ) : null}
                         {fMood && (
                           <span class="tt-step-wx" data-sky={fMood}>
                             <IconSvg path={fMood === 'sun' && fNight ? ICONS.moon : skyPath(fMood)} />
@@ -1055,8 +1077,27 @@ export function TodayThread({
                     )}
                   </div>
                 )}
-                {s.acts && (s.note || s.extra) && (open === s.id || leaving === s.id) && (
+                {s.acts && (s.note || s.extra || s.remind) && (open === s.id || leaving === s.id) && (
                   <div class={`tt-step-note${open === s.id ? '' : ' leaving'}`}>
+                    {s.remind && (
+                      // The device's own list over a small pill: a tap opens it, as short as a phone makes it.
+                      <label class={`tt-remind${s.remind.minutes ? ' on' : ''}`} data-action="visit-reminder">
+                        <IconSvg path={ICONS.bell} />
+                        <span>{W.reminder(s.remind.minutes)}</span>
+                        <select
+                          aria-label={W.reminder(s.remind.minutes)}
+                          value={s.remind.minutes ? String(s.remind.minutes) : ''}
+                          onChange={e => {
+                            const value = (e.currentTarget as HTMLSelectElement).value;
+                            s.remind!.set(value ? Number(value) : null);
+                          }}
+                        >
+                          {W.reminderChoices.map(([value, label]) => (
+                            <option value={value}>{label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {s.note && <StepNote text={s.note} more={W.noteMore} less={W.noteLess} />}
                     {s.extra}
                   </div>

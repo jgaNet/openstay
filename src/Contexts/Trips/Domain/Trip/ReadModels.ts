@@ -3,7 +3,11 @@ import { TripPhase, TripProblem } from './TripNow';
 import { VisitGuideSummary } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
 
 /** A visit as its trip is read: what it is, and what its guide is if it has one, never the guide's text (ADR 238). */
-export type TripVisitView = TripVisit & { guide: VisitGuideSummary | null };
+export type TripVisitView = TripVisit & {
+  guide: VisitGuideSummary | null;
+  /** The reader's own reminder before it, in minutes (the storm visit-reminders), where the view is the reader's. */
+  reminder?: number | null;
+};
 
 /** A trip in a member's list. */
 export interface TripSummaryView {
@@ -89,6 +93,8 @@ export interface TripCalendarSource {
   name: string;
   stages: TripStage[];
   visits: TripVisit[];
+  /** The reminders of the member whose link it is (the storm visit-reminders): minutes before a visit's time, by its id. */
+  reminders?: Record<string, number>;
 }
 
 /** The weather where the trip is now (ADR 188): the place it is for, its time zone, its days left in the trip and its next hours. */

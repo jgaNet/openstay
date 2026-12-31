@@ -31,7 +31,17 @@ export class PostgresTripQueries implements ITripQueries {
       'SELECT * FROM trips WHERE NOT deleted AND members @> ?::jsonb',
       JSON.stringify([{ calendarSecret: secret }]),
     );
-    return row ? { id: row.id, name: row.name, stages: stagesOf(row), visits: visitsOf(row) } : null;
+    if (!row) return null;
+    const member = (row.members as { calendarSecret: string; reminders?: Record<string, number> }[]).find(
+      m => m.calendarSecret === secret,
+    );
+    return {
+      id: row.id,
+      name: row.name,
+      stages: stagesOf(row),
+      visits: visitsOf(row),
+      reminders: member?.reminders ?? {},
+    };
   }
 
   async listByMember(accountId: string): Promise<TripSummaryView[]> {

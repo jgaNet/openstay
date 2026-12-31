@@ -28,6 +28,7 @@ import { LeaveSharedGuideCommandEvent } from '@Contexts/Trips/Application/Comman
 import { RateSharedGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RateSharedGuide/RateSharedGuideCommandEvent';
 import { VisitGuideInput } from '@Contexts/Trips/Domain/VisitGuide/DTOs';
 import { MarkVisitDoneCommandEvent } from '@Contexts/Trips/Application/Commands/MarkVisitDone/MarkVisitDoneCommandEvent';
+import { RemindVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemindVisit/RemindVisitCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
 import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandEvent';
 import { DetachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/DetachBooking/DetachBookingCommandEvent';
@@ -197,6 +198,12 @@ export class FastifyTripsController {
   async changeVisit(req: FastifyRequest<VisitId & { Body: Partial<VisitInput> }>, reply: FastifyReply) {
     return reply.acceptCommand(
       ChangeVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId, changes: req.body ?? {} }),
+    );
+  }
+
+  async remindVisit(req: FastifyRequest<VisitId & { Body: { minutes: number | null } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      RemindVisitCommandEvent.set({ tripId: req.params.id, visitId: req.params.visitId, minutes: req.body.minutes }),
     );
   }
 

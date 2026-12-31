@@ -1,0 +1,42 @@
+# A reminder before a visit at a time, as the owner asked on 31 December 2026: « Est ce qu'il y a la possibilité de mettre des
+# rappels sur les événements avec des horaires ? ».
+schemaVersion: 1
+feature: visit-reminders
+intent: >-
+  A member asks to be reminded of a visit of the trip that has a time, some minutes before it: their own calendar of the trip,
+  the one they follow by their link, carries an alarm then, and the phone's calendar warns them.
+done: true
+hotSpots:
+  - question: How is the member warned?
+    decision: >-
+      By an alarm in the calendar of the trip they follow by their own link (the owner, 31 December 2026: « Alarme dans
+      l'agenda »), not by a notification of Akoste: no other context is asked, and nothing runs at the time of the reminder.
+  - question: How long before the visit?
+    decision: >-
+      Chosen on each visit (the owner, 31 December 2026: « Choix par visite »): 15, 30 or 60 minutes before its time, or none;
+      any other number is refused InvalidReminder.
+  - question: Whose reminder is it?
+    decision: >-
+      The member's own, chosen among the visit's buttons (the owner, 31 December 2026: « C'est un choix dans les boutons »):
+      the trip keeps each member's reminders, a member sets only theirs, and only their own link carries them; the trip read by
+      a member says their own reminder of each visit.
+  - question: What of a visit that moves, loses its time, or is removed?
+    decision: >-
+      A reminder is kept while the visit moves, warning before its new time; a visit with no time carries no alarm, and warns
+      again once it has one; a visit removed takes every member's reminder of it away.
+  - question: Is it a new fact?
+    decision: >-
+      Yes, VisitReminderSet, recorded by the trip with the minutes or null; set as it already is, nothing is recorded. No other
+      context listens to it.
+contexts:
+  - id: Trips
+    commands:
+      - name: RemindVisit
+        actor: a signed-in account
+        route: PUT /trips/{param}/visits/{param}/reminder
+        aggregate: Trip
+        events: [VisitReminderSet]
+    queries: []
+    events: [VisitReminderSet]
+    policies: []
+links: []
