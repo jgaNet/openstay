@@ -656,6 +656,14 @@ test('things to do around me (« Flâner autour de moi »): the point the device
     await page.waitForSelector('[data-activity="EV1"]');
     assert.equal(await page.inputValue('#find-place'), 'Autour de moi');
     assert.equal(sent(w, '/activities').at(-1).query, 'lat=46.1603&lng=-1.1511&from=2027-07-01&to=2027-07-01&lang=fr');
+    // What was asked for comes first, above the calendar, and stays on the screen once the calendar has loaded.
+    await page.waitForSelector('[data-item="E1"]');
+    const finder = await page.locator('[data-fold="find"]').boundingBox();
+    const agenda = await page.locator('#agenda').boundingBox();
+    assert.ok(finder.y < agenda.y, 'the finder above the calendar');
+    const viewport = page.viewportSize();
+    const first = await page.locator('[data-activity="EV1"]').boundingBox();
+    assert.ok(first.y < viewport.height && first.y + first.height > 0, 'the first thing to do on the screen');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

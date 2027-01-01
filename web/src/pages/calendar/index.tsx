@@ -135,9 +135,18 @@ export default function CalendarPage() {
     useAgenda.getState().setup(auth);
     void useAgenda.getState().load();
   }, [auth]);
+  // Opened when a page asks for things to do somewhere (?place=…, or ?near=… from « Flâner là où vous êtes »): the finder looks at
+  // once, and comes first, above the calendar. Below it, the calendar loading later pushed it off the screen, and the traveller who
+  // asked for outings saw their calendar (the owner, 1 January 2027).
+  const finder = (
+    <FoldCard fold="find" titleId="find-title" title={copy.find.title} open={asksActivities}>
+      <AgendaFinder copy={copy.find} />
+    </FoldCard>
+  );
   return (
     <div class="account-col">
       <Alert />
+      {asksActivities && finder}
       <section id="agenda">
         <h1>{copy.title}</h1> <p class="lede">{copy.lede}</p> <AgendaBoard copy={copy.board} />
       </section>{' '}
@@ -145,10 +154,7 @@ export default function CalendarPage() {
       <FoldCard fold="add" titleId="add-title" title={copy.add.title}>
         <AgendaAddForm copy={copy.add} />
       </FoldCard>{' '}
-      {/* Opened when the home page asks for things to do somewhere (?place=…): the finder looks at once. */}
-      <FoldCard fold="find" titleId="find-title" title={copy.find.title} open={asksActivities}>
-        <AgendaFinder copy={copy.find} />
-      </FoldCard>{' '}
+      {!asksActivities && finder}{' '}
       <FoldCard fold="link" titleId="sub-title" title={copy.subTitle}>
         <p class="hint">{copy.subHint}</p> <AgendaCalendarLink showLabel={copy.showLink} />
       </FoldCard>
