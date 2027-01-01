@@ -2321,6 +2321,13 @@ for (const { prefix, lang, t } of LANGS) {
       // As « Flâner à … » at a stage, a menu first: the outings, the places to see, where to sleep, a link of one's own — the
       // tables only when some were found (the owner, 1 January 2027).
       await page.waitForSelector('#near-menu[open] [data-scope="events"]');
+      // Opened from a page scrolled down, the menu is on the screen, not where the page's flow puts it (the owner, 1 January 2027).
+      const menuBox = await page.$eval('#near-menu', d => {
+        const box = d.getBoundingClientRect();
+        return [getComputedStyle(d).position, box.top >= 0 && box.bottom <= innerHeight + 1, box.top, box.bottom];
+      });
+      assert.equal(menuBox[0], 'fixed');
+      assert.ok(menuBox[1], menuBox.join(' '));
       assert.deepEqual(
         await page.locator('#near-menu [data-scope]').evaluateAll(all => all.map(e => e.dataset.scope)),
         ['events', 'sights', 'stays', 'link'],

@@ -4593,7 +4593,8 @@ html :where(.fold, .subfold) p {
 }
 /* Held to the screen whatever the page around it says: a window put straight under the page (« Flâner là où vous êtes ») was made
    relative by the page's own rule, and opened at the page's top, above a page already scrolled down (the owner, 1 January 2027). */
-dialog.trip-deck-sheet {
+dialog.trip-deck-sheet,
+dialog.trip-sheet {
   position: fixed;
   inset: 0;
 }
