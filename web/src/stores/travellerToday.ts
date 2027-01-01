@@ -61,7 +61,7 @@ export type Leg = {
   estimated: boolean;
 };
 
-export type Tab = 'today' | 'trip' | 'todo' | 'messages';
+export type Tab = 'today' | 'trip' | 'memories' | 'messages';
 export type Scope = 'all' | 'events' | 'sights' | 'meals' | 'stays' | 'link';
 export type Finder = {
   stageId: string | null;

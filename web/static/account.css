@@ -10057,3 +10057,157 @@ body[data-page='today'][data-daypart] .tt-tabs {
     animation: none;
   }
 }
+
+/* « Souvenirs » on « Aujourd'hui » (ADR 244): the trip's photos and notes kept on the device, by day, three photos a row on a phone. */
+.tm .tm-kept {
+  margin: 2px 0 10px;
+  font-size: 0.9rem;
+}
+.tm-adds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tm-adds > .pill-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tm-adds > .pill-btn {
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  white-space: nowrap;
+}
+.tm-pick {
+  position: relative;
+  cursor: pointer;
+}
+.tm-pick:focus-within {
+  outline: 2px solid var(--teal, #0f766e);
+  outline-offset: 2px;
+}
+.tm-note-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.tm-note-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.tm-note-form textarea,
+.tm-note-form select {
+  width: 100%;
+  font: inherit;
+}
+.tm-note-where {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.tm-note-acts {
+  display: flex;
+  gap: 8px;
+}
+.tm-said:empty {
+  display: none;
+}
+.tm-by {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--line, #e5e7eb);
+}
+.tm-by button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.tm-by button[aria-pressed='true'] {
+  background: var(--teal, #0f766e);
+  color: #fff;
+  font-weight: 600;
+}
+.tm .tm-said {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+}
+.tm .tm-day {
+  margin-top: 14px;
+}
+.tm-day h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+.tm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tm-item {
+  position: relative;
+  min-width: 0;
+}
+.tm-photo img,
+.tm-photo .tm-photo-wait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--line, #e5e7eb);
+}
+.tm-note {
+  grid-column: 1 / -1;
+  padding: 10px 36px 10px 12px;
+  border-radius: 10px;
+  background: var(--soft, rgba(15, 118, 110, 0.08));
+}
+.tm-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tm-where {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: var(--muted, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.tm-fragile {
+  margin: 14px 0 0;
+  font-size: 0.82rem;
+}

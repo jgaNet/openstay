@@ -33,6 +33,9 @@ travellers lived: no photo, no word.
 - **A note stays on the device too** by default, and is put online by the same choice as a photo.
 - **Online is reserved first:** putting memories online is a feature reserved to the accounts the maintainer chooses (ADR 223); its
   price and its payment are a decision of their own, later.
+- **Seen by day, by stage or by visit.** Each trip has its album; within it the traveller sees the memories by day, by the stage
+  slept at that day, or by visit (the maintainer: « Est-ce que les photos peuvent être groupées en fonction des voyages, des étapes
+  ou des visites ? »).
 - **Two steps.** First the tab and the album kept on the device (the web app alone, nothing on the server); then putting online, the
   `TripMemory` aggregate, its routes and the reserved feature.
 
