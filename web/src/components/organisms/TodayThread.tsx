@@ -257,6 +257,7 @@ export function TodayThread({
     stage?.booking ? (myBookings.find(b => b.id === stage.booking!.id)?.houseRules ?? null) : null;
   // A stage's place to sleep: its listing's name and where it stands on the map, when the traveller's own booking says it.
   const listings = useTravellerToday(state => state.listings);
+  const entries = useTravellerToday(state => state.entries);
   const stayOf = (stage: Stage | undefined) => {
     const mine = stage?.booking ? myBookings.find(b => b.id === stage.booking!.id) : undefined;
     const listing = mine ? listings[mine.listingId] : undefined;
@@ -483,6 +484,26 @@ export function TodayThread({
       extra: v.guide?.steps ? (
         <VisitGuidePlayer tripId={trip.id} visitId={v.id} summary={v.guide} place={v.place} />
       ) : null,
+    });
+  }
+  // What the traveller kept in their own calendar for the day, with or without a trip (« Flâner là où vous êtes »): on the path
+  // by its hour, and touched, their calendar (the owner, 1 January 2027).
+  for (const e of entries) {
+    const start = minutesOf(e.time);
+    const kind = kindOf({ kind: e.kind ?? 'activity' });
+    const when: When =
+      start == null ? 'day' : start + (e.duration ?? 60) <= at ? 'done' : start <= at ? 'now' : 'later';
+    steps.push({
+      id: `entry:${e.id}`,
+      at: start ?? morning,
+      when,
+      icon: KIND_ICONS[kind],
+      kind,
+      time: e.time ?? W.allDayShort,
+      title: e.title,
+      line: e.place?.name ?? W.inMyCalendar,
+      body: null,
+      acts: [{ icon: ICONS.day, label: W.openCalendar, href: pageLink('calendar/'), mark: { 'data-entry': e.id } }],
     });
   }
   if (arrival && arrivalCard && arrival.checkIn > day) {

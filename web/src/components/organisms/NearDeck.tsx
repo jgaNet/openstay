@@ -10,6 +10,7 @@ import { located } from '@web/lib/trip';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { useAlert } from '@web/stores/alert';
 import { useNearDeck } from '@web/stores/nearDeck';
+import { useTravellerToday } from '@web/stores/travellerToday';
 
 const CLOSE_ICON = 'M6 6l12 12M18 6 6 18';
 const PASS_ICON = 'M6 6l12 12M18 6 6 18';
@@ -74,6 +75,8 @@ export function NearDeckDialog() {
       : await command(`/agenda/activities/${encodeURIComponent(String(card.id))}/pass`, { auth });
     if (!done) return void useNearDeck.getState().patch(current.serial, { busy: false });
     if (keep) show('ok', W.kept.replace('{title}', card.title).replace('{day}', longDay(day, T.locale)));
+    // What is kept shows at once on the day's path, when « Aujourd'hui » shows one.
+    if (keep) void useTravellerToday.getState().readEntries();
     else hide();
     if (element) {
       element.classList.add(keep ? 'gone-keep' : 'gone-pass');
