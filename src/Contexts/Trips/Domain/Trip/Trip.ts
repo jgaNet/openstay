@@ -28,6 +28,7 @@ import {
   CompanionInvitedEvent,
   InvitationRenewedEvent,
   JourneyEndsSetEvent,
+  VisitReminderDueEvent,
   VisitReminderSetEvent,
   MemberJoinedEvent,
   MemberLeftEvent,
@@ -99,7 +100,9 @@ export interface BookingToAttach {
 }
 
 /** A member's reminders without the one of a visit. */
-function withoutVisit(reminders: Record<string, number>, visitId: string): Record<string, number> {
+import { DEFAULT_REMINDER_ZONE, instantOf, ringOf } from './VisitReminders';
+
+function withoutVisit<T>(reminders: Record<string, T>, visitId: string): Record<string, T> {
   return Object.fromEntries(Object.entries(reminders).filter(([id]) => id !== visitId));
 }
 
@@ -659,7 +662,11 @@ export class Trip extends AggregateRoot {
     // The members' reminders of it go with it.
     this.#members = this.#members.map(m => {
       if (!m.reminders || !(input.visitId in m.reminders)) return m;
-      return { ...m, reminders: withoutVisit(m.reminders, input.visitId) };
+      return {
+        ...m,
+        reminders: withoutVisit(m.reminders, input.visitId),
+        ...(m.remindersSent ? { remindersSent: withoutVisit(m.remindersSent, input.visitId) } : {}),
+      };
     });
     this.record(
       VisitRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),
@@ -1038,6 +1045,88 @@ export class Trip extends AggregateRoot {
       }),
     );
     return Result.ok(input.minutes);
+  }
+
+  /**
+   * The reminders still to be told on the members' devices (the storm visit-reminder-push): each member's reminder before a visit at
+   * a time, which has not rung for that day, that hour and that delay yet.
+   */
+  #pendingReminders(): { member: TripMember; visit: TripVisit & { time: string }; minutes: number; ring: string }[] {
+    return this.#members.flatMap(member =>
+      Object.entries(member.reminders ?? {}).flatMap(([visitId, minutes]) => {
+        const visit = this.#visits.find(v => v.id === visitId);
+        if (!visit?.time) return [];
+        const ring = ringOf({ day: visit.day, time: visit.time }, minutes);
+        if (member.remindersSent?.[visitId] === ring) return [];
+        return [{ member, visit: { ...visit, time: visit.time }, minutes, ring }];
+      }),
+    );
+  }
+
+  /**
+   * The earliest day a reminder still to be told falls on, or null: the sweep reads only the trips whose next reminder is by
+   * tomorrow, wide enough for every time zone.
+   */
+  get nextReminderDay(): string | null {
+    const days = this.#pendingReminders().map(p => p.visit.day);
+    return days.length ? days.reduce((a, b) => (b < a ? b : a)) : null;
+  }
+
+  /**
+   * Where the visits with a reminder still to be told are, to read their time zone: the visit's place, or else the stage slept at
+   * that night, or else the trip's first stage with a point; none when nothing in the trip says where.
+   */
+  reminderPlaces(): { visitId: string; lat: number; lng: number }[] {
+    const pointOf = (p: TripPlace | null | undefined) => (p && p.lat !== null && p.lng !== null ? p : null);
+    const seen = new Set<string>();
+    return this.#pendingReminders().flatMap(({ visit }) => {
+      if (seen.has(visit.id)) return [];
+      seen.add(visit.id);
+      const night = this.#stages.find(st => st.checkIn <= visit.day && visit.day < st.checkOut);
+      const point =
+        pointOf(visit.place) ?? pointOf(night?.place) ?? pointOf(this.#stages.find(st => pointOf(st.place))?.place);
+      return point ? [{ visitId: visit.id, lat: point.lat!, lng: point.lng! }] : [];
+    });
+  }
+
+  /**
+   * Tells the reminders whose time has come (the storm visit-reminder-push): each member's reminder whose delay before its visit's
+   * hour has begun records VisitReminderDue, once for that day, that hour and that delay. A reminder whose visit has already begun is
+   * not told: it is settled, without a fact. A visit's hour is read in its zone, as located by the server, or else Akoste's. Answers
+   * how many reminders were told or settled: none, and there is nothing to save.
+   */
+  dueReminders(input: { at: Date; zones: Record<string, string> }): number {
+    const now = input.at.getTime();
+    const settled: { accountId: string; visitId: string; ring: string }[] = [];
+    for (const { member, visit, minutes, ring } of this.#pendingReminders()) {
+      const starts = instantOf(visit.day, visit.time, input.zones[visit.id] ?? DEFAULT_REMINDER_ZONE).getTime();
+      if (now < starts - minutes * 60_000) continue;
+      settled.push({ accountId: member.accountId, visitId: visit.id, ring });
+      if (now >= starts) continue;
+      this.record(
+        VisitReminderDueEvent.set({
+          id: Id.generate().value,
+          tripId: this.id,
+          accountId: member.accountId,
+          visitId: visit.id,
+          title: visit.title,
+          place: visit.place?.name ?? null,
+          day: visit.day,
+          time: visit.time.slice(0, 5),
+          minutes,
+          at: input.at.toISOString(),
+        }),
+      );
+    }
+    if (!settled.length) return 0;
+    this.#members = this.#members.map(m => {
+      const mine = settled.filter(s => s.accountId === m.accountId);
+      if (!mine.length) return m;
+      const sent = { ...(m.remindersSent ?? {}) };
+      for (const s of mine) sent[s.visitId] = s.ring;
+      return { ...m, remindersSent: sent };
+    });
+    return settled.length;
   }
 
   /** A member renews their own calendar link: the old one answers no more. Answers the new one. */

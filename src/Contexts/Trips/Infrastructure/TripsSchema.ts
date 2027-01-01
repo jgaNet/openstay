@@ -22,6 +22,8 @@ export const TRIPS_SCHEMA = `
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS from_agendas JSONB NOT NULL DEFAULT '[]'::jsonb;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS passed JSONB NOT NULL DEFAULT '[]'::jsonb;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS invitations_sent JSONB NOT NULL DEFAULT '[]'::jsonb;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS next_reminder_day TEXT;
+  CREATE INDEX IF NOT EXISTS trips_next_reminder ON trips (next_reminder_day COLLATE "C") WHERE next_reminder_day IS NOT NULL;
   CREATE INDEX IF NOT EXISTS trips_members ON trips USING GIN (members jsonb_path_ops);
   CREATE INDEX IF NOT EXISTS trips_stages ON trips USING GIN (stages jsonb_path_ops);
 `;
@@ -223,3 +225,17 @@ export const GUIDE_PROGRESS_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS guide_progress_trip ON guide_progress (trip_id, account_id);
 `;
+
+/**
+ * The trips whose members asked for a reminder before the reminders were told on their devices (the storm visit-reminder-push) are
+ * read once by the sweep: their next reminder is not known yet, so their first day stands for it, which no visit precedes. The sweep
+ * then saves the day it is.
+ */
+export const TRIPS_NEXT_REMINDER_DAY: [string, string] = [
+  '2026-12-31-trips-next-reminder-day',
+  `
+  UPDATE trips SET next_reminder_day = from_day
+    WHERE next_reminder_day IS NULL AND NOT deleted
+      AND jsonb_path_exists(members, '$[*].reminders.* ? (@ > 0)');
+  `,
+];

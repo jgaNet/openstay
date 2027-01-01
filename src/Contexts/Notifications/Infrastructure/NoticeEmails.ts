@@ -1175,6 +1175,12 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             blocks: [action('Listen to the guide', notice.guideUrl)],
           };
 
+    // A reminder before a visit (the storm visit-reminder-push): told on the devices only, these words are never sent.
+    case 'visit-reminder':
+      return lang === 'fr'
+        ? { subject: `${notice.title} à ${notice.time}`, blocks: [action('Voir la journée', notice.tripUrl)] }
+        : { subject: `${notice.title} at ${notice.time}`, blocks: [action('See the day', notice.tripUrl)] };
+
     case 'host-debt-incurred': {
       const amount = money(notice.amount, notice.currency, lang);
       const owed = money(notice.owed, notice.currency, lang);
@@ -1614,7 +1620,7 @@ function money(amount: number, currency: string, lang: Lang): string {
  * The kinds told in the inbox and on the devices only, never by email (ADR 241): the notice services accept them without sending,
  * so that they are pushed once accepted.
  */
-const NOT_EMAILED = new Set<string>(['guide-voiced']);
+const NOT_EMAILED = new Set<string>(['guide-voiced', 'visit-reminder']);
 
 /** Whether a notice is sent by email; one that is not is accepted at once, then pushed. */
 export function emailed(notice: Pick<NoticeToSend, 'kind'>): boolean {
@@ -1644,6 +1650,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'telling-given-up':
     case 'feature-reservation-ending':
     case 'guide-voiced':
+    case 'visit-reminder':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':

@@ -25,6 +25,11 @@ export interface TripMember {
    * by the visit's id. A visit with none is not there.
    */
   reminders?: Record<string, number>;
+  /**
+   * The reminders already told on their devices (the storm visit-reminder-push), by the visit's id: what each rang for, its day, its
+   * hour and how long before. A reminder whose visit moved, or whose time changed, rings again.
+   */
+  remindersSent?: Record<string, string>;
 }
 
 /** How long before a visit's time a member may be reminded of it (the storm visit-reminders), in minutes. */

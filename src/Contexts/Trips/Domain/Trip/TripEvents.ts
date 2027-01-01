@@ -93,3 +93,20 @@ export class VisitReminderSetEvent extends DomainEvent<TripFact & { visitId: str
 export class TripCalendarLinkRenewedEvent extends DomainEvent<TripFact> {}
 /** A member detached a visit from the trip (ADR 193): it went back to their own agenda, with the same id. */
 export class VisitDetachedEvent extends DomainEvent<TripFact & { visitId: string }> {}
+
+/**
+ * A member's reminder before a visit fell due (the storm visit-reminder-push): the time they asked to be warned before its hour has
+ * come, and it is told on their devices. `id` is this telling's, once; `day` and `time` the visit's, on its place's clocks.
+ */
+export class VisitReminderDueEvent extends DomainEvent<{
+  id: string;
+  tripId: string;
+  accountId: string;
+  visitId: string;
+  title: string;
+  place: string | null;
+  day: string;
+  time: string;
+  minutes: number;
+  at: string;
+}> {}

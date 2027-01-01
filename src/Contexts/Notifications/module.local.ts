@@ -50,7 +50,12 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/ListingCalendarIntegrationEvents';
 import { GuideVoicedNoticeOwing } from '@Contexts/Notifications/Domain/GuideNotice/GuideVoicedNoticeOwing';
 import { VisitGuideVoicedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/VisitGuideVoicedIntegrationEventHandler';
-import { VisitGuideVoicedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/TripIntegrationEvents';
+import {
+  VisitGuideVoicedIntegrationEvent,
+  VisitReminderDueIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/TripIntegrationEvents';
+import { VisitReminderNoticeOwing } from '@Contexts/Notifications/Domain/VisitReminderNotice/VisitReminderNoticeOwing';
+import { VisitReminderDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/VisitReminderDueIntegrationEventHandler';
 import { OutsideCalendarNoticeOwing } from '@Contexts/Notifications/Domain/OutsideCalendarNotice/OutsideCalendarNoticeOwing';
 import { OutsideCalendarStoppedAnsweringIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarStoppedAnsweringIntegrationEventHandler';
 import { OutsideCalendarAnsweringAgainIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarAnsweringAgainIntegrationEventHandler';
@@ -202,6 +207,7 @@ export function notificationsWiring(
   const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
   const outsideCalendarOwing = new OutsideCalendarNoticeOwing(notices, languages);
   const guideVoicedOwing = new GuideVoicedNoticeOwing(notices, languages);
+  const visitReminderOwing = new VisitReminderNoticeOwing(notices, languages);
   const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
@@ -360,6 +366,10 @@ export function notificationsWiring(
       {
         event: VisitGuideVoicedIntegrationEvent,
         handlers: [new VisitGuideVoicedIntegrationEventHandler(guideVoicedOwing)],
+      },
+      {
+        event: VisitReminderDueIntegrationEvent,
+        handlers: [new VisitReminderDueIntegrationEventHandler(visitReminderOwing)],
       },
       {
         event: OutsideCalendarAnsweringAgainIntegrationEvent,

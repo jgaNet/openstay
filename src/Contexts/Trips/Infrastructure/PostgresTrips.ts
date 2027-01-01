@@ -13,7 +13,7 @@ import {
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 import { Trip } from '@Contexts/Trips/Domain/Trip/Trip';
 
-import { TRIPS_SCHEMA } from './TripsSchema';
+import { TRIPS_NEXT_REMINDER_DAY, TRIPS_SCHEMA } from './TripsSchema';
 
 /** One trip row, as the database keeps it. */
 export type TripRow = {
@@ -99,6 +99,7 @@ export function tripSnapshotOf(row: TripRow): TripSnapshot {
 export class PostgresTrips implements ITripRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('trips', TRIPS_SCHEMA);
+    database.migration(TRIPS_NEXT_REMINDER_DAY[0], 'trips', TRIPS_NEXT_REMINDER_DAY[1]);
   }
 
   async findById(id: string): Promise<Trip | null> {
@@ -127,6 +128,16 @@ export class PostgresTrips implements ITripRepository {
     return rows.map(row => Trip.fromSnapshot(tripSnapshotOf(row)));
   }
 
+  async findWithRemindersBy(day: string, limit: number): Promise<Trip[]> {
+    const rows = await this.database.all<TripRow>(
+      `SELECT * FROM trips WHERE NOT deleted AND next_reminder_day <= ?
+        ORDER BY next_reminder_day COLLATE "C" ASC, seq ASC LIMIT ?`,
+      day,
+      limit,
+    );
+    return rows.map(row => Trip.fromSnapshot(tripSnapshotOf(row)));
+  }
+
   async save(trip: Trip): Promise<IResult<undefined>> {
     const s = trip.toSnapshot();
     const members = JSON.stringify(s.members);
@@ -136,11 +147,13 @@ export class PostgresTrips implements ITripRepository {
     const fromAgendas = JSON.stringify(s.fromAgendas ?? []);
     const passed = JSON.stringify(s.passed ?? []);
     const invitationsSent = JSON.stringify(s.invitationsSent ?? []);
+    // The day of its next reminder still to be told, kept beside the trip so that the sweep reads only the trips it may be due in.
+    const nextReminderDay = s.deleted ? null : trip.nextReminderDay;
     const changes =
       s.version === 0
         ? await this.database.run(
-            `INSERT INTO trips (id, name, owner_id, from_day, to_day, invitation, members, stages, visits, suggestions, from_agendas, passed, invitations_sent, deleted, created_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, 1)`,
+            `INSERT INTO trips (id, name, owner_id, from_day, to_day, invitation, members, stages, visits, suggestions, from_agendas, passed, invitations_sent, next_reminder_day, deleted, created_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, 1)`,
             s.id,
             s.name,
             s.ownerId,
@@ -154,12 +167,13 @@ export class PostgresTrips implements ITripRepository {
             fromAgendas,
             passed,
             invitationsSent,
+            nextReminderDay,
             s.deleted,
             s.createdAt,
           )
         : await this.database.run(
             `UPDATE trips SET name = ?, from_day = ?, to_day = ?, invitation = ?, members = ?::jsonb, stages = ?::jsonb,
-               visits = ?::jsonb, suggestions = ?::jsonb, from_agendas = ?::jsonb, passed = ?::jsonb, invitations_sent = ?::jsonb, deleted = ?, version = ? WHERE id = ? AND version = ?`,
+               visits = ?::jsonb, suggestions = ?::jsonb, from_agendas = ?::jsonb, passed = ?::jsonb, invitations_sent = ?::jsonb, next_reminder_day = ?, deleted = ?, version = ? WHERE id = ? AND version = ?`,
             s.name,
             s.from,
             s.to,
@@ -171,6 +185,7 @@ export class PostgresTrips implements ITripRepository {
             fromAgendas,
             passed,
             invitationsSent,
+            nextReminderDay,
             s.deleted,
             s.version + 1,
             s.id,

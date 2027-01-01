@@ -31,3 +31,22 @@ export class VisitGuideVoicedIntegrationEvent extends IntegrationEvent<{
   steps: number;
   guideUrl: string;
 }> {}
+
+/**
+ * A member's reminder before a visit fell due (the storm visit-reminder-push), for Notifications to tell on their devices. `id` is
+ * this telling's, once; `accountId` the member; `tripId` and `visitId` the visit's place in the trip; `title` the visit's as it reads,
+ * `place` its place's name or null; `day` and `time` its day and hour on its place's clocks; `minutes` how long before it the member
+ * asked to be warned; `tripUrl` the page of the day.
+ */
+export class VisitReminderDueIntegrationEvent extends IntegrationEvent<{
+  id: string;
+  accountId: string;
+  tripId: string;
+  visitId: string;
+  title: string;
+  place: string | null;
+  day: string;
+  time: string;
+  minutes: number;
+  tripUrl: string;
+}> {}

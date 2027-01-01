@@ -950,3 +950,78 @@ describe('Trip: a member reminded of a visit (the storm visit-reminders)', () =>
     expect(remindersOf(trip, OWNER)).toEqual({});
   });
 });
+
+describe('Trip: a reminder told on the member’s devices when it falls due (the storm visit-reminder-push)', () => {
+  // The Aquarium is on 11 July 2027 at 10:00 in Paris: 08:00 UTC, summer time.
+  const PARIS = 'Europe/Paris';
+  const reminded = (minutes = 30) => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    const [id] = trip.addVisits({
+      by: OWNER,
+      visits: [
+        { title: 'Aquarium', day: '2027-07-11', time: '10:00', place: { name: 'Nîmes', lat: 43.83, lng: 4.36 } },
+      ],
+      at: AT,
+    }).data!;
+    trip.remindVisit({ by: FRIEND, visitId: id, minutes, at: AT });
+    trip.pullDomainEvents();
+    return { trip, id };
+  };
+  const utc = (iso: string) => new Date(iso);
+
+  it('is told once its delay before the visit’s hour has begun, on the visit’s clocks, and only once', () => {
+    const { trip, id } = reminded(30);
+    expect(trip.nextReminderDay).toBe('2027-07-11');
+    expect(trip.dueReminders({ at: utc('2027-07-11T07:29:00Z'), zones: { [id]: PARIS } })).toBe(0);
+    expect(names(trip)).toEqual([]);
+    expect(trip.dueReminders({ at: utc('2027-07-11T07:30:00Z'), zones: { [id]: PARIS } })).toBe(1);
+    const [due] = trip.pullDomainEvents();
+    expect(due.name).toBe('VisitReminderDueEvent');
+    expect(due.payload).toEqual({
+      id: expect.any(String),
+      tripId: trip.id,
+      accountId: FRIEND,
+      visitId: id,
+      title: 'Aquarium',
+      place: 'Nîmes',
+      day: '2027-07-11',
+      time: '10:00',
+      minutes: 30,
+      at: '2027-07-11T07:30:00.000Z',
+    });
+    expect(trip.nextReminderDay).toBeNull();
+    expect(trip.dueReminders({ at: utc('2027-07-11T07:45:00Z'), zones: { [id]: PARIS } })).toBe(0);
+    expect(names(trip)).toEqual([]);
+  });
+
+  it('reads the hour in the zone the server located, and in Akoste’s when none was', () => {
+    const { trip, id } = reminded(15);
+    // 10:00 in New York is 14:00 UTC: at 09:45 Paris time, nothing is due there yet.
+    expect(trip.dueReminders({ at: utc('2027-07-11T07:45:00Z'), zones: { [id]: 'America/New_York' } })).toBe(0);
+    expect(trip.dueReminders({ at: utc('2027-07-11T07:45:00Z'), zones: {} })).toBe(1);
+    expect(names(trip)).toEqual(['VisitReminderDueEvent']);
+  });
+
+  it('rings again once its visit moves or its delay changes, and not for a visit that has begun', () => {
+    const { trip, id } = reminded(30);
+    trip.dueReminders({ at: utc('2027-07-11T07:30:00Z'), zones: { [id]: PARIS } });
+    trip.changeVisit({ by: OWNER, visitId: id, changes: { time: '15:00' }, at: AT, offsetSeconds: 0 });
+    expect(trip.nextReminderDay).toBe('2027-07-11');
+    trip.pullDomainEvents();
+    // Its new hour has already begun by the time the sweep reads it: settled, without a fact.
+    expect(trip.dueReminders({ at: utc('2027-07-11T13:05:00Z'), zones: { [id]: PARIS } })).toBe(1);
+    expect(names(trip)).toEqual([]);
+    expect(trip.nextReminderDay).toBeNull();
+    trip.remindVisit({ by: FRIEND, visitId: id, minutes: 60, at: AT });
+    expect(trip.nextReminderDay).toBe('2027-07-11');
+  });
+
+  it('says where a visit is to read its zone: its place, or the stage slept at, and nothing for a visit at no time', () => {
+    const { trip, id } = reminded(30);
+    expect(trip.reminderPlaces()).toEqual([{ visitId: id, lat: 43.83, lng: 4.36 }]);
+    trip.changeVisit({ by: OWNER, visitId: id, changes: { time: null }, at: AT, offsetSeconds: 0 });
+    expect(trip.reminderPlaces()).toEqual([]);
+    expect(trip.nextReminderDay).toBeNull();
+  });
+});

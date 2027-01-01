@@ -907,3 +907,18 @@ events:
           title: string
           tripId: string
           visitId: string
+  VisitReminderDue:
+    publisher: Trips
+    versions:
+      - version: 1
+        payload:
+          accountId: string
+          day: string
+          id: string
+          minutes: number
+          place: string?
+          time: string
+          title: string
+          tripId: string
+          tripUrl: string
+          visitId: string

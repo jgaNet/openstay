@@ -288,6 +288,7 @@ import { NoNarrationVoice } from '@Contexts/Trips/Infrastructure/NoNarrationVoic
 import { INarrationVoice } from '@Contexts/Trips/Application/Ports/INarrationVoice';
 import { StoredNarrationSounds } from '@Contexts/Trips/Infrastructure/StoredNarrationSounds';
 import { VoiceVisitGuidesCommandEvent } from '@Contexts/Trips/Application/Commands/VoiceVisitGuides/VoiceVisitGuidesCommandEvent';
+import { RemindVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/RemindVisits/RemindVisitsCommandEvent';
 import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 import { NoTravelTimes } from '@Contexts/Booking/Infrastructure/NoTravelTimes';
@@ -1453,7 +1454,8 @@ export async function createApplication({
   // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
   // day before their event and let go of after it (the event-venues storm); the listing photos kept before ADR 157 are written again
   // without their metadata, a few each time, until none is owed (ADR 160); the feature reservations that end within thirty days are told,
-  // and those whose date passed open (the feature-reservations storm). The Tracker records each run
+  // and those whose date passed open (the feature-reservations storm); the members' reminders before their visits whose time has come
+  // are told on their devices (the storm visit-reminder-push). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   // However many processes serve the application, they run in one only: the one that leads (ADR 182), asked at each tick, so that
@@ -1490,6 +1492,7 @@ export async function createApplication({
       RecoverStalledApprovalsCommandEvent.set({}),
       SweepFeatureReservationsCommandEvent.set({}),
       VoiceVisitGuidesCommandEvent.set({}),
+      RemindVisitsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

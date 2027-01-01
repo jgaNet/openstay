@@ -11,6 +11,11 @@ export interface ITripRepository {
   findByBooking(bookingId: string): Promise<Trip[]>;
   /** The trips, not deleted, an account is a member of, the oldest first. */
   findByMember(accountId: string): Promise<Trip[]>;
+  /**
+   * The trips, not deleted, whose next reminder still to be told falls on this day or before (the storm visit-reminder-push), the
+   * earliest first, at most `limit`: what the reminders' sweep asks the trips whose reminders may be due.
+   */
+  findWithRemindersBy(day: string, limit: number): Promise<Trip[]>;
   /** Saves the trip at the version it was read at; a trip changed since is a ConcurrencyConflict. */
   save(trip: Trip): Promise<IResult<undefined>>;
 }
