@@ -1,9 +1,9 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageGuide } from '@web/components/molecules/StageGuide';
 import { Alert } from '@web/components/molecules/Alert';
-import { NearDeckDialog } from '@web/components/organisms/NearDeck';
+import { NearDeckDialog, NearMenuDialog } from '@web/components/organisms/NearDeck';
 import { hasArrival, TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
 import { TodayCardsDialog, TodayFinder, TodayFinderSheet, useFinderTitle } from '@web/components/organisms/TodayFinder';
@@ -20,7 +20,8 @@ import { useCommand } from '@web/hooks/useCommand';
 import { useMedia } from '@web/hooks/useMedia';
 import { useSignedInBackHere } from '@web/hooks/useSignedInBackHere';
 import { lang, words } from '@web/lib/akoste';
-import { shortDay } from '@web/lib/agenda';
+import { httpLink, shortDay } from '@web/lib/agenda';
+import { directions, pointOf } from '@web/lib/trip';
 import {
   arrivalStage,
   comingTrips,
@@ -64,12 +65,14 @@ function Loading({ label }: { label: string }) {
 }
 
 /**
- * With no trip, what there is to do today all the same: the entries of the person's own calendar for the day, by their hour, each
- * opening the calendar (the owner, 1 January 2027). Nothing planned, nothing said.
+ * With no trip, what there is to do today all the same: the entries of the person's own calendar for the day, by their hour. Each
+ * opens as a trip's visit does, in place: its note, the way there, its page, and the calendar to change it (the owner, 1 January
+ * 2027). Nothing planned, nothing said.
  */
 function TodayEntries() {
   const W = todayWords();
   const entries = useTravellerToday(state => state.entries);
+  const [opened, setOpened] = useState<string | null>(null);
   if (!entries.length) return null;
   const sorted = [...entries].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
   return (
@@ -78,17 +81,49 @@ function TodayEntries() {
       <ul>
         {sorted.map(e => (
           <li key={e.id} data-entry={e.id}>
-            <a href={pageLink('calendar/')} data-nav-keep>
+            <button
+              type="button"
+              class="tt-entry-head"
+              aria-expanded={opened === e.id}
+              onClick={() => setOpened(opened === e.id ? null : e.id)}
+            >
               <span class="tt-entry-time">{e.time ?? W.allDayShort}</span>
               <span class="tt-entry-text">
                 <strong>{e.title}</strong>
                 {e.place?.name && <small>{e.place.name}</small>}
               </span>
-            </a>
+            </button>
+            {opened === e.id && <EntryOpened entry={e} />}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function EntryOpened({ entry: e }: { entry: ReturnType<typeof useTravellerToday.getState>['entries'][number] }) {
+  const W = todayWords();
+  const to = pointOf(e.place as Parameters<typeof pointOf>[0]);
+  const page = httpLink(e.url);
+  return (
+    <div class="tt-entry-body">
+      {e.note && <p class="tt-entry-note">{e.note}</p>}
+      <p class="tt-actions">
+        {to && (
+          <a class="pill-btn" href={directions(null, to)} target="_blank" rel="noopener" data-route="">
+            {W.route}
+          </a>
+        )}{' '}
+        {page && (
+          <a class="pill-btn" href={page} target="_blank" rel="noopener" data-entry-page="">
+            {W.entryPage}
+          </a>
+        )}{' '}
+        <a class="pill-btn" href={pageLink('calendar/', { at: e.id })} data-nav-keep data-edit-entry={e.id}>
+          {W.editInCalendar}
+        </a>
+      </p>
+    </div>
   );
 }
 
@@ -390,6 +425,7 @@ export default function TodayPage() {
         {read.kind === 'none' && <NoTrip auth={auth} past={read.past} />}
         {read.kind === 'read' && <Dashboard trips={read.trips} trip={read.trip} now={read.now} phone={phone} />}
       </section>
+      <NearMenuDialog />
       <NearDeckDialog />
     </div>
   );

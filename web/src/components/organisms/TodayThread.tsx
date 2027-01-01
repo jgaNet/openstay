@@ -13,7 +13,7 @@ import {
   VisitGuidePlayer,
   guideActLabel,
 } from '@web/components/organisms/VisitGuide';
-import { longDay, shortDay } from '@web/lib/agenda';
+import { httpLink, longDay, shortDay, type AgendaItem } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import { pageLink } from '@web/stores/travellerToday';
 import {
@@ -52,6 +52,7 @@ const ICONS = {
   route: 'M3 11 22 2l-9 19-2-8-8-2Z',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
   trip: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14',
+  link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
 };
 
 const minutesOf = (time: string | null | undefined): number | null => {
@@ -156,6 +157,8 @@ type Step = {
   action?: () => void;
   /** A visit of the trip: held down (or « Fait » in it), it is marked done, or not done again. */
   visit?: { id: string; done: boolean };
+  /** Opens as a visit does, even with one button: an outing of one's own calendar, with its note and its way there. */
+  opens?: boolean;
 };
 
 /** The light of a moment where the trip is: night, dawn (the sun just up), dusk (the sun about to set) or day. */
@@ -380,6 +383,25 @@ export function TodayThread({
       { icon: ICONS.settings, label: W.editInTrip, href: pageLink('trips/', { at: `visit:${v.id}` }, trip.id) },
     ];
   };
+  const entryActs = (e: AgendaItem): Act[] => {
+    const to = pointOf(e.place as Parameters<typeof pointOf>[0]);
+    const page = httpLink(e.url);
+    return [
+      ...(to
+        ? [{ icon: ICONS.route, label: W.route, href: directions(null, to), away: true, mark: { 'data-route': '' } }]
+        : []),
+      ...(page
+        ? [{ icon: ICONS.link, label: W.entryPage, href: page, away: true, mark: { 'data-entry-page': '' } }]
+        : []),
+      // A gear: the calendar, where the entry is changed or removed.
+      {
+        icon: ICONS.settings,
+        label: W.editInCalendar,
+        href: pageLink('calendar/', { at: e.id }),
+        mark: { 'data-entry': e.id },
+      },
+    ];
+  };
   // A visit of an earlier day that nobody marked done comes back the next day, where it can still be: the traveller still
   // at the stage it was planned at, and the visit still open on a day to come. Done after all, it is marked done; not
   // wanted, it is removed; wanted later, it is moved to another moment.
@@ -487,7 +509,8 @@ export function TodayThread({
     });
   }
   // What the traveller kept in their own calendar for the day, with or without a trip (« Flâner là où vous êtes »): on the path
-  // by its hour, and touched, their calendar (the owner, 1 January 2027).
+  // by its hour, and touched, opened as a visit of the trip is — its note, the way there, its page, and a gear to change it in
+  // the calendar, where it lives (the owner, 1 January 2027). A guide, a reminder and « done » belong to a trip's visit.
   for (const e of entries) {
     const start = minutesOf(e.time);
     const kind = kindOf({ kind: e.kind ?? 'activity' });
@@ -503,7 +526,9 @@ export function TodayThread({
       title: e.title,
       line: e.place?.name ?? W.inMyCalendar,
       body: null,
-      acts: [{ icon: ICONS.day, label: W.openCalendar, href: pageLink('calendar/'), mark: { 'data-entry': e.id } }],
+      opens: true,
+      note: e.note ?? null,
+      acts: entryActs(e),
     });
   }
   if (arrival && arrivalCard && arrival.checkIn > day) {
@@ -1055,7 +1080,7 @@ export function TodayThread({
                     if (s.action) return s.action();
                     // One thing to do and nothing of its own to read: touched, it is done at once, no icon to open first (the
                     // owner, 1 January 2027). A visit keeps its note, its guide and its reminder, so it always opens.
-                    const only = !s.visit && s.acts?.length === 1 ? s.acts[0] : null;
+                    const only = !s.visit && !s.opens && s.acts?.length === 1 ? s.acts[0] : null;
                     if (only?.onClick) return only.onClick();
                     if (only?.href) {
                       if (only.away) return void window.open(only.href, '_blank', 'noopener');

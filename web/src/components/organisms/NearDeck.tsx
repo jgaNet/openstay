@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { DeckCard } from '@web/components/molecules/DeckCard';
+import { TILE_ICONS } from '@web/components/organisms/TodayFinder';
+import { DONE_ICON, NO_EVENT_ICON, NO_SIGHT_ICON } from '@web/components/organisms/TripDeck';
+import { Button } from '@web/components/atoms/Button';
 import { chosenTime, windowOf } from '@web/components/molecules/TimeChoice';
 import { useCommand } from '@web/hooks/useCommand';
-import { httpLink, isAgendaKind, longDay } from '@web/lib/agenda';
+import { httpLink, isAgendaKind, longDay, today } from '@web/lib/agenda';
+import { areaAround } from '@web/lib/searchQuery';
 import { S, words } from '@web/lib/akoste';
 import { located } from '@web/lib/trip';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { useAlert } from '@web/stores/alert';
-import { useNearDeck } from '@web/stores/nearDeck';
+import { forgetFound, pointNow, useNearDeck, type NearOnly, type NearPack } from '@web/stores/nearDeck';
 import { useTravellerToday } from '@web/stores/travellerToday';
 
 const CLOSE_ICON = 'M6 6l12 12M18 6 6 18';
@@ -74,6 +78,7 @@ export function NearDeckDialog() {
         })
       : await command(`/agenda/activities/${encodeURIComponent(String(card.id))}/pass`, { auth });
     if (!done) return void useNearDeck.getState().patch(current.serial, { busy: false });
+    forgetFound();
     if (keep) show('ok', W.kept.replace('{title}', card.title).replace('{day}', longDay(day, T.locale)));
     // What is kept shows at once on the day's path, when « Aujourd'hui » shows one.
     if (keep) void useTravellerToday.getState().readEntries();
@@ -98,7 +103,7 @@ export function NearDeckDialog() {
 
   const head = (
     <div class="deck-head">
-      <h3 id="near-deck-title">{W.deckTitle}</h3>
+      <h3 id="near-deck-title">{deck.kind !== 'closed' && deck.pack === 'sights' ? W.sightsTitle : W.outingsTitle}</h3>
       <button type="button" class="deck-back" data-action="deck-close" aria-label={T.close} onClick={close}>
         <IconSvg path={CLOSE_ICON} />
       </button>
@@ -114,30 +119,41 @@ export function NearDeckDialog() {
       </div>
     );
   else if (deck.kind === 'error') body = <p class="alert error">{deck.text}</p>;
-  else if (deck.kind === 'read' && deck.at >= deck.cards.length)
+  else if (deck.kind === 'read' && deck.at >= deck.cards.length) {
+    const { pack, only, asked } = deck;
+    const again = (ask: { again?: boolean; wider?: boolean }) => () => {
+      useAlert.getState().hide();
+      void useNearDeck.getState().openPack(pack, only, { ...asked, ...ask });
+    };
+    // Nothing (more) to show: said plainly in the middle, with the way on, as a stage's deck says it — the other kind of cards,
+    // what was passed seen again, farther around, or back (the owner, 1 January 2027).
     body = (
       <div class="deck-empty">
+        <span class="deck-empty-icon" aria-hidden="true">
+          <IconSvg path={deck.cards.length ? DONE_ICON : pack === 'events' ? NO_EVENT_ICON : NO_SIGHT_ICON} />
+        </span>
         <p class="deck-empty-text" data-deck-end>
-          {deck.cards.length ? W.end : W.empty}
+          {deck.cards.length ? W.end : pack === 'events' ? W.emptyEvents : W.empty}
         </p>
         <div class="deck-empty-actions">
-          {!deck.asked.again && (
-            <button
-              type="button"
-              class="pill-btn primary"
-              data-action="deck-again"
-              onClick={() => void useNearDeck.getState().more({ again: true })}
-            >
+          <button
+            type="button"
+            class="pill-btn primary"
+            data-action="deck-other"
+            onClick={() => {
+              useAlert.getState().hide();
+              void useNearDeck.getState().openPack(pack === 'events' ? 'sights' : 'events', undefined, asked);
+            }}
+          >
+            {pack === 'events' ? W.sightsTitle : W.outingsTitle}
+          </button>
+          {!asked.again && (
+            <button type="button" class="pill-btn" data-action="deck-again" onClick={again({ again: true })}>
               {W.again}
             </button>
           )}
-          {!deck.asked.wider && (
-            <button
-              type="button"
-              class="pill-btn"
-              data-action="deck-wider"
-              onClick={() => void useNearDeck.getState().more({ wider: true })}
-            >
+          {!asked.wider && (
+            <button type="button" class="pill-btn" data-action="deck-wider" onClick={again({ wider: true })}>
               {W.wider}
             </button>
           )}
@@ -147,7 +163,7 @@ export function NearDeckDialog() {
         </div>
       </div>
     );
-  else if (deck.kind === 'read') {
+  } else if (deck.kind === 'read') {
     const card = deck.cards[deck.at];
     const act = (keep: boolean) => () => {
       useAlert.getState().hide();
@@ -212,7 +228,9 @@ export function NearDeckDialog() {
           <p class="hint">{T.deckHint}</p>
           {deck.source && (
             <p class="hint deck-credit">
-              {T.credit.replace('{name}', deck.source.name).replace('{licence}', deck.source.licence)}
+              {(deck.pack === 'events' ? T.credit : T.creditSights)
+                .replace('{name}', deck.source.name)
+                .replace('{licence}', deck.source.licence)}
             </p>
           )}
         </div>
@@ -238,5 +256,181 @@ export function NearDeckDialog() {
         </div>
       )}
     </dialog>
+  );
+}
+
+const MENU: ('events' | 'sights' | 'meals' | 'stays' | 'link')[] = ['events', 'sights', 'meals', 'stays', 'link'];
+
+/**
+ * What to look for around the traveller, as « Flâner à … » offers it at a stage (the owner, 1 January 2027): the same round buttons
+ * — the outings, the places to see, the tables (when there are some), where to sleep, and a link of one's own — in a sheet over the
+ * page. The outings, the places and the tables open their deck; where to sleep, the search around the traveller from tonight; a
+ * link, kept in their calendar today with the name and the time given. Escape, the backdrop or « × » closes it.
+ */
+export function NearMenuDialog() {
+  const W = todayWords();
+  const F = W.finder;
+  const menu = useNearDeck(state => state.menu);
+  const meals = useNearDeck(state => state.meals);
+  const [writing, setWriting] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const box = dialog.current;
+    if (!box) return;
+    if (menu && !box.open) {
+      setWriting(false);
+      if (box.showModal) box.showModal();
+      else box.setAttribute('open', '');
+      box.focus();
+    }
+    if (!menu && box.open) {
+      if (box.close) box.close();
+      else box.removeAttribute('open');
+    }
+  }, [menu]);
+  const close = () => useNearDeck.getState().closeMenu();
+  const cards = (pack: NearPack, only?: NearOnly) => void useNearDeck.getState().openPack(pack, only);
+  const point = pointNow();
+  const day = today();
+  const stays = point
+    ? `../search/?${new URLSearchParams({
+        ...areaAround(point, 10),
+        checkIn: day,
+        checkOut: new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10),
+      })}`
+    : '../search/';
+  return (
+    <dialog
+      ref={dialog}
+      class="trip-sheet tt-sheet"
+      id="near-menu"
+      tabIndex={-1}
+      aria-labelledby="near-menu-title"
+      onClose={() => useNearDeck.getState().menu && close()}
+      onClick={e => e.target === dialog.current && close()}
+    >
+      {menu && (
+        <div class="trip-sheet-body">
+          <div class="trip-sheet-head">
+            <h2 id="near-menu-title">{W.wanderHere.menuTitle}</h2>
+            <button
+              type="button"
+              class="tt-sheet-close"
+              data-action="close-sheet"
+              aria-label={F.close}
+              title={F.close}
+              onClick={close}
+            >
+              <IconSvg path="M6 6l12 12M18 6 6 18" />
+            </button>
+          </div>
+          <div class="tt-finder">
+            <ul class="tt-tiles" aria-label={F.scopesLabel}>
+              {MENU.filter(s => s !== 'meals' || meals).map(scope => (
+                <li key={scope}>
+                  {scope === 'stays' ? (
+                    <a class="tt-tile" data-scope={scope} href={stays} data-nav-keep>
+                      <span class="tt-tile-icon" aria-hidden="true">
+                        <IconSvg path={TILE_ICONS[scope]} />
+                      </span>
+                      {F.tiles[scope]}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      class="tt-tile"
+                      data-scope={scope}
+                      aria-pressed={scope === 'link' ? (writing ? 'true' : 'false') : undefined}
+                      aria-haspopup={scope === 'link' ? undefined : 'dialog'}
+                      aria-label={scope === 'link' ? F.tiles.link : undefined}
+                      onClick={() =>
+                        scope === 'link'
+                          ? setWriting(true)
+                          : cards(
+                              scope === 'events' ? 'events' : 'sights',
+                              scope === 'meals' ? 'meals' : scope === 'sights' && meals ? 'noMeals' : undefined,
+                            )
+                      }
+                    >
+                      <span class="tt-tile-icon" aria-hidden="true">
+                        <IconSvg path={TILE_ICONS[scope]} />
+                      </span>
+                      {scope !== 'link' && F.tiles[scope]}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {writing && <NearLinkForm onBack={() => setWriting(false)} />}
+          </div>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+/** A link found elsewhere, kept in the traveller's own calendar today (POST /agenda/entries), with the name and the time given. */
+function NearLinkForm({ onBack }: { onBack: () => void }) {
+  const W = todayWords();
+  const F = W.finder;
+  const command = useCommand();
+  const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.querySelector<HTMLInputElement>('#near-url')?.focus();
+  }, []);
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget as HTMLFormElement);
+    const url = String(f.get('url') || '').trim();
+    const title = String(f.get('title') || '').trim();
+    setBusy(true);
+    const done = await command('/agenda/entries', {
+      body: {
+        title,
+        kind: 'activity',
+        day: today(),
+        time: String(f.get('time') || '') || null,
+        url: httpLink(url),
+      },
+      auth: S().token.get(),
+    });
+    setBusy(false);
+    if (!done) return;
+    useAlert
+      .getState()
+      .show('ok', W.wanderHere.kept.replace('{title}', title).replace('{day}', longDay(today(), words().locale)));
+    void useTravellerToday.getState().readEntries();
+    useNearDeck.getState().closeMenu();
+  };
+  return (
+    <form ref={form} class="tt-write" id="near-write" aria-labelledby="near-write-title" onSubmit={e => void submit(e)}>
+      <h3 id="near-write-title">{F.linkTitle}</h3>
+      <p class="muted">{W.wanderHere.linkHint}</p>
+      <div class="field">
+        <label for="near-url">
+          {F.url} <span class="muted">({F.optional})</span>
+        </label>
+        <input type="url" id="near-url" name="url" inputMode="url" placeholder="https://" maxLength={2000} />
+      </div>
+      <div class="field">
+        <label for="near-name">{F.name}</label>
+        <input type="text" id="near-name" name="title" required maxLength={120} />
+      </div>
+      <div class="field">
+        <label for="near-time">
+          {F.time} <span class="muted">({F.optional})</span>
+        </label>
+        <input type="time" id="near-time" name="time" />
+      </div>
+      <p class="tt-actions">
+        <Button type="submit" class="pill-btn primary" busy={busy}>
+          {W.wanderHere.linkSend}
+        </Button>{' '}
+        <button type="button" class="link-btn" data-action="back" onClick={onBack}>
+          {F.back}
+        </button>
+      </p>
+    </form>
   );
 }

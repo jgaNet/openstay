@@ -421,6 +421,24 @@ test('the calendar from the person’s own today: booked apart from planned, ove
   }
 });
 
+test('opened on one entry (?at=…, the gear of « Aujourd’hui »), the calendar shows it and makes it stand out', async () => {
+  const w = world();
+  w.items.push(item({ id: 'E9', origin: 'entry', title: 'Pique-nique', kind: 'nature', day: '2027-07-12' }));
+  const { page, context, errors } = await open('/calendar/?at=E9', { w, device: PHONE, wait: '[data-item="E9"]' });
+  try {
+    await page.waitForSelector('[data-item="E9"].agenda-focus');
+    assert.equal(await page.locator('.agenda-focus').count(), 1);
+    await page.waitForFunction(() => {
+      const box = document.querySelector('[data-item="E9"]').getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight;
+    });
+    assert.deepEqual(await axe(page), []);
+    assert.deepEqual(errors ?? [], []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('two dates far apart in the list have a dotted line between them, as the trip’s days do', async () => {
   const w = world();
   // A picnic a week after the stay at La Rochelle, which runs to the 4th: seven free days between them.

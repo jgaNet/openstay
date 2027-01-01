@@ -481,6 +481,7 @@ const LANGS = [
       stamps: '3 tampons',
       tabs: ['Aujourd’hui', 'Voyage', 'À faire · 3', 'Messages · 2'],
       noTrip: 'Aucun voyage en cours ni à venir',
+      sightsAround: 'À visiter autour de vous',
       planOutings: 'Trouver quoi faire à Nîmes',
       noMatch: 'Ajouter « Pique-nique au Pont du Gard » vous-même',
       stays: 'Voir les logements',
@@ -513,6 +514,7 @@ const LANGS = [
       stamps: '3 stamps',
       tabs: ['Today', 'Trip', 'To do · 3', 'Messages · 2'],
       noTrip: 'No trip under way or to come',
+      sightsAround: 'To visit around you',
       planOutings: 'Find things to do in Nîmes',
       noMatch: 'Add “Pique-nique au Pont du Gard” yourself',
       stays: 'See the places',
@@ -2290,13 +2292,17 @@ for (const { prefix, lang, t } of LANGS) {
     // With no trip, what is planned today in one's own calendar (the device's day), each line opening the calendar.
     const d = new Date();
     const mine = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    none.entries = [{ id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: mine, time: '15:00' }];
+    none.entries = [{ id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: mine, time: '15:00', place: { name: 'La Rochelle', lat: 46.15, lng: -1.15 }, note: 'Billets au guichet' }]; // prettier-ignore
     const { page, context, errors, w } = await open(`${prefix}/today/`, { w: none });
     try {
       await page.waitForSelector('#no-trip');
       await page.waitForSelector('#today-entries [data-entry="AE1"]');
       assert.ok((await text(page, '#today-entries')).includes('15:00'));
-      assert.equal(await page.getAttribute('#today-entries a', 'href'), '../calendar/');
+      // Touched, it opens in place as a trip's visit does: its note, the way there, the calendar to change it (the owner).
+      await page.click('#today-entries .tt-entry-head');
+      await page.waitForSelector('#today-entries [data-route]');
+      assert.ok((await text(page, '#today-entries')).includes('Billets au guichet'));
+      assert.equal(await page.getAttribute('#today-entries [data-edit-entry="AE1"]', 'href'), '../calendar/?at=AE1');
       assert.ok((await text(page, '#no-trip')).includes(t.noTrip));
       assert.equal(await page.getAttribute('#no-trip a.pill-btn.primary', 'href'), '../search/');
       // With no trip, wandering where the traveller is: the device's position opens the cards of things to do around it, today,
@@ -2306,6 +2312,16 @@ for (const { prefix, lang, t } of LANGS) {
       // Opened from a page already scrolled down, the window is on the screen, not at the page's top (the owner, 1 January 2027).
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await page.click('#wander-here [data-action="wander-here"]');
+      // As « Flâner à … » at a stage, a menu first: the outings, the places to see, where to sleep, a link of one's own — the
+      // tables only when some were found (the owner, 1 January 2027).
+      await page.waitForSelector('#near-menu[open] [data-scope="events"]');
+      assert.deepEqual(
+        await page.locator('#near-menu [data-scope]').evaluateAll(all => all.map(e => e.dataset.scope)),
+        ['events', 'sights', 'stays', 'link'],
+      );
+      assert.match(await page.getAttribute('#near-menu [data-scope="stays"]', 'href'), /^\.\.\/search\/\?south=46\.07/);
+      assert.deepEqual(await axe(page), []);
+      await page.click('#near-menu [data-scope="events"]');
       await page.waitForSelector('[data-near-deck][open] .deck-card');
       const held = await page.$eval('[data-near-deck]', d => [
         getComputedStyle(d).position,
@@ -2334,47 +2350,56 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(!(await card.evaluate(c => c.classList.contains('reading'))));
       await page.setViewportSize(DESKTOP.viewport);
       await page.click('[data-near-deck] [data-action="deck-keep"]');
-      await page.waitForFunction(() =>
-        document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),
-      );
+      await page.waitForSelector('[data-near-deck] [data-deck-end]');
       const kept = w.sent.find(x => x.path === '/agenda/entries').body;
       assert.equal(kept.title, 'Concert sur le port');
       assert.deepEqual(kept.source, { provider: 'DATAtourisme', externalId: 'A1' });
+      // At the end of the outings, as at a stage: the places to see, what was passed seen again, farther around, or back.
+      const lastAsked = () => w.sent.filter(x => x.path === '/activities').at(-1).query;
+      const endOf = async () => {
+        await page.waitForSelector('[data-near-deck] [data-deck-end]');
+        return page
+          .locator('[data-near-deck] .deck-empty-actions [data-action]')
+          .evaluateAll(all => all.map(e => e.dataset.action));
+      };
+      assert.deepEqual(await endOf(), ['deck-other', 'deck-again', 'deck-wider', 'deck-done']);
+      await page.click('[data-near-deck] [data-action="deck-other"]');
+      await page.waitForFunction(() =>
+        document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),
+      );
+      assert.equal(await text(page, '#near-deck-title'), t.sightsAround);
       await page.click('[data-near-deck] [data-action="deck-pass"]');
-      await page.waitForSelector('[data-near-deck] [data-deck-end]');
+      await endOf();
       assert.ok(w.sent.some(x => x.path === '/agenda/activities/A2/pass'));
-      // At the end, what was passed can be seen again, then the search reach farther (the owner, 1 January 2027).
       await page.click('[data-near-deck] [data-action="deck-again"]');
-      await page.waitForSelector('[data-near-deck] .deck-card');
-      assert.ok(
-        w.sent
-          .filter(x => x.path === '/activities')
-          .at(-1)
-          .query.endsWith('&again=true'),
-      );
-      await page.click('[data-near-deck] [data-action="deck-pass"]');
       await page.waitForFunction(() =>
         document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),
       );
+      assert.ok(lastAsked().endsWith('&again=true'), lastAsked());
       await page.click('[data-near-deck] [data-action="deck-pass"]');
-      await page.waitForSelector('[data-near-deck] [data-deck-end]');
-      assert.equal(await page.locator('[data-near-deck] [data-action="deck-again"]').count(), 0);
+      assert.deepEqual(await endOf(), ['deck-other', 'deck-wider', 'deck-done']);
       await page.click('[data-near-deck] [data-action="deck-wider"]');
-      await page.waitForSelector('[data-near-deck] .deck-card');
-      assert.ok(
-        w.sent
-          .filter(x => x.path === '/activities')
-          .at(-1)
-          .query.endsWith('&again=true&wider=true'),
-      );
-      await page.click('[data-near-deck] [data-action="deck-pass"]');
       await page.waitForFunction(() =>
         document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),
       );
+      assert.ok(lastAsked().endsWith('&again=true&wider=true'), lastAsked());
       await page.click('[data-near-deck] [data-action="deck-pass"]');
-      await page.waitForSelector('[data-near-deck] [data-deck-end]');
-      assert.equal(await page.locator('[data-near-deck] [data-action="deck-wider"]').count(), 0);
+      assert.deepEqual(await endOf(), ['deck-other', 'deck-done']);
       await page.click('[data-near-deck] [data-action="deck-done"]');
+      await page.waitForSelector('[data-near-deck]:not([open])', { state: 'attached' });
+      // A link of one's own, kept in the calendar today with the name and the time given.
+      await page.click('#wander-here [data-action="wander-here"]');
+      await page.click('#near-menu [data-scope="link"]');
+      await page.fill('#near-url', 'https://fete.example/');
+      await page.fill('#near-name', 'Fête du port');
+      await page.fill('#near-time', '21:00');
+      await page.click('#near-write button[type="submit"]');
+      await page.waitForSelector('#near-menu:not([open])', { state: 'attached' });
+      const link = w.sent.filter(x => x.path === '/agenda/entries').at(-1).body;
+      assert.deepEqual(
+        [link.title, link.url, link.time, link.day],
+        ['Fête du port', 'https://fete.example/', '21:00', mine],
+      );
       await page.waitForSelector('[data-near-deck]:not([open])', { state: 'attached' });
       await page.fill('#trip-name', 'Provence en famille');
       await page.fill('#trip-from', '2027-07-10');
@@ -2392,7 +2417,7 @@ for (const { prefix, lang, t } of LANGS) {
   test(`today (${lang}): what was kept in one's own calendar today is on the day's path, and opens the calendar`, async () => {
     const w = world();
     w.entries = [
-      { id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: w.today, time: '15:00', place: { name: 'La Rochelle' } }, // prettier-ignore
+      { id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: w.today, time: '15:00', place: { name: 'La Rochelle', lat: 46.15, lng: -1.15 }, note: 'Billets au guichet', url: 'https://aquarium.example/' }, // prettier-ignore
       { id: 'AE2', origin: 'entry', title: 'Demain', kind: 'meal', day: '2027-07-10', time: '12:00' },
     ];
     const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
@@ -2403,7 +2428,12 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok((await text(page, stop)).includes('15:00'));
       assert.equal(await page.locator('#panel-today [data-stop="entry:AE2"]').count(), 0);
       assert.equal(w.agendaAsked, `from=${w.today}&to=${w.today}`);
-      await Promise.all([page.waitForURL(/\/calendar\//), page.click(`${stop} .tt-step-head`)]);
+      // Touched, it opens as a trip's visit does: its note, the way there, its page, and a gear to the calendar (the owner).
+      await page.click(`${stop} .tt-step-head`);
+      await page.waitForSelector(`${stop} [data-route]`);
+      assert.ok((await text(page, stop)).includes('Billets au guichet'));
+      assert.equal(await page.getAttribute(`${stop} [data-entry-page]`, 'href'), 'https://aquarium.example/');
+      await Promise.all([page.waitForURL(/\/calendar\/\?at=AE1/), page.click(`${stop} [data-entry="AE1"]`)]);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

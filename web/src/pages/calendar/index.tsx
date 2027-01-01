@@ -135,6 +135,28 @@ export default function CalendarPage() {
     useAgenda.getState().setup(auth);
     void useAgenda.getState().load();
   }, [auth]);
+  // Opened on one entry (?at=…, the gear of « Aujourd'hui »): once the calendar is drawn, that entry is brought into view and
+  // stands out for a moment, so the traveller sees at once what they came to change (the owner, 1 January 2027).
+  useEffect(() => {
+    const at = new URLSearchParams(location.search).get('at');
+    if (!at) return;
+    const show = () => {
+      const row = document.querySelector<HTMLElement>(`#agenda [data-item="${CSS.escape(at)}"]`);
+      if (!row) return false;
+      row.classList.add('agenda-focus');
+      row.setAttribute('tabindex', '-1');
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({
+        block: 'center',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+      return true;
+    };
+    if (show()) return;
+    return useAgenda.subscribe(state => {
+      if (state.shown) setTimeout(show);
+    });
+  }, []);
   // Opened when a page asks for things to do somewhere (?place=…, or ?near=… from « Flâner là où vous êtes »): the finder looks at
   // once, and comes first, above the calendar. Below it, the calendar loading later pushed it off the screen, and the traveller who
   // asked for outings saw their calendar (the owner, 1 January 2027).
