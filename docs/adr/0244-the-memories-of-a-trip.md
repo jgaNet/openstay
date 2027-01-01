@@ -1,9 +1,8 @@
 # 244. The memories of a trip
 
-Date: 2027-01-01. **Proposed**. The maintainer said of the « À faire » tab of « Aujourd'hui »: « J'ai l'impression que cette section
+Date: 2027-01-01. **Accepted**, by the maintainer. The maintainer said of the « À faire » tab of « Aujourd'hui »: « J'ai l'impression que cette section
 n'est pas utile. Ça fait doublons », then asked: « On pourrait avoir un onglet pour gérer les souvenirs ? ». Decided the same day: the
-tab replaces « À faire » on a phone; a memory is a photo or a note; the trip's members see them all. Three questions are still open
-(below), decided before the code. Then: « Les mettre sur le web et les partager se fait seulement par choix. Ça pourrait être une fonctionnalité payante car potentiellement prendre de la place ».
+tab replaces « À faire » on a phone; a memory is a photo or a note; the trip's members see them all.  Then: « Les mettre sur le web et les partager se fait seulement par choix. Ça pourrait être une fonctionnalité payante car potentiellement prendre de la place ».
 
 ## Context
 
@@ -29,10 +28,13 @@ travellers lived: no photo, no word.
 - **« Souvenirs » takes the place of « À faire »** on a phone's « Aujourd'hui »: the tasks stay at the head of the day's thread, and
   their count moves to the day's tab. On a computer the side column keeps its list of tasks.
 
-## Open
+## Also decided
 
-- A note: kept on the device too, or online and shared with the members.
-- Putting photos online paid from the start, or reserved to chosen accounts until a payment exists (a decision of its own).
+- **A note stays on the device too** by default, and is put online by the same choice as a photo.
+- **Online is reserved first:** putting memories online is a feature reserved to the accounts the maintainer chooses (ADR 223); its
+  price and its payment are a decision of their own, later.
+- **Two steps.** First the tab and the album kept on the device (the web app alone, nothing on the server); then putting online, the
+  `TripMemory` aggregate, its routes and the reserved feature.
 
 ## What a device keeps
 

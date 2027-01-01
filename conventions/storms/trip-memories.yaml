@@ -43,9 +43,13 @@ hotSpots:
       A JPEG, a PNG or a WebP read from its bytes, 10 MB at most, turned upright and stripped of its metadata, the place included;
       300 photos a trip; a note or a caption of 2,000 characters at most (the owner, 1 January 2027).
   - question: Is a note kept on the device too, or online and shared?
-    decision: open
+    decision: >-
+      On the device by default, as a photo (the owner, 1 January 2027: « Sur le téléphone par défaut »), and put online by the same
+      choice.
   - question: Is putting photos online paid from the start, or reserved to chosen accounts until a payment exists?
-    decision: open — Akoste takes no commission and has no payment for a feature yet; a paid option is a decision of its own.
+    decision: >-
+      Reserved first (the owner, 1 January 2027: « Réservé d'abord »): putting memories online is a feature reserved to the
+      accounts the owner chooses (ADR 223); its price and its payment are a decision of their own, later.
 contexts:
   - id: Trips
     commands:
