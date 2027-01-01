@@ -706,6 +706,12 @@ for (const { prefix, lang, t } of LANGS) {
         await stop.locator('.tt-step-dot').evaluate(d => getComputedStyle(d).backgroundColor),
         'rgb(255, 211, 77)',
       );
+      // It comes right after what is to prepare (where to sleep), before anything of the day (the owner, 1 January 2027).
+      const order = await page.locator('#panel-today [data-stop]').evaluateAll(all => all.map(e => e.dataset.stop));
+      const outings = order.indexOf('outings');
+      const tasks = order.filter(id => id === 'due' || id.startsWith('task:'));
+      assert.ok(tasks.length > 0, order.join(' '));
+      assert.equal(outings, Math.max(...tasks.map(id => order.indexOf(id))) + 1, order.join(' '));
       await page.click('#panel-today [data-stop="outings"] .tt-step-head');
       await page.waitForSelector('#finder-sheet[open] .tt-tiles');
       assert.equal(await page.getAttribute('#finder-sheet .tt-tiles', 'data-stage'), 'S1');
@@ -2315,6 +2321,13 @@ for (const { prefix, lang, t } of LANGS) {
       // As « Flâner à … » at a stage, a menu first: the outings, the places to see, where to sleep, a link of one's own — the
       // tables only when some were found (the owner, 1 January 2027).
       await page.waitForSelector('#near-menu[open] [data-scope="events"]');
+      // Opened from a page scrolled down, the menu is on the screen, not where the page's flow puts it (the owner, 1 January 2027).
+      const menuBox = await page.$eval('#near-menu', d => {
+        const box = d.getBoundingClientRect();
+        return [getComputedStyle(d).position, box.top >= 0 && box.bottom <= innerHeight + 1, box.top, box.bottom];
+      });
+      assert.equal(menuBox[0], 'fixed');
+      assert.ok(menuBox[1], menuBox.join(' '));
       assert.deepEqual(
         await page.locator('#near-menu [data-scope]').evaluateAll(all => all.map(e => e.dataset.scope)),
         ['events', 'sights', 'stays', 'link'],

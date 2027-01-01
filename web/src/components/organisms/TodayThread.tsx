@@ -589,10 +589,13 @@ export function TodayThread({
   // is what to find there for the trip to come, in yellow like what is to prepare; touched, the search of what to do there.
   const openOutings = () =>
     focus && useTravellerToday.getState().openSheet({ stageId: focus.id, mode: 'search', scope: 'all' });
+  // It stands with what is to prepare, right after it (where to sleep first, then what to do there), not at the end of the day
+  // (the owner, 1 January 2027).
   if (focus && outingsCard && day < trip.from)
     steps.push({
       id: 'outings',
-      at: Math.max(...steps.map(s => s.at), 18 * 60) + 2,
+      // Just after the last thing to prepare (each at the morning less its rank, the last a minute before it).
+      at: Math.min(at, morning) - 0.75,
       when: 'info',
       icon: ICONS.outings,
       kind: 'due',
