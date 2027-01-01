@@ -622,7 +622,7 @@
     if (days.length) return days.slice(0, 62);
     return item.day ? [{ day: item.day, opens: item.time ?? null, closes: item.endTime ?? null }] : null;
   }
-  const COPY = { fr: { time: "À quelle heure ?" }, en: { time: "At what time?" } };
+  const COPY = { fr: { time: "À quelle heure ?", brief: "à" }, en: { time: "At what time?", brief: "at" } };
   function timeIsChosen(hours, fixed) {
     if (hours.opens && hours.closes) return hours.opens < hours.closes;
     return !fixed;
@@ -638,11 +638,15 @@
     hours,
     value,
     locale,
-    class: cls
+    class: cls,
+    brief = false
   }) {
     const t2 = locale.startsWith("fr") ? COPY.fr : COPY.en;
     return /* @__PURE__ */ u$1("label", { class: cls ?? "time-choice", "data-time-choice": "", children: [
-      /* @__PURE__ */ u$1("span", { children: t2.time }),
+      brief ? /* @__PURE__ */ u$1("span", { children: [
+        /* @__PURE__ */ u$1("span", { "aria-hidden": "true", children: t2.brief }),
+        /* @__PURE__ */ u$1("span", { class: "sr-only", children: t2.time })
+      ] }) : /* @__PURE__ */ u$1("span", { children: t2.time }),
       /* @__PURE__ */ u$1(
         "input",
         {
@@ -668,7 +672,8 @@
         el.dataset.lean = dx > 40 ? "keep" : dx < -40 ? "pass" : "";
       };
       const down = (e2) => {
-        if (e2.target.closest("a, input, label") || e2.pointerType === "mouse" && e2.button !== 0) return;
+        if (e2.target.closest("a, button, input, label") || e2.pointerType === "mouse" && e2.button !== 0)
+          return;
         start = { x: e2.clientX, id: e2.pointerId };
         el.setPointerCapture(e2.pointerId);
         el.classList.add("dragging");

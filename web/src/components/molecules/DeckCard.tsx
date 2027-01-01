@@ -1,12 +1,12 @@
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { ProposalSky } from '@web/components/molecules/ProposalSky';
 import { hoursOn, TimeChoice, timeIsChosen } from '@web/components/molecules/TimeChoice';
 import { useSwipe } from '@web/hooks/useSwipe';
-import { formatDay, httpLink, longDay } from '@web/lib/agenda';
-import { fill, S, words } from '@web/lib/akoste';
-import { isKind, KIND_ICONS, PIN_ICON } from '@web/lib/trip';
+import { formatDay, httpLink, longDay, today } from '@web/lib/agenda';
+import { words } from '@web/lib/akoste';
+import { isKind, KIND_ICONS, located, PIN_ICON } from '@web/lib/trip';
 import type { DeckCardData } from '@web/stores/trip';
 
 const hoursOf = (d: { opens: string | null; closes: string | null } | undefined): string =>
@@ -56,10 +56,19 @@ function When({ card, onDay, name }: { card: DeckCardData; onDay: (day: string) 
     );
   if (card.firstDay) {
     const hours = [card.time, card.endTime].filter(Boolean).join(' – ');
+    // A span said short, on one line with the time to choose (the owner, 1 January 2027): « 1 déc. → 3 janv. », the year only
+    // when it is not this one.
+    const year = today().slice(0, 4);
+    const brief = (iso: string) =>
+      formatDay(iso, T.locale, {
+        day: 'numeric',
+        month: 'short',
+        ...(iso.startsWith(year) ? {} : { year: 'numeric' }),
+      });
     const dates =
       card.firstDay === card.lastDay
         ? short(card.firstDay)
-        : fill(T.dates, { from: S().day(card.firstDay, T.locale), to: S().day(card.lastDay || '', T.locale) });
+        : `${brief(card.firstDay)} → ${brief(card.lastDay || card.firstDay)}`;
     return (
       <p class="deck-card-when">
         {dates}
@@ -99,6 +108,16 @@ export function DeckCard({
   const still = useRef<HTMLElement>(null);
   useSwipe(behind ? still : element, onDecide);
   const [day, setDay] = useState(card.day ?? card.days?.[0]?.day ?? null);
+  // A description cut short fades out under « Voir plus »; opened, it is read whole and the picture gives it room, so that the
+  // card still fits the screen (the owner, 1 January 2027).
+  const summary = useRef<HTMLParagraphElement>(null);
+  const [cut, setCut] = useState(false);
+  const [more, setMore] = useState(false);
+  useLayoutEffect(() => {
+    const p = summary.current;
+    if (p && !more) setCut(p.scrollHeight > p.clientHeight + 1);
+  }, [card.summary, more]);
+  const fr = T.locale.startsWith('fr');
   const hours = hoursOn(card, day);
 
   const kind = isKind(card.kind) ? card.kind : 'activity';
@@ -109,6 +128,8 @@ export function DeckCard({
     card.distanceKm === null || card.distanceKm === undefined
       ? ''
       : T.away.replace('{km}', String(card.distanceKm).replace('.', T.locale.startsWith('fr') ? ',' : '.'));
+  const point = card.place && located(card.place) ? card.place : null;
+  const mapUrl = point ? `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}` : null;
   const foot = [
     card.publisher ? <span key="by">{T.by.replace('{name}', card.publisher)}</span> : null,
     credit ? (
@@ -120,7 +141,7 @@ export function DeckCard({
   return (
     <article
       ref={element}
-      class={`${behind ? 'deck-card-next' : 'deck-card'} k-${kind}${card.suggestion ? ' deck-card-proposed' : ''}`}
+      class={`${behind ? 'deck-card-next' : 'deck-card'} k-${kind}${card.suggestion ? ' deck-card-proposed' : ''}${more ? ' reading' : ''}`}
       data-card={behind ? undefined : card.id}
       aria-labelledby={behind ? undefined : 'deck-card-title'}
       aria-hidden={behind ? 'true' : undefined}
@@ -147,16 +168,33 @@ export function DeckCard({
             <IconSvg path={KIND_ICONS[kind]} />
             {T.kinds[kind]}
           </span>{' '}
-          {away && (
-            <span class="deck-chip">
+          {/* Touched, the distance opens the place on Google Maps, in a new tab (the owner, 1 January 2027); a link is not swiped. */}
+          {away && mapUrl ? (
+            <a
+              class="deck-chip deck-chip-map"
+              href={mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-map=""
+              aria-label={`${away} · ${T.locale.startsWith('fr') ? 'voir sur Google Maps' : 'see on Google Maps'}`}
+            >
               <IconSvg path={PIN_ICON} />
               {away}
-            </span>
+            </a>
+          ) : (
+            away && (
+              <span class="deck-chip">
+                <IconSvg path={PIN_ICON} />
+                {away}
+              </span>
+            )
           )}
         </div>{' '}
         <div class="deck-bottom">
           {card.proposedBy && <p class="deck-proposed">{card.proposedBy}</p>}{' '}
-          <h3 id={behind ? undefined : 'deck-card-title'}>{card.title}</h3>{' '}
+          <h3 id={behind ? undefined : 'deck-card-title'} class={card.title.length > 40 ? 'long' : undefined}>
+            {card.title}
+          </h3>{' '}
           {card.place && card.place.name && <p>{card.place.name}</p>}
         </div>{' '}
         <span class="deck-stamp deck-stamp-keep" aria-hidden="true">
@@ -168,13 +206,32 @@ export function DeckCard({
       </div>{' '}
       <div class="deck-card-body">
         {card.reason && <p class="deck-card-reason">{card.reason}</p>}{' '}
-        <When card={card} onDay={setDay} name={behind ? 'deck-day-next' : 'deck-day'} />{' '}
-        {!card.suggestion && timeIsChosen(hours, card.time) && (
-          <TimeChoice key={day} hours={hours} value={card.time} locale={T.locale} class="deck-time" />
-        )}{' '}
+        <div class="deck-when-row">
+          <When card={card} onDay={setDay} name={behind ? 'deck-day-next' : 'deck-day'} />{' '}
+          {!card.suggestion && timeIsChosen(hours, card.time) && (
+            <TimeChoice key={day} hours={hours} value={card.time} locale={T.locale} class="deck-time" brief />
+          )}
+        </div>{' '}
         <ProposalSky item={card} locale={T.locale} />{' '}
         {card.hoursKnown === false && <p class="deck-note">{T.hoursUnknown}</p>}{' '}
-        {card.summary && <p class="deck-card-summary">{card.summary}</p>}{' '}
+        {card.summary && (
+          <div class={`deck-summary${cut && !more ? ' cut' : ''}`}>
+            <p ref={summary} class={`deck-card-summary${more ? ' whole' : ''}`}>
+              {card.summary}
+            </p>
+            {(cut || more) && !behind && (
+              <button
+                type="button"
+                class="deck-more"
+                data-action="deck-more"
+                aria-expanded={more ? 'true' : 'false'}
+                onClick={() => setMore(!more)}
+              >
+                {more ? (fr ? 'Voir moins' : 'Show less') : fr ? 'Voir plus' : 'Show more'}
+              </button>
+            )}
+          </div>
+        )}{' '}
         {url && (
           <p>
             <a class="deck-open" href={url} rel="noopener noreferrer" target="_blank">

@@ -158,7 +158,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       return json(200, {
         source: SOURCE,
         events: [
-          { id: 'A1', title: 'Concert sur le port', kind: 'activity', day: query.get('from'), time: '19:00', distanceKm: 0.6, place: { name: 'Vieux-Port', lat: 46.155, lng: -1.152 } }, // prettier-ignore
+          { id: 'A1', title: 'Concert sur le port', summary: 'Un concert de jazz au coucher du soleil, sur le quai, avec les musiciens du conservatoire. '.repeat(6).trim(), kind: 'activity', day: query.get('from'), time: '19:00', distanceKm: 0.6, place: { name: 'Vieux-Port', lat: 46.155, lng: -1.152 } }, // prettier-ignore
         ],
         sights: [
           { id: 'A2', title: 'Aquarium', kind: 'culture', day: query.get('from'), openDays: [{ day: query.get('from'), opens: '09:00', closes: '20:00' }], distanceKm: 0.8 }, // prettier-ignore
@@ -666,7 +666,7 @@ for (const { prefix, lang, t } of LANGS) {
     const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
     try {
       // The day's stops opened, so the page is taller than the phone.
-      for (const id of ['due', 'stay']) await page.click(`#panel-today [data-stop="${id}"]  .tt-step-head`);
+      await page.click('#panel-today [data-stop="stay"]  .tt-step-head');
       await page.waitForSelector('#panel-today #arrival');
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const row = page.locator('[role="tablist"]').first();
@@ -913,17 +913,18 @@ for (const { prefix, lang, t } of LANGS) {
         const sleep = '#panel-today [data-stop="task:sleep:S2"]';
         assert.equal(/\bwarn\b/.test(await page.getAttribute(sleep, 'class')), lost);
         assert.equal((await page.getAttribute(`${sleep} .tt-step-dot svg path`, 'd')).startsWith('M12 9v4'), lost);
-        // Opened: what is useful to know, as before, and « Chercher » as a round button with a magnifier.
-        await page.click(`${sleep} .tt-step-head`);
-        await page.waitForSelector(`${sleep} .tt-step-note`);
-        assert.match(await text(page, `${sleep} .tt-step-note`), /aucun logement|no place is booked/i);
-        const go = `${sleep} .tt-acts .tt-act[data-todo="sleep"]`;
-        assert.equal(
-          await page.getAttribute(go, 'href'),
-          '../search/?city=Arles&checkIn=2027-07-13&checkOut=2027-07-15',
+        // One thing to do: touched, the step does it at once, with no round button to open first (the owner, 1 January 2027):
+        // the search of a place to stay at Arles, those nights.
+        await Promise.all([page.waitForURL(/\/search\//), page.click(`${sleep} .tt-step-head`)]);
+        const searched = new URL(page.url());
+        assert.deepEqual(
+          [
+            searched.searchParams.get('city'),
+            searched.searchParams.get('checkIn'),
+            searched.searchParams.get('checkOut'),
+          ],
+          ['Arles', '2027-07-13', '2027-07-15'],
         );
-        assert.equal(await page.getAttribute(go, 'aria-label'), lang === 'fr' ? 'Chercher' : 'Search');
-        assert.match(await page.getAttribute(`${go} svg path`, 'd'), /^M11 4\.5a6\.5/);
         assert.deepEqual(errors, []);
       } finally {
         await context.close();
@@ -2289,12 +2290,36 @@ for (const { prefix, lang, t } of LANGS) {
       // over the page — not the calendar (the owner, 1 January 2027). Kept, one goes to their calendar; passed, it is not proposed again.
       await context.grantPermissions(['geolocation']);
       await context.setGeolocation({ latitude: 46.16031, longitude: -1.15112 });
+      // Opened from a page already scrolled down, the window is on the screen, not at the page's top (the owner, 1 January 2027).
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await page.click('#wander-here [data-action="wander-here"]');
       await page.waitForSelector('[data-near-deck][open] .deck-card');
+      const held = await page.$eval('[data-near-deck]', d => [
+        getComputedStyle(d).position,
+        d.getBoundingClientRect().top,
+      ]);
+      assert.equal(held[0], 'fixed');
+      assert.ok(held[1] >= 0 && held[1] < 100, String(held[1]));
       assert.match(page.url(), /\/today\//);
       const asked = w.sent.find(x => x.path === '/activities').query;
       assert.ok(asked.startsWith('lat=46.1603&lng=-1.1511&from='), asked);
       assert.ok((await text(page, '[data-near-deck] .deck-card')).includes('Concert sur le port'));
+      // Its distance opens the place on Google Maps, in a new tab (the owner, 1 January 2027).
+      const map = page.locator('[data-near-deck] .deck-card [data-map]');
+      assert.equal(await map.getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=46.155,-1.152');
+      assert.equal(await map.getAttribute('target'), '_blank');
+      // A description cut short fades under « Voir plus »; opened, it is read whole and the picture shrinks to a band.
+      await page.setViewportSize({ width: 375, height: 812 });
+      const card = page.locator('[data-near-deck] .deck-card');
+      await card.locator('[data-action="deck-more"]').click();
+      assert.ok(await card.evaluate(c => c.classList.contains('reading')));
+      const whole = await card.locator('.deck-card-summary').evaluate(p => p.scrollHeight <= p.clientHeight + 1);
+      assert.ok(whole, 'the description read whole');
+      const band = await card.locator('.deck-hero').evaluate(h => Math.round(h.getBoundingClientRect().height));
+      assert.ok(band < 160, String(band));
+      await card.locator('[data-action="deck-more"]').click();
+      assert.ok(!(await card.evaluate(c => c.classList.contains('reading'))));
+      await page.setViewportSize(DESKTOP.viewport);
       await page.click('[data-near-deck] [data-action="deck-keep"]');
       await page.waitForFunction(() =>
         document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),

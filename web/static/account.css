@@ -2875,6 +2875,11 @@ html :where(.fold, .subfold) p {
 }
 .deck-hero {
   position: relative;
+  /* The chips at the top and the title at the bottom in its flow: a long title makes the picture taller rather than passing
+     under the chips or being cut (the owner, 1 January 2027). */
+  display: flex;
+  flex-direction: column;
+  min-height: min-content;
   aspect-ratio: 16 / 11;
   overflow: hidden;
   color: #fff;
@@ -2918,10 +2923,9 @@ html :where(.fold, .subfold) p {
   background: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, transparent 28%, transparent 45%, rgb(0 0 0 / 0.78) 100%);
 }
 .deck-top {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+  position: relative;
+  z-index: 1;
+  margin: 12px 12px 0;
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -2950,10 +2954,9 @@ html :where(.fold, .subfold) p {
   stroke-linejoin: round;
 }
 .deck-bottom {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 14px;
+  position: relative;
+  margin: auto 16px 14px;
+  padding-top: 10px;
   text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
 }
 .deck-bottom h3 {
@@ -2961,6 +2964,10 @@ html :where(.fold, .subfold) p {
   font-size: 1.45rem;
   line-height: 1.15;
   color: #fff;
+}
+/* A long title, whole and never cut with dots, a size smaller (the owner, 1 January 2027). */
+.deck-bottom h3.long {
+  font-size: 1.2rem;
 }
 .deck-bottom p {
   margin: 4px 0 0;
@@ -2986,6 +2993,16 @@ html :where(.fold, .subfold) p {
 }
 .deck-card-when {
   font-weight: 600;
+}
+/* The day and the time to choose on one line, wrapped only when it does not fit. */
+.deck-when-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.deck-when-row > .deck-days {
+  flex-basis: 100%;
 }
 .deck-days {
   border: 0;
@@ -3051,6 +3068,30 @@ html :where(.fold, .subfold) p {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.deck-card-summary.whole {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+/* Cut short, the description fades out into the card, « Voir plus » under it. */
+.deck-summary {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.deck-summary.cut .deck-card-summary {
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent);
+}
+.deck-more {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .deck-note {
   justify-self: start;
@@ -4550,6 +4591,12 @@ html :where(.fold, .subfold) p {
     border-radius: 22px;
   }
 }
+/* Held to the screen whatever the page around it says: a window put straight under the page (« Flâner là où vous êtes ») was made
+   relative by the page's own rule, and opened at the page's top, above a page already scrolled down (the owner, 1 January 2027). */
+dialog.trip-deck-sheet {
+  position: fixed;
+  inset: 0;
+}
 .trip-deck-sheet::backdrop {
   background: rgb(11 36 51 / 0.55);
 }
@@ -4693,17 +4740,24 @@ html :where(.fold, .subfold) p {
   aspect-ratio: 4 / 3;
 }
 .trip-deck-sheet .deck-top {
-  top: 16px;
-  left: 16px;
-  right: 60px;
+  margin: 16px 60px 0 16px;
+}
+.deck-chip-map {
+  color: #fff;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.deck-chip-map:hover,
+.deck-chip-map:focus-visible {
+  background: rgb(0 0 0 / 0.8);
+  outline: 2px solid #fff;
+  outline-offset: 1px;
 }
 .trip-deck-sheet .deck-top .deck-chip {
   white-space: nowrap;
 }
 .trip-deck-sheet .deck-bottom {
-  left: 20px;
-  right: 20px;
-  bottom: 20px;
+  margin: auto 20px 20px;
 }
 .trip-deck-sheet .deck-card-body {
   gap: 14px;
@@ -8092,7 +8146,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
   .trip-deck-sheet .deck-card .deck-hero,
   .trip-deck-sheet .deck-card-next .deck-hero {
     flex: 1 1 0;
-    min-height: 150px;
+    min-height: min-content;
   }
   .trip-deck-sheet .deck-card .deck-card-body,
   .trip-deck-sheet .deck-card-next .deck-card-body {
@@ -8105,6 +8159,20 @@ body[data-page='today'][data-daypart] .tt-tabs {
   }
   .trip-deck-sheet .trip-deck:has(.deck-card) .deck-actions {
     flex: none;
+  }
+  /* The description read whole: the picture shrinks to a band, the text takes the room and scrolls if it must. */
+  .trip-deck-sheet .deck-card.reading .deck-hero {
+    flex: 0 0 auto;
+    min-height: min-content;
+  }
+  .trip-deck-sheet .deck-card.reading .deck-card-body {
+    flex: 1 1 auto;
+  }
+  .trip-deck-sheet .deck-card.reading .deck-bottom h3 {
+    font-size: 1.15rem;
+  }
+  .trip-deck-sheet .deck-card.reading .deck-bottom p {
+    display: none;
   }
 }
 

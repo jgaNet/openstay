@@ -1449,9 +1449,9 @@ test('the outings around a stage, one card at a time: passed with ←, kept with
     const deck = page.locator('[data-deck="S1"]');
     assert.match(await deck.locator('.deck-card h3').textContent(), /Marché <b>de nuit<\/b>/);
     assert.equal(await deck.locator('.deck-card h3 b').count(), 0);
-    // Neither the picture nor the link of an event is used unless it is http(s).
+    // Neither the picture nor the link of an event is used unless it is http(s); its distance is a link to the map.
     assert.equal(await deck.locator('.deck-card img').count(), 0);
-    assert.equal(await deck.locator('.deck-card a').count(), 0);
+    assert.equal(await deck.locator('.deck-card a:not([data-map])').count(), 0);
     assert.equal(await deck.locator('[data-deck-count]').textContent(), '1 sur 2');
     // How it works and where the cards come from wait behind a small « i », said when it is touched.
     assert.equal(await page.isVisible('#deck-how'), false);

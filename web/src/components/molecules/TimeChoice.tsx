@@ -59,7 +59,7 @@ export function windowOf(item: {
   return item.day ? [{ day: item.day, opens: item.time ?? null, closes: item.endTime ?? null }] : null;
 }
 
-const COPY = { fr: { time: 'À quelle heure ?' }, en: { time: 'At what time?' } };
+const COPY = { fr: { time: 'À quelle heure ?', brief: 'à' }, en: { time: 'At what time?', brief: 'at' } };
 
 /**
  * Whether the time a thing to do is kept at is the person's to choose (the storm fresh-proposals): it is, within its hours, when they
@@ -89,16 +89,26 @@ export function TimeChoice({
   value,
   locale,
   class: cls,
+  brief = false,
 }: {
   hours: Hours;
   value: string | null | undefined;
   locale: string;
   class?: string;
+  /** Beside the day, on its line: « à » shown, the whole question said to a screen reader. */
+  brief?: boolean;
 }) {
   const t = locale.startsWith('fr') ? COPY.fr : COPY.en;
   return (
     <label class={cls ?? 'time-choice'} data-time-choice="">
-      <span>{t.time}</span>
+      {brief ? (
+        <span>
+          <span aria-hidden="true">{t.brief}</span>
+          <span class="sr-only">{t.time}</span>
+        </span>
+      ) : (
+        <span>{t.time}</span>
+      )}
       <input
         type="time"
         name="time"

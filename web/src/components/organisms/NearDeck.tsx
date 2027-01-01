@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { DeckCard } from '@web/components/molecules/DeckCard';
@@ -24,6 +24,8 @@ export function NearDeckDialog() {
   const command = useCommand();
   const dialog = useRef<HTMLDialogElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  // How the cards work and where they come from, said only when asked (the « i » under the count), for the card's room.
+  const [how, setHow] = useState(false);
   const shown = deck.kind !== 'closed';
   useEffect(() => {
     const box = dialog.current;
@@ -158,6 +160,17 @@ export function NearDeckDialog() {
             <span class="muted" data-deck-count>
               {T.deckCount.replace('{n}', String(deck.at + 1)).replace('{total}', String(deck.cards.length))}
             </span>
+            <button
+              type="button"
+              class="deck-info"
+              data-action="deck-how"
+              aria-label={T.deckHow}
+              aria-expanded={how ? 'true' : 'false'}
+              aria-controls="near-deck-how"
+              onClick={() => setHow(!how)}
+            >
+              i
+            </button>
           </span>{' '}
           <button
             type="button"
@@ -172,11 +185,14 @@ export function NearDeckDialog() {
             {T.keep}
           </button>
         </div>
-        {deck.source && (
-          <p class="hint deck-credit">
-            {T.credit.replace('{name}', deck.source.name).replace('{licence}', deck.source.licence)}
-          </p>
-        )}
+        <div class="deck-how" id="near-deck-how" hidden={!how}>
+          <p class="hint">{T.deckHint}</p>
+          {deck.source && (
+            <p class="hint deck-credit">
+              {T.credit.replace('{name}', deck.source.name).replace('{licence}', deck.source.licence)}
+            </p>
+          )}
+        </div>
       </>
     );
   }
