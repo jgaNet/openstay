@@ -121,6 +121,26 @@ export function NearDeckDialog() {
           {deck.cards.length ? W.end : W.empty}
         </p>
         <div class="deck-empty-actions">
+          {!deck.asked.again && (
+            <button
+              type="button"
+              class="pill-btn primary"
+              data-action="deck-again"
+              onClick={() => void useNearDeck.getState().more({ again: true })}
+            >
+              {W.again}
+            </button>
+          )}
+          {!deck.asked.wider && (
+            <button
+              type="button"
+              class="pill-btn"
+              data-action="deck-wider"
+              onClick={() => void useNearDeck.getState().more({ wider: true })}
+            >
+              {W.wider}
+            </button>
+          )}
           <button type="button" class="pill-btn" data-action="deck-done" onClick={close}>
             {T.close}
           </button>
