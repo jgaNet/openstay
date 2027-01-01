@@ -126,6 +126,7 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
   w.answer = (method, url, body) => {
     const u = new URL(url);
     const path = u.pathname.slice(new URL(API).pathname.length);
+    const query = u.searchParams;
     const json = (status, data) => ({ status, data });
     const accept = (result = {}) => {
       const id = 'op-' + Object.keys(w.operations).length;
@@ -152,6 +153,26 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
             ? [{ id: 'T1', name: w.trip.name, from: w.trip.from, to: w.trip.to, stages: 3, visits: 1, members: 2 }]
             : [],
       );
+    if (method === 'GET' && path === '/activities') {
+      w.sent.push({ path, query: query.toString() });
+      return json(200, {
+        source: SOURCE,
+        events: [
+          { id: 'A1', title: 'Concert sur le port', kind: 'activity', day: query.get('from'), time: '19:00', distanceKm: 0.6, place: { name: 'Vieux-Port', lat: 46.155, lng: -1.152 } }, // prettier-ignore
+        ],
+        sights: [
+          { id: 'A2', title: 'Aquarium', kind: 'culture', day: query.get('from'), openDays: [{ day: query.get('from'), opens: '09:00', closes: '20:00' }], distanceKm: 0.8 }, // prettier-ignore
+        ],
+      });
+    }
+    if (method === 'POST' && path === '/agenda/entries') {
+      w.sent.push({ path, body });
+      return accept({ id: 'AE1' });
+    }
+    if (method === 'POST' && path.startsWith('/agenda/activities/')) {
+      w.sent.push({ path });
+      return accept({ id: 'A2' });
+    }
     if (method === 'POST' && path === '/trips') {
       w.sent.push({ path, body });
       w.made = true;
@@ -455,6 +476,7 @@ const LANGS = [
       stamps: '3 tampons',
       tabs: ['Aujourd’hui', 'Voyage', 'À faire · 3', 'Messages · 2'],
       noTrip: 'Aucun voyage en cours ni à venir',
+      planOutings: 'Trouver quoi faire à Nîmes',
       noMatch: 'Ajouter « Pique-nique au Pont du Gard » vous-même',
       stays: 'Voir les logements',
       linkHint: 'Akoste n’ouvre jamais cette page',
@@ -486,6 +508,7 @@ const LANGS = [
       stamps: '3 stamps',
       tabs: ['Today', 'Trip', 'To do · 3', 'Messages · 2'],
       noTrip: 'No trip under way or to come',
+      planOutings: 'Find things to do in Nîmes',
       noMatch: 'Add “Pique-nique au Pont du Gard” yourself',
       stays: 'See the places',
       linkHint: 'Akoste never opens that page',
@@ -668,7 +691,14 @@ for (const { prefix, lang, t } of LANGS) {
   test(`today (${lang}, phone): four tabs, each short; the magnifier opens the finder in a sheet`, async () => {
     const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
     try {
-      // « Flâner à … » touched is « Tout voir » at once: the search of what to do at the stage, in its sheet.
+      // Before the trip, the traveller is not at the stage yet: not « Flâner à … » but what to find there for the trip to come, a
+      // yellow stop (the owner, 1 January 2027); touched, the search of what to do at the stage, in its sheet.
+      const stop = page.locator('#panel-today [data-stop="outings"]');
+      assert.ok((await stop.locator('.tt-step-head').textContent()).includes(t.planOutings), await stop.textContent());
+      assert.equal(
+        await stop.locator('.tt-step-dot').evaluate(d => getComputedStyle(d).backgroundColor),
+        'rgb(255, 211, 77)',
+      );
       await page.click('#panel-today [data-stop="outings"] .tt-step-head');
       await page.waitForSelector('#finder-sheet[open] .tt-tiles');
       assert.equal(await page.getAttribute('#finder-sheet .tt-tiles', 'data-stage'), 'S1');
@@ -2255,13 +2285,28 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('#no-trip');
       assert.ok((await text(page, '#no-trip')).includes(t.noTrip));
       assert.equal(await page.getAttribute('#no-trip a.pill-btn.primary', 'href'), '../search/');
-      // With no trip, wandering where the traveller is: the device's position opens the things to do around it.
+      // With no trip, wandering where the traveller is: the device's position opens the cards of things to do around it, today,
+      // over the page — not the calendar (the owner, 1 January 2027). Kept, one goes to their calendar; passed, it is not proposed again.
       await context.grantPermissions(['geolocation']);
       await context.setGeolocation({ latitude: 46.16031, longitude: -1.15112 });
-      await Promise.all([page.waitForURL(/\/calendar\//), page.click('#wander-here [data-action="wander-here"]')]);
-      assert.equal(new URL(page.url()).searchParams.get('near'), '46.1603,-1.1511');
-      await page.goBack();
-      await page.waitForSelector('#no-trip');
+      await page.click('#wander-here [data-action="wander-here"]');
+      await page.waitForSelector('[data-near-deck][open] .deck-card');
+      assert.match(page.url(), /\/today\//);
+      const asked = w.sent.find(x => x.path === '/activities').query;
+      assert.ok(asked.startsWith('lat=46.1603&lng=-1.1511&from='), asked);
+      assert.ok((await text(page, '[data-near-deck] .deck-card')).includes('Concert sur le port'));
+      await page.click('[data-near-deck] [data-action="deck-keep"]');
+      await page.waitForFunction(() =>
+        document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),
+      );
+      const kept = w.sent.find(x => x.path === '/agenda/entries').body;
+      assert.equal(kept.title, 'Concert sur le port');
+      assert.deepEqual(kept.source, { provider: 'DATAtourisme', externalId: 'A1' });
+      await page.click('[data-near-deck] [data-action="deck-pass"]');
+      await page.waitForSelector('[data-near-deck] [data-deck-end]');
+      assert.ok(w.sent.some(x => x.path === '/agenda/activities/A2/pass'));
+      await page.click('[data-near-deck] [data-action="deck-done"]');
+      await page.waitForSelector('[data-near-deck]:not([open])', { state: 'attached' });
       await page.fill('#trip-name', 'Provence en famille');
       await page.fill('#trip-from', '2027-07-10');
       await page.fill('#trip-to', '2027-07-17');
