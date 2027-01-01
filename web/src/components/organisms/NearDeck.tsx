@@ -1,0 +1,203 @@
+import { useEffect, useRef } from 'preact/hooks';
+
+import { IconSvg } from '@web/components/atoms/IconSvg';
+import { DeckCard } from '@web/components/molecules/DeckCard';
+import { chosenTime, windowOf } from '@web/components/molecules/TimeChoice';
+import { useCommand } from '@web/hooks/useCommand';
+import { httpLink, isAgendaKind, longDay } from '@web/lib/agenda';
+import { S, words } from '@web/lib/akoste';
+import { located } from '@web/lib/trip';
+import { todayWords } from '@web/lib/travellerTodayWords';
+import { useAlert } from '@web/stores/alert';
+import { useNearDeck } from '@web/stores/nearDeck';
+
+const CLOSE_ICON = 'M6 6l12 12M18 6 6 18';
+const PASS_ICON = 'M6 6l12 12M18 6 6 18';
+const KEEP_ICON =
+  'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.2 1.7-2 3.2-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z';
+
+/** The deck in a window of its own over the page: the whole screen on a phone. Escape, the backdrop or « × » closes it. */
+export function NearDeckDialog() {
+  const T = words();
+  const W = todayWords().wanderHere;
+  const deck = useNearDeck(state => state.deck);
+  const command = useCommand();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const shown = deck.kind !== 'closed';
+  useEffect(() => {
+    const box = dialog.current;
+    if (!box) return;
+    if (shown && !box.open) {
+      if (box.showModal) box.showModal();
+      else box.setAttribute('open', '');
+    }
+    if (!shown && box.open) {
+      if (box.close) box.close();
+      else box.removeAttribute('open');
+    }
+  }, [shown]);
+  const close = () => {
+    useAlert.getState().hide();
+    useNearDeck.getState().close();
+  };
+
+  async function decide(keep: boolean) {
+    const current = useNearDeck.getState().deck;
+    if (current.kind !== 'read' || current.busy) return;
+    const { show, hide } = useAlert.getState();
+    const card = current.cards[current.at];
+    const element = root.current?.querySelector<HTMLElement>('.deck-card') ?? null;
+    const chosen = element?.querySelector<HTMLInputElement>('.deck-days input:checked');
+    const day = chosen ? chosen.value : card.day;
+    const auth = S().token.get();
+    useNearDeck.getState().patch(current.serial, { busy: true });
+    // Kept, it goes to the traveller's own calendar (POST /agenda/entries); passed, it is not proposed to them again
+    // (POST /agenda/activities/{id}/pass, the storm fresh-proposals).
+    const done = keep
+      ? await command('/agenda/entries', {
+          body: {
+            title: card.title.slice(0, 120),
+            kind: isAgendaKind(card.kind) ? card.kind : 'activity',
+            day,
+            time: chosenTime(element, card),
+            place: card.place && located(card.place) ? card.place : null,
+            note: card.summary ? card.summary.slice(0, 2000) : null,
+            url: httpLink(card.url),
+            source: { provider: 'DATAtourisme', externalId: String(card.id) },
+            window: windowOf(card),
+          },
+          auth,
+        })
+      : await command(`/agenda/activities/${encodeURIComponent(String(card.id))}/pass`, { auth });
+    if (!done) return void useNearDeck.getState().patch(current.serial, { busy: false });
+    if (keep) show('ok', W.kept.replace('{title}', card.title).replace('{day}', longDay(day, T.locale)));
+    else hide();
+    if (element) {
+      element.classList.add(keep ? 'gone-keep' : 'gone-pass');
+      await new Promise(resolve =>
+        setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220),
+      );
+    }
+    useNearDeck.getState().patch(current.serial, { busy: false, at: current.at + 1 });
+    root.current?.querySelector<HTMLElement>('.deck')?.focus({ preventScroll: true });
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!(e.target instanceof Element) || e.target.closest('input, textarea, select')) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      void decide(e.key === 'ArrowRight');
+    }
+  };
+
+  const head = (
+    <div class="deck-head">
+      <h3 id="near-deck-title">{W.deckTitle}</h3>
+      <button type="button" class="deck-back" data-action="deck-close" aria-label={T.close} onClick={close}>
+        <IconSvg path={CLOSE_ICON} />
+      </button>
+    </div>
+  );
+  let body = null;
+  if (deck.kind === 'loading')
+    body = (
+      <div class="deck deck-loading" aria-busy="true">
+        <p class="deck-loading-text" role="status">
+          {W.loading}
+        </p>
+      </div>
+    );
+  else if (deck.kind === 'error') body = <p class="alert error">{deck.text}</p>;
+  else if (deck.kind === 'read' && deck.at >= deck.cards.length)
+    body = (
+      <div class="deck-empty">
+        <p class="deck-empty-text" data-deck-end>
+          {deck.cards.length ? W.end : W.empty}
+        </p>
+        <div class="deck-empty-actions">
+          <button type="button" class="pill-btn" data-action="deck-done" onClick={close}>
+            {T.close}
+          </button>
+        </div>
+      </div>
+    );
+  else if (deck.kind === 'read') {
+    const card = deck.cards[deck.at];
+    const act = (keep: boolean) => () => {
+      useAlert.getState().hide();
+      void decide(keep);
+    };
+    body = (
+      <>
+        <div class="deck" tabIndex={0} role="group" aria-label={T.deckHint}>
+          <DeckCard key={`${deck.serial}-${deck.at}`} card={card} onDecide={keep => void decide(keep)} />{' '}
+          {deck.cards[deck.at + 1] && (
+            <DeckCard
+              key={`${deck.serial}-${deck.at + 1}-next`}
+              card={deck.cards[deck.at + 1]}
+              onDecide={() => undefined}
+              behind
+            />
+          )}
+        </div>{' '}
+        <div class="deck-actions">
+          <button
+            type="button"
+            class="deck-btn deck-pass"
+            data-action="deck-pass"
+            aria-label={T.passOf.replace('{title}', card.title)}
+            onClick={act(false)}
+          >
+            <span class="deck-disc">
+              <IconSvg path={PASS_ICON} />
+            </span>
+            {T.pass}
+          </button>{' '}
+          <span class="deck-mid">
+            <span class="muted" data-deck-count>
+              {T.deckCount.replace('{n}', String(deck.at + 1)).replace('{total}', String(deck.cards.length))}
+            </span>
+          </span>{' '}
+          <button
+            type="button"
+            class="deck-btn deck-keep"
+            data-action="deck-keep"
+            aria-label={W.keepOf.replace('{title}', card.title)}
+            onClick={act(true)}
+          >
+            <span class="deck-disc">
+              <IconSvg path={KEEP_ICON} />
+            </span>
+            {T.keep}
+          </button>
+        </div>
+        {deck.source && (
+          <p class="hint deck-credit">
+            {T.credit.replace('{name}', deck.source.name).replace('{licence}', deck.source.licence)}
+          </p>
+        )}
+      </>
+    );
+  }
+  return (
+    <dialog
+      ref={dialog}
+      class="trip-deck-sheet"
+      aria-labelledby="near-deck-title"
+      data-near-deck
+      onCancel={e => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={e => e.target === dialog.current && close()}
+    >
+      {shown && (
+        <div class="trip-deck" ref={root} onKeyDown={onKeyDown}>
+          {head}
+          {body}
+        </div>
+      )}
+    </dialog>
+  );
+}

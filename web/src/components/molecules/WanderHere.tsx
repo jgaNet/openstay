@@ -1,14 +1,15 @@
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { todayWords } from '@web/lib/travellerTodayWords';
 import { useAlert } from '@web/stores/alert';
+import { useNearDeck } from '@web/stores/nearDeck';
 import { pageLink } from '@web/stores/travellerToday';
 
 const PIN = 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z';
 
 /**
  * With no trip under way, wandering where the traveller is: their position, asked of the device when they touch it, opens the
- * search for things to do around it today (calendar/?near=lat,lng). A position refused or not known sends them to the search by a
- * place's name, saying why.
+ * cards of things to do around it today, over the page, as « Flâner à … » does for a stage — not their calendar (the owner,
+ * 1 January 2027). A position refused or not known sends them to the search by a place's name, saying why.
  */
 export function wanderHere() {
   const W = todayWords();
@@ -18,10 +19,7 @@ export function wanderHere() {
     return void (location.href = byName);
   }
   navigator.geolocation.getCurrentPosition(
-    at =>
-      void (location.href = pageLink('calendar/', {
-        near: `${at.coords.latitude.toFixed(4)},${at.coords.longitude.toFixed(4)}`,
-      })),
+    at => void useNearDeck.getState().open(+at.coords.latitude.toFixed(4), +at.coords.longitude.toFixed(4)),
     () => {
       useAlert.getState().show('error', W.wanderHere.denied);
       location.href = byName;

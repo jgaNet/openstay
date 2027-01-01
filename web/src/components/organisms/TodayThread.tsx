@@ -539,7 +539,24 @@ export function TodayThread({
   // On the trip's last day, what to do there comes before the way back, by its hour (the owner, 31 December 2026): nobody wanders
   // in a town they have left.
   const backAt = during && day === trip.to ? minutesOf(mine?.endTime) : null;
-  if (focus && outingsCard)
+  // Before the trip, the traveller is not there yet: nobody wanders in a town they are not in (the owner, 1 January 2027). The step
+  // is what to find there for the trip to come, in yellow like what is to prepare; touched, the search of what to do there.
+  const openOutings = () =>
+    focus && useTravellerToday.getState().openSheet({ stageId: focus.id, mode: 'search', scope: 'all' });
+  if (focus && outingsCard && day < trip.from)
+    steps.push({
+      id: 'outings',
+      at: Math.max(...steps.map(s => s.at), 18 * 60) + 2,
+      when: 'info',
+      icon: ICONS.outings,
+      kind: 'due',
+      time: null,
+      title: W.planOutingsTitle(focus.place.name),
+      line: W.planOutingsLine,
+      action: openOutings,
+      body: null,
+    });
+  else if (focus && outingsCard)
     steps.push({
       id: 'outings',
       at: Math.min(Math.max(...steps.map(s => s.at), 18 * 60) + 2, backAt == null ? Infinity : backAt - 0.5),
@@ -550,7 +567,7 @@ export function TodayThread({
       title: W.outingsTitle(focus.place.name),
       line: W.outingsLine,
       // Touched, it is « Tout voir » at once: the search of what to do at the stage.
-      action: () => useTravellerToday.getState().openSheet({ stageId: focus.id, mode: 'search', scope: 'all' }),
+      action: openOutings,
       body: outingsCard,
     });
   // The journey there on the trip's first day and the way back on its last, each with the icon of how the traveller goes.
