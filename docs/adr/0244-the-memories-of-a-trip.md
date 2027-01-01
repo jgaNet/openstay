@@ -3,7 +3,7 @@
 Date: 2027-01-01. **Proposed**. The maintainer said of the « À faire » tab of « Aujourd'hui »: « J'ai l'impression que cette section
 n'est pas utile. Ça fait doublons », then asked: « On pourrait avoir un onglet pour gérer les souvenirs ? ». Decided the same day: the
 tab replaces « À faire » on a phone; a memory is a photo or a note; the trip's members see them all. Three questions are still open
-(below), decided before the code.
+(below), decided before the code. Then: « Les mettre sur le web et les partager se fait seulement par choix. Ça pourrait être une fonctionnalité payante car potentiellement prendre de la place ».
 
 ## Context
 
@@ -14,23 +14,31 @@ travellers lived: no photo, no word.
 ## Decision
 
 - **A memory belongs to a trip.** It is a photo, with a short caption if wanted, or a note; it is of a day of the trip and, when it is,
-  of one of its visits. It is an aggregate of its own, `TripMemory`, in Trips: a trip may keep hundreds, and adding one never waits on
-  the trip's own writes.
-- **The trip's members keep them together.** Every member adds their own and sees all of them; only its author changes or removes a
-  memory. Nobody outside the trip reads them.
-- **They go with the trip.** A trip deleted removes its memories; a photo's bytes are removed once its removal is durable, as a
-  listing's are (the storm listing-photos).
-- **Their bytes are kept as a listing's photos are:** in the European bucket, behind a port of Trips named for what it does; with no
-  bucket configured, adding a photo is refused by name, never a 5xx. A note needs no bucket.
+  of one of its visits.
+- **A photo stays on the device unless its author puts it online.** The web app cannot read a phone's gallery by itself: the traveller
+  chooses photos from it, several at once, and the device reads each one's date and place to sort it under the right day and the
+  nearest visit. The photo is kept in the web app's own storage on that device; only that device shows it, and nothing leaves it.
+- **Online is a choice.** A photo its author puts online is kept by Akoste, in the European bucket behind a port of Trips, and served
+  to the trip's signed-in members only, never at a public address; it becomes a `TripMemory` every member sees. Only its author
+  changes or removes it. A member who leaves keeps their memories in the album; they may remove them before.
+- **Online may be paid**, since photos take room. Akoste takes no commission and has no payment for a feature yet: until one is
+  decided, putting photos online is a feature reserved to chosen accounts (ADR 223).
+- **The rules of a photo put online:** a JPEG, a PNG or a WebP read from its bytes, 10 MB at most, turned upright and stripped of its
+  metadata, the place included; 300 photos a trip; 2,000 characters a note or a caption. A trip deleted removes its memories, and the
+  bytes go once the removal is durable. With no bucket configured, putting a photo online is refused by name, never a 5xx.
 - **« Souvenirs » takes the place of « À faire »** on a phone's « Aujourd'hui »: the tasks stay at the head of the day's thread, and
-  their count moves to the day's tab. On a computer the side column keeps its list of tasks: the day's thread is not there.
+  their count moves to the day's tab. On a computer the side column keeps its list of tasks.
 
 ## Open
 
-- How a photo is read: an unguessable address in the bucket, or served behind the sign-in to the members only.
-- A member who leaves the trip, or is removed from it: their memories stay in the album, or go with them.
-- A photo's rules and a trip's room: proposed as a listing's photo (JPEG, PNG or WebP, 10 MB, upright, its metadata and place
-  removed), 300 photos a trip, 2,000 characters a note.
+- A note: kept on the device too, or online and shared with the members.
+- Putting photos online paid from the start, or reserved to chosen accounts until a payment exists (a decision of its own).
+
+## What a device keeps
+
+A photo kept on the device is a copy in the browser's storage: it takes room on the phone, and a browser may clear it — Safari on an
+iPhone does after some weeks without a visit, unless Akoste is installed on the home screen. The tab says so, and offers to put online
+what the traveller does not want to lose.
 
 ## Consequences
 

@@ -19,14 +19,33 @@ hotSpots:
     decision: >-
       In the place of « À faire » on a phone (the owner, 1 January 2027: « Remplacer par Souvenirs »): the tasks stay at the head of
       the day's thread, where they already are, and their count moves to the day's tab.
-  - question: How is a photo of a memory read, and by whom?
-    decision: open — an unguessable address in the bucket (as a listing's photo, readable by whoever holds it), or served behind the
-      sign-in to the trip's members only.
+  - question: Where is a photo kept?
+    decision: >-
+      On the traveller's device by default, and put online only by choice (the owner, 1 January 2027: « Les mettre sur le web et les
+      partager se fait seulement par choix »). Chosen from the device's gallery, a photo is kept in the web app's own storage on
+      that device, sorted by the day and the nearest visit its date and place say; nothing leaves the device. Put online, it is
+      kept by Akoste and the trip's members see it. Putting photos online may be paid, since they take room (the owner); until a
+      payment exists, it is a feature reserved to chosen accounts (ADR 223).
+  - question: How are the photos chosen from the phone?
+    decision: >-
+      From its gallery, several at once, a web app not reading the gallery by itself; the device reads each photo's date and place
+      and sorts it under the right day and the nearest visit, and only the day and the visit are ever sent (the owner, 1 January
+      2027: « Galerie + tri auto »).
+  - question: How is a photo put online read, and by whom?
+    decision: >-
+      Served to a signed-in member of the trip only (the owner, 1 January 2027: « Réservée aux membres connectés »), never at a
+      public address.
   - question: What becomes of a member's memories when they leave the trip or are removed from it?
-    decision: open — they stay in the trip's album, or they go with the member.
-  - question: What is a photo, and how many may a trip keep?
-    decision: open — proposed as a listing's photo (a JPEG, a PNG or a WebP read from its bytes, 10 MB at most, turned upright and
-      stripped of its metadata, the place included), 300 photos a trip, a note or a caption of 2,000 characters at most.
+    decision: >-
+      They stay in the trip's album; the member may remove theirs before leaving (the owner, 1 January 2027).
+  - question: What is a photo put online, and how many may a trip keep?
+    decision: >-
+      A JPEG, a PNG or a WebP read from its bytes, 10 MB at most, turned upright and stripped of its metadata, the place included;
+      300 photos a trip; a note or a caption of 2,000 characters at most (the owner, 1 January 2027).
+  - question: Is a note kept on the device too, or online and shared?
+    decision: open
+  - question: Is putting photos online paid from the start, or reserved to chosen accounts until a payment exists?
+    decision: open — Akoste takes no commission and has no payment for a feature yet; a paid option is a decision of its own.
 contexts:
   - id: Trips
     commands:
