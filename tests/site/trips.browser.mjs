@@ -1564,6 +1564,29 @@ test('a stage with no outing says so in the middle of the window, with the place
       ].map(r => r.left + r.width / 2),
     );
     assert.ok(Math.abs(said - sheet) < 2, 'centred');
+    // As « Flâner là où vous êtes »: what was passed here seen again, then farther around the stage (the owner, 1 January 2027).
+    const actions = () =>
+      page.locator('.deck-empty-actions [data-action]').evaluateAll(all => all.map(e => e.dataset.action));
+    assert.deepEqual(await actions(), ['deck-other', 'deck-again', 'deck-wider', 'deck-done']);
+    await page.click('.deck-empty [data-action="deck-again"]');
+    await page.waitForFunction(() => !document.querySelector('.deck-empty [data-action="deck-again"]'));
+    await page.waitForSelector('.deck-empty [data-deck-end]');
+    assert.ok(
+      w.sent
+        .filter(x => x.path === '/trips/T1/stages/S1/events')
+        .at(-1)
+        .query.endsWith('&again=true'),
+    );
+    await page.click('.deck-empty [data-action="deck-wider"]');
+    await page.waitForFunction(() => !document.querySelector('.deck-empty [data-action="deck-wider"]'));
+    await page.waitForSelector('.deck-empty [data-deck-end]');
+    assert.ok(
+      w.sent
+        .filter(x => x.path === '/trips/T1/stages/S1/events')
+        .at(-1)
+        .query.endsWith('&again=true&wider=true'),
+    );
+    assert.deepEqual(await actions(), ['deck-other', 'deck-done']);
     // The places to visit instead: the same window, on the stage's sights.
     await other.click();
     await page.waitForSelector('.trip-deck-sheet[open] .deck-card');

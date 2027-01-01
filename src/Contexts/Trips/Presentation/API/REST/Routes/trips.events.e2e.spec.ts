@@ -381,6 +381,14 @@ describe('Trips: events proposed for a stage', () => {
     expect((await read(sights, token)).sights!.map(s => s.id)).toEqual(['bistro', 'museum']);
     expect((await read(sights, friend)).sights!.map(s => s.id)).toEqual(['bistro', 'museum', 'park']);
     expect((await read(`/trips/${tripId}/stages/${angers}/events`, token)).events!.map(e => e.id)).toContain('market');
+    // Asked back, what the owner passed here is proposed again; asked farther, every circle is three times as wide (the owner,
+    // 1 January 2027).
+    expect((await read(`${events}?again=true`, token)).events!.map(e => e.id)).toEqual(['market']);
+    expect((await read(`${sights}?again=true`, token)).sights!.map(s => s.id)).toEqual(['bistro', 'museum', 'park']);
+    asked.length = 0;
+    await read(`${events}?wider=true`, token);
+    await read(`${sights}?wider=true`, token);
+    expect(asked.map(a => a.query.get('geo_distance')!.split(',')[2]).sort()).toEqual(['30km', '45km', '9km']);
 
     // An id no source gives is refused by name; a stranger is not a member.
     const invalid = await command('POST', `/trips/${tripId}/stages/${nantes}/proposals/a%20b/pass`, undefined, token);

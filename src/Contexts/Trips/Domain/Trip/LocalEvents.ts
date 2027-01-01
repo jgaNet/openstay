@@ -38,6 +38,8 @@ export function kilometresApart(a: { lat: number; lng: number }, b: { lat: numbe
 /** How far around a stage's place its places to visit are looked for, in kilometres: the sites, and the places to eat. */
 export const SIGHTS_AROUND_KM = 10;
 export const FOOD_AROUND_KM = 3;
+/** How many times wider each circle is when the traveller asks to look farther (the owner, 1 January 2027). */
+export const WIDER_SEARCH = 3;
 
 /** The most sites, and the most places to eat, proposed for a stage. */
 export const SIGHTS_PROPOSED = 20;

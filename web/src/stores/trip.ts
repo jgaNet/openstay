@@ -50,7 +50,13 @@ export type Deck = {
   busy: boolean;
   source: { name: string; licence: string; url?: string } | null;
   failure: string | null;
+  /** Only the tables, or everything but them, as the deck was opened for. */
+  only?: 'meals' | 'noMeals';
+  /** What it asked beyond its first look: what was passed proposed again, every circle three times as wide. */
+  asked: DeckAsk;
 };
+
+export type DeckAsk = { again?: boolean; wider?: boolean };
 
 /** What a stage's deck box says while there is no deck in it: its cards being looked for, or why there are none. */
 export type DeckBox = { kind: 'loading' | 'error'; text: string };
@@ -96,7 +102,7 @@ type TripState = {
   reread(message?: string | null): Promise<void>;
   waitingFor(stageId: string, pack: Pack): Suggestion[];
   /** `meals`: only the tables (« Restos »); `noMeals`: the places to see without them (« Visites » beside « Restos »). */
-  openDeck(stageId: string, pack: Pack, only?: 'meals' | 'noMeals'): Promise<void>;
+  openDeck(stageId: string, pack: Pack, only?: 'meals' | 'noMeals', ask?: DeckAsk): Promise<void>;
   /** A deck opened from the sheet of what to add: the sheet closed, the deck opened in its window. */
   showDeck(stageId: string, pack: Pack): Promise<void>;
   closeDeck(reload: boolean): void;
@@ -225,7 +231,7 @@ export const useTrip = create<TripState>((set, get) => ({
   // Two packs per stage. The outings: the visits proposed to the group with a day, then the events DATAtourisme knows around the
   // stage's place on its days (GET /trips/{id}/stages/{stageId}/events). The places to visit: the visits proposed with no day,
   // then the sights and tables around it (GET …/sights), each on a day of the stay it is open, the first free one chosen.
-  async openDeck(stageId, pack, only) {
+  async openDeck(stageId, pack, only, ask = {}) {
     const T = words();
     const trip = get().trip;
     const stage = trip?.stages.find(s => s.id === stageId);
@@ -245,7 +251,9 @@ export const useTrip = create<TripState>((set, get) => ({
     const { status, data } = located(stage.place)
       ? await S()
           .call<any>(
-            `/trips/${encodeURIComponent(trip.id)}/stages/${encodeURIComponent(stageId)}/${pack}?lang=${lang}`,
+            `/trips/${encodeURIComponent(trip.id)}/stages/${encodeURIComponent(stageId)}/${pack}?lang=${lang}` +
+              (ask.again ? '&again=true' : '') +
+              (ask.wider ? '&wider=true' : ''),
             {
               auth: get().auth,
             },
@@ -282,6 +290,8 @@ export const useTrip = create<TripState>((set, get) => ({
           busy: false,
           source: failure ? null : data.source,
           failure,
+          only,
+          asked: ask,
         },
       };
     });

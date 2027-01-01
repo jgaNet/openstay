@@ -156,7 +156,7 @@ function WriteForm({ trip, stage, today }: { trip: Trip; stage: Stage | null; to
 const TILES: Scope[] = ['events', 'sights', 'meals', 'stays', 'link'];
 
 /** Each round button its icon: a star for the outings, a camera for the places to see, a fork and knife, a house, and a plus for a link of one's own. */
-const TILE_ICONS: Record<string, string> = {
+export const TILE_ICONS: Record<string, string> = {
   events: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   sights: 'M4 8h3l2-2.5h6L17 8h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   meals: 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2 1.5-3 4.5-3 8h3',

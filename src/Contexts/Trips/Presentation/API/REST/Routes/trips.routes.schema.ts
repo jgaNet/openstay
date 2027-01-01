@@ -746,7 +746,11 @@ export const GetTripNowResSchema = {
 /** The language the events are told in, `fr` or `en` (French otherwise). */
 export const StageEventsQuerySchema = {
   type: 'object',
-  properties: { lang: { type: 'string' } },
+  properties: {
+    lang: { type: 'string' },
+    again: { type: 'string', description: 'true: what the caller passed on this stage is proposed again' },
+    wider: { type: 'string', description: 'true: every circle searched three times as wide' },
+  },
 } as const;
 
 /** Who a picture found for a place shows, under which licence, and its page (ADR 190); null for the source's own picture. */

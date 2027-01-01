@@ -416,25 +416,39 @@ export class FastifyTripsController {
 
   /** The events proposed around a stage, for its members to keep as visits or pass (ADR 189). */
   async getStageEvents(
-    req: FastifyRequest<{ Params: { id: string; stageId: string }; Querystring: { lang?: string } }>,
+    req: FastifyRequest<{
+      Params: { id: string; stageId: string };
+      Querystring: { lang?: string; again?: string; wider?: string };
+    }>,
     reply: FastifyReply,
   ) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const { lang, again, wider } = req.query;
     const result = await this.#module
       .getQuery(GetStageEventsQueryHandler)
-      .handle({ id: req.params.id, stageId: req.params.stageId, lang: req.query.lang }, req.executionContext);
+      .handle(
+        { id: req.params.id, stageId: req.params.stageId, lang, again: again === 'true', wider: wider === 'true' },
+        req.executionContext,
+      );
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
     return result.data;
   }
 
   async getStageSights(
-    req: FastifyRequest<{ Params: { id: string; stageId: string }; Querystring: { lang?: string } }>,
+    req: FastifyRequest<{
+      Params: { id: string; stageId: string };
+      Querystring: { lang?: string; again?: string; wider?: string };
+    }>,
     reply: FastifyReply,
   ) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const { lang, again, wider } = req.query;
     const result = await this.#module
       .getQuery(GetStageSightsQueryHandler)
-      .handle({ id: req.params.id, stageId: req.params.stageId, lang: req.query.lang }, req.executionContext);
+      .handle(
+        { id: req.params.id, stageId: req.params.stageId, lang, again: again === 'true', wider: wider === 'true' },
+        req.executionContext,
+      );
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
     return result.data;
   }

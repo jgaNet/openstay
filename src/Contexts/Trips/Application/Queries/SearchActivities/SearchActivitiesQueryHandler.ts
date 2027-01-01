@@ -26,6 +26,7 @@ import {
   FOOD_AROUND_KM,
   FOOD_PROPOSED,
   SIGHTS_AROUND_KM,
+  WIDER_SEARCH,
   SIGHTS_PROPOSED,
 } from '@Contexts/Trips/Domain/Trip/LocalEvents';
 import { addDays, isDay } from '@Contexts/Trips/Domain/Trip/TripRules';
@@ -42,9 +43,6 @@ export type SearchActivitiesQuery = {
   /** Farther around the point: each circle three times as wide (45 km of events, 30 of places, 9 to eat), when asked. */
   wider?: boolean;
 };
-
-/** How many times wider each circle is when the caller asks to look farther (the owner, 1 January 2027). */
-export const WIDER_SEARCH = 3;
 
 /** How many days a search covers at most. */
 export const ACTIVITY_SEARCH_DAYS = 31;

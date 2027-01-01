@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { IconSvg } from '@web/components/atoms/IconSvg';
 import { StageGuide } from '@web/components/molecules/StageGuide';
 import { Alert } from '@web/components/molecules/Alert';
-import { NearDeckDialog } from '@web/components/organisms/NearDeck';
+import { NearDeckDialog, NearMenuDialog } from '@web/components/organisms/NearDeck';
 import { hasArrival, TodayArrival } from '@web/components/organisms/TodayArrival';
 import { TodayDue } from '@web/components/organisms/TodayDue';
 import { TodayCardsDialog, TodayFinder, TodayFinderSheet, useFinderTitle } from '@web/components/organisms/TodayFinder';
@@ -425,6 +425,7 @@ export default function TodayPage() {
         {read.kind === 'none' && <NoTrip auth={auth} past={read.past} />}
         {read.kind === 'read' && <Dashboard trips={read.trips} trip={read.trip} now={read.now} phone={phone} />}
       </section>
+      <NearMenuDialog />
       <NearDeckDialog />
     </div>
   );

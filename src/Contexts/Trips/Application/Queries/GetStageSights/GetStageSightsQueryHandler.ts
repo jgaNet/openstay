@@ -17,11 +17,20 @@ import {
   FOOD_PROPOSED,
   SIGHTS_AROUND_KM,
   SIGHTS_PROPOSED,
+  WIDER_SEARCH,
 } from '@Contexts/Trips/Domain/Trip/LocalEvents';
 import { checksOf, forecastOver, nearestDryFirst, proposeSights } from '@Contexts/Trips/Application/Proposals';
 import { ITripWeather } from '@Contexts/Trips/Application/Ports/ITripWeather';
 
-export type GetStageSightsQuery = { id: string; stageId: string; lang?: string };
+export type GetStageSightsQuery = {
+  id: string;
+  stageId: string;
+  lang?: string;
+  /** What the caller passed on this stage, proposed again when they ask for it back (the owner, 1 January 2027). */
+  again?: boolean;
+  /** Every circle three times as wide, when they ask to look farther. */
+  wider?: boolean;
+};
 
 /**
  * The places to visit to propose for a stage (ADR 189), as a member asks what there is to see there: the sites within 10 km of its
@@ -47,10 +56,8 @@ export class GetStageSightsQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(
-    { id, stageId, lang }: GetStageSightsQuery,
-    context: ExecutionContext,
-  ): Promise<IResult<StageSightsView>> {
+  async execute(query: GetStageSightsQuery, context: ExecutionContext): Promise<IResult<StageSightsView>> {
+    const { id, stageId, lang } = query;
     const caller = requireSignedIn(context, 'Trips');
     if (caller.isFailure()) return Result.fail(caller.error);
 
@@ -65,9 +72,11 @@ export class GetStageSightsQueryHandler extends QueryHandler<
     const now = this.clock();
     const forecast = await forecastOver(this.weather, at, now, stage.checkIn, stage.checkOut);
     const checks = checksOf(
-      (trip.passed ?? [])
-        .filter(p => p.accountId === caller.data.value && p.stageId === stage.id)
-        .map(p => p.proposalId),
+      query.again
+        ? []
+        : (trip.passed ?? [])
+            .filter(p => p.accountId === caller.data.value && p.stageId === stage.id)
+            .map(p => p.proposalId),
       now,
       forecast,
     );
@@ -86,8 +95,8 @@ export class GetStageSightsQueryHandler extends QueryHandler<
 
     const language = lang === 'en' ? 'en' : 'fr';
     const [sites, food] = await Promise.all([
-      this.sights.sightsAround(at, SIGHTS_AROUND_KM, 'sites', language),
-      this.sights.sightsAround(at, FOOD_AROUND_KM, 'food', language),
+      this.sights.sightsAround(at, SIGHTS_AROUND_KM * (query.wider ? WIDER_SEARCH : 1), 'sites', language),
+      this.sights.sightsAround(at, FOOD_AROUND_KM * (query.wider ? WIDER_SEARCH : 1), 'food', language),
     ]);
     if (sites.isFailure()) return Result.fail(sites.error);
     if (food.isFailure()) return Result.fail(food.error);
