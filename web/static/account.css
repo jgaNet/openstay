@@ -3383,13 +3383,35 @@ html :where(.fold, .subfold) p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px !important;
+  gap: 8px;
+  margin-top: 10px;
 }
-.agenda-acts a {
-  display: inline-block;
-  min-height: 24px;
-  line-height: 24px;
+/* A thing of the calendar as a trip's visit is (the owner, 1 January 2027): its time and title, a « ⋯ » at the end of the line
+   for what is done to it, where and what it is below, then whether it is booked, its trip and its page as small tags. */
+.agenda-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.agenda-head > .agenda-line {
+  flex: 1;
+  min-width: 0;
+  padding-top: 6px;
+}
+.agenda-more > summary {
+  min-height: 36px;
+  min-width: 40px;
+  padding: 4px 10px;
+}
+.agenda-where {
+  font-size: 0.9rem;
+}
+.agenda-tags .tag.agenda-link {
+  border: 1px solid var(--line);
+  background: none;
+}
+.agenda-item .trip-visit-menu .move-visit > summary {
+  font-family: var(--body);
 }
 .k-meal {
   --kind: #e07a3f;
@@ -7963,6 +7985,18 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .tt-act.primary {
   background: var(--teal);
   color: #fff;
+}
+/* Four rounds or more do not fit beside the line on a phone (an entry of one's own calendar: its guide, the way, its page, the
+   calendar): two by two, the first still next to the step's round, so that none runs over it (the owner, 1 January 2027). */
+@media (max-width: 520px) {
+  .tt-step > .tt-acts:has(> .tt-act:nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, 34px);
+    gap: 8px;
+  }
+  .side-l > .tt-acts:has(> .tt-act:nth-child(4)) {
+    direction: rtl;
+  }
 }
 .tt-act svg {
   width: 17px;

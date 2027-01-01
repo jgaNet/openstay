@@ -2483,6 +2483,15 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector(`${stop} [data-route]`);
       assert.ok((await text(page, stop)).includes('Billets au guichet'));
       assert.equal(await page.getAttribute(`${stop} [data-entry-page]`, 'href'), 'https://aquarium.example/');
+      // Its four rounds (its guide, the way, its page, the calendar) stay beside its round, none over it (the owner, 1 January 2027).
+      await page.waitForTimeout(500);
+      const dot = await page.locator(`${stop} .tt-step-dot`).boundingBox();
+      for (const act of await page.locator(`${stop} .tt-act`).all()) {
+        const b = await act.boundingBox();
+        assert.ok(b.x + b.width <= dot.x + 1 || b.x >= dot.x + dot.width - 1, JSON.stringify({ b, dot }));
+      }
+      if (process.env.SCREENSHOTS)
+        await page.screenshot({ path: `${process.env.SCREENSHOTS}/today-entry-acts-${lang}.png` });
       // Its guide played as a visit's (ADR 243): read from the entry, a step finished on the entry's own route.
       const player = page.locator(`${stop} [data-guide-player]`);
       await player.waitFor();

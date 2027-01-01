@@ -527,9 +527,22 @@ test('a long note shows its first lines and opens the rest on a gesture, then cl
   }
 });
 
+/** The « ⋯ » menu of a thing of the calendar opened, when it is not. */
+async function menu(page, id) {
+  const more = page.locator(`[data-item="${id}"] details.agenda-more`);
+  if (!(await more.evaluate(d => d.open))) await more.locator(':scope > summary').click();
+}
+
 test('an entry removed on a second gesture, marked booked, attached to the trip covering its day; a trip’s visit detached', async () => {
   const { page, context, w } = await open('/calendar/', { wait: '[data-item="E1"]' });
   try {
+    // What is done to an entry waits behind « ⋯ » on its title's line, as a trip's visit has it (the owner, 1 January 2027).
+    assert.equal(await page.locator('[data-item="E1"] [data-action="remove"]').isVisible(), false);
+    const title = await page.locator('[data-item="E1"] .agenda-line').boundingBox();
+    const more = await page.locator('[data-item="E1"] [data-action="agenda-more"]').boundingBox();
+    assert.ok(more.y < title.y + title.height && more.x > title.x + title.width - 1, JSON.stringify({ title, more }));
+    await menu(page, 'E1');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'calendar-entry-menu.png') });
     await page.click('[data-item="E1"] [data-action="remove"]');
     assert.equal((await page.textContent('[data-item="E1"] [data-action="remove"]')).trim(), 'Confirmer le retrait');
     assert.equal(sent(w, '/agenda/entries/E1').length, 0);
@@ -539,11 +552,13 @@ test('an entry removed on a second gesture, marked booked, attached to the trip 
     assert.equal(sent(w, '/agenda/entries/E1')[0].method, 'DELETE');
     assert.equal(await page.locator('[data-item="E1"]').count(), 0);
 
+    await menu(page, 'E2');
     await page.click('[data-item="E2"] [data-action="booked"]');
     await page.waitForSelector('[data-item="E2"] [data-booked="yes"]');
     assert.deepEqual(sent(w, '/agenda/entries/E2')[0].body, { reservation: 'booked' });
 
     // Moved within the days and hours its source gave (the storm fresh-proposals).
+    await menu(page, 'E2');
     const move = page.locator('[data-item="E2"] .move-visit');
     await move.locator('summary').click();
     assert.deepEqual(await move.locator('select[name="day"] option').evaluateAll(list => list.map(o => o.value)), [
@@ -558,11 +573,13 @@ test('an entry removed on a second gesture, marked booked, attached to the trip 
     );
     assert.deepEqual(sent(w, '/agenda/entries/E2')[1].body, { day: '2027-07-05', time: '10:00' });
 
+    await menu(page, 'E2');
     await page.click('[data-item="E2"] [data-action="attach"][data-trip="T1"]');
     await page.waitForSelector('[data-item="E2"][data-origin="visit"]');
     assert.deepEqual(sent(w, '/agenda/entries/E2/attach')[0].body, { tripId: 'T1' });
     assert.match(await page.textContent('#alert'), /Associé au voyage Atlantique\s:\sMarché central/);
 
+    await menu(page, 'V1');
     await page.click('[data-item="V1"] [data-action="detach"]');
     await page.waitForSelector('[data-item="V1"][data-origin="entry"]');
     assert.equal(sent(w, '/trips/T1/visits/V1/detach').length, 1);
