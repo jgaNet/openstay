@@ -1,0 +1,39 @@
+# The walk mode, an experiment the owner asked for on 1 January 2027: « un mode balade. C'est un mix entre radio, navigation et audio
+# guide » (ADR 245).
+schemaVersion: 1
+feature: walk-mode
+intent: >-
+  A person walks in a town with music; passing a building or a historic place, the music pauses and a guide tells it, then points to
+  another place they may follow or not.
+done: false
+hotSpots:
+  - question: Where does the music come from?
+    decision: >-
+      A Spotify player inside Akoste, paused while the guide speaks and resumed after, and a radio Akoste plays as the fallback, turned
+      down while the guide speaks (the owner, 1 January 2027: « Spotify intégré avec la radio en secours »). Spotify plays whole
+      tracks only to a person signed in to it in the same browser; otherwise the radio.
+  - question: Which places start the guide?
+    decision: >-
+      Both the places Akoste knows around the walker (the sites of the tourism source, ADR 189) and the visits of the walker's trip
+      that have a guide (ADR 238), which then tell their own guide (the owner, 1 January 2027: « Les 2 »).
+  - question: When does the guide start, and what comes after?
+    decision: >-
+      Within 50 metres of a place not heard yet on this walk; at its end, the direction and the distance of a next place (« À 300 m
+      sur votre gauche, la cathédrale ») with an arrow on the screen, to follow or not (the owner, 1 January 2027).
+  - question: Who may walk, first?
+    decision: >-
+      Accounts the owner chooses: a feature reserved (ADR 223), the first one; Trips asks Activations whether an account may use it,
+      through a port it owns (the owner, 1 January 2027: « Réservé, sur une ville »).
+  - question: With the screen off?
+    decision: >-
+      No: a browser follows the position only while the page is shown; the walk says so and keeps the screen awake while it lasts.
+  - question: Which voice tells a place Akoste knows?
+    decision: open — the device's voice reading the place's summary (at once, everywhere), or Akoste's voice prepared for a town.
+  - question: Which radio is the fallback?
+    decision: open — a public radio whose stream may be played in a page, chosen before the code.
+contexts:
+  - id: Trips
+    queries:
+      - name: GetWalkPlaces
+        actor: a signed-in account
+        route: GET /walks/places
