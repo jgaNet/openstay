@@ -1,10 +1,10 @@
 # 245. The walk mode
 
-Date: 2027-01-01. **Proposed**, by the maintainer, as an experiment: « Je voudrais pouvoir avoir un mode balade. C'est un mix entre
+Date: 2027-01-01. **Accepted**, by the maintainer, as an experiment: « Je voudrais pouvoir avoir un mode balade. C'est un mix entre
 radio, navigation et audio guide. Une personne pourrait se balader en ville avec de la musique, quand elle passe devant un bâtiment ou
 un lieu historique l'audioguide se lance et lui donne ensuite une indication pour voir un autre bâtiment qu'elle peut suivre ou non. »
 Decided the same day: Spotify inside Akoste with a radio as the fallback; the places Akoste knows and the trip's guided visits; 50
-metres, then a direction; reserved to chosen accounts. Two questions are still open (below).
+metres, then a direction; reserved to chosen accounts.
 
 ## Context
 
@@ -29,10 +29,11 @@ but no feature has used it yet.
   use it through a port it owns, answered by an adapter over Activations' read model: a new relationship, Activations → Trips,
   declared in the context map. An account that may not is refused `WalkModeNotOpen` (403).
 
-## Open
+## Also decided
 
-- The voice of a place Akoste knows: the device's voice reading its summary, or Akoste's voice prepared for a town.
-- The fallback radio: a public stream that may be played in a page.
+- **The voice of a place Akoste knows** is the device's, reading its summary: at once and in every town, nothing prepared. A visit
+  with a guide keeps its guide's voice (Akoste's when it is voiced).
+- **The fallback radio is FIP**, Radio France's music radio, its public stream played by the page.
 
 ## Consequences
 

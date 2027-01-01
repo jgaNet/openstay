@@ -28,9 +28,12 @@ hotSpots:
     decision: >-
       No: a browser follows the position only while the page is shown; the walk says so and keeps the screen awake while it lasts.
   - question: Which voice tells a place Akoste knows?
-    decision: open — the device's voice reading the place's summary (at once, everywhere), or Akoste's voice prepared for a town.
+    decision: >-
+      The device's voice reading the place's summary, at once and everywhere (the owner, 1 January 2027: « Voix du téléphone »); a
+      trip's visit with a guide keeps its guide's own voice.
   - question: Which radio is the fallback?
-    decision: open — a public radio whose stream may be played in a page, chosen before the code.
+    decision: >-
+      FIP, Radio France's music radio (the owner, 1 January 2027), its public stream played by the page.
 contexts:
   - id: Trips
     queries:
