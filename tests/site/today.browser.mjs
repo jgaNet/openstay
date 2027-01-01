@@ -2343,6 +2343,37 @@ for (const { prefix, lang, t } of LANGS) {
       await page.click('[data-near-deck] [data-action="deck-pass"]');
       await page.waitForSelector('[data-near-deck] [data-deck-end]');
       assert.ok(w.sent.some(x => x.path === '/agenda/activities/A2/pass'));
+      // At the end, what was passed can be seen again, then the search reach farther (the owner, 1 January 2027).
+      await page.click('[data-near-deck] [data-action="deck-again"]');
+      await page.waitForSelector('[data-near-deck] .deck-card');
+      assert.ok(
+        w.sent
+          .filter(x => x.path === '/activities')
+          .at(-1)
+          .query.endsWith('&again=true'),
+      );
+      await page.click('[data-near-deck] [data-action="deck-pass"]');
+      await page.waitForFunction(() =>
+        document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),
+      );
+      await page.click('[data-near-deck] [data-action="deck-pass"]');
+      await page.waitForSelector('[data-near-deck] [data-deck-end]');
+      assert.equal(await page.locator('[data-near-deck] [data-action="deck-again"]').count(), 0);
+      await page.click('[data-near-deck] [data-action="deck-wider"]');
+      await page.waitForSelector('[data-near-deck] .deck-card');
+      assert.ok(
+        w.sent
+          .filter(x => x.path === '/activities')
+          .at(-1)
+          .query.endsWith('&again=true&wider=true'),
+      );
+      await page.click('[data-near-deck] [data-action="deck-pass"]');
+      await page.waitForFunction(() =>
+        document.querySelector('[data-near-deck] .deck-card')?.textContent.includes('Aquarium'),
+      );
+      await page.click('[data-near-deck] [data-action="deck-pass"]');
+      await page.waitForSelector('[data-near-deck] [data-deck-end]');
+      assert.equal(await page.locator('[data-near-deck] [data-action="deck-wider"]').count(), 0);
       await page.click('[data-near-deck] [data-action="deck-done"]');
       await page.waitForSelector('[data-near-deck]:not([open])', { state: 'attached' });
       await page.fill('#trip-name', 'Provence en famille');

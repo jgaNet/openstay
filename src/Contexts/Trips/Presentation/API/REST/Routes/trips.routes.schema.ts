@@ -1015,6 +1015,8 @@ export const SearchActivitiesQuerySchema = {
     from: { type: 'string' },
     to: { type: 'string' },
     lang: { type: 'string' },
+    again: { type: 'string', description: 'true: what the caller passed is proposed again, outings and places alike' },
+    wider: { type: 'string', description: 'true: every circle searched three times as wide' },
   },
 } as const;
 

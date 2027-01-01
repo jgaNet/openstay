@@ -12,6 +12,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 let app: FastifyApplication;
 let api: string;
 let datatourisme: Server;
+/** The circles DATAtourisme was last asked about, by what was searched. */
+const circles: string[] = [];
 
 const DAY = 86_400_000;
 const today = new Date().toISOString().slice(0, 10);
@@ -23,6 +25,8 @@ beforeAll(async () => {
   datatourisme = createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     const url = new URL(req.url ?? '/', 'http://datatourisme');
+    const circle = url.searchParams.get('geo_distance');
+    if (circle) circles.push(circle.split(',')[2]);
     if (url.pathname.endsWith('/w/api.php')) return void res.end(JSON.stringify({ query: { pages: [] } }));
     if (url.pathname.endsWith('/placeOfInterest')) {
       const food = (url.searchParams.get('filters') ?? '').includes('Restaurant');
@@ -180,8 +184,8 @@ describe('Trips: a personal agenda (ADR 193)', () => {
     const ana = await account(`agenda-pass-ana-${Date.now()}@example.com`);
     const bob = await account(`agenda-pass-bob-${Date.now()}@example.com`);
     const search = `/activities?lat=46.16&lng=-1.15&from=${after(2)}&to=${after(2)}`;
-    const found = async (token: string) => {
-      const answered = (await (await request('GET', search, undefined, token)).json()) as {
+    const found = async (token: string, again = '') => {
+      const answered = (await (await request('GET', search + again, undefined, token)).json()) as {
         events: { id: string; weather: unknown; wet: boolean; underway: boolean }[];
         sights: { id: string }[];
       };
@@ -206,6 +210,13 @@ describe('Trips: a personal agenda (ADR 193)', () => {
     expect([later.events.map(e => e.id), later.sights.map(s => s.id)]).toEqual([[], []]);
     const other = await found(bob);
     expect([other.events.map(e => e.id), other.sights.map(s => s.id)]).toEqual([['concert'], ['aquarium']]);
+    // Asked back, what was passed is proposed again, the outing and the place alike (the owner, 1 January 2027).
+    const back = await found(ana, '&again=true');
+    expect([back.events.map(e => e.id), back.sights.map(s => s.id)]).toEqual([['concert'], ['aquarium']]);
+    // Asked farther, every circle is three times as wide: places to visit, to eat, and events (the owner, 1 January 2027).
+    circles.length = 0;
+    await found(ana, '&wider=true');
+    expect([...circles].sort()).toEqual(['30km', '45km', '9km']);
 
     const invalid = await command('POST', '/agenda/activities/a%20b/pass', undefined, ana);
     expect(invalid).toMatchObject({ status: 'ERROR', error: 'InvalidProposal' });

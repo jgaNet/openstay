@@ -37,7 +37,14 @@ export type SearchActivitiesQuery = {
   from?: string;
   to?: string;
   lang?: string;
+  /** What the caller passed proposed again, outings and places alike, when they ask to see it back (the owner, 1 January 2027). */
+  again?: boolean;
+  /** Farther around the point: each circle three times as wide (45 km of events, 30 of places, 9 to eat), when asked. */
+  wider?: boolean;
 };
+
+/** How many times wider each circle is when the caller asks to look farther (the owner, 1 January 2027). */
+export const WIDER_SEARCH = 3;
 
 /** How many days a search covers at most. */
 export const ACTIVITY_SEARCH_DAYS = 31;
@@ -48,7 +55,7 @@ export const ACTIVITY_SEARCH_DAYS = 31;
  * source gave none (ADR 190). The days run from `from` (today, from Akoste's one clock, when none is given or one past) to `to` (the
  * same day when none is given), 31 at most; today is the point's own day when a forecast gives its time zone. What the caller's
  * calendar already keeps (their entries, their trips' visits, whatever their day) and what they passed (PassActivity) are not
- * proposed again, nor what is over at the point's own time (the storm fresh-proposals); each carries the weather of its day there
+ * proposed again — what they passed is, when they ask for it back (`again`) — nor what is over at the point's own time (the storm fresh-proposals); each carries the weather of its day there
  * (ADR 188), an outing out of doors under rain after the others. A forecast missing or failing refuses nothing. Refused
  * InvalidActivitySearch, TourismNotConfigured or TourismUnavailable.
  */
@@ -98,11 +105,12 @@ export class SearchActivitiesQueryHandler extends QueryHandler<
     const days = daysBetween(from, to);
     const at = { lat, lng };
     const language = query.lang === 'en' ? 'en' : 'fr';
+    const reach = query.wider ? WIDER_SEARCH : 1;
 
     const [found, sites, food, agenda, trips] = await Promise.all([
-      this.events.eventsAround(at, EVENTS_AROUND_KM, { from, to }, language),
-      this.sights.sightsAround(at, SIGHTS_AROUND_KM, 'sites', language),
-      this.sights.sightsAround(at, FOOD_AROUND_KM, 'food', language),
+      this.events.eventsAround(at, EVENTS_AROUND_KM * reach, { from, to }, language),
+      this.sights.sightsAround(at, SIGHTS_AROUND_KM * reach, 'sites', language),
+      this.sights.sightsAround(at, FOOD_AROUND_KM * reach, 'food', language),
       this.queries.findByOwner(caller.data.value),
       this.queries.tripsOfMember(caller.data.value),
     ]);
@@ -111,11 +119,7 @@ export class SearchActivitiesQueryHandler extends QueryHandler<
     if (food.isFailure()) return Result.fail(food.error);
 
     const kept: AlreadyKept[] = [...(agenda?.entries ?? []), ...trips.flatMap(t => t.visits)];
-    const checks = checksOf(
-      (agenda?.passed ?? []).map(p => p.activityId),
-      now,
-      forecast,
-    );
+    const checks = checksOf(query.again ? [] : (agenda?.passed ?? []).map(p => p.activityId), now, forecast);
     const seen = new Set<string>();
     const sights = [
       ...proposeSights(sites.data, at, days, kept, SIGHTS_PROPOSED, seen, checks),

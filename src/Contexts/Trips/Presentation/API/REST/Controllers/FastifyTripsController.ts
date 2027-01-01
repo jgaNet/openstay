@@ -509,15 +509,27 @@ export class FastifyTripsController {
   /** Things to do around a point, without a trip (ADR 193). */
   async searchActivities(
     req: FastifyRequest<{
-      Querystring: { lat: string; lng: string; place?: string; from?: string; to?: string; lang?: string };
+      Querystring: {
+        lat: string;
+        lng: string;
+        place?: string;
+        from?: string;
+        to?: string;
+        lang?: string;
+        again?: string;
+        wider?: string;
+      };
     }>,
     reply: FastifyReply,
   ) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
-    const { lat, lng, ...rest } = req.query;
+    const { lat, lng, again, wider, ...rest } = req.query;
     const result = await this.#module
       .getQuery(SearchActivitiesQueryHandler)
-      .handle({ ...rest, lat: Number(lat), lng: Number(lng) }, req.executionContext);
+      .handle(
+        { ...rest, lat: Number(lat), lng: Number(lng), again: again === 'true', wider: wider === 'true' },
+        req.executionContext,
+      );
     if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
     return result.data;
   }
