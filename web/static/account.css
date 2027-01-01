@@ -9759,6 +9759,9 @@ body[data-page='today'][data-daypart] .tt-tabs {
 /* A step's photo turned over to show its map (the owner, 31 December 2026), with « + » and « − » on the map. */
 .guide-art {
   position: relative;
+  /* Two touches turn it over: they do not select the picture (nor zoom the page, below). */
+  user-select: none;
+  -webkit-user-select: none;
 }
 .guide-art.turned {
   animation: guide-flip 0.35s ease-out;
