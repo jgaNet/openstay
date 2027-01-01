@@ -414,8 +414,13 @@ test('the calendar from the person’s own today: booked apart from planned, ove
       '2027-07-04',
     ]);
     assert.match(await page.textContent('[data-gap="2027-06-28"]'), /3 jours libres du lun\. 28 juin au mer\. 30 juin/);
+    // « Today » shows under the period only once the period shown no longer holds it, and brings it back (the owner).
+    const back = await page.locator('[data-nav="today"]').count();
     await page.click('[data-nav="next"]');
     await page.waitForSelector('[data-day="2027-07-05"], [data-gap="2027-07-05"]');
+    await page.waitForSelector('.agenda-when [data-nav="today"]');
+    await page.click('[data-nav="today"]');
+    await page.waitForFunction(n => document.querySelectorAll('[data-nav="today"]').length === n, back);
   } finally {
     await context.close();
   }
