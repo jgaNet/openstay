@@ -5,7 +5,13 @@ import { IVisitGuideQueries } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVis
 import { GuideRatingView, SharedGuideCard, VisitGuideSummary } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
 
 import { VisitGuideRow, visitGuideSnapshotOf } from './PostgresVisitGuides';
-import { SHARED_GUIDES_SCHEMA, VISIT_GUIDE_SHARE_SCHEMA, VISIT_GUIDES_SCHEMA } from './TripsSchema';
+import {
+  GUIDE_PROGRESS_SCHEMA,
+  SHARED_GUIDES_SCHEMA,
+  VISIT_GUIDE_OWNER_SCHEMA,
+  VISIT_GUIDE_SHARE_SCHEMA,
+  VISIT_GUIDES_SCHEMA,
+} from './TripsSchema';
 
 type SharedRow = {
   id: string;
@@ -40,6 +46,8 @@ export class PostgresVisitGuideQueries implements IVisitGuideQueries {
     database.declare('trips', VISIT_GUIDES_SCHEMA);
     database.declare('trips', VISIT_GUIDE_SHARE_SCHEMA);
     database.declare('trips', SHARED_GUIDES_SCHEMA);
+    database.declare('trips', GUIDE_PROGRESS_SCHEMA);
+    database.declare('trips', VISIT_GUIDE_OWNER_SCHEMA);
   }
 
   async findByVisit(visitId: string): Promise<VisitGuideSnapshot | null> {
@@ -99,6 +107,19 @@ export class PostgresVisitGuideQueries implements IVisitGuideQueries {
     return { average: averageOf(row?.average ?? null), count: row?.count ?? 0, stars: row?.stars ?? null };
   }
 
+  async summariesOfAgenda(
+    ownerId: string,
+  ): Promise<Map<string, Omit<VisitGuideSummary, 'completedSteps'> & { stepIds: string[] }>> {
+    const rows = await this.database.all<SummaryRow>(
+      `SELECT id, visit_id, content->>'language' AS language, content->>'title' AS title,
+              jsonb_array_length(content->'steps') AS steps,
+              (SELECT jsonb_agg(s->>'id') FROM jsonb_array_elements(content->'steps') s) AS step_ids, (content->>'minutes')::int AS minutes, version
+       FROM visit_guides WHERE owner_id = ? AND retired_at IS NULL`,
+      ownerId,
+    );
+    return summariesOf(rows);
+  }
+
   async summariesOfTrip(
     tripId: string,
   ): Promise<Map<string, Omit<VisitGuideSummary, 'completedSteps'> & { stepIds: string[] }>> {
@@ -114,19 +135,25 @@ export class PostgresVisitGuideQueries implements IVisitGuideQueries {
       tripId,
       tripId,
     );
-    return new Map(
-      rows.map(r => [
-        r.visit_id,
-        {
-          guideId: r.id,
-          language: r.language,
-          title: r.title,
-          steps: r.steps,
-          minutes: r.minutes,
-          version: r.version,
-          stepIds: r.step_ids ?? [],
-        },
-      ]),
-    );
+    return summariesOf(rows);
   }
+}
+
+function summariesOf(
+  rows: SummaryRow[],
+): Map<string, Omit<VisitGuideSummary, 'completedSteps'> & { stepIds: string[] }> {
+  return new Map(
+    rows.map(r => [
+      r.visit_id,
+      {
+        guideId: r.id,
+        language: r.language,
+        title: r.title,
+        steps: r.steps,
+        minutes: r.minutes,
+        version: r.version,
+        stepIds: r.step_ids ?? [],
+      },
+    ]),
+  );
 }

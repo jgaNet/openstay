@@ -1,3 +1,4 @@
+import type { VisitGuideSummary } from '@web/lib/trip';
 /** Days as the trips and the calendar write them (`YYYY-MM-DD`), and how the page's language says them. */
 export const addDays = (iso: string, n: number): string => {
   const d = new Date(iso + 'T00:00:00Z');
@@ -49,6 +50,8 @@ export type AgendaItem = {
   url?: string | null;
   /** The days and hours it can be moved within, as its source gave them; none: any day. */
   window?: { day: string; opens: string | null; closes: string | null }[] | null;
+  /** What the guide of one's own entry is, when it has one (ADR 243): read it all with GET /agenda/entries/{id}/guide. */
+  guide?: VisitGuideSummary | null;
 };
 export type AgendaTrip = { id: string; name: string; from: string; to: string };
 export type Agenda = { items: AgendaItem[]; trips: AgendaTrip[] };

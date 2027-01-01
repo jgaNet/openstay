@@ -19,7 +19,7 @@ export class VisitGuideVoicedIntegrationEventHandler extends EventHandler<VisitG
       id,
       kind: 'guide-voiced',
       accountId,
-      tripId,
+      tripId: tripId ?? null,
       visitId,
       guideId,
       title,

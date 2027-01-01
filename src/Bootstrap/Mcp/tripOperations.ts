@@ -21,6 +21,12 @@ import { GetSharedGuidesQueryHandler } from '@Contexts/Trips/Application/Queries
 import { CompleteVisitGuideStepCommandEvent } from '@Contexts/Trips/Application/Commands/CompleteVisitGuideStep/CompleteVisitGuideStepCommandEvent';
 import { ResetVisitGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetVisitGuideProgress/ResetVisitGuideProgressCommandEvent';
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
+import { SaveEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveEntryGuide/SaveEntryGuideCommandEvent';
+import { RemoveEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveEntryGuide/RemoveEntryGuideCommandEvent';
+import { StartEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/StartEntryGuide/StartEntryGuideCommandEvent';
+import { CompleteEntryGuideStepCommandEvent } from '@Contexts/Trips/Application/Commands/CompleteEntryGuideStep/CompleteEntryGuideStepCommandEvent';
+import { ResetEntryGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetEntryGuideProgress/ResetEntryGuideProgressCommandEvent';
+import { GetEntryGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetEntryGuide/GetEntryGuideQueryHandler';
 import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
 import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
 import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandEvent';
@@ -186,6 +192,15 @@ const readGuide = async (application: Application, context: ExecutionContext, in
     .getModule('Trips')
     .getQuery(GetVisitGuideQueryHandler)
     .handle({ tripId: String(input.tripId), visitId: String(input.visitId) }, context);
+  return read.isFailure() ? read : Result.ok({ ...read.data, map: MAP_TILES, route: ROUTE_TO });
+};
+
+const ENTRY_ID = { type: 'object', required: ['entryId'], properties: { entryId: { type: 'string' } } } as JsonSchema;
+const readEntryGuide = async (application: Application, context: ExecutionContext, input: Input) => {
+  const read = await application
+    .getModule('Trips')
+    .getQuery(GetEntryGuideQueryHandler)
+    .handle({ entryId: String(input.entryId) }, context);
   return read.isFailure() ? read : Result.ok({ ...read.data, map: MAP_TILES, route: ROUTE_TO });
 };
 
@@ -499,6 +514,85 @@ export const tripOperations: Operation[] = [
       return readGuide(application, context, input);
     },
   })),
+  // The guide of an entry of the person's agenda (ADR 243): theirs alone, written, read and followed as a visit's.
+  ...(
+    [
+      [
+        'SaveEntryGuide',
+        schema(SaveVisitGuideBodySchema),
+        (input: Input) =>
+          SaveEntryGuideCommandEvent.set({
+            entryId: String(input.entryId),
+            guide: input.guide as never,
+            expectedVersion: typeof input.expectedVersion === 'number' ? input.expectedVersion : null,
+          }),
+        true,
+      ],
+      [
+        'StartEntryGuide',
+        { type: 'object', properties: { stepId: { type: ['string', 'null'] } } },
+        (input: Input) =>
+          StartEntryGuideCommandEvent.set({
+            entryId: String(input.entryId),
+            stepId: typeof input.stepId === 'string' ? input.stepId : null,
+          }),
+        true,
+      ],
+      [
+        'CompleteEntryGuideStep',
+        { type: 'object', required: ['stepId'], properties: { stepId: { type: 'string' } } },
+        (input: Input) =>
+          CompleteEntryGuideStepCommandEvent.set({ entryId: String(input.entryId), stepId: String(input.stepId) }),
+        true,
+      ],
+      [
+        'ResetEntryGuideProgress',
+        { type: 'object', properties: {} },
+        (input: Input) => ResetEntryGuideProgressCommandEvent.set({ entryId: String(input.entryId) }),
+        true,
+      ],
+    ] as [string, JsonSchema, Build, boolean][]
+  ).map(([name, body, build, idempotent]): Operation => ({
+    name,
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent,
+    input: underPath(['entryId'], body),
+    output: GUIDE,
+    command: build,
+    async run(input, context, application) {
+      const outcome = await outcomeOf(build(input), context);
+      if (outcome.isFailure()) return outcome;
+      return readEntryGuide(application, context, input);
+    },
+  })),
+  {
+    name: 'GetEntryGuide',
+    kind: 'query',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: true,
+    input: ENTRY_ID,
+    output: GUIDE,
+    async run(input, context, application) {
+      return readEntryGuide(application, context, input);
+    },
+  },
+  {
+    name: 'RemoveEntryGuide',
+    kind: 'command',
+    context: 'Trips',
+    anonymous: false,
+    idempotent: false,
+    input: ENTRY_ID,
+    output: DONE,
+    command: input => RemoveEntryGuideCommandEvent.set({ entryId: String(input.entryId) }),
+    async run(input, context) {
+      const outcome = await outcomeOf(RemoveEntryGuideCommandEvent.set({ entryId: String(input.entryId) }), context);
+      return outcome.isFailure() ? outcome : Result.ok({ id: String(input.entryId) });
+    },
+  },
   onTrip('RemoveVisit', underPath(['tripId', 'visitId'], { type: 'object', properties: {} }), input =>
     RemoveVisitCommandEvent.set({ tripId: tripId(input), visitId: String(input.visitId) }),
   ),
@@ -675,7 +769,6 @@ export const tripOperations: Operation[] = [
   },
 ];
 
-const ENTRY_ID = { type: 'object', required: ['entryId'], properties: { entryId: { type: 'string' } } } as JsonSchema;
 const AGENDA = answer(GetAgendaResSchema as unknown as Answers);
 const optionalText = (value: unknown) => (typeof value === 'string' ? value : undefined);
 

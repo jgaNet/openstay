@@ -907,6 +907,16 @@ events:
           title: string
           tripId: string
           visitId: string
+      - version: 2
+        payload:
+          accountId: string
+          guideId: string
+          guideUrl: string
+          id: string
+          steps: number
+          title: string
+          tripId: string?
+          visitId: string
   VisitReminderDue:
     publisher: Trips
     versions:

@@ -6,7 +6,9 @@ import { IVisitGuideRepository } from '@Contexts/Trips/Domain/VisitGuide/Ports/I
 import { VisitGuide } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
 
 import {
+  GUIDE_PROGRESS_SCHEMA,
   VISIT_GUIDE_ANNOUNCE_SCHEMA,
+  VISIT_GUIDE_OWNER_SCHEMA,
   VISIT_GUIDE_SHARE_SCHEMA,
   VISIT_GUIDE_VOICES_SCHEMA,
   VISIT_GUIDES_FROM_VISITS,
@@ -15,12 +17,14 @@ import {
   VISIT_GUIDES_OWE_VOICES,
   VISIT_GUIDES_READ_NUMBERS_ALOUD,
   VISIT_GUIDES_SCHEMA,
+  VISIT_GUIDES_WITHOUT_TRIP,
 } from './TripsSchema';
 
 /** One guide row, as the database keeps it (ADR 238). */
 export type VisitGuideRow = {
   id: string;
-  trip_id: string;
+  trip_id: string | null;
+  owner_id: string | null;
   visit_id: string;
   content: GuideContent;
   created_by: string;
@@ -40,7 +44,8 @@ export function visitGuideSnapshotOf(row: VisitGuideRow): VisitGuideSnapshot {
   return {
     id: row.id,
     version: row.version,
-    tripId: row.trip_id,
+    tripId: row.trip_id ?? null,
+    ownerId: row.owner_id ?? null,
     visitId: row.visit_id,
     ...row.content,
     // A step saved before steps had a photo has none (ADR 239).
@@ -69,6 +74,9 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
     database.migration(VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[0], 'trips', VISIT_GUIDES_FORGET_UNHEARD_ATTEMPTS[1]);
     database.migration(VISIT_GUIDES_READ_NUMBERS_ALOUD[0], 'trips', VISIT_GUIDES_READ_NUMBERS_ALOUD[1]);
     database.migration(VISIT_GUIDES_ONE_LIVE_PER_VISIT[0], 'trips', VISIT_GUIDES_ONE_LIVE_PER_VISIT[1]);
+    database.declare('trips', GUIDE_PROGRESS_SCHEMA);
+    database.declare('trips', VISIT_GUIDE_OWNER_SCHEMA);
+    database.migration(VISIT_GUIDES_WITHOUT_TRIP[0], 'trips', VISIT_GUIDES_WITHOUT_TRIP[1]);
   }
 
   /** The guides that still owe a step's sound (ADR 240), the oldest first, at most `limit`. */
@@ -120,10 +128,11 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
       changes = await this.database.run('DELETE FROM visit_guides WHERE id = ? AND version = ?', s.id, s.version);
     } else if (s.version === 0) {
       changes = await this.database.run(
-        `INSERT INTO visit_guides (id, trip_id, visit_id, content, created_by, created_at, updated_by, updated_at, version, voices, voice_owed, voice_announce_to, source_id, shared_at, retired_at)
-         VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, 1, ?::jsonb, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        `INSERT INTO visit_guides (id, trip_id, owner_id, visit_id, content, created_by, created_at, updated_by, updated_at, version, voices, voice_owed, voice_announce_to, source_id, shared_at, retired_at)
+         VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, 1, ?::jsonb, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
         s.id,
         s.tripId,
+        s.ownerId ?? null,
         s.visitId,
         JSON.stringify(content),
         s.createdBy,
@@ -140,7 +149,7 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
     } else {
       changes = await this.database.run(
         `UPDATE visit_guides SET content = ?::jsonb, updated_by = ?, updated_at = ?, version = ?, voices = ?::jsonb, voice_owed = ?, voice_announce_to = ?,
-           shared_at = ?, retired_at = ?
+           shared_at = ?, retired_at = ?, trip_id = ?, owner_id = ?
          WHERE id = ? AND version = ?`,
         JSON.stringify(content),
         s.updatedBy,
@@ -151,6 +160,8 @@ export class PostgresVisitGuides implements IVisitGuideRepository {
         s.announceTo ?? null,
         s.sharedAt ?? null,
         s.retiredAt ?? null,
+        s.tripId,
+        s.ownerId ?? null,
         s.id,
         s.version,
       );

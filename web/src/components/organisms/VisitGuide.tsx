@@ -15,6 +15,7 @@ import {
   type VisitGuideSummary,
 } from '@web/lib/trip';
 import { useTrip } from '@web/stores/trip';
+import { useTravellerToday } from '@web/stores/travellerToday';
 
 /** A spark: made by an assistant. */
 const SPARK =
@@ -88,7 +89,14 @@ const COPY = {
     share: 'Partager avec les voyageurs',
     unshare: 'Ne plus partager',
     sharedNote: 'Proposé aux voyageurs qui gardent ce lieu, avec votre prénom.',
-    prompt: (v: Visit, trip: { id: string; name: string }) =>
+    entryPrompt: (v: Pick<Visit, 'id' | 'title' | 'day' | 'time' | 'place'>) =>
+      [
+        `Avec Akoste, prépare le guide de visite de « ${v.title} »${v.place?.name ? ` (${v.place.name})` : ''}, le ${v.day}${v.time ? ` à ${v.time}` : ''}, de mon agenda (entryId ${v.id}).`,
+        'Suis le skill trip-guide d’Akoste : des étapes dans l’ordre de la visite, chacune avec son histoire, ce qu’il faut voir et ce qu’il faut savoir, en français, à lire ou à écouter sur place.',
+        'Vérifie chaque fait dans des sources fiables que tu cites (site officiel, monument, office de tourisme, encyclopédie), n’invente rien, puis montre-moi le guide avant de l’enregistrer.',
+        'Sans le skill, lis get_akoste_guide (sujet guides), et enregistre le guide avec save_calendar_entry_guide.',
+      ].join('\n'),
+    prompt: (v: Pick<Visit, 'id' | 'title' | 'day' | 'time' | 'place'>, trip: { id: string; name: string }) =>
       [
         `Avec Akoste, prépare le guide de visite de « ${v.title} »${v.place?.name ? ` (${v.place.name})` : ''}, le ${v.day}${v.time ? ` à ${v.time}` : ''}, de mon voyage « ${trip.name} » (tripId ${trip.id}, visitId ${v.id}).`,
         'Suis le skill trip-guide d’Akoste : des étapes dans l’ordre de la visite, chacune avec son histoire, ce qu’il faut voir et ce qu’il faut savoir, en français, à lire ou à écouter sur place.',
@@ -153,7 +161,14 @@ const COPY = {
     share: 'Share with travellers',
     unshare: 'Stop sharing',
     sharedNote: 'Offered to the travellers who keep this place, with your first name.',
-    prompt: (v: Visit, trip: { id: string; name: string }) =>
+    entryPrompt: (v: Pick<Visit, 'id' | 'title' | 'day' | 'time' | 'place'>) =>
+      [
+        `With Akoste, prepare the guide to the visit “${v.title}”${v.place?.name ? ` (${v.place.name})` : ''}, on ${v.day}${v.time ? ` at ${v.time}` : ''}, from my calendar (entryId ${v.id}).`,
+        'Follow Akoste’s trip-guide skill: steps in the order of the visit, each with its history, what to see and what to know, in English, to read or listen to on the spot.',
+        'Check every fact in reliable sources you name (the official site, the monument, the tourist office, an encyclopaedia), invent nothing, then show me the guide before you save it.',
+        'Without the skill, read get_akoste_guide (topic guides), and save the guide with save_calendar_entry_guide.',
+      ].join('\n'),
+    prompt: (v: Pick<Visit, 'id' | 'title' | 'day' | 'time' | 'place'>, trip: { id: string; name: string }) =>
       [
         `With Akoste, prepare the guide to the visit “${v.title}”${v.place?.name ? ` (${v.place.name})` : ''}, on ${v.day}${v.time ? ` at ${v.time}` : ''}, of my trip “${trip.name}” (tripId ${trip.id}, visitId ${v.id}).`,
         'Follow Akoste’s trip-guide skill: steps in the order of the visit, each with its history, what to see and what to know, in English, to read or listen to on the spot.',
@@ -178,6 +193,20 @@ export const GUIDE_SPARK = SPARK;
 /** The guides read so far, by id and version: a bubble opened again does not read its guide again. */
 const read = new Map<string, VisitGuide>();
 
+/** Where a guide is read: a visit of a trip, or, with no trip, an entry of the reader's own calendar (ADR 243). */
+const guidePath = (tripId: string | null, visitId: string) =>
+  tripId
+    ? `/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`
+    : `/agenda/entries/${encodeURIComponent(visitId)}/guide`;
+
+/** Who asks, and how a command is sent: the trip's, or « Aujourd'hui »'s when no trip is open there. */
+const access = () => {
+  const trip = useTrip.getState();
+  if (trip.auth && trip.command) return { auth: trip.auth, command: trip.command };
+  const today = useTravellerToday.getState();
+  return { auth: today.auth, command: today.command };
+};
+
 /** How often a guide whose sounds are still being made is asked again (ADR 241). */
 const VOICING_EVERY_MS = 20_000;
 
@@ -191,7 +220,8 @@ export function VisitGuidePlayer({
   summary,
   place,
 }: {
-  tripId: string;
+  /** Null for the guide of an entry of the reader's own calendar (ADR 243), `visitId` the entry's id. */
+  tripId: string | null;
   visitId: string;
   summary: VisitGuideSummary;
   /** The visit's place: the map of a step without a point of its own shows it. */
@@ -203,9 +233,7 @@ export function VisitGuidePlayer({
     if (read.has(key)) return setGuide(read.get(key)!);
     let live = true;
     void S()
-      .call<VisitGuide>(`/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`, {
-        auth: useTrip.getState().auth,
-      })
+      .call<VisitGuide>(guidePath(tripId, visitId), { auth: access().auth })
       .then(({ status, data }) => {
         if (status !== 200 || !data) return;
         read.set(key, data);
@@ -216,7 +244,7 @@ export function VisitGuidePlayer({
       live = false;
     };
   }, [key]);
-  const path = `/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`;
+  const path = guidePath(tripId, visitId);
   // While Akoste's voice still owes a step its sound (ADR 241), the guide is asked again, now and then and at once when a push comes
   // (the site's worker passes it on): its sounds arrive, and the voice picker offers Akoste's voice, without the page loaded again.
   const voicing = guide?.voicing === true;
@@ -226,7 +254,7 @@ export function VisitGuidePlayer({
     const refresh = async () => {
       if (document.hidden) return;
       const { status, data } = await S()
-        .call<VisitGuide>(path, { auth: useTrip.getState().auth })
+        .call<VisitGuide>(path, { auth: access().auth })
         .catch(() => ({ status: 0, data: null }));
       if (!live || status !== 200 || !data) return;
       read.set(key, data);
@@ -248,7 +276,7 @@ export function VisitGuidePlayer({
   // A step finished or the walk started over (ADR 239): the reader's own progress, read again as the server keeps it.
   const [full, setFull] = useState(false);
   const act = async (what: 'start' | 'complete-step' | 'reset', stepId?: string) => {
-    const { command, auth } = useTrip.getState();
+    const { command, auth } = access();
     if (!command) return;
     const answered = await command(`${path}/${what}`, { method: 'POST', body: stepId ? { stepId } : {}, auth });
     if (!answered) return;
@@ -345,7 +373,7 @@ export function VisitGuideAhead({
   summary,
   place,
 }: {
-  tripId: string;
+  tripId: string | null;
   visitId: string;
   summary: VisitGuideSummary;
   place?: Place | null;
@@ -357,9 +385,7 @@ export function VisitGuideAhead({
     const kept = read.get(key);
     if (kept) return setGuide(kept);
     const { status, data } = await S()
-      .call<VisitGuide>(`/trips/${encodeURIComponent(tripId)}/visits/${encodeURIComponent(visitId)}/guide`, {
-        auth: useTrip.getState().auth,
-      })
+      .call<VisitGuide>(guidePath(tripId, visitId), { auth: access().auth })
       .catch(() => ({ status: 0, data: null }));
     if (status !== 200 || !data) return;
     read.set(key, data);
@@ -569,8 +595,9 @@ export function VisitGuideDialog({
   trip,
   onClose,
 }: {
-  visit: Visit;
-  trip: { id: string; name: string };
+  visit: Pick<Visit, 'id' | 'title' | 'day' | 'time' | 'place' | 'guide' | 'sourceId'>;
+  /** Null for an entry of the traveller's own calendar (ADR 243): no guide of others is offered, the request names the entry. */
+  trip: { id: string; name: string } | null;
   onClose: () => void;
 }) {
   const T = COPY[lang()];
@@ -604,23 +631,29 @@ export function VisitGuideDialog({
           <IconSvg path={CLOSE} />
         </button>
       </div>
-      <SharedGuides visit={visit} trip={trip} />
+      {trip && <SharedGuides visit={visit as Visit} trip={trip} />}
       <VisitGuideAsk visit={visit} trip={trip} />
     </dialog>
   );
 }
 
 /** The request to an assistant, written for this visit: opened in Claude or ChatGPT, or copied; the guide read again on return. */
-function VisitGuideAsk({ visit, trip }: { visit: Visit; trip: { id: string; name: string } }) {
+function VisitGuideAsk({
+  visit,
+  trip,
+}: {
+  visit: Pick<Visit, 'id' | 'title' | 'day' | 'time' | 'place'>;
+  trip: { id: string; name: string } | null;
+}) {
   const T = COPY[lang()];
-  const prompt = T.prompt(visit, trip);
+  const prompt = trip ? T.prompt(visit, trip) : T.entryPrompt(visit);
   const [copied, setCopied] = useState(false);
   const refresh = () => {
     const title = document.title;
-    void useTrip
-      .getState()
-      .reread(null)
-      .then(() => (document.title = title));
+    // Back from the assistant: the trip, or the day's calendar entries with no trip, read again.
+    void (trip ? useTrip.getState().reread(null) : useTravellerToday.getState().readEntries()).then(
+      () => (document.title = title),
+    );
   };
   // Back from the assistant, the trip is read again: the guide it saved shows at once.
   useEffect(() => {

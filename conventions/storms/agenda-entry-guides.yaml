@@ -1,0 +1,68 @@
+# A guide for something to do kept in one's agenda, as the owner asked on 1 January 2027: « Je veux pouvoir faire des guide peux
+# importe » (ADR 243).
+schemaVersion: 1
+feature: agenda-entry-guides
+intent: >-
+  The owner of an agenda writes, reads and follows a guide for an entry of their agenda, as a member does for a visit of a trip; the
+  guide follows the entry into a trip and back, and the voice tells its steps.
+done: true
+hotSpots:
+  - question: Who reads the guide of an agenda entry?
+    decision: >-
+      Its owner alone (the owner, 1 January 2027: « Moi seul »): an agenda is personal; the guide is not shared while it is in the
+      agenda.
+  - question: What becomes of the guide when the entry is attached to a trip?
+    decision: >-
+      It follows the entry (the owner, 1 January 2027: « Il suit la sortie »): the trip's members read it once the entry is a visit,
+      and it comes back to the agenda with the visit, detached or with its trip deleted; each reader's progress moves with it.
+  - question: Is the guide of an entry told by the voice?
+    decision: >-
+      Yes (the owner, 1 January 2027: « La voix (audio) »), as a visit's, and its owner is told when it is ready; the published fact
+      carries no trip then (ADR 243).
+contexts:
+  - id: Trips
+    commands:
+      - name: SaveEntryGuide
+        actor: a signed-in account
+        route: PUT /agenda/entries/{param}/guide
+        aggregate: VisitGuide
+        events: [VisitGuideSaved, VisitGuideRevised]
+      - name: RemoveEntryGuide
+        actor: a signed-in account
+        route: DELETE /agenda/entries/{param}/guide
+        aggregate: VisitGuide
+        events: [VisitGuideRemoved]
+      - name: StartEntryGuide
+        actor: a signed-in account
+        route: POST /agenda/entries/{param}/guide/start
+        aggregate: GuideProgress
+        events: [VisitGuideStarted]
+      - name: CompleteEntryGuideStep
+        actor: a signed-in account
+        route: POST /agenda/entries/{param}/guide/complete-step
+        aggregate: GuideProgress
+        events: [VisitGuideCompleted, VisitGuideStepCompleted]
+      - name: ResetEntryGuideProgress
+        actor: a signed-in account
+        route: POST /agenda/entries/{param}/guide/reset
+        aggregate: GuideProgress
+        events: [VisitGuideProgressReset]
+    queries:
+      - name: GetEntryGuide
+        actor: a signed-in account
+        route: GET /agenda/entries/{param}/guide
+    events: [VisitGuideMoved]
+    policies:
+      - 'on': AgendaEntryAttached
+        kind: domain-event
+        publishes: []
+        events: [VisitGuideMoved]
+      - 'on': AgendaEntryReturned
+        kind: domain-event
+        publishes: []
+        events: [VisitGuideMoved]
+      - 'on': AgendaEntryRemoved
+        kind: domain-event
+        publishes: []
+        events: [VisitGuideRemoved]
+links: []

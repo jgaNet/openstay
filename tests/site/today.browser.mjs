@@ -184,6 +184,18 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
       return accept({ id: 'T1' });
     }
     if (path === '/trips/T1') return json(200, w.trip);
+    // The guide of an entry of one's own calendar (ADR 243), read and walked as a visit's.
+    const entryGuide = /^\/agenda\/entries\/([^/]+)\/guide(?:\/(start|complete-step|reset))?$/.exec(path);
+    if (entryGuide) {
+      const guide = w.entryGuides?.[entryGuide[1]];
+      if (method === 'GET') return guide ? json(200, guide) : json(404, { error: 'NotFound' });
+      w.sent.push({ path, body });
+      if (entryGuide[2] === 'complete-step') {
+        const done = [...guide.progress.completedStepIds, body.stepId];
+        guide.progress = { currentStepId: null, completedStepIds: done, completedSteps: done.length };
+      }
+      return accept({ id: entryGuide[1] });
+    }
     // A visit's guide, all of it, read when its bubble opens (ADR 238).
     const guided = /^\/trips\/T1\/visits\/([^/]+)\/guide$/.exec(path);
     if (guided && method === 'GET') {
@@ -2309,6 +2321,16 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('#today-entries [data-route]');
       assert.ok((await text(page, '#today-entries')).includes('Billets au guichet'));
       assert.equal(await page.getAttribute('#today-entries [data-edit-entry="AE1"]', 'href'), '../calendar/?at=AE1');
+      // Its guide, with no trip (the owner, 1 January 2027): asked of the traveller's assistant, the request naming the entry.
+      await page.click('#today-entries [data-action="entry-guide"]');
+      const sheet = page.locator('dialog.visit-guide-sheet[open]');
+      await sheet.waitFor();
+      assert.equal(await sheet.locator('[data-assistant]').count(), 2);
+      assert.equal(await sheet.locator('[data-shared-guides]').count(), 0);
+      const request = decodeURIComponent(await sheet.locator('[data-assistant]').first().getAttribute('href'));
+      assert.ok(request.includes('entryId AE1') && request.includes('save_calendar_entry_guide'), request);
+      await sheet.locator('.visit-guide-icon-btn').click();
+      await page.waitForSelector('dialog.visit-guide-sheet', { state: 'detached' });
       assert.ok((await text(page, '#no-trip')).includes(t.noTrip));
       assert.equal(await page.getAttribute('#no-trip a.pill-btn.primary', 'href'), '../search/');
       // With no trip, wandering where the traveller is: the device's position opens the cards of things to do around it, today,
@@ -2430,9 +2452,24 @@ for (const { prefix, lang, t } of LANGS) {
   test(`today (${lang}): what was kept in one's own calendar today is on the day's path, and opens the calendar`, async () => {
     const w = world();
     w.entries = [
-      { id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: w.today, time: '15:00', place: { name: 'La Rochelle', lat: 46.15, lng: -1.15 }, note: 'Billets au guichet', url: 'https://aquarium.example/' }, // prettier-ignore
+      { id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: w.today, time: '15:00', place: { name: 'La Rochelle', lat: 46.15, lng: -1.15 }, note: 'Billets au guichet', url: 'https://aquarium.example/', guide: { guideId: 'GE1', language: 'fr', title: 'L’aquarium', steps: 1, minutes: 20, version: 1 } }, // prettier-ignore
       { id: 'AE2', origin: 'entry', title: 'Demain', kind: 'meal', day: '2027-07-10', time: '12:00' },
     ];
+    w.entryGuides = {
+      AE1: {
+        id: 'GE1',
+        tripId: null,
+        visitId: 'AE1',
+        version: 1,
+        language: 'fr',
+        title: 'L’aquarium',
+        introduction: null,
+        minutes: 20,
+        steps: [{ id: 'e1', title: 'Le bassin des requins', history: 'Le plus grand bassin de l’aquarium.', whatToSee: [], whatToKnow: [], narration: null, sourceIds: ['s1'] }], // prettier-ignore
+        progress: { currentStepId: null, completedStepIds: [], completedSteps: 0 },
+        sources: [{ id: 's1', title: 'Aquarium', publisher: null, url: 'https://aquarium.example/', type: 'other' }],
+      },
+    };
     const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
     try {
       const stop = '#panel-today [data-stop="entry:AE1"]';
@@ -2446,6 +2483,11 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector(`${stop} [data-route]`);
       assert.ok((await text(page, stop)).includes('Billets au guichet'));
       assert.equal(await page.getAttribute(`${stop} [data-entry-page]`, 'href'), 'https://aquarium.example/');
+      // Its guide played as a visit's (ADR 243): read from the entry, a step finished on the entry's own route.
+      const player = page.locator(`${stop} [data-guide-player]`);
+      await player.waitFor();
+      assert.ok((await player.textContent()).includes('Le bassin des requins'));
+      assert.equal(await page.locator(`${stop} [data-action="entry-guide"]`).count(), 1);
       await Promise.all([page.waitForURL(/\/calendar\/\?at=AE1/), page.click(`${stop} [data-entry="AE1"]`)]);
       assert.deepEqual(errors, []);
     } finally {

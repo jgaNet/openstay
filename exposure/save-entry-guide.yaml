@@ -1,0 +1,17 @@
+operation: SaveEntryGuide
+context: Trips
+mcp:
+  name: save_calendar_entry_guide
+  description: >-
+    Saves the guide of an entry of the person's own calendar, once they saw it and agreed: the same guide as
+    save_trip_visit_guide, for something done outside a trip. Theirs alone; attached to a trip it follows the entry.
+    expectedVersion: from get_calendar_entry_guide, 0 when none. Read get_akoste_guide topic guides first. Refused InvalidGuide,
+    GuideChanged, NotFound.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

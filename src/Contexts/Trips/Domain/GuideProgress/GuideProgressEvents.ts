@@ -1,6 +1,6 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-type ProgressFact = { progressId: string; tripId: string; visitId: string; accountId: string; at: string };
+type ProgressFact = { progressId: string; tripId: string | null; visitId: string; accountId: string; at: string };
 
 /** A traveller started a visit's guide, or went back to it at a step (ADR 239). */
 export class VisitGuideStartedEvent extends DomainEvent<ProgressFact & { stepId: string }> {}

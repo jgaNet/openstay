@@ -20,6 +20,12 @@ import { ResetVisitGuideProgressCommandEvent } from '@Contexts/Trips/Application
 import { SaveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveVisitGuide/SaveVisitGuideCommandEvent';
 import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
+import { SaveEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveEntryGuide/SaveEntryGuideCommandEvent';
+import { RemoveEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveEntryGuide/RemoveEntryGuideCommandEvent';
+import { StartEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/StartEntryGuide/StartEntryGuideCommandEvent';
+import { CompleteEntryGuideStepCommandEvent } from '@Contexts/Trips/Application/Commands/CompleteEntryGuideStep/CompleteEntryGuideStepCommandEvent';
+import { ResetEntryGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetEntryGuideProgress/ResetEntryGuideProgressCommandEvent';
+import { GetEntryGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetEntryGuide/GetEntryGuideQueryHandler';
 import { GetSharedGuidesQueryHandler } from '@Contexts/Trips/Application/Queries/GetSharedGuides/GetSharedGuidesQueryHandler';
 import { ShareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/ShareVisitGuide/ShareVisitGuideCommandEvent';
 import { UnshareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/UnshareVisitGuide/UnshareVisitGuideCommandEvent';
@@ -85,6 +91,7 @@ export const agendaCalendarUrl = (api: string, secret: string) => `${api}/agenda
 
 type Id = { Params: { id: string } };
 type StageId = { Params: { id: string; stageId: string } };
+type EntryId = { Params: { entryId: string } };
 type VisitId = { Params: { id: string; visitId: string } };
 type SuggestionId = { Params: { id: string; suggestionId: string } };
 type ProposalId = { Params: { id: string; stageId: string; proposalId: string } };
@@ -496,6 +503,49 @@ export class FastifyTripsController {
 
   async removeAgendaEntry(req: FastifyRequest<{ Params: { entryId: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(RemoveAgendaEntryCommandEvent.set({ entryId: req.params.entryId }));
+  }
+
+  /** The guide of an entry of the caller's agenda (ADR 243). */
+  async getEntryGuide(req: FastifyRequest<EntryId>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetEntryGuideQueryHandler)
+      .handle({ entryId: req.params.entryId }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
+  async saveEntryGuide(
+    req: FastifyRequest<EntryId & { Body: { guide: VisitGuideInput; expectedVersion?: number | null } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SaveEntryGuideCommandEvent.set({
+        entryId: req.params.entryId,
+        guide: req.body.guide,
+        expectedVersion: req.body.expectedVersion ?? null,
+      }),
+    );
+  }
+
+  async removeEntryGuide(req: FastifyRequest<EntryId>, reply: FastifyReply) {
+    return reply.acceptCommand(RemoveEntryGuideCommandEvent.set({ entryId: req.params.entryId }));
+  }
+
+  async startEntryGuide(req: FastifyRequest<EntryId & { Body?: { stepId?: string | null } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      StartEntryGuideCommandEvent.set({ entryId: req.params.entryId, stepId: req.body?.stepId ?? null }),
+    );
+  }
+
+  async completeEntryGuideStep(req: FastifyRequest<EntryId & { Body: { stepId: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      CompleteEntryGuideStepCommandEvent.set({ entryId: req.params.entryId, stepId: req.body.stepId }),
+    );
+  }
+
+  async resetEntryGuideProgress(req: FastifyRequest<EntryId>, reply: FastifyReply) {
+    return reply.acceptCommand(ResetEntryGuideProgressCommandEvent.set({ entryId: req.params.entryId }));
   }
 
   async attachAgendaEntry(

@@ -1,0 +1,15 @@
+operation: ResetEntryGuideProgress
+context: Trips
+mcp:
+  name: reset_calendar_entry_guide_progress
+  description: >-
+    Starts the guide of an entry of the person's own calendar over: nothing finished, no step. Answers the guide with its
+    progress. Refused NotFound.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: true

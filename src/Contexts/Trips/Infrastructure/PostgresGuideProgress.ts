@@ -10,7 +10,7 @@ import { GUIDE_PROGRESS_SCHEMA } from './TripsSchema';
 
 type ProgressRow = {
   id: string;
-  trip_id: string;
+  trip_id: string | null;
   visit_id: string;
   account_id: string;
   current_step_id: string | null;
@@ -24,7 +24,7 @@ type ProgressRow = {
 const snapshotOf = (row: ProgressRow): GuideProgressSnapshot => ({
   id: row.id,
   version: row.version,
-  tripId: row.trip_id,
+  tripId: row.trip_id ?? null,
   visitId: row.visit_id,
   accountId: row.account_id,
   currentStepId: row.current_step_id,
@@ -47,6 +47,10 @@ export class PostgresGuideProgress implements IGuideProgressRepository {
       accountId,
     );
     return row ? GuideProgress.fromSnapshot(snapshotOf(row)) : null;
+  }
+
+  async moveVisit(visitId: string, tripId: string | null): Promise<void> {
+    await this.database.run('UPDATE guide_progress SET trip_id = ? WHERE visit_id = ?', tripId, visitId);
   }
 
   async save(progress: GuideProgress): Promise<IResult<undefined>> {
@@ -112,6 +116,13 @@ export class PostgresGuideProgressQueries implements IGuideProgressQueries {
     const rows = await this.database.all<ProgressRow>(
       'SELECT * FROM guide_progress WHERE trip_id = ? AND account_id = ?',
       tripId,
+      accountId,
+    );
+    return new Map(rows.map(row => [row.visit_id, snapshotOf(row)]));
+  }
+  async ofAgenda(accountId: string): Promise<Map<string, GuideProgressSnapshot>> {
+    const rows = await this.database.all<ProgressRow>(
+      'SELECT * FROM guide_progress WHERE trip_id IS NULL AND account_id = ?',
       accountId,
     );
     return new Map(rows.map(row => [row.visit_id, snapshotOf(row)]));

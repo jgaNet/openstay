@@ -14,6 +14,10 @@ export interface IVisitGuideQueries {
   sharedOf(sourceId: string, exceptTripId: string): Promise<(Omit<SharedGuideCard, 'author'> & { authorId: string })[]>;
   /** How a guide is rated (ADR 242), and the stars a person gave it, if they did. */
   ratingOf(guideId: string, accountId: string): Promise<GuideRatingView & { stars: number | null }>;
+  /** What an agenda says of its entries' guides (ADR 243), by entry id; an entry without one is not in it. */
+  summariesOfAgenda(
+    ownerId: string,
+  ): Promise<Map<string, Omit<VisitGuideSummary, 'completedSteps'> & { stepIds: string[] }>>;
   /** What a trip says of its visits' guides, its own and those it took, by visit id; a visit without one is not in it. */
   summariesOfTrip(
     tripId: string,

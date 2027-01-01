@@ -95,6 +95,24 @@ export const VISIT_GUIDE_SHARE_SCHEMA = `
 `;
 
 /**
+ * A guide of an entry of an agenda (ADR 243) keeps its agenda's owner instead of a trip, and the progress in it no trip either: the guide
+ * follows its entry into a trip and back. The stored guides keep their trip.
+ */
+export const VISIT_GUIDE_OWNER_SCHEMA = `
+  ALTER TABLE visit_guides ADD COLUMN IF NOT EXISTS owner_id TEXT;
+  CREATE INDEX IF NOT EXISTS visit_guides_owner ON visit_guides (owner_id) WHERE owner_id IS NOT NULL;
+`;
+
+/** A guide, and the progress in it, may have no trip (ADR 243): nothing stored changes, a constraint is loosened. */
+export const VISIT_GUIDES_WITHOUT_TRIP: [string, string] = [
+  '2027-01-01-visit-guides-without-trip',
+  `
+  ALTER TABLE visit_guides ALTER COLUMN trip_id DROP NOT NULL;
+  ALTER TABLE guide_progress ALTER COLUMN trip_id DROP NOT NULL;
+`,
+];
+
+/**
  * A visit keeps one live guide (ADR 242): the uniqueness of a guide's visit holds for the guides not retired only, so that a visit whose
  * guide stays for the travellers who took it can be written another. Nothing is lost: a constraint becomes a narrower one.
  */

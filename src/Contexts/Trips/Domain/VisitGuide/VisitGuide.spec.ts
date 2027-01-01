@@ -1,6 +1,7 @@
 import { VisitGuideInput } from './DTOs';
 import { VisitGuide } from './VisitGuide';
 import {
+  VisitGuideMovedEvent,
   VisitGuideRemovedEvent,
   VisitGuideRevisedEvent,
   VisitGuideSavedEvent,
@@ -384,6 +385,48 @@ describe('VisitGuide: its steps told by the server’s voice (ADR 240)', () => {
       expect((removed as VisitGuideRemovedEvent).payload.soundFiles).toEqual([]);
       g.remove({ by: OWNER, at: LATER, taken: true });
       expect(g.pullDomainEvents()).toEqual([]);
+    });
+  });
+
+  describe('of an entry of an agenda (ADR 243)', () => {
+    it('is written for its owner with no trip, follows its entry into a trip and back, and records each move once', () => {
+      const result = VisitGuide.write({ ownerId: OWNER, visitId: 'E1', by: OWNER, guide: guide(), at: AT });
+      if (result.isFailure()) throw new Error(result.error.message);
+      const g = result.data;
+      expect(g.toSnapshot()).toMatchObject({ tripId: null, ownerId: OWNER, visitId: 'E1' });
+      g.pullDomainEvents();
+      g.moveTo({ tripId: 'T1', at: LATER });
+      g.moveTo({ tripId: 'T1', at: LATER });
+      expect(g.toSnapshot()).toMatchObject({ tripId: 'T1', ownerId: null });
+      g.moveTo({ ownerId: OWNER, at: LATER });
+      expect(g.toSnapshot()).toMatchObject({ tripId: null, ownerId: OWNER });
+      expect(g.pullDomainEvents().map(e => [e.constructor, (e as VisitGuideMovedEvent).payload.tripId])).toEqual([
+        [VisitGuideMovedEvent, 'T1'],
+        [VisitGuideMovedEvent, null],
+      ]);
+    });
+
+    it('is shared from a trip only, and stops being shared when it comes back to an agenda', () => {
+      const result = VisitGuide.write({
+        ownerId: OWNER,
+        visitId: 'E1',
+        by: OWNER,
+        guide: guide(),
+        sourceId: 'card-1',
+        at: AT,
+      });
+      if (result.isFailure()) throw new Error(result.error.message);
+      const g = result.data;
+      expect(g.share({ by: OWNER, at: LATER }).error?.type).toBe('GuideWithoutCard');
+      g.moveTo({ tripId: 'T1', at: LATER });
+      expect(g.share({ by: OWNER, at: LATER }).isSuccess()).toBe(true);
+      g.moveTo({ ownerId: OWNER, at: LATER });
+      expect(g.shared).toBe(false);
+    });
+
+    it('rebuilt from storage with neither a trip nor an owner, is corrupted', () => {
+      const s = written().toSnapshot();
+      expect(() => VisitGuide.fromSnapshot({ ...s, tripId: null, ownerId: null })).toThrow('Corrupted visit guide');
     });
   });
 });

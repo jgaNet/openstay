@@ -948,7 +948,7 @@ export const AgendaQuerySchema = {
 
 const AgendaItemSchema = {
   type: 'object',
-  required: ['id', 'origin', 'tripId', 'tripName', 'title', 'kind', 'day', 'endDay', 'time', 'duration', 'place', 'note', 'url', 'reservation', 'reservationRef', 'window', 'booked', 'source', 'overlaps'],
+  required: ['id', 'origin', 'tripId', 'tripName', 'title', 'kind', 'day', 'endDay', 'time', 'duration', 'place', 'note', 'url', 'reservation', 'reservationRef', 'window', 'booked', 'source', 'overlaps', 'guide'],
   properties: {
     id: { type: 'string' },
     origin: { type: 'string', description: 'entry (the caller\'s own), visit or stage (of a trip, read-only here)' },
@@ -969,6 +969,25 @@ const AgendaItemSchema = {
     booked: { type: 'boolean' },
     source: SourceSchema,
     overlaps: { type: 'array', items: { type: 'string' }, description: 'The ids of the things at the same time that day' },
+    guide: {
+      description: "What the guide of an entry of the caller's own is, when it has one; null for a visit or a stage of a trip",
+      anyOf: [
+        {
+          type: 'object',
+          required: ['guideId', 'language', 'title', 'steps', 'minutes', 'version', 'completedSteps'],
+          properties: {
+            guideId: { type: 'string' },
+            language: { type: 'string' },
+            title: { type: 'string' },
+            steps: { type: 'integer' },
+            minutes: { type: 'integer' },
+            completedSteps: { type: 'integer', description: 'How many of its steps the caller finished' },
+            version: { type: 'integer' },
+          },
+        },
+        { type: 'null' },
+      ],
+    },
   },
 } as const; // prettier-ignore
 
@@ -1226,7 +1245,8 @@ export const GetVisitGuideResSchema = {
     ],
     properties: {
       id: { type: 'string' },
-      tripId: { type: 'string' },
+      // Null for the guide of an entry of the reader's agenda (ADR 243).
+      tripId: { type: ['string', 'null'] },
       visitId: { type: 'string' },
       version: { type: 'integer' },
       language: { type: 'string' },

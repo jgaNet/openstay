@@ -340,6 +340,37 @@ export const tripRoutes = function (
     { schema: { tags: agendaTags, params: EntryParamsSchema, body: AttachAgendaEntryBodySchema } },
     trips.attachAgendaEntry.bind(trips),
   );
+  // The guide of an entry of an agenda, its owner's alone (ADR 243).
+  fastify.get(
+    '/agenda/entries/:entryId/guide',
+    { schema: { tags: agendaTags, params: EntryParamsSchema, response: GetVisitGuideResSchema } },
+    trips.getEntryGuide.bind(trips),
+  );
+  fastify.put(
+    '/agenda/entries/:entryId/guide',
+    { schema: { tags: agendaTags, params: EntryParamsSchema, body: SaveVisitGuideBodySchema } },
+    trips.saveEntryGuide.bind(trips),
+  );
+  fastify.delete(
+    '/agenda/entries/:entryId/guide',
+    { schema: { tags: agendaTags, params: EntryParamsSchema } },
+    trips.removeEntryGuide.bind(trips),
+  );
+  fastify.post(
+    '/agenda/entries/:entryId/guide/start',
+    { schema: { tags: agendaTags, params: EntryParamsSchema, body: StartVisitGuideBodySchema } },
+    trips.startEntryGuide.bind(trips),
+  );
+  fastify.post(
+    '/agenda/entries/:entryId/guide/complete-step',
+    { schema: { tags: agendaTags, params: EntryParamsSchema, body: CompleteVisitGuideStepBodySchema } },
+    trips.completeEntryGuideStep.bind(trips),
+  );
+  fastify.post(
+    '/agenda/entries/:entryId/guide/reset',
+    { schema: { tags: agendaTags, params: EntryParamsSchema } },
+    trips.resetEntryGuideProgress.bind(trips),
+  );
   fastify.post(
     '/agenda/activities/:activityId/pass',
     { schema: { tags: agendaTags, params: ActivityParamsSchema } },

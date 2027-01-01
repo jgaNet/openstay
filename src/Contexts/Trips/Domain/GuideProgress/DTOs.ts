@@ -2,7 +2,8 @@
 export type GuideProgressSnapshot = {
   id: string;
   version: number;
-  tripId: string;
+  /** The trip of the visit whose guide it is; null for a guide of an entry of an agenda (ADR 243). */
+  tripId: string | null;
   visitId: string;
   accountId: string;
   /** The step they are at, or null before they start and once every step is done. */

@@ -1,5 +1,6 @@
 import { EntrySource, TripPlace, VisitHours, VisitReservation } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { StageEventView, StageSightView } from '@Contexts/Trips/Domain/Trip/ReadModels';
+import { VisitGuideSummary } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
 
 /**
  * One thing in a person's calendar (ADR 193): an entry of their own agenda (`entry`), or, read-only there, a visit or a stage of a
@@ -28,6 +29,8 @@ export interface AgendaItemView {
   booked: boolean;
   source: EntrySource | null;
   overlaps: string[];
+  /** What the guide of an entry of the caller's own is, when it has one (ADR 243); null for a visit or a stage of a trip. */
+  guide: VisitGuideSummary | null;
 }
 
 /** A trip as a calendar names it, to attach an entry to: only those not over by `from`. */

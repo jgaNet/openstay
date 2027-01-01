@@ -24,7 +24,8 @@ export class CompanionInvitedIntegrationEvent extends IntegrationEvent<{
 export class VisitGuideVoicedIntegrationEvent extends IntegrationEvent<{
   id: string;
   accountId: string;
-  tripId: string;
+  /** The trip of the visit it guides; none for a guide of an entry of an agenda (version 2, ADR 243). */
+  tripId?: string | null;
   visitId: string;
   guideId: string;
   title: string;
