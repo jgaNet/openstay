@@ -1,0 +1,16 @@
+operation: GetEntryGuide
+context: Trips
+mcp:
+  name: get_calendar_entry_guide
+  description: >-
+    The guide of an entry of the person's own calendar, all of it: its steps with their ids, the narration, its sources, its
+    version and their progress. get_my_calendar says only whether an entry has one. Refused NotFound when it has none. Changes
+    nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

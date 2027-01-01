@@ -2,7 +2,7 @@ import { EventHandler, ExecutionContext, publishIntegrationEvent } from '@Archit
 import { IResult, Result } from '@Architecture/Domain';
 import { VisitGuideVoicedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/TripIntegrationEvents';
 
-import { tripTodayPage } from '@Contexts/Trips/Application/TripPages';
+import { agendaTodayPage, tripTodayPage } from '@Contexts/Trips/Application/TripPages';
 import { VisitGuideVoicedEvent } from '@Contexts/Trips/Domain/VisitGuide/VisitGuideEvents';
 
 /**
@@ -25,7 +25,7 @@ export class VisitGuideVoicedHandler extends EventHandler<VisitGuideVoicedEvent>
         guideId,
         title,
         steps,
-        guideUrl: tripTodayPage(this.site, tripId),
+        guideUrl: tripId ? tripTodayPage(this.site, tripId) : agendaTodayPage(this.site),
       }),
       context,
     );

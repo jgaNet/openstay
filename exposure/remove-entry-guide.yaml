@@ -1,0 +1,15 @@
+operation: RemoveEntryGuide
+context: Trips
+mcp:
+  name: remove_calendar_entry_guide
+  description: >-
+    Removes the guide of an entry of the person's own calendar, its sounds with it; the entry stays. Ask first. Refused
+    NotFound.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

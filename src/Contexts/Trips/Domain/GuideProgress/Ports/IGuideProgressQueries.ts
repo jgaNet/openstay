@@ -6,4 +6,6 @@ export interface IGuideProgressQueries {
   find(visitId: string, accountId: string): Promise<GuideProgressSnapshot | null>;
   /** A traveller's progress in the guides of a trip's visits, by visit id. */
   ofTrip(tripId: string, accountId: string): Promise<Map<string, GuideProgressSnapshot>>;
+  /** The owner's progress in the guides of the entries of their agenda (ADR 243), by entry id. */
+  ofAgenda(accountId: string): Promise<Map<string, GuideProgressSnapshot>>;
 }

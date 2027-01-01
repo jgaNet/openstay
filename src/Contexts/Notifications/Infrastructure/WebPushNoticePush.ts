@@ -202,7 +202,8 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
         body: fr
           ? `« ${notice.title} » se joue maintenant avec la voix d’Akoste.`
           : `“${notice.title}” now plays with Akoste’s voice.`,
-        url: page(`today/#${encodeURIComponent(notice.tripId)}`),
+        // A guide of an agenda entry (ADR 243) plays on « Aujourd'hui » with no trip named.
+        url: page(notice.tripId ? `today/#${encodeURIComponent(notice.tripId)}` : 'today/'),
         tag: `guide-voiced-${notice.guideId}`,
       };
     // A reminder before a visit the member asked for (the storm visit-reminder-push): its title, how soon, its hour and its place.

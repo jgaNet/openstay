@@ -386,7 +386,16 @@ export function TodayThread({
   const entryActs = (e: AgendaItem): Act[] => {
     const to = pointOf(e.place as Parameters<typeof pointOf>[0]);
     const page = httpLink(e.url);
+    const guided = !!e.guide?.steps;
     return [
+      // Its guide, as a visit's (ADR 243): asked of the traveller's assistant, made again once it has one.
+      {
+        icon: GUIDE_SPARK,
+        label: guideActLabel(guided),
+        primary: !guided,
+        onClick: () => setGuideFor(`entry:${e.id}`),
+        mark: { 'data-action': 'entry-guide' },
+      },
       ...(to
         ? [{ icon: ICONS.route, label: W.route, href: directions(null, to), away: true, mark: { 'data-route': '' } }]
         : []),
@@ -510,7 +519,7 @@ export function TodayThread({
   }
   // What the traveller kept in their own calendar for the day, with or without a trip (« Flâner là où vous êtes »): on the path
   // by its hour, and touched, opened as a visit of the trip is — its note, the way there, its page, and a gear to change it in
-  // the calendar, where it lives (the owner, 1 January 2027). A guide, a reminder and « done » belong to a trip's visit.
+  // the calendar, where it lives (the owner, 1 January 2027); its guide played or asked for as a visit's (ADR 243).
   for (const e of entries) {
     const start = minutesOf(e.time);
     const kind = kindOf({ kind: e.kind ?? 'activity' });
@@ -529,6 +538,9 @@ export function TodayThread({
       opens: true,
       note: e.note ?? null,
       acts: entryActs(e),
+      extra: e.guide?.steps ? (
+        <VisitGuidePlayer tripId={null} visitId={e.id} summary={e.guide} place={e.place as Place | null} />
+      ) : null,
     });
   }
   if (arrival && arrivalCard && arrival.checkIn > day) {
@@ -1200,6 +1212,9 @@ export function TodayThread({
           )}
         </ol>
       </div>
+      {guideFor?.startsWith('entry:') && entries.some(e => `entry:${e.id}` === guideFor) && (
+        <EntryGuideDialog entry={entries.find(e => `entry:${e.id}` === guideFor)!} onClose={() => setGuideFor(null)} />
+      )}
       {guideFor && whole?.visits.some(v => v.id === guideFor) && (
         <VisitGuideDialog
           visit={whole.visits.find(v => v.id === guideFor)!}
@@ -1245,5 +1260,24 @@ function StepNote({ text, more, less }: { text: string; more: string; less: stri
         </button>
       )}
     </div>
+  );
+}
+
+/** The guide of an entry of the traveller's own calendar asked of their assistant (ADR 243): no trip, no guide of others offered. */
+export function EntryGuideDialog({ entry: e, onClose }: { entry: AgendaItem; onClose: () => void }) {
+  return (
+    <VisitGuideDialog
+      visit={{
+        id: e.id,
+        title: e.title,
+        day: e.day,
+        time: e.time ?? null,
+        place: (e.place ?? null) as Place | null,
+        guide: e.guide ?? null,
+        sourceId: null,
+      }}
+      trip={null}
+      onClose={onClose}
+    />
   );
 }

@@ -16,7 +16,7 @@ import { UnknownGuideStep } from './GuideProgressExceptions';
  * guide, never the visit: a visit is marked done by a member, not by a guide read.
  */
 export class GuideProgress extends AggregateRoot {
-  readonly #tripId: string;
+  readonly #tripId: string | null;
   readonly #visitId: string;
   readonly #accountId: string;
   #currentStepId: string | null;
@@ -38,7 +38,7 @@ export class GuideProgress extends AggregateRoot {
   }
 
   /** A traveller's progress before they start: no step, nothing finished. Records nothing until they act. */
-  static begin(input: { tripId: string; visitId: string; accountId: string; at: Date }): GuideProgress {
+  static begin(input: { tripId: string | null; visitId: string; accountId: string; at: Date }): GuideProgress {
     return new GuideProgress(Id.generate(), 0, {
       tripId: input.tripId,
       visitId: input.visitId,

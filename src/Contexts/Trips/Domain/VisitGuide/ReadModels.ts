@@ -7,7 +7,8 @@ import { GuideSource, GuideStep, StepSound } from './DTOs';
 /** A visit's guide as its trip's members read it, all of it, at the version a writer saves over (ADR 238). */
 export type VisitGuideView = {
   id: string;
-  tripId: string;
+  /** The trip whose visit it guides; null for the guide of an entry of the reader's agenda (ADR 243), `visitId` the entry's id. */
+  tripId: string | null;
   visitId: string;
   version: number;
   language: string;

@@ -10,3 +10,8 @@ export function tripInvitationPage(site: string, invitation: string): string {
 export function tripTodayPage(site: string, tripId: string): string {
   return `${site}/today/#${encodeURIComponent(tripId)}`;
 }
+
+/** The page where the guides of a person's agenda entries play (ADR 243): « Aujourd'hui », with no trip named. */
+export function agendaTodayPage(site: string): string {
+  return `${site}/today/`;
+}

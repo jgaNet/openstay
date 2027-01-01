@@ -135,6 +135,25 @@ import {
 import { RemoveVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandEvent';
 import { RemoveVisitGuideCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisitGuide/RemoveVisitGuideCommandHandler';
 import { GetVisitGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetVisitGuide/GetVisitGuideQueryHandler';
+import {
+  AgendaEntryAttachedEvent,
+  AgendaEntryRemovedEvent,
+  AgendaEntryReturnedEvent,
+} from '@Contexts/Trips/Domain/Agenda/AgendaEvents';
+import { SaveEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/SaveEntryGuide/SaveEntryGuideCommandEvent';
+import { SaveEntryGuideCommandHandler } from '@Contexts/Trips/Application/Commands/SaveEntryGuide/SaveEntryGuideCommandHandler';
+import { RemoveEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveEntryGuide/RemoveEntryGuideCommandEvent';
+import { RemoveEntryGuideCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveEntryGuide/RemoveEntryGuideCommandHandler';
+import { StartEntryGuideCommandEvent } from '@Contexts/Trips/Application/Commands/StartEntryGuide/StartEntryGuideCommandEvent';
+import { StartEntryGuideCommandHandler } from '@Contexts/Trips/Application/Commands/StartEntryGuide/StartEntryGuideCommandHandler';
+import { CompleteEntryGuideStepCommandEvent } from '@Contexts/Trips/Application/Commands/CompleteEntryGuideStep/CompleteEntryGuideStepCommandEvent';
+import { CompleteEntryGuideStepCommandHandler } from '@Contexts/Trips/Application/Commands/CompleteEntryGuideStep/CompleteEntryGuideStepCommandHandler';
+import { ResetEntryGuideProgressCommandEvent } from '@Contexts/Trips/Application/Commands/ResetEntryGuideProgress/ResetEntryGuideProgressCommandEvent';
+import { ResetEntryGuideProgressCommandHandler } from '@Contexts/Trips/Application/Commands/ResetEntryGuideProgress/ResetEntryGuideProgressCommandHandler';
+import { GetEntryGuideQueryHandler } from '@Contexts/Trips/Application/Queries/GetEntryGuide/GetEntryGuideQueryHandler';
+import { MoveVisitGuideOnAgendaEntryAttachedHandler } from '@Contexts/Trips/Application/Events/MoveVisitGuideOnAgendaEntryAttachedHandler';
+import { MoveVisitGuideOnAgendaEntryReturnedHandler } from '@Contexts/Trips/Application/Events/MoveVisitGuideOnAgendaEntryReturnedHandler';
+import { RemoveEntryGuideOnEntryRemovedHandler } from '@Contexts/Trips/Application/Events/RemoveEntryGuideOnEntryRemovedHandler';
 import { RemoveVisitGuideOnVisitRemovedHandler } from '@Contexts/Trips/Application/Events/RemoveVisitGuideOnVisitRemovedHandler';
 import { RemoveVisitGuidesOnTripDeletedHandler } from '@Contexts/Trips/Application/Events/RemoveVisitGuidesOnTripDeletedHandler';
 import { ShareVisitGuideCommandEvent } from '@Contexts/Trips/Application/Commands/ShareVisitGuide/ShareVisitGuideCommandEvent';
@@ -259,6 +278,18 @@ export function tripsWiring(
         event: RemoveVisitGuideCommandEvent,
         handlers: [new RemoveVisitGuideCommandHandler(trips, guides, taken, clock)],
       },
+      // The guide of an entry of an agenda, its owner's alone (ADR 243).
+      { event: SaveEntryGuideCommandEvent, handlers: [new SaveEntryGuideCommandHandler(agendas, guides, clock)] },
+      { event: RemoveEntryGuideCommandEvent, handlers: [new RemoveEntryGuideCommandHandler(guides, clock)] },
+      { event: StartEntryGuideCommandEvent, handlers: [new StartEntryGuideCommandHandler(progressPorts)] },
+      {
+        event: CompleteEntryGuideStepCommandEvent,
+        handlers: [new CompleteEntryGuideStepCommandHandler(progressPorts)],
+      },
+      {
+        event: ResetEntryGuideProgressCommandEvent,
+        handlers: [new ResetEntryGuideProgressCommandHandler(progressPorts)],
+      },
       // The jobs' sweep: the narrations the server's voice owes the guides are said, and their sounds kept (ADR 240).
       {
         event: VoiceVisitGuidesCommandEvent,
@@ -283,6 +314,7 @@ export function tripsWiring(
       new GetTripQueryHandler(queries, guideQueries, progressQueries, bookings, members, site),
       new GetVisitGuideQueryHandler(queries, guideQueries, progressQueries, members),
       new GetSharedGuidesQueryHandler(queries, guideQueries, members),
+      new GetEntryGuideQueryHandler(agendaQueries, guideQueries, progressQueries),
       new GetTripInvitationQueryHandler(queries),
       new GetTripCalendarLinkQueryHandler(queries),
       new PreviewStageMoveQueryHandler(queries),
@@ -291,7 +323,7 @@ export function tripsWiring(
       new GetTripNowQueryHandler(queries, guideQueries, progressQueries, bookings, weather, clock, testers),
       new GetStageEventsQueryHandler(queries, events, pictures, weather, clock),
       new GetStageSightsQueryHandler(queries, sights, pictures, weather, clock),
-      new GetMyAgendaQueryHandler(agendaQueries, clock),
+      new GetMyAgendaQueryHandler(agendaQueries, guideQueries, progressQueries, clock),
       new SearchActivitiesQueryHandler(agendaQueries, events, sights, pictures, weather, clock),
       new GetAgendaCalendarLinkQueryHandler(agendaQueries),
       new ExportAgendaCalendarQueryHandler(agendaQueries, clock),
@@ -304,10 +336,20 @@ export function tripsWiring(
         event: TripDeletedEvent,
         handlers: [
           new ReturnAgendaVisitsOnTripDeletedHandler(trips, agendas, secrets, clock),
-          new RemoveVisitGuidesOnTripDeletedHandler(guides, taken, clock),
+          new RemoveVisitGuidesOnTripDeletedHandler(trips, guides, taken, clock),
         ],
       },
       { event: VisitRemovedEvent, handlers: [new RemoveVisitGuideOnVisitRemovedHandler(guides, taken, clock)] },
+      // The guide of an entry follows it into a trip and back, and goes with it (ADR 243).
+      {
+        event: AgendaEntryAttachedEvent,
+        handlers: [new MoveVisitGuideOnAgendaEntryAttachedHandler(guides, progress, clock)],
+      },
+      {
+        event: AgendaEntryReturnedEvent,
+        handlers: [new MoveVisitGuideOnAgendaEntryReturnedHandler(guides, progress, clock)],
+      },
+      { event: AgendaEntryRemovedEvent, handlers: [new RemoveEntryGuideOnEntryRemovedHandler(guides, clock)] },
       // A guide removed, every traveller's progress in it is forgotten (ADR 239) and its steps' sounds leave the store (ADR 240).
       {
         event: VisitGuideRemovedEvent,

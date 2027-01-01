@@ -41,6 +41,7 @@ export function agendaItems(
       booked: entry.reservation === 'booked',
       source: entry.source,
       overlaps: [],
+      guide: null,
     });
   }
   for (const trip of trips) {
@@ -66,6 +67,7 @@ export function agendaItems(
         booked,
         source: null,
         overlaps: [],
+        guide: null,
       });
     }
     for (const visit of trip.visits) {
@@ -89,6 +91,7 @@ export function agendaItems(
         booked: visit.reservation === 'booked',
         source: null,
         overlaps: [],
+        guide: null,
       });
     }
   }

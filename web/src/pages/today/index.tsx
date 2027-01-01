@@ -10,7 +10,8 @@ import { TodayCardsDialog, TodayFinder, TodayFinderSheet, useFinderTitle } from 
 import { TodayHero } from '@web/components/organisms/TodayHero';
 import { skyNow } from '@web/components/molecules/TodayWeather';
 import { TodayRibbon } from '@web/components/organisms/TodayRibbon';
-import { TodayThread } from '@web/components/organisms/TodayThread';
+import { EntryGuideDialog, TodayThread } from '@web/components/organisms/TodayThread';
+import { guideActLabel, VisitGuidePlayer } from '@web/components/organisms/VisitGuide';
 import { WanderHere } from '@web/components/molecules/WanderHere';
 import { TodayProgram } from '@web/components/organisms/TodayProgram';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
@@ -21,7 +22,7 @@ import { useMedia } from '@web/hooks/useMedia';
 import { useSignedInBackHere } from '@web/hooks/useSignedInBackHere';
 import { lang, words } from '@web/lib/akoste';
 import { httpLink, shortDay } from '@web/lib/agenda';
-import { directions, pointOf } from '@web/lib/trip';
+import { directions, pointOf, type Place } from '@web/lib/trip';
 import {
   arrivalStage,
   comingTrips,
@@ -105,10 +106,22 @@ function EntryOpened({ entry: e }: { entry: ReturnType<typeof useTravellerToday.
   const W = todayWords();
   const to = pointOf(e.place as Parameters<typeof pointOf>[0]);
   const page = httpLink(e.url);
+  const [asking, setAsking] = useState(false);
+  const guided = !!e.guide?.steps;
   return (
     <div class="tt-entry-body">
       {e.note && <p class="tt-entry-note">{e.note}</p>}
+      {/* Its guide, played as a visit's, or asked of the traveller's assistant (ADR 243). */}
+      {guided && <VisitGuidePlayer tripId={null} visitId={e.id} summary={e.guide!} place={e.place as Place | null} />}
       <p class="tt-actions">
+        <button
+          type="button"
+          class={`pill-btn${guided ? '' : ' primary'}`}
+          data-action="entry-guide"
+          onClick={() => setAsking(true)}
+        >
+          {guideActLabel(guided)}
+        </button>{' '}
         {to && (
           <a class="pill-btn" href={directions(null, to)} target="_blank" rel="noopener" data-route="">
             {W.route}
@@ -123,6 +136,7 @@ function EntryOpened({ entry: e }: { entry: ReturnType<typeof useTravellerToday.
           {W.editInCalendar}
         </a>
       </p>
+      {asking && <EntryGuideDialog entry={e} onClose={() => setAsking(false)} />}
     </div>
   );
 }

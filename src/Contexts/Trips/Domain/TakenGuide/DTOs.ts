@@ -10,4 +10,5 @@ export type TakenGuideSnapshot = {
 };
 
 /** What taking a shared guide must know of the guide: whose trip it is, the card it was written for, whether it is still shared. */
-export type GuideOffered = { id: string; tripId: string; sourceId: string | null; shared: boolean };
+/** A guide offered to be taken: its trip, or null while it guides an entry of an agenda (ADR 243), never shared then. */
+export type GuideOffered = { id: string; tripId: string | null; sourceId: string | null; shared: boolean };

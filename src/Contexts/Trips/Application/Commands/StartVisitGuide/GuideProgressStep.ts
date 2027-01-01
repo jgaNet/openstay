@@ -9,6 +9,7 @@ import { ITakenGuideRepository } from '@Contexts/Trips/Domain/TakenGuide/Ports/I
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 import { NotATripMember } from '@Contexts/Trips/Domain/Trip/TripExceptions';
 import { IVisitGuideRepository } from '@Contexts/Trips/Domain/VisitGuide/Ports/IVisitGuideRepository';
+import { VisitGuide } from '@Contexts/Trips/Domain/VisitGuide/VisitGuide';
 
 /** What a traveller's command on their progress needs: the trip, the guide, the progress, and the clock. */
 export type ProgressPorts = {
@@ -44,11 +45,40 @@ export async function onProgress(
         ? await ports.guides.findById(followed.guideId)
         : null;
   if (!guide) return Result.fail(new NotFoundException('Trips', 'Guide not found'));
+  return stepOn(ports, { guide, tripId: trip.id, visitId: input.visitId, accountId }, context, act);
+}
+
+/** What an owner's command on their progress in the guide of an entry of their agenda needs (ADR 243). */
+export type EntryProgressPorts = Pick<ProgressPorts, 'guides' | 'progress' | 'clock'>;
+
+/**
+ * One step of the owner of an agenda on their own progress in the guide of one of its entries (ADR 243): the guide is in their agenda;
+ * their progress is read, or begun, the step taken, saved and its facts published. Refused a guide not found, and what the step refuses.
+ */
+export async function onEntryProgress(
+  ports: EntryProgressPorts,
+  input: { entryId: string; accountId: string },
+  context: ExecutionContext,
+  act: (progress: GuideProgress, steps: string[], at: Date) => IResult<unknown>,
+): Promise<IResult<GuideProgressView>> {
+  const guide = await ports.guides.findByVisit(input.entryId);
+  if (!guide || guide.ownerId !== input.accountId)
+    return Result.fail(new NotFoundException('Trips', 'Guide not found'));
+  return stepOn(ports, { guide, tripId: null, visitId: input.entryId, accountId: input.accountId }, context, act);
+}
+
+async function stepOn(
+  ports: EntryProgressPorts,
+  input: { guide: VisitGuide; tripId: string | null; visitId: string; accountId: string },
+  context: ExecutionContext,
+  act: (progress: GuideProgress, steps: string[], at: Date) => IResult<unknown>,
+): Promise<IResult<GuideProgressView>> {
+  const { guide, accountId } = input;
   const steps = guide.toSnapshot().steps.map(s => s.id);
   const at = ports.clock();
   const progress =
     (await ports.progress.find(input.visitId, accountId)) ??
-    GuideProgress.begin({ tripId: trip.id, visitId: input.visitId, accountId, at });
+    GuideProgress.begin({ tripId: input.tripId, visitId: input.visitId, accountId, at });
   const before = JSON.stringify(progress.toSnapshot());
   const done = act(progress, steps, at);
   if (done.isFailure()) return Result.fail(done.error);

@@ -108,7 +108,10 @@ export type StepSound = { url: string; seconds: number };
 export type VisitGuideSnapshot = GuideContent & {
   id: string;
   version: number;
-  tripId: string;
+  /** The trip whose visit it guides; null while it guides an entry of an agenda (ADR 243). */
+  tripId: string | null;
+  /** The owner of the agenda whose entry it guides (ADR 243); none while it guides a visit of a trip. */
+  ownerId?: string | null;
   visitId: string;
   createdBy: string;
   createdAt: string;

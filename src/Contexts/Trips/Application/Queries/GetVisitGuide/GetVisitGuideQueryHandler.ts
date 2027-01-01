@@ -47,8 +47,8 @@ export class GetVisitGuideQueryHandler extends QueryHandler<ITripQueries, GetVis
     const mine = await this.progress.find(visitId, reader);
     const sounds = soundsOf(guide);
     // The sounds' files and attempts, and whom to tell, are the sweep's; the card and the dates of sharing are the server's.
-    const { voices, announceTo, sourceId, sharedAt, retiredAt, ...kept } = guide;
-    void [voices, announceTo, retiredAt];
+    const { voices, announceTo, sourceId, sharedAt, retiredAt, ownerId, ...kept } = guide;
+    void [voices, announceTo, retiredAt, ownerId];
     return Result.ok({
       ...kept,
       // A guide taken is read under the visit that took it.

@@ -501,7 +501,8 @@ export interface HostDebtIncurredNoticeBody {
 export interface GuideVoicedNoticeBody {
   kind: 'guide-voiced';
   accountId: string;
-  tripId: string;
+  /** The trip of the visit it guides; null for a guide of an entry of an agenda (ADR 243). */
+  tripId: string | null;
   visitId: string;
   guideId: string;
   title: string;

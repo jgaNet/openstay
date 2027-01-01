@@ -248,6 +248,7 @@ why, what it costs, and when to revisit it.
 | [240](0240-one-repository-several-deployables-and-a-guide-told-by-the-server.md) | One repository, several deployables; a guide's narration is told by the server's own voice |
 | [241](0241-a-member-is-told-when-a-guides-voice-is-ready.md) | A member is told when a guide's voice is ready |
 | [242](0242-a-visits-guide-is-shared-with-the-travellers-who-keep-the-same-card.md) | A visit's guide is shared with the travellers who keep the same card |
+| [243](0243-a-guide-a-reminder-and-done-for-an-agenda-entry.md) | A guide, a reminder and « Fait » for an agenda entry |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with
