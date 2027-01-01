@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { windowOf } from '@web/components/molecules/TimeChoice';
 import type { useCommand } from '@web/hooks/useCommand';
 import { loginBackHere } from '@web/hooks/useSignedInBackHere';
-import { httpLink, isAgendaKind } from '@web/lib/agenda';
+import { httpLink, isAgendaKind, today, type AgendaItem } from '@web/lib/agenda';
 import { S, words } from '@web/lib/akoste';
 import {
   arrivalStage,
@@ -92,6 +92,8 @@ type TodayState = {
   bookings: MyBooking[];
   conversations: Conversation[];
   listings: Record<string, Listing>;
+  /** The traveller's own calendar entries of the day (GET /agenda): what they kept with or without a trip, shown on its path. */
+  entries: AgendaItem[];
   stamps: number | null;
   arrival: Arrival;
   leg: Leg | null;
@@ -103,6 +105,8 @@ type TodayState = {
   load(id?: string | null): Promise<void>;
   /** The trip, its day and the bookings read again, what is shown staying on the page while they are. */
   reread(): Promise<void>;
+  /** The day's calendar entries read again: after one is kept from the cards around the traveller. */
+  readEntries(): Promise<void>;
   loadPack(stageId: string): Promise<void>;
   setTab(tab: Tab): void;
   openSheet(patch?: Partial<Finder>): void;
@@ -224,6 +228,7 @@ export const useTravellerToday = create<TodayState>((set, get) => {
     bookings: [],
     conversations: [],
     listings: {},
+    entries: [],
     stamps: null,
     arrival: { kind: 'none' },
     leg: null,
@@ -248,7 +253,10 @@ export const useTravellerToday = create<TodayState>((set, get) => {
       if (trips.status === 401) return toLogin();
       if (trips.status !== 200 || !Array.isArray(trips.data)) return set({ read: { kind: 'failed' } });
       const all = trips.data;
-      if (!all.length) return set({ read: { kind: 'none', past: false } });
+      if (!all.length) {
+        set({ read: { kind: 'none', past: false } });
+        return void (await get().readEntries());
+      }
       // Akoste's day, read with the trip asked for, else with the one that ends last: the one least likely to be over.
       const asked = all.find(t => t.id === id) ?? null;
       const first = asked ?? [...all].sort((a, b) => b.to.localeCompare(a.to))[0];
@@ -257,7 +265,10 @@ export const useTravellerToday = create<TodayState>((set, get) => {
       if (firstNow.status === 401) return toLogin();
       if (firstNow.status !== 200 || !firstNow.data) return set({ read: { kind: 'failed' } });
       const chosen = asked ?? pickTrip(all, firstNow.data.today);
-      if (!chosen) return set({ read: { kind: 'none', past: true } });
+      if (!chosen) {
+        set({ read: { kind: 'none', past: true } });
+        return void (await get().readEntries());
+      }
       const [trip, now] = await Promise.all([
         call<Trip>(`/trips/${encodeURIComponent(chosen.id)}`),
         chosen.id === first.id ? firstNow : call<TripNow>(`/trips/${encodeURIComponent(chosen.id)}/now`),
@@ -271,10 +282,27 @@ export const useTravellerToday = create<TodayState>((set, get) => {
         ...(other || !again ? { arrival: { kind: 'none' as const }, leg: null, packs: {}, finder: EMPTY_FINDER } : {}),
       });
       document.title = `${trip.data.name} · ${String(document.title).split(' · ').pop()}`;
-      await around(trip.data, now.data, serial);
+      await Promise.all([around(trip.data, now.data, serial), get().readEntries()]);
+    },
+
+    async readEntries() {
+      const read = get().read;
+      if (read.kind !== 'read' && read.kind !== 'none') return;
+      // With no trip, the person's own today, as the calendar page says it.
+      const day = read.kind === 'read' ? read.now.today : today();
+      const tripId = read.kind === 'read' ? read.trip.id : null;
+      const answer = await call<{ items?: AgendaItem[] }>(`/agenda?from=${day}&to=${day}`);
+      if (answer.status !== 200 || !answer.data || !Array.isArray(answer.data.items)) return;
+      // The entries alone: the trip's visits and stages are already on the path, read from the trip itself.
+      set({
+        entries: answer.data.items.filter(
+          i => i.origin === 'entry' && (!tripId || i.tripId !== tripId) && i.day <= day && (i.endDay ?? i.day) >= day,
+        ),
+      });
     },
 
     async reread() {
+      void get().readEntries();
       const read = get().read;
       if (read.kind !== 'read') return;
       const id = read.trip.id;

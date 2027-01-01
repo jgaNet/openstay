@@ -63,6 +63,35 @@ function Loading({ label }: { label: string }) {
   );
 }
 
+/**
+ * With no trip, what there is to do today all the same: the entries of the person's own calendar for the day, by their hour, each
+ * opening the calendar (the owner, 1 January 2027). Nothing planned, nothing said.
+ */
+function TodayEntries() {
+  const W = todayWords();
+  const entries = useTravellerToday(state => state.entries);
+  if (!entries.length) return null;
+  const sorted = [...entries].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  return (
+    <section class="today-card tt-entries" id="today-entries" aria-labelledby="today-entries-title">
+      <h2 id="today-entries-title">{W.todayEntries}</h2>
+      <ul>
+        {sorted.map(e => (
+          <li key={e.id} data-entry={e.id}>
+            <a href={pageLink('calendar/')} data-nav-keep>
+              <span class="tt-entry-time">{e.time ?? W.allDayShort}</span>
+              <span class="tt-entry-text">
+                <strong>{e.title}</strong>
+                {e.place?.name && <small>{e.place.name}</small>}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** With no trip under way or to come: a new trip (TripNewForm, which opens it here), the search, and the trips gone by. */
 function NoTrip({ auth, past }: { auth: string | null; past: boolean }) {
   const W = todayWords();
@@ -82,6 +111,7 @@ function NoTrip({ auth, past }: { auth: string | null; past: boolean }) {
           )}
         </p>
       </div>
+      <TodayEntries />
       <WanderHere />
       <TripNewForm auth={auth} copy={W.noTrip.form} />
     </div>

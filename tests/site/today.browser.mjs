@@ -153,6 +153,11 @@ function world({ trips = true, signedOut = false, conversations = true } = {}) {
             ? [{ id: 'T1', name: w.trip.name, from: w.trip.from, to: w.trip.to, stages: 3, visits: 1, members: 2 }]
             : [],
       );
+    if (method === 'GET' && path === '/agenda') {
+      // A read, not something sent: kept apart, so that « nothing sent » still says nothing was changed.
+      w.agendaAsked = query.toString();
+      return json(200, { items: w.entries ?? [], trips: [] });
+    }
     if (method === 'GET' && path === '/activities') {
       w.sent.push({ path, query: query.toString() });
       return json(200, {
@@ -2281,9 +2286,17 @@ for (const { prefix, lang, t } of LANGS) {
   });
 
   test(`today (${lang}): with no trip, a new one, which the page then shows`, async () => {
-    const { page, context, errors, w } = await open(`${prefix}/today/`, { w: world({ trips: false }) });
+    const none = world({ trips: false });
+    // With no trip, what is planned today in one's own calendar (the device's day), each line opening the calendar.
+    const d = new Date();
+    const mine = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    none.entries = [{ id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: mine, time: '15:00' }];
+    const { page, context, errors, w } = await open(`${prefix}/today/`, { w: none });
     try {
       await page.waitForSelector('#no-trip');
+      await page.waitForSelector('#today-entries [data-entry="AE1"]');
+      assert.ok((await text(page, '#today-entries')).includes('15:00'));
+      assert.equal(await page.getAttribute('#today-entries a', 'href'), '../calendar/');
       assert.ok((await text(page, '#no-trip')).includes(t.noTrip));
       assert.equal(await page.getAttribute('#no-trip a.pill-btn.primary', 'href'), '../search/');
       // With no trip, wandering where the traveller is: the device's position opens the cards of things to do around it, today,
@@ -2339,6 +2352,27 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('#hero .tt-stage');
       assert.equal(w.sent.find(x => x.path === '/trips').body.name, 'Provence en famille');
       assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}): what was kept in one's own calendar today is on the day's path, and opens the calendar`, async () => {
+    const w = world();
+    w.entries = [
+      { id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: w.today, time: '15:00', place: { name: 'La Rochelle' } }, // prettier-ignore
+      { id: 'AE2', origin: 'entry', title: 'Demain', kind: 'meal', day: '2027-07-10', time: '12:00' },
+    ];
+    const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
+    try {
+      const stop = '#panel-today [data-stop="entry:AE1"]';
+      await page.waitForSelector(stop);
+      assert.ok((await text(page, stop)).includes('Aquarium'));
+      assert.ok((await text(page, stop)).includes('15:00'));
+      assert.equal(await page.locator('#panel-today [data-stop="entry:AE2"]').count(), 0);
+      assert.equal(w.agendaAsked, `from=${w.today}&to=${w.today}`);
+      await Promise.all([page.waitForURL(/\/calendar\//), page.click(`${stop} .tt-step-head`)]);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
