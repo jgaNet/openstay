@@ -1032,6 +1032,14 @@ export function TodayThread({
                   onClick={() => {
                     if (hold.current?.fired) return void (hold.current = null);
                     if (s.action) return s.action();
+                    // One thing to do and nothing of its own to read: touched, it is done at once, no icon to open first (the
+                    // owner, 1 January 2027). A visit keeps its note, its guide and its reminder, so it always opens.
+                    const only = !s.visit && s.acts?.length === 1 ? s.acts[0] : null;
+                    if (only?.onClick) return only.onClick();
+                    if (only?.href) {
+                      if (only.away) return void window.open(only.href, '_blank', 'noopener');
+                      return void (location.href = only.href);
+                    }
                     openStep(s);
                   }}
                 >

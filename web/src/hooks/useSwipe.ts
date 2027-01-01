@@ -2,8 +2,8 @@ import { useEffect, useRef, type MutableRef } from 'preact/hooks';
 
 /**
  * A card that follows the finger or the mouse (ADR 189): dragged, it leans (`data-lean`, keep to the right, pass to the left);
- * let go far enough to one side, it is kept (right) or passed (left), and comes back otherwise. A link, a day to choose or a
- * label is pressed, not dragged. The trip page's deck and the assistant's cards of a stage swipe with it.
+ * let go far enough to one side, it is kept (right) or passed (left), and comes back otherwise. A link, a button (« Voir plus »),
+ * a day to choose or a label is pressed, not dragged. The trip page's deck and the assistant's cards of a stage swipe with it.
  */
 export function useSwipe(element: MutableRef<HTMLElement | null>, onDecide: (keep: boolean) => void): void {
   const decide = useRef(onDecide);
@@ -17,7 +17,8 @@ export function useSwipe(element: MutableRef<HTMLElement | null>, onDecide: (kee
       el.dataset.lean = dx > 40 ? 'keep' : dx < -40 ? 'pass' : '';
     };
     const down = (e: PointerEvent) => {
-      if ((e.target as Element).closest('a, input, label') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if ((e.target as Element).closest('a, button, input, label') || (e.pointerType === 'mouse' && e.button !== 0))
+        return;
       start = { x: e.clientX, id: e.pointerId };
       el.setPointerCapture(e.pointerId);
       el.classList.add('dragging');
