@@ -2290,13 +2290,17 @@ for (const { prefix, lang, t } of LANGS) {
     // With no trip, what is planned today in one's own calendar (the device's day), each line opening the calendar.
     const d = new Date();
     const mine = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    none.entries = [{ id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: mine, time: '15:00' }];
+    none.entries = [{ id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: mine, time: '15:00', place: { name: 'La Rochelle', lat: 46.15, lng: -1.15 }, note: 'Billets au guichet' }]; // prettier-ignore
     const { page, context, errors, w } = await open(`${prefix}/today/`, { w: none });
     try {
       await page.waitForSelector('#no-trip');
       await page.waitForSelector('#today-entries [data-entry="AE1"]');
       assert.ok((await text(page, '#today-entries')).includes('15:00'));
-      assert.equal(await page.getAttribute('#today-entries a', 'href'), '../calendar/');
+      // Touched, it opens in place as a trip's visit does: its note, the way there, the calendar to change it (the owner).
+      await page.click('#today-entries .tt-entry-head');
+      await page.waitForSelector('#today-entries [data-route]');
+      assert.ok((await text(page, '#today-entries')).includes('Billets au guichet'));
+      assert.equal(await page.getAttribute('#today-entries [data-edit-entry="AE1"]', 'href'), '../calendar/?at=AE1');
       assert.ok((await text(page, '#no-trip')).includes(t.noTrip));
       assert.equal(await page.getAttribute('#no-trip a.pill-btn.primary', 'href'), '../search/');
       // With no trip, wandering where the traveller is: the device's position opens the cards of things to do around it, today,
@@ -2392,7 +2396,7 @@ for (const { prefix, lang, t } of LANGS) {
   test(`today (${lang}): what was kept in one's own calendar today is on the day's path, and opens the calendar`, async () => {
     const w = world();
     w.entries = [
-      { id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: w.today, time: '15:00', place: { name: 'La Rochelle' } }, // prettier-ignore
+      { id: 'AE1', origin: 'entry', title: 'Aquarium', kind: 'culture', day: w.today, time: '15:00', place: { name: 'La Rochelle', lat: 46.15, lng: -1.15 }, note: 'Billets au guichet', url: 'https://aquarium.example/' }, // prettier-ignore
       { id: 'AE2', origin: 'entry', title: 'Demain', kind: 'meal', day: '2027-07-10', time: '12:00' },
     ];
     const { page, context, errors } = await open(`${prefix}/today/`, { w, device: PHONE });
@@ -2403,7 +2407,12 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok((await text(page, stop)).includes('15:00'));
       assert.equal(await page.locator('#panel-today [data-stop="entry:AE2"]').count(), 0);
       assert.equal(w.agendaAsked, `from=${w.today}&to=${w.today}`);
-      await Promise.all([page.waitForURL(/\/calendar\//), page.click(`${stop} .tt-step-head`)]);
+      // Touched, it opens as a trip's visit does: its note, the way there, its page, and a gear to the calendar (the owner).
+      await page.click(`${stop} .tt-step-head`);
+      await page.waitForSelector(`${stop} [data-route]`);
+      assert.ok((await text(page, stop)).includes('Billets au guichet'));
+      assert.equal(await page.getAttribute(`${stop} [data-entry-page]`, 'href'), 'https://aquarium.example/');
+      await Promise.all([page.waitForURL(/\/calendar\/\?at=AE1/), page.click(`${stop} [data-entry="AE1"]`)]);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
