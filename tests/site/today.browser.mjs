@@ -706,6 +706,12 @@ for (const { prefix, lang, t } of LANGS) {
         await stop.locator('.tt-step-dot').evaluate(d => getComputedStyle(d).backgroundColor),
         'rgb(255, 211, 77)',
       );
+      // It comes right after what is to prepare (where to sleep), before anything of the day (the owner, 1 January 2027).
+      const order = await page.locator('#panel-today [data-stop]').evaluateAll(all => all.map(e => e.dataset.stop));
+      const outings = order.indexOf('outings');
+      const tasks = order.filter(id => id === 'due' || id.startsWith('task:'));
+      assert.ok(tasks.length > 0, order.join(' '));
+      assert.equal(outings, Math.max(...tasks.map(id => order.indexOf(id))) + 1, order.join(' '));
       await page.click('#panel-today [data-stop="outings"] .tt-step-head');
       await page.waitForSelector('#finder-sheet[open] .tt-tiles');
       assert.equal(await page.getAttribute('#finder-sheet .tt-tiles', 'data-stage'), 'S1');
