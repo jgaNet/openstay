@@ -766,16 +766,7 @@ export default function WalkPage() {
           <span>{walking && next ? copy.minutes(Math.max(1, Math.round(next.metres / 80))) : ''}</span>
         </div>
         <div class="guide-controls">
-          <button
-            type="button"
-            class="guide-skip"
-            aria-label={copy.skip}
-            data-action="walk-skip"
-            disabled={!telling}
-            onClick={skip}
-          >
-            <IconSvg path={SKIP} />
-          </button>
+          <span class="guide-skip walk-controls-room" aria-hidden="true" />
           {walking ? (
             <button
               type="button"
@@ -800,43 +791,53 @@ export default function WalkPage() {
           <button
             type="button"
             class="guide-skip"
-            aria-label={copy.pocket}
-            data-action="walk-pocket"
-            disabled={!walking}
-            onClick={() => setPocket(true)}
+            aria-label={copy.skip}
+            data-action="walk-skip"
+            disabled={!telling}
+            onClick={skip}
           >
-            <IconSvg path={MOON} />
+            <IconSvg path={SKIP} />
           </button>
         </div>
-        {walking && next && at && (
+        {walking && (
           <div class="guide-auto-row walk-chips">
-            <button
-              type="button"
-              class={`guide-auto${wayOn ? ' on' : ''}`}
-              aria-pressed={wayOn ? 'true' : 'false'}
-              data-action={wayOn ? 'walk-way-close' : 'walk-follow'}
-              onClick={() => {
-                if (wayOn) return setWay(null);
-                setWay({ placeId: next.place.id, route: null });
-                void askWay(at, next.place);
-              }}
-            >
-              <IconSvg path={ROUTE} />
-              {copy.follow}
-            </button>
-            {wayOn?.route && (
-              <button
-                type="button"
-                class={`guide-auto${sayTurns ? ' on' : ''}`}
-                data-action="walk-say-turns"
-                aria-label={copy.sayTurns}
-                title={copy.sayTurns}
-                aria-pressed={sayTurns ? 'true' : 'false'}
-                onClick={toggleSayTurns}
-              >
-                <IconSvg path={sayTurns ? SPEAKER_ON : SPEAKER_OFF} />
-              </button>
+            {next && at && (
+              <>
+                <button
+                  type="button"
+                  class={`guide-auto${wayOn ? ' on' : ''}`}
+                  aria-pressed={wayOn ? 'true' : 'false'}
+                  data-action={wayOn ? 'walk-way-close' : 'walk-follow'}
+                  onClick={() => {
+                    if (wayOn) return setWay(null);
+                    setWay({ placeId: next.place.id, route: null });
+                    void askWay(at, next.place);
+                  }}
+                >
+                  <IconSvg path={ROUTE} />
+                  {copy.follow}
+                </button>
+                {wayOn?.route && (
+                  <button
+                    type="button"
+                    class={`guide-auto${sayTurns ? ' on' : ''}`}
+                    data-action="walk-say-turns"
+                    aria-label={copy.sayTurns}
+                    title={copy.sayTurns}
+                    aria-pressed={sayTurns ? 'true' : 'false'}
+                    onClick={toggleSayTurns}
+                  >
+                    <IconSvg path={sayTurns ? SPEAKER_ON : SPEAKER_OFF} />
+                  </button>
+                )}
+              </>
             )}
+            {/* The pocket, a mode rather than a control of what plays: a pill named, beside the way's (the owner, 2 January 2027:
+                « Le mode avec la lune est mal placé »). */}
+            <button type="button" class="guide-auto" data-action="walk-pocket" onClick={() => setPocket(true)}>
+              <IconSvg path={MOON} />
+              {copy.pocket}
+            </button>
           </div>
         )}
         <p class="muted walk-hint">{walking ? copy.pocketHint : copy.screen}</p>

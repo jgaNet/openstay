@@ -10961,3 +10961,15 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-pocket-way strong {
   font-size: 1.6rem;
 }
+/* The room left of the play button, so that it stays in the middle with skipping on its right, as the guide's next. */
+.walk-controls-room {
+  width: 30px;
+  height: 30px;
+}
+.walk-chips {
+  flex-wrap: wrap;
+}
+.walk-chips .guide-auto[data-action='walk-pocket'] svg {
+  fill: currentColor;
+  stroke: none;
+}

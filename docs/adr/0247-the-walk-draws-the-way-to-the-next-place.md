@@ -43,6 +43,9 @@ commercial use allowed; MapLibre draws them in the browser.
   next turn takes the arrow's place. The map can fill the whole screen, and Escape or its button brings it back. Over the walker's
   Spotify app, a turn is said with the app's volume turned down to 30 and put back after; a device that does not let its volume be
   set plays on.
+- **The pocket is a mode, not a control** (the owner, the same day: « Le mode avec la lune est mal placé »): a pill named « Mode
+  poche » beside « Y aller » and the voice of the turns; the play button keeps the middle, skipping what is told on its right, as
+  the guide's next.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the
