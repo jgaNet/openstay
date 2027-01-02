@@ -46,7 +46,6 @@ const COPY = {
     title: 'Balade',
     mapBig: 'Agrandir la carte',
     mapSmall: 'Réduire la carte',
-    withMusic: (what: string) => `En musique, avec ${what}`,
     minutes: (n: number) => `≈ ${n} min`,
     mapHere: 'Carte autour de vous',
     lede: 'Marchez en musique : Akoste raconte les lieux devant lesquels vous passez ; touchez le disque pour voir ceux autour.',
@@ -103,7 +102,7 @@ const COPY = {
     wayMapFailed: 'La carte n’a pas pu être chargée.',
     heard: (n: number) => (n > 1 ? `${n} lieux entendus` : `${n} lieu entendu`),
     walkingNow: 'Balade en cours',
-    mapHint: 'Akoste vous racontera les lieux devant lesquels vous passez. Touchez le disque pour voir ceux autour.',
+    mapHint: 'Touchez le disque pour les voir.',
     mapPick: 'Touchez un lieu pour y aller.',
     mapAround: 'Voir les lieux autour',
     mapClose: 'Revenir au disque',
@@ -125,7 +124,6 @@ const COPY = {
     title: 'Walk',
     mapBig: 'Enlarge the map',
     mapSmall: 'Shrink the map',
-    withMusic: (what: string) => `With music, from ${what}`,
     minutes: (n: number) => `≈ ${n} min`,
     mapHere: 'Map around you',
     lede: 'Walk with music: Akoste tells the places you pass by; touch the record to see those around.',
@@ -181,7 +179,7 @@ const COPY = {
     wayMapFailed: 'The map could not be loaded.',
     heard: (n: number) => (n > 1 ? `${n} places heard` : `${n} place heard`),
     walkingNow: 'Walking',
-    mapHint: 'Akoste will tell the places you pass by. Touch the record to see those around.',
+    mapHint: 'Touch the record to see them.',
     mapPick: 'Touch a place to go there.',
     mapAround: 'See the places around',
     mapClose: 'Back to the record',
@@ -211,6 +209,7 @@ const WALKER =
   'M13 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 21l2.5-7 2.5 2.5V21M8 12.5l2-4.5 3.5 1 2 3.5M11.5 14l-1.5-5';
 const WAVES =
   'M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z';
+const CLOSE = 'M6 6l12 12M18 6 6 18';
 const MAP = 'M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20';
 const DISC = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z';
 const NOTE = 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z';
@@ -696,7 +695,6 @@ export default function WalkPage() {
     walking && next && pointed.current
       ? Math.max(0, Math.min(1, 1 - next.metres / Math.max(1, pointed.current.metres)))
       : 0;
-  const musicName = music === 'spotify' ? copy.spotify : copy.radio;
   // The map only once a way is asked (the owner, 2 January 2027: « Mettre le mode carte seulement si besoin. Sinon garder le disque
   // comme avant »): the record, spinning while the walk goes, is the artwork otherwise.
   const showMap = !!(walking && at && mapOpen);
@@ -738,14 +736,10 @@ export default function WalkPage() {
         id="walk"
         class={`walk walk-player guide-stage${walking ? ' playing' : ''}${mapBig && showMap ? ' map-big' : ''}`}
       >
-        <div class="walk-head">
-          <h1>{copy.title}</h1>
-          <p>
-            {walking && places
-              ? `${copy.around(places.length).replace(/\.$/, '')} · ${copy.heard(heard.size)}`
-              : copy.withMusic(musicName)}
-          </p>
-        </div>
+        {/* No head over the player, so that its button is in sight without scrolling (the owner, 2 January 2027: « Je ne veux
+            pas de scroll pour le bouton. Peux tu supprimer le balade en haut et mettre le nombre de lieux autre part ? »): the
+            page's title is for screen readers, the count of places is under « Balade en cours ». */}
+        <h1 class="sr-only">{copy.title}</h1>
         <Alert />
         <figure class={`guide-art walk-art${mapBig && showMap ? ' big' : ''}`}>
           {showMap && (
@@ -818,26 +812,12 @@ export default function WalkPage() {
           ) : next ? (
             // The next place is where the walker goes, not what plays (the owner, 2 January 2027: « Le temple Diane en titre ici
             // est trompeur »): said so above its name.
-            // Where the walk leads, with the arrow on the right, and a way to give it up (the owner, 2 January 2027:
-            // « Possibilité d'annuler les en route et met la flèche à droite »).
+            // Where the walk leads, with the arrow on the right (the owner, 2 January 2027: « met la flèche à droite »); its
+            // distance once, under the progress (the owner: « La distance est là 2 fois »).
             <div class="walk-next" data-place={next.place.id}>
               <div>
                 <p class="walk-kicker">{copy.headingTo}</p>
                 <h2>{next.place.title}</h2>
-                <p class="guide-artist">
-                  {copy.away(next.metres)}
-                  <button
-                    type="button"
-                    class="walk-cancel"
-                    data-action="walk-cancel"
-                    onClick={() => {
-                      setWay(null);
-                      setChosen(null);
-                    }}
-                  >
-                    {copy.cancel}
-                  </button>
-                </p>
               </div>
               <span
                 class="walk-arrow"
@@ -851,7 +831,12 @@ export default function WalkPage() {
           ) : (
             <>
               <h2>{copy.walkingNow}</h2>
-              <p class="guide-artist">{showMap ? copy.mapPick : copy.mapHint}</p>
+              <p class="guide-artist">
+                <span class="walk-count">
+                  {copy.around(places.length).replace(/\.$/, '')} · {copy.heard(heard.size)}
+                </span>
+                {showMap ? copy.mapPick : copy.mapHint}
+              </p>
             </>
           )}
         </div>
@@ -903,8 +888,7 @@ export default function WalkPage() {
               <>
                 <button
                   type="button"
-                  class={`guide-auto${wayOn ? ' on' : ''}`}
-                  aria-pressed={wayOn ? 'true' : 'false'}
+                  class="guide-auto"
                   data-action={wayOn ? 'walk-way-close' : 'walk-follow'}
                   onClick={() => {
                     if (wayOn) {
@@ -914,8 +898,10 @@ export default function WalkPage() {
                     goTo(next.place.id);
                   }}
                 >
-                  <IconSvg path={ROUTE} />
-                  {copy.follow}
+                  {/* Where the walk leads is given up here, among the pills (the owner, 2 January 2027: « Possibilité d'annuler les
+                      en route », then « le annulé est mal placé » beside the distance). */}
+                  <IconSvg path={wayOn ? CLOSE : ROUTE} />
+                  {wayOn ? copy.cancel : copy.follow}
                 </button>
                 {wayOn?.route && (
                   <button

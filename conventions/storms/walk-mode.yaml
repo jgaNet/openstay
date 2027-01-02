@@ -47,8 +47,11 @@ hotSpots:
       And changed: a place is told within 25 metres, no longer 50 (the owner: « Est ce que le lieu peut etre raconté à 10m au lieu
       de 50? », then, told that a place is one point at its middle and that a phone's position in a town is often 10 to 30 m out,
       « Va pour 25 m »).
-      Where the walk leads can be given up from the player, its arrow on the right (the owner: « Possibilité d'annuler les en route
-      et met la flèche à droite »).
+      Where the walk leads can be given up, « Y aller » becoming « Annuler » among the pills, its arrow on the right (the owner:
+      « Possibilité d'annuler les en route et met la flèche à droite », then « le annulé est mal placé »), the distance
+      said once (« La distance est là 2 fois »); no head over the
+      player, the count of places under « Balade en cours », the button in sight without scrolling (the owner: « Je ne veux pas
+      de scroll pour le bouton. Peux tu supprimer le balade en haut et mettre le nombre de lieux autre part ? »).
   - question: Who may walk, first?
     decision: >-
       Accounts the owner chooses: a feature reserved (ADR 223), the first one; Trips asks Activations whether an account may use it,

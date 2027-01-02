@@ -69,8 +69,12 @@ commercial use allowed; MapLibre draws them in the browser.
   lieu de 50? », then, told that a place is one point at its middle and that a phone's position in a town is often 10 to 30 m out,
   « Va pour 25 m »). This changes the 50 metres of ADR 245.
 - **Where the walk leads can be given up, its arrow on the right** (the owner, 2 January 2027: « Possibilité d'annuler les en route
-  et met la flèche à droite »): under the place, beside its distance, « Annuler » puts the way away and the place with it; the
-  arrow stands on the right of the place, larger.
+  et met la flèche à droite », then « le annulé est mal placé » when it stood beside the distance): once a way is drawn, the « Y
+  aller » pill becomes « Annuler », which puts the way away and the place with it; the arrow stands on the right of the place,
+  larger; the distance is said once, under the progress (the owner: « La distance est là 2 fois »).
+- **No head over the player** (the owner, the same day: « Je ne veux pas de scroll pour le bouton. Peux tu supprimer le balade en
+  haut et mettre le nombre de lieux autre part ? »): the page's title is for screen readers only, the count of places and of places
+  heard stands under « Balade en cours », and the walk's button is in sight without scrolling on a phone 750 px high.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the

@@ -295,6 +295,8 @@ for (const { root, lang, t } of [
     t: {
       h1: 'Balade',
       walkingNow: 'Balade en cours',
+      cancel: 'Annuler',
+      counted: '2 lieux autour de vous · 1 lieu entendu',
       notOpen: 'réservé',
       nothing: 'Plus rien',
       offer: 'Écouter tout le guide',
@@ -314,6 +316,8 @@ for (const { root, lang, t } of [
     t: {
       h1: 'Walk',
       walkingNow: 'Walking',
+      cancel: 'Cancel',
+      counted: '2 places around you · 1 place heard',
       notOpen: 'reserved',
       nothing: 'Nothing else',
       offer: 'Listen to the whole guide',
@@ -373,6 +377,24 @@ for (const { root, lang, t } of [
       );
       await page.waitForFunction(text => document.querySelector('.walk-now h2')?.textContent === text, t.walkingNow);
       assert.equal(await page.locator('.walk-next').count(), 0);
+      // The count of places under « Balade en cours », and the walk's button in sight without scrolling, on a phone as short as
+      // the owner's (the owner, 2 January 2027: « Je ne veux pas de scroll pour le bouton »).
+      assert.ok((await page.textContent('.walk-count')).includes(t.counted), await page.textContent('.walk-count'));
+      await page.setViewportSize({ width: 390, height: 750 });
+      await page.evaluate(() => scrollTo(0, 0));
+      const inSight = await page.evaluate(() => {
+        const button = document.querySelector('[data-action="walk-stop"]').getBoundingClientRect();
+        const covers = [...document.querySelectorAll('body *')].filter(e => {
+          const style = getComputedStyle(e);
+          const box = e.getBoundingClientRect();
+          return style.position === 'fixed' && box.top > innerHeight / 2 && box.width > innerWidth / 2;
+        });
+        const floor = Math.min(innerHeight, ...covers.map(e => e.getBoundingClientRect().top));
+        return { bottom: Math.round(button.bottom), floor: Math.round(floor) };
+      });
+      assert.ok(inSight.bottom <= inSight.floor, JSON.stringify(inSight));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-short.png` });
+      await page.setViewportSize({ width: 375, height: 812 });
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
       // The way on foot, drawn on the page (ADR 247): asked of the routing service from the walker to the Maison Carrée, its
       // next turn said on the screen, the map in OpenFreeMap's « Bright » style with the way, the place and the walker.
@@ -427,7 +449,7 @@ for (const { root, lang, t } of [
       assert.equal(google.origin + google.pathname, 'https://www.google.com/maps/dir/');
       assert.equal(google.searchParams.get('travelmode'), 'walking');
       assert.equal(google.searchParams.get('destination'), '43.8384,4.3561');
-      assert.equal(await page.getAttribute('[data-action="walk-way-close"]', 'aria-pressed'), 'true');
+      assert.equal((await page.textContent('[data-action="walk-way-close"]')).trim(), t.cancel);
       assert.deepEqual(await axe(page), []);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-way.png`, fullPage: true });
       // Put away: the way and where it led gone, nothing asked again; the record back when the map is turned over.
@@ -630,12 +652,15 @@ for (const { root, lang, t } of [
       await page.waitForTimeout(1000);
       await page.mouse.up();
       await page.waitForSelector('.walk-pocket', { state: 'detached' });
-      // The arrow on the right of where the walk leads, and « Annuler » gives it up: the way and the place gone.
+      // The arrow on the right of where the walk leads, and « Annuler », among the pills, gives it up: the way and the place gone.
       const place = await page.locator('.walk-next h2').boundingBox();
       const arrow = await page.locator('.walk-next .walk-arrow').boundingBox();
       assert.ok(arrow.x > place.x + place.width / 2, 'the arrow is on the right');
+      // The distance once, under the progress, not again under the place.
+      assert.equal(await page.locator('.walk-next .guide-artist').count(), 0);
+      assert.match(await page.textContent('.guide-times'), /km|m/);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-going.png` });
-      await page.click('.walk-next [data-action="walk-cancel"]');
+      await page.click('.walk-chips [data-action="walk-way-close"]');
       await page.waitForSelector('.walk-next', { state: 'detached' });
       assert.equal(await page.locator('.walk-way').count(), 0);
       assert.deepEqual(errors, []);
