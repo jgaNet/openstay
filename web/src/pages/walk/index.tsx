@@ -8,6 +8,7 @@ import { useTrip } from '@web/stores/trip';
 import { lang, S } from '@web/lib/akoste';
 import { useAlert } from '@web/stores/alert';
 import type { TripSummary } from '@web/lib/travellerToday';
+import { IconSvg } from '@web/components/atoms/IconSvg';
 import { WalkRouteMap } from '@web/components/organisms/WalkRouteMap';
 import { routeOnFoot } from '@web/lib/walkRoute';
 import {
@@ -80,6 +81,7 @@ const COPY = {
     wayMap: (place: string) => `Carte de l’itinéraire à pied jusqu’à ${place}`,
     waySummary: (m: string, minutes: number) => `${m} à pied · ${minutes} min`,
     wayClose: 'Fermer l’itinéraire',
+    sayTurns: 'Consignes à voix haute',
     wayGoogle: 'Ouvrir dans Google Maps',
     wayFailed: 'L’itinéraire n’a pas pu être calculé : suivez la flèche, ou ouvrez Google Maps.',
     wayMapFailed: 'La carte n’a pas pu être chargée.',
@@ -139,6 +141,7 @@ const COPY = {
     wayMap: (place: string) => `Map of the way on foot to ${place}`,
     waySummary: (m: string, minutes: number) => `${m} on foot · ${minutes} min`,
     wayClose: 'Close the way',
+    sayTurns: 'Turns read aloud',
     wayGoogle: 'Open in Google Maps',
     wayFailed: 'The way could not be found: follow the arrow, or open Google Maps.',
     wayMapFailed: 'The map could not be loaded.',
@@ -161,7 +164,14 @@ const COPY = {
 };
 
 /** FIP, Radio France's music radio (ADR 245): its public stream. */
-export const FIP_STREAM = 'https://icecast.radiofrance.fr/fip-hifi.aac';
+export // A speaker, with its waves when the turns are said aloud, crossed out when they are not.
+const SPEAKER_ON = 'M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14';
+const SPEAKER_OFF = 'M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6';
+/** Where the walker's choice to hear the turns is kept, on the device. */
+const SAY_TURNS = 'akoste.walk.sayTurns';
+/** How near a turn is when it is said again, as the walker reaches it. */
+const TURN_NEAR_METRES = 25;
+const FIP_STREAM = 'https://icecast.radiofrance.fr/fip-hifi.aac';
 /** A calm playlist to start with, until the walker loads their own. */
 const DEFAULT_SPOTIFY = 'spotify:playlist:37i9dQZF1DX4sWSpwq3LiO';
 
@@ -525,6 +535,54 @@ export default function WalkPage() {
   }, [walking]);
   const wayOn = next && way?.placeId === next.place.id ? way : null;
   const turnNow = wayOn?.route && at ? nextTurn(wayOn.route, at) : null;
+
+  // The turns said aloud, once the walker asks for them (the owner, 2 January 2027: « Met un bouton pour avoir les consignes à
+  // voix haute »), kept on the device: each turn once when it becomes the next (« Dans 80 m, tournez à gauche… »), and again as
+  // the walker reaches it. Never over a place being told; the radio is turned down while a turn is said, Spotify left as it plays.
+  const [sayTurns, setSayTurns] = useState(() => {
+    try {
+      return localStorage.getItem(SAY_TURNS) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const turnSaid = useRef<{ step: number; near: boolean } | null>(null);
+  const sayTurn = (text: string) => {
+    if (speaking.current) return;
+    const volume = radio.current?.volume ?? 1;
+    if (radio.current) radio.current.volume = Math.min(volume, 0.3);
+    void speak(text).then(() => {
+      if (radio.current) radio.current.volume = volume;
+    });
+  };
+  useEffect(() => {
+    if (!sayTurns || !turnNow || turnNow.step.type === 'arrive') return;
+    const said = turnSaid.current;
+    const near = turnNow.metres <= TURN_NEAR_METRES;
+    const words = turnOf(turnNow.step, lang());
+    if (said?.step !== turnNow.step.index) {
+      turnSaid.current = { step: turnNow.step.index, near };
+      sayTurn(near ? words : `${inMetres(turnNow.metres, lang())}, ${words.charAt(0).toLowerCase()}${words.slice(1)}`);
+    } else if (near && !said.near) {
+      turnSaid.current = { step: said.step, near: true };
+      sayTurn(words);
+    }
+  }, [sayTurns, turnNow?.step.index, turnNow && turnNow.metres <= TURN_NEAR_METRES]);
+  useEffect(() => {
+    if (!wayOn) turnSaid.current = null;
+  }, [wayOn?.route]);
+  const toggleSayTurns = () => {
+    const on = !sayTurns;
+    turnSaid.current = null;
+    setSayTurns(on);
+    try {
+      localStorage.setItem(SAY_TURNS, on ? '1' : '0');
+    } catch {
+      /* a private window keeps nothing: the walker asks again next time */
+    }
+    if (!on) window.speechSynthesis?.cancel();
+    else window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+  };
   const turn = next ? (next.bearing - (heading ?? 0) + 360) % 360 : 0;
 
   return (
@@ -649,14 +707,27 @@ export default function WalkPage() {
                   <div class="walk-way" data-way={wayOn.route ? 'drawn' : wayOn.failed ? 'failed' : 'asked'}>
                     {wayOn.route ? (
                       <>
-                        <p class="walk-way-turn" aria-live="polite">
-                          {turnNow && (
-                            <>
-                              {turnNow.step.type !== 'arrive' && <strong>{inMetres(turnNow.metres, lang())}</strong>}
-                              <span>{turnOf(turnNow.step, lang())}</span>
-                            </>
-                          )}
-                        </p>
+                        <div class="walk-way-head">
+                          <p class="walk-way-turn" aria-live="polite">
+                            {turnNow && (
+                              <>
+                                {turnNow.step.type !== 'arrive' && <strong>{inMetres(turnNow.metres, lang())}</strong>}
+                                <span>{turnOf(turnNow.step, lang())}</span>
+                              </>
+                            )}
+                          </p>
+                          <button
+                            type="button"
+                            class="walk-way-voice"
+                            data-action="walk-say-turns"
+                            aria-label={copy.sayTurns}
+                            title={copy.sayTurns}
+                            aria-pressed={sayTurns ? 'true' : 'false'}
+                            onClick={toggleSayTurns}
+                          >
+                            <IconSvg path={sayTurns ? SPEAKER_ON : SPEAKER_OFF} />
+                          </button>
+                        </div>
                         <p class="muted walk-way-sum">
                           {copy.waySummary(
                             copy.away(wayOn.route.metres),

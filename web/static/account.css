@@ -10525,6 +10525,41 @@ body[data-page='today'][data-daypart] .tt-tabs {
   margin: 0;
   font-size: 1.05rem;
 }
+.walk-way-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.walk-way-head .walk-way-turn {
+  flex: 1;
+  min-width: 0;
+}
+.walk-way-voice {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line, #d6d3cc);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink, #123447);
+  cursor: pointer;
+}
+.walk-way-voice svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.walk-way-voice[aria-pressed='true'] {
+  background: var(--teal, #0f766e);
+  border-color: var(--teal, #0f766e);
+  color: #fff;
+}
 .walk-way-sum {
   margin: 0;
 }

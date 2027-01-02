@@ -286,6 +286,7 @@ for (const { root, lang, t } of [
       pocketGuide: 'Maintenir pour écouter le guide',
       playing: 'En cours sur Pixel 8',
       turn: 'Dans 40 mTournez à droite sur Rue des Arènes',
+      turnSaid: 'Dans 40 m, tournez à droite sur Rue des Arènes',
       waySum: '510 m à pied · 7 min',
       wayFailed: 'L’itinéraire n’a pas pu être calculé',
       premium: 'Premium',
@@ -304,6 +305,7 @@ for (const { root, lang, t } of [
       pocketGuide: 'Hold to listen to the guide',
       playing: 'Playing on Pixel 8',
       turn: 'In 40 mTurn right onto Rue des Arènes',
+      turnSaid: 'In 40 m, turn right onto Rue des Arènes',
       waySum: '510 m on foot · 7 min',
       wayFailed: 'The way could not be found',
       premium: 'Premium',
@@ -375,6 +377,19 @@ for (const { root, lang, t } of [
       );
       assert.ok(drawn.some(([what, name]) => what === 'marker' && name === 'walk-route-me'));
       assert.ok(drawn.some(([what, name]) => what === 'marker' && name === 'place'));
+      // The turns on the screen only, until the walker asks to hear them: then the next one is said at once, and the choice kept.
+      assert.equal(await page.getAttribute('[data-action="walk-say-turns"]', 'aria-pressed'), 'false');
+      const before = await page.evaluate(() => window.__said.length);
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.__said.length), before, 'no turn said unasked');
+      await page.click('[data-action="walk-say-turns"]');
+      await page.waitForFunction(n => window.__said.length > n, before);
+      assert.equal(await page.evaluate(() => window.__said.filter(Boolean).at(-1)), t.turnSaid);
+      assert.equal(await page.getAttribute('[data-action="walk-say-turns"]', 'aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => localStorage.getItem('akoste.walk.sayTurns')), '1');
+      // Said once: the same turn is not said again while the walker stays.
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(() => window.__said.filter(Boolean).length), before + 1);
       // Google Maps, the fallback: on foot, in the phone's maps app.
       const google = new URL(await page.getAttribute('.walk-way [data-action="walk-google"]', 'href'));
       assert.equal(google.origin + google.pathname, 'https://www.google.com/maps/dir/');
@@ -412,8 +427,7 @@ for (const { root, lang, t } of [
       await page.waitForSelector('.walk-pocket', { state: 'detached' });
       // Walking on to it tells it, and nothing is left to point to.
       await context.setGeolocation(MAISON_DOOR);
-      await page.waitForFunction(() => window.__said.length >= 3);
-      assert.equal((await page.evaluate(() => window.__said))[2], 'La Maison Carrée. Un temple romain.');
+      await page.waitForFunction(() => window.__said.includes('La Maison Carrée. Un temple romain.'));
       await page.waitForFunction(text => document.querySelector('.walk-now').textContent.includes(text), t.nothing);
       // Stopped: the music pauses and the screen may sleep.
       await page.click('[data-action="walk-stop"]');

@@ -2,7 +2,7 @@
 
 Date: 2027-01-02. **Accepted**, by the maintainer: « J'aime pas la vue itinéraire », « C'est peut-être à cause de la géolocalisation
 qui doit continuer pendant le voyage ? », « Et avoir l'itinéraire in app »; then, asked: the map in OpenFreeMap's « Bright » style, the
-turns on the screen only, and Google Maps kept as a fallback.
+turns on the screen only, and Google Maps kept as a fallback; then « Met un bouton pour avoir les consignes à voix haute ».
 
 ## Context
 
@@ -21,7 +21,10 @@ commercial use allowed; MapLibre draws them in the browser.
   place, and the page shows it under the next place: the next turn and how far it is (« Dans 40 m · Tournez à droite sur Rue des
   Arènes »), the length and the minutes on foot, and a map with the way, the place at its end and the walker, followed as they go
   unless they moved the map themselves. The walk goes on beneath: the places passed by are still told.
-- **On the screen only.** The turns are not said aloud: the voice is the places' and the guides'.
+- **On the screen, and aloud on demand.** The turns are shown; a button under them has them said by the phone's voice (the owner, the
+  same day: « Met un bouton pour avoir les consignes à voix haute »): each turn once when it becomes the next (« Dans 80 m, tournez à
+  gauche sur… »), and again as the walker reaches it, never over a place being told. The radio is turned down while a turn is said;
+  Spotify plays on. The choice is kept on the device.
 - **Asked again only when the walker leaves the way.** More than 40 metres farther from it than they were when it was asked (the
   service starts a way on the nearest path, which may be across a square), and no sooner than 15 seconds after the last time: one
   walker asks seldom, as the service's policy wants. The way is put away when the next place is another (the walker arrived, or it
