@@ -64,7 +64,10 @@ commercial use allowed; MapLibre draws them in the browser.
 - **The walk follows the walker even where nothing is around, and vibrates for a place come near** (the owner, the same day: « Si
   laisser le traçage même si il y a pas de lieu. Il doit détecter les lieux au alentour. Si il y a un proche, il peux faire une
   vibration »): the places around are asked again every 500 m walked, whether the last ask found any or failed; a place come within
-  150 m, not heard yet, makes the phone vibrate once, before it is told at 50 m.
+  150 m, not heard yet, makes the phone vibrate once, before it is told at 25 m.
+- **A place is told within 25 metres, no longer 50** (the owner, 2 January 2027: « Est ce que le lieu peut etre raconté à 10m au
+  lieu de 50? », then, told that a place is one point at its middle and that a phone's position in a town is often 10 to 30 m out,
+  « Va pour 25 m »). This changes the 50 metres of ADR 245.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the

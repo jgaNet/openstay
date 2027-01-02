@@ -304,7 +304,7 @@ async function guidedVisits(auth: string): Promise<WalkPlace[]> {
 }
 
 /**
- * « Balade » (walk/, ADR 245): music (Spotify embedded, FIP as the fallback) while the walker walks; within 50 metres of a place not
+ * « Balade » (walk/, ADR 245): music (Spotify embedded, FIP as the fallback) while the walker walks; within 25 metres of a place not
  * heard yet, the music pauses and the device's voice tells it (a visit with a guide tells its guide's introduction), then points to
  * the nearest place not heard yet, and the music comes back. The position is followed only while the page is shown; what was heard
  * is kept on the device for the walk.
@@ -502,7 +502,7 @@ export default function WalkPage() {
 
   // Each new position: ask again past 500 metres, even where nothing was found (the owner, 2 January 2027: « laisser le traçage même
   // si il y a pas de lieu. Il doit détecter les lieux aux alentours. Si il y a un proche, il peut faire une vibration »); vibrate
-  // once for a place come within 150 metres; tell the place within 50 metres not heard yet.
+  // once for a place come within 150 metres; tell the place within 25 metres not heard yet.
   useEffect(() => {
     if (!walking || !at) return;
     if (asked.current && metres(asked.current, at) > ASK_AGAIN_METRES) void ask(at);

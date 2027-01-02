@@ -1,4 +1,4 @@
-// The walk (web/src/lib/walk.ts, ADR 245), without a browser: which place is told (within 50 metres, not heard yet, a visit's guide
+// The walk (web/src/lib/walk.ts, ADR 245), without a browser: which place is told (within 25 metres, not heard yet, a visit's guide
 // first), which is pointed to next, and how its direction is said.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,6 +47,8 @@ const GUIDED = {
   tripId: 'T1',
 };
 const DOOR = { lat: 43.8351, lng: 4.3596 };
+// Nearer: some 14 m from the arena's point, within the 25 metres a place is told at.
+const AT_ARENA = { lat: 43.8349, lng: 4.3596 };
 
 test('distances and bearings', () => {
   const d = metres(ARENA.point, MAISON.point);
@@ -55,14 +57,15 @@ test('distances and bearings', () => {
   assert.ok(b > 300 && b < 340, String(b));
 });
 
-test('the place told is the nearest within 50 metres not heard yet, a visit with a guide first', () => {
-  assert.equal(placeToTell([ARENA, MAISON], DOOR, new Set())?.id, 'arenes');
-  assert.equal(placeToTell([ARENA, GUIDED, MAISON], DOOR, new Set())?.id, 'visit:V1');
-  assert.equal(placeToTell([ARENA, MAISON], DOOR, new Set(['arenes'])), null);
-  assert.equal(placeToTell([MAISON], DOOR, new Set()), null);
+test('the place told is the nearest within 25 metres not heard yet, a visit with a guide first', () => {
+  assert.equal(placeToTell([ARENA, MAISON], AT_ARENA, new Set())?.id, 'arenes');
+  assert.equal(placeToTell([ARENA, GUIDED, MAISON], AT_ARENA, new Set())?.id, 'visit:V1');
+  assert.equal(placeToTell([ARENA, MAISON], AT_ARENA, new Set(['arenes'])), null);
+  assert.equal(placeToTell([MAISON], AT_ARENA, new Set()), null);
+  assert.equal(placeToTell([ARENA], DOOR, new Set()), null, '33 m away is not near enough');
 });
 
-test('the next place is the nearest not heard yet, past 50 metres and within a kilometre and a half', () => {
+test('the next place is the nearest not heard yet, past 25 metres and within a kilometre and a half', () => {
   const next = nextPlace([ARENA, MAISON], DOOR, new Set(['arenes']));
   assert.equal(next.place.id, 'maison');
   assert.equal(nextPlace([ARENA, MAISON], DOOR, new Set(['arenes', 'maison'])), null);
@@ -73,13 +76,13 @@ test('the next place is the nearest not heard yet, past 50 metres and within a k
 test('up next: the places ahead, the nearest first; the one the walker chose is pointed to until it is heard', () => {
   const temple = { ...MAISON, id: 'temple', title: 'Le temple de Diane', point: { lat: 43.8405, lng: 4.3495 } };
   assert.deepEqual(
-    placesAhead([ARENA, temple, MAISON], DOOR, new Set()).map(a => a.place.id),
+    placesAhead([ARENA, temple, MAISON], AT_ARENA, new Set()).map(a => a.place.id),
     ['maison', 'temple'],
   );
-  assert.equal(nextPlace([ARENA, temple, MAISON], DOOR, new Set(), 'temple').place.id, 'temple');
-  assert.equal(nextPlace([ARENA, temple, MAISON], DOOR, new Set(['temple']), 'temple').place.id, 'maison');
-  // A choice within 50 metres is the place told, not the one pointed to.
-  assert.equal(nextPlace([ARENA, MAISON], DOOR, new Set(), 'arenes').place.id, 'maison');
+  assert.equal(nextPlace([ARENA, temple, MAISON], AT_ARENA, new Set(), 'temple').place.id, 'temple');
+  assert.equal(nextPlace([ARENA, temple, MAISON], AT_ARENA, new Set(['temple']), 'temple').place.id, 'maison');
+  // A choice within 25 metres is the place told, not the one pointed to.
+  assert.equal(nextPlace([ARENA, MAISON], AT_ARENA, new Set(), 'arenes').place.id, 'maison');
 });
 
 test('its direction is said by the walker’s heading when they move, by the compass otherwise', () => {

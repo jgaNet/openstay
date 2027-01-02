@@ -1,5 +1,5 @@
 /**
- * The walk (ADR 245), what the page decides from where the walker is: which place to tell (within 50 metres, not heard yet), which
+ * The walk (ADR 245), what the page decides from where the walker is: which place to tell (within 25 metres, not heard yet), which
  * to point to next (the nearest not heard yet), and how to say its direction. Pure: the page gives the points.
  */
 
@@ -23,7 +23,7 @@ export type WalkPlace = {
 };
 
 /** How near a place must be to be told. */
-export const TELL_METRES = 50;
+export const TELL_METRES = 25;
 /** How near a place must come for the phone to vibrate, once, before it is told. */
 export const NEAR_METRES = 150;
 /** How far a next place may be pointed to. */
@@ -65,7 +65,7 @@ export function placeNear(
   return near[0]?.p ?? null;
 }
 
-/** The place to tell now: the nearest within 50 metres not heard yet, a visit with a guide before a site at the same spot. */
+/** The place to tell now: the nearest within 25 metres not heard yet, a visit with a guide before a site at the same spot. */
 export function placeToTell(places: WalkPlace[], at: Point, heard: ReadonlySet<string>): WalkPlace | null {
   const near = places
     .filter(p => !heard.has(p.id))
@@ -77,7 +77,7 @@ export function placeToTell(places: WalkPlace[], at: Point, heard: ReadonlySet<s
 
 export type Ahead = { place: WalkPlace; metres: number; bearing: number };
 
-/** The places ahead: those not heard yet, beyond 50 metres and within a kilometre and a half, the nearest first. */
+/** The places ahead: those not heard yet, beyond 25 metres and within a kilometre and a half, the nearest first. */
 export function placesAhead(places: WalkPlace[], at: Point, heard: ReadonlySet<string>): Ahead[] {
   return places
     .filter(p => !heard.has(p.id))

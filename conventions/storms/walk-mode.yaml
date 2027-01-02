@@ -44,6 +44,9 @@ hotSpots:
       The walk follows the walker even where nothing is around, and the phone vibrates once for a place come within 150 m (the
       owner: « Si laisser le traçage même si il y a pas de lieu. Il doit détecter les lieux au alentour. Si il y a un proche, il
       peux faire une vibration »).
+      And changed: a place is told within 25 metres, no longer 50 (the owner: « Est ce que le lieu peut etre raconté à 10m au lieu
+      de 50? », then, told that a place is one point at its middle and that a phone's position in a town is often 10 to 30 m out,
+      « Va pour 25 m »).
   - question: Who may walk, first?
     decision: >-
       Accounts the owner chooses: a feature reserved (ADR 223), the first one; Trips asks Activations whether an account may use it,

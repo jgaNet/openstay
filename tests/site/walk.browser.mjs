@@ -1,5 +1,5 @@
 // « Balade » (ADR 245), in a real browser (Chromium, through Playwright): music from Spotify's embedded player or FIP; once the
-// walk starts, the place within 50 metres is told by the device's voice while the music pauses, then the next place is pointed to,
+// walk starts, the place within 25 metres is told by the device's voice while the music pauses, then the next place is pointed to,
 // and the music comes back; walking on to it tells it in turn. An account the walk mode is not open to is told so. Both languages,
 // a phone, axe's WCAG 2.2 AA rules. The site is served from web/dist by a static server here; the API, Spotify's script, the
 // position and the voice are stood in for: nothing outside is reached.
@@ -53,7 +53,7 @@ const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch:
 const DOOR = { latitude: 43.8351, longitude: 4.3596 };
 const MAISON_DOOR = { latitude: 43.8383, longitude: 4.3562 };
 const PLACES = [
-  { id: 'arenes', title: 'Les Arènes', kind: 'culture', summary: 'Un amphithéâtre romain.', place: { name: 'Nîmes', lat: 43.8348, lng: 4.3597 }, imageUrl: null, url: null }, // prettier-ignore
+  { id: 'arenes', title: 'Les Arènes', kind: 'culture', summary: 'Un amphithéâtre romain.', place: { name: 'Nîmes', lat: 43.8350, lng: 4.3597 }, imageUrl: null, url: null }, // prettier-ignore
   { id: 'maison', title: 'La Maison Carrée', kind: 'culture', summary: 'Un temple romain.', place: { name: 'Nîmes', lat: 43.8384, lng: 4.3561 }, imageUrl: null, url: null }, // prettier-ignore
 ];
 // A third place, some 600 m west of the Maison Carrée: two places ahead once the arena is told.
@@ -328,7 +328,7 @@ for (const { root, lang, t } of [
     },
   },
 ]) {
-  test(`${root}: a place within 50 metres is told while the music pauses, then the next is pointed to`, async () => {
+  test(`${root}: a place within 25 metres is told while the music pauses, then the next is pointed to`, async () => {
     const { page, context, errors, asked, routed } = await open(root);
     try {
       assert.equal(await page.getAttribute('html', 'lang'), lang);

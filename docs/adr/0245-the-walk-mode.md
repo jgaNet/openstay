@@ -23,7 +23,7 @@ but no feature has used it yet.
 - **The places around:** `GET /walks/places?lat=&lng=` answers the sites Akoste knows within a kilometre and a half of the point,
   each with its point and its summary, in the reader's language. The trip's visits with a guide come from the trip the page already
   reads.
-- **Within 50 metres** of a place not heard yet, the music pauses (Spotify) or is turned down (the radio), the place is told, then the
+- **Within 50 metres** (25 since ADR 247, the owner's choice of 2 January 2027) of a place not heard yet, the music pauses (Spotify) or is turned down (the radio), the place is told, then the
   music comes back. At the end the page says the direction and the distance of the nearest place not heard yet, with an arrow; the
   walker follows it or not. At a visit with a guide, once its introduction is told, its whole guide is offered on the spot (since 2 January
   2027, the maintainer: « proposer le lancement du guide à l'arrivée sur place »): the guide's own player, with « Pas maintenant »;
