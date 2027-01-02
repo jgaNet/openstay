@@ -90,7 +90,35 @@ async function axe(page) {
   });
 }
 
-async function open(path, { open: walkOpen = true } = {}) {
+// A trip under way (the device's today inside it) with a visit that has a guide, at the arena's door.
+const ymd = d =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const TRIP = { id: 'T1', name: 'Nîmes', from: ymd(new Date(Date.now() - 86400000)), to: ymd(new Date(Date.now() + 86400000)) }; // prettier-ignore
+const VISIT = {
+  id: 'V1',
+  title: 'Les Arènes de Nîmes',
+  place: { name: 'Les Arènes', lat: DOOR.latitude, lng: DOOR.longitude },
+  guide: { guideId: 'G1', language: 'fr', title: 'Les Arènes en 3 étapes', steps: 3, minutes: 20, version: 1 },
+};
+const GUIDE = {
+  id: 'G1',
+  version: 1,
+  title: 'Les Arènes en 3 étapes',
+  introduction: 'Bienvenue aux Arènes.',
+  minutes: 20,
+  steps: ['La façade', 'Les gradins', 'La piste'].map((title, n) => ({
+    id: `S${n + 1}`,
+    title,
+    history: `${title}, son histoire.`,
+    whatToSee: [],
+    whatToKnow: [],
+    narration: null,
+    sourceIds: [],
+  })),
+  sources: [],
+};
+
+async function open(path, { open: walkOpen = true, trip = false } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
@@ -105,7 +133,9 @@ async function open(path, { open: walkOpen = true } = {}) {
         return walkOpen
           ? json(200, { places: PLACES, source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' } }) // prettier-ignore
           : json(403, { error: 'WalkModeNotOpen', message: 'reserved' });
-      if (path.startsWith('/trips/mine')) return json(200, []);
+      if (path.startsWith('/trips/mine')) return json(200, trip ? [TRIP] : []);
+      if (trip && path.startsWith('/trips/T1/visits/V1/guide')) return json(200, GUIDE);
+      if (trip && path.startsWith('/trips/T1')) return json(200, { ...TRIP, stages: [], visits: [VISIT] });
       if (path.startsWith('/accounts/me'))
         return json(200, { id: 'me', email: 'ana@example.com', roles: ['traveller'] });
       return json(200, []);
@@ -137,6 +167,9 @@ async function open(path, { open: walkOpen = true } = {}) {
           setTimeout(() => u.onend && u.onend(), 30);
         },
         cancel() {},
+        getVoices: () => [],
+        addEventListener() {},
+        removeEventListener() {},
       },
     });
     Object.defineProperty(navigator, 'wakeLock', {
@@ -160,6 +193,8 @@ for (const { root, lang, t } of [
       next: /^À \d+0 mètres au nord-ouest, La Maison Carrée\.$/,
       notOpen: 'réservé',
       nothing: 'Plus rien',
+      offer: 'Écouter tout le guide',
+      ready: /^Le guide complet de Les Arènes de Nîmes vous attend/,
     },
   },
   {
@@ -170,6 +205,8 @@ for (const { root, lang, t } of [
       next: /^\d+0 metres to the north-west, La Maison Carrée\.$/,
       notOpen: 'reserved',
       nothing: 'Nothing else',
+      offer: 'Listen to the whole guide',
+      ready: /^The whole guide of Les Arènes de Nîmes is ready/,
     },
   },
 ]) {
@@ -248,6 +285,34 @@ for (const { root, lang, t } of [
       await page.click('[data-action="walk-stop"]');
       await page.waitForFunction(() => window.__awake === false);
       assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${root}: at a visit with a guide, its whole guide is offered on the spot, and played it sets the music aside`, async () => {
+    const { page, context, errors } = await open(root, { trip: true });
+    try {
+      await page.click('[data-action="walk-start"]');
+      // The visit comes before the arena at the same door: its introduction told, then its whole guide offered, by voice and
+      // on the page.
+      await page.waitForSelector('.walk-offer[data-place="visit:V1"] [data-action="guide-start"]');
+      assert.ok((await page.textContent('.walk-offer')).includes(t.offer), await page.textContent('.walk-offer'));
+      await page.waitForFunction(() => window.__said.length >= 2);
+      const said = await page.evaluate(() => window.__said);
+      assert.equal(said[0], 'Les Arènes en 3 étapes. Bienvenue aux Arènes.');
+      assert.match(said[1], t.ready);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-offer.png` });
+      assert.deepEqual(await axe(page), []);
+      // Played: the radio pauses and the guide's player opens.
+      await page.click('.walk-offer [data-action="guide-start"]');
+      await page.waitForSelector('[data-guide-player="full"]');
+      assert.ok(await page.evaluate(() => document.querySelector('audio.walk-radio').paused));
+      await page.click('[data-action="guide-close"]');
+      // Set aside: the offer goes.
+      await page.click('[data-action="walk-offer-dismiss"]');
+      await page.waitForSelector('.walk-offer', { state: 'detached' });
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

@@ -25,7 +25,9 @@ but no feature has used it yet.
   reads.
 - **Within 50 metres** of a place not heard yet, the music pauses (Spotify) or is turned down (the radio), the place is told, then the
   music comes back. At the end the page says the direction and the distance of the nearest place not heard yet, with an arrow; the
-  walker follows it or not.
+  walker follows it or not. At a visit with a guide, once its introduction is told, its whole guide is offered on the spot (since 2 January
+  2027, the maintainer: « proposer le lancement du guide à l'arrivée sur place »): the guide's own player, with « Pas maintenant »;
+  played, the music pauses.
 - **The music:** a Spotify player embedded in the page, paused and resumed by the page; a public radio played by the page as the
   fallback, for a walker not signed in to Spotify in that browser (who would hear excerpts only). Akoste never holds a Spotify
   account. Since 2 January 2027 the radio comes first, chosen when the page opens, and Spotify second (the maintainer:

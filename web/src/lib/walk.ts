@@ -3,6 +3,8 @@
  * to point to next (the nearest not heard yet), and how to say its direction. Pure: the page gives the points.
  */
 
+import type { Place, VisitGuideSummary } from '@web/lib/trip';
+
 export type Point = { lat: number; lng: number };
 
 /** A place a walk may tell: a site Akoste knows (`site`), or a visit of the walker's trip that has a guide (`visit`). */
@@ -14,6 +16,10 @@ export type WalkPlace = {
   summary: string | null;
   /** For a visit: its trip, to read its guide. */
   tripId?: string;
+  /** For a visit: its guide, offered whole once the walker is there. */
+  guide?: VisitGuideSummary;
+  /** For a visit: its place, whose map a step of its guide without a point of its own shows. */
+  place?: Place | null;
 };
 
 /** How near a place must be to be told. */

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { Alert } from '@web/components/molecules/Alert';
+import { VisitGuidePlayer } from '@web/components/organisms/VisitGuide';
+import { useCommand } from '@web/hooks/useCommand';
 import { useSignedInBackHere } from '@web/hooks/useSignedInBackHere';
+import { useTrip } from '@web/stores/trip';
 import { lang, S } from '@web/lib/akoste';
 import { useAlert } from '@web/stores/alert';
 import type { TripSummary } from '@web/lib/travellerToday';
@@ -48,6 +51,10 @@ const COPY = {
     nothingNext: 'Plus rien à moins d’un kilomètre et demi : continuez, Akoste vous dira le prochain.',
     guideOf: 'Le guide de cette visite',
     openGuide: 'Écouter tout le guide',
+    youAreAt: 'Vous êtes à',
+    guideReady: (title: string) =>
+      `Le guide complet de ${title} vous attend : touchez « Écouter tout le guide » quand vous voulez.`,
+    notNow: 'Pas maintenant',
     denied: 'Votre position n’est pas disponible : autorisez-la pour vous balader avec Akoste.',
     notOpen: 'Le mode balade est réservé à quelques comptes pour l’instant.',
     failed: 'Les lieux autour de vous ne répondent pas pour l’instant : réessayez dans un moment.',
@@ -84,6 +91,10 @@ const COPY = {
     nothingNext: 'Nothing else within a kilometre and a half: walk on, Akoste will tell you the next one.',
     guideOf: 'This visit’s guide',
     openGuide: 'Listen to the whole guide',
+    youAreAt: 'You are at',
+    guideReady: (title: string) =>
+      `The whole guide of ${title} is ready: touch « Listen to the whole guide » when you like.`,
+    notNow: 'Not now',
     denied: 'Your position is not available: allow it to walk with Akoste.',
     notOpen: 'The walk mode is reserved to a few accounts for now.',
     failed: 'The places around you do not answer for now: try again in a moment.',
@@ -166,6 +177,8 @@ async function guidedVisits(auth: string): Promise<WalkPlace[]> {
       point: { lat: v.place!.lat!, lng: v.place!.lng! },
       summary: null,
       tripId: trip.id,
+      guide: v.guide ?? undefined,
+      place: v.place ?? null,
     }));
 }
 
@@ -178,6 +191,11 @@ async function guidedVisits(auth: string): Promise<WalkPlace[]> {
 export default function WalkPage() {
   const copy = COPY[lang()];
   const auth = useSignedInBackHere('../login/');
+  const command = useCommand();
+  // The guide offered at a visit reads and records as the trip's page does: who asks, and how its progress is sent.
+  useEffect(() => {
+    if (auth) useTrip.getState().setup(auth, command);
+  }, [auth, command]);
   const [music, setMusic] = useState<Music>('radio');
   const [link, setLink] = useState('');
   const [walking, setWalking] = useState(false);
@@ -191,6 +209,8 @@ export default function WalkPage() {
   const [telling, setTelling] = useState<WalkPlace | null>(null);
   const [heard, setHeard] = useState<Set<string>>(() => new Set());
   const [pocket, setPocket] = useState(false);
+  // The visit with a guide the walker arrived at: its whole guide offered, until it is played, set aside or another comes.
+  const [offered, setOffered] = useState<WalkPlace | null>(null);
   const spotifyBox = useRef<HTMLDivElement>(null);
   const spotify = useRef<SpotifyController | null>(null);
   const radio = useRef<HTMLAudioElement | null>(null);
@@ -266,6 +286,12 @@ export default function WalkPage() {
     const wasOn = musicOn.current || music === 'radio';
     pauseMusic();
     await speak(await textOf(place));
+    // At a visit with a guide, its whole guide is offered on the spot (the owner, 2 January 2027: « si on arrive sur une étape et
+    // il y a un guide proposer le lancement du guide à l'arrivée sur place »).
+    if (place.kind === 'visit' && place.guide && speaking.current) {
+      setOffered(place);
+      await speak(copy.guideReady(place.title));
+    }
     const next = nextPlace(everything, from, after);
     if (next && speaking.current) await speak(sayNext(next, heading, lang()));
     if (wasOn && walkingRef.current) resumeMusic();
@@ -355,6 +381,7 @@ export default function WalkPage() {
     setWalking(false);
     setPocket(false);
     setTelling(null);
+    setOffered(null);
     if (why) setSaid({ kind: 'error', text: why });
   };
   useEffect(() => () => stop(), []);
@@ -410,6 +437,40 @@ export default function WalkPage() {
                     <strong>{telling.title}</strong>
                     <button type="button" class="pill-btn" data-action="walk-skip" onClick={skip}>
                       {copy.skip}
+                    </button>
+                  </div>
+                )}
+                {offered?.guide && offered.tripId && (
+                  <div
+                    class="walk-offer"
+                    data-place={offered.id}
+                    onClickCapture={e => {
+                      // The guide played: the music and the telling step aside for it.
+                      if ((e.target as Element).closest('[data-action="guide-start"]')) {
+                        window.speechSynthesis?.cancel();
+                        pauseMusic();
+                        musicOn.current = false;
+                      }
+                    }}
+                  >
+                    <p class="walk-offer-head">
+                      <span class="walk-label">{copy.youAreAt}</span>
+                      <strong>{offered.title}</strong>
+                    </p>
+                    <p class="walk-label">{copy.openGuide}</p>
+                    <VisitGuidePlayer
+                      tripId={offered.tripId}
+                      visitId={offered.id.replace(/^visit:/, '')}
+                      summary={offered.guide}
+                      place={offered.place}
+                    />
+                    <button
+                      type="button"
+                      class="link-btn"
+                      data-action="walk-offer-dismiss"
+                      onClick={() => setOffered(null)}
+                    >
+                      {copy.notNow}
                     </button>
                   </div>
                 )}

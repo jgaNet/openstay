@@ -1285,13 +1285,9 @@ export function VisitGuideReader({
   const doneCount = mine?.completedSteps ?? 0;
   return (
     <section class={`guide-mini${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player>
-      <button
-        type="button"
-        class="guide-mini-open"
-        data-action="guide-start"
-        aria-label={doneCount ? T.resumeGuide : T.startGuide}
-        onClick={onStart}
-      >
+      <button type="button" class="guide-mini-open" data-action="guide-start" onClick={onStart}>
+        {/* Said before what the button shows, so that its name holds its visible text. */}
+        <span class="sr-only">{doneCount ? T.resumeGuide : T.startGuide}, </span>
         <span class="guide-mini-art" aria-hidden="true">
           {step.photo && <img src={step.photo.url} alt="" loading="lazy" referrerpolicy="no-referrer" />}
           {playing ? (

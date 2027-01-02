@@ -9485,10 +9485,12 @@ body[data-page='today'][data-daypart] .tt-tabs {
   font-size: 0.85rem;
   white-space: nowrap;
   text-overflow: ellipsis;
-  opacity: 0.75;
+  /* Faded by its colour, not its opacity: what it holds in a colour of its own (what is done) keeps its contrast. */
+  color: color-mix(in srgb, currentColor 78%, transparent);
 }
 .guide-mini-done {
-  color: var(--guide);
+  /* The guide's colour, darkened towards the text's on the player's tinted ground: readable there. */
+  color: color-mix(in srgb, var(--guide) 60%, var(--ink));
   font-weight: 600;
 }
 .guide-mini-check,
@@ -10526,6 +10528,25 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .walk-telling {
   flex-wrap: wrap;
+}
+/* A visit with a guide the walker arrived at: its whole guide offered, the guide's own mini player, and « not now ». */
+.walk-offer {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--teal, #0f766e);
+  border-radius: 12px;
+}
+.walk-offer-head {
+  display: grid;
+  margin: 0;
+}
+.walk-offer .walk-label {
+  margin: 0;
+}
+.walk-offer [data-action='walk-offer-dismiss'] {
+  justify-self: start;
 }
 .walk-telling .walk-label {
   flex-basis: 100%;
