@@ -157,14 +157,13 @@ function spotifyStandIn(spotify) {
 async function open(path, { open: walkOpen = true, trip = false, spotify = null } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
-  if (spotify) {
-    // Akoste with an application at Spotify: the page names its client id.
-    await context.route(/127\.0\.0\.1:\d+\/(en\/)?walk\/(\?.*)?$/, async route => {
-      const response = await route.fetch();
-      const body = (await response.text()).replace('name="akoste-spotify-client" content=""', `name="akoste-spotify-client" content="${SPOTIFY_CLIENT}"`); // prettier-ignore
-      return route.fulfill({ response, body });
-    });
-  }
+  // Akoste with an application at Spotify, named by the page, when the test drives the walker's Spotify app; none otherwise, and
+  // the walk embeds Spotify's player.
+  await context.route(/127\.0\.0\.1:\d+\/(en\/)?walk\/(\?.*)?$/, async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/name="akoste-spotify-client" content="[^"]*"/, `name="akoste-spotify-client" content="${spotify ? SPOTIFY_CLIENT : ''}"`); // prettier-ignore
+    return route.fulfill({ response, body });
+  });
   const standIn = spotify ? spotifyStandIn(spotify) : null;
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const url = route.request().url();
