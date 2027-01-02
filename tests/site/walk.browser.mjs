@@ -304,6 +304,10 @@ for (const { root, lang, t } of [
         asked.join(' '),
       );
       await page.waitForSelector('.walk-next[data-place="maison"] .walk-arrow');
+      // Followed on foot in the phone's maps app, as Akoste's other directions.
+      const follow = new URL(await page.getAttribute('.walk-next [data-action="walk-follow"]', 'href'));
+      assert.equal(follow.origin + follow.pathname, 'https://www.google.com/maps/dir/');
+      assert.equal(follow.searchParams.get('travelmode'), 'walking');
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
       // The pocket mode: black over the page, the next place dim in it; a tap does nothing, a finger held unlocks it.
       await page.click('[data-action="walk-pocket"]');

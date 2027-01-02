@@ -586,7 +586,9 @@ export default function WalkPage() {
                       class="pill-btn"
                       target="_blank"
                       rel="noopener"
-                      href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${at.lat}%2C${at.lng}%3B${next.place.point.lat}%2C${next.place.point.lng}`}
+                      data-action="walk-follow"
+                      // On foot, in the phone's maps app, as Akoste's other directions (the walk's own arrow points the way).
+                      href={`https://www.google.com/maps/dir/?api=1&origin=${at.lat},${at.lng}&destination=${next.place.point.lat},${next.place.point.lng}&travelmode=walking`}
                     >
                       {copy.follow}
                     </a>
