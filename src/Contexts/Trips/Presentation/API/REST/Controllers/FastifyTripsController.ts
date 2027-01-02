@@ -61,6 +61,7 @@ import { RenewAgendaCalendarLinkCommandEvent } from '@Contexts/Trips/Application
 import { ExportAgendaCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportAgendaCalendar/ExportAgendaCalendarQueryHandler';
 import { GetAgendaCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetAgendaCalendarLink/GetAgendaCalendarLinkQueryHandler';
 import { GetMyAgendaQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyAgenda/GetMyAgendaQueryHandler';
+import { GetWalkPlacesQueryHandler } from '@Contexts/Trips/Application/Queries/GetWalkPlaces/GetWalkPlacesQueryHandler';
 import { SearchActivitiesQueryHandler } from '@Contexts/Trips/Application/Queries/SearchActivities/SearchActivitiesQueryHandler';
 import { AgendaEntryInput } from '@Contexts/Trips/Domain/Agenda/DTOs';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
@@ -621,9 +622,23 @@ export class FastifyTripsController {
     return reply.header('content-type', 'text/calendar; charset=utf-8').send(result.data);
   }
 
+  /** The places a walk tells around the walker (ADR 245); an account the walk mode is not open to is refused 403. */
+  async getWalkPlaces(
+    req: FastifyRequest<{ Querystring: { lat: string; lng: string; lang?: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const { lat, lng, lang } = req.query;
+    const result = await this.#module
+      .getQuery(GetWalkPlacesQueryHandler)
+      .handle({ lat: Number(lat), lng: Number(lng), lang }, req.executionContext);
+    if (result.isFailure()) return this.#refuse(reply, result.error.type, result.error.message);
+    return result.data;
+  }
+
   #refuse(reply: FastifyReply, type: string, message: string) {
     const status =
-      type === 'NotATripMember' || type === 'AsOfForTestersOnly'
+      type === 'NotATripMember' || type === 'AsOfForTestersOnly' || type === 'WalkModeNotOpen'
         ? 403
         : type === 'NotFound'
           ? 404

@@ -5,7 +5,7 @@ feature: walk-mode
 intent: >-
   A person walks in a town with music; passing a building or a historic place, the music pauses and a guide tells it, then points to
   another place they may follow or not.
-done: false
+done: true
 hotSpots:
   - question: Where does the music come from?
     decision: >-

@@ -1483,7 +1483,6 @@ relationships:
     downstream: Trips
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       The walk mode is reserved first to accounts the maintainer chooses (ADR 223, ADR 245): Trips asks whether an account may use
       it through a port it owns, answered by an adapter over Activations' read model.

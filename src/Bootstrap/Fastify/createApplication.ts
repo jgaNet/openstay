@@ -1,3 +1,5 @@
+import { PostgresFeatureActivationQueries } from '@Contexts/Activations/Infrastructure/PostgresFeatureActivationQueries';
+import { ActivationsTripFeatures } from '@Contexts/Trips/Infrastructure/ActivationsTripFeatures';
 import { randomBytes } from 'node:crypto';
 
 import { awaitOperation, ExecutionContext, Logger, OperationStatus, relayOutbox } from '@Architecture/Application';
@@ -966,6 +968,8 @@ export async function createApplication({
       ? new NoNarrationVoice()
       : (narrationVoice ?? (voiceUrl ? new HttpNarrationVoice(voiceUrl) : new NoNarrationVoice())),
     new StoredNarrationSounds(photoFiles),
+    // The walk mode is reserved first to accounts an administrator chooses, as Activations keeps them (ADR 223, ADR 245).
+    new ActivationsTripFeatures(new PostgresFeatureActivationQueries(database), clock),
   );
   const distribution = distributionWiring(
     database,

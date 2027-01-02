@@ -53,6 +53,8 @@ const STRIPE = [
 // route, in either language: what the site's scripts account.js and payouts.js loaded, before the client replaced them (ADR 234).
 const ACCOUNT = ['account', 'login', 'signup', 'reset'];
 const PAYOUTS = ['host/payouts'];
+// The walk (ADR 245): Spotify's player, embedded, and the script that drives it.
+const SPOTIFY = 'https://open.spotify.com';
 
 /** The route of a document of web/static: `en/host/payouts/index.html` → `host/payouts`. */
 export const routeOf = name =>
@@ -68,9 +70,19 @@ export function policyOf(text, route = '') {
   const qr = ACCOUNT.includes(route);
   const payouts = PAYOUTS.includes(route);
   const places = loads('places.js');
+  const walk = route === 'walk';
   const directives = [
     ['default-src', ["'self'"]],
-    ['script-src', ["'self'", "'unsafe-inline'", ...(map || qr ? [CDNJS] : []), ...(payouts ? STRIPE : [])]],
+    [
+      'script-src',
+      [
+        "'self'",
+        "'unsafe-inline'",
+        ...(map || qr ? [CDNJS] : []),
+        ...(payouts ? STRIPE : []),
+        ...(walk ? [SPOTIFY] : []),
+      ],
+    ],
     ['style-src', ["'self'", "'unsafe-inline'", ...(map ? [CDNJS] : [])]],
     ['img-src', ["'self'", 'data:', 'blob:', 'https:']],
     // The steps of a visit's guide told by Akoste's own voice (ADR 240): their MP3, in the photos' store.
@@ -87,7 +99,7 @@ export function policyOf(text, route = '') {
         ...LOCAL,
       ],
     ],
-    ['frame-src', ["'self'", ...(payouts ? STRIPE : [])]],
+    ['frame-src', ["'self'", ...(payouts ? STRIPE : []), ...(walk ? [SPOTIFY] : [])]],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],
     ['form-action', ["'self'"]],
