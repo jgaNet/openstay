@@ -10793,3 +10793,12 @@ body[data-page='today'][data-daypart] .tt-tabs {
   font-weight: 700;
   font-size: 0.85rem;
 }
+/* The guide offered, told from the pocket: above the unlock, a little brighter, never a tap. */
+.walk-pocket-acts {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+.walk-pocket-guide {
+  color: #b4b4b4;
+}

@@ -194,6 +194,7 @@ for (const { root, lang, t } of [
       notOpen: 'réservé',
       nothing: 'Plus rien',
       offer: 'Écouter tout le guide',
+      pocketGuide: 'Maintenir pour écouter le guide',
       ready: /^Le guide complet de Les Arènes de Nîmes vous attend/,
     },
   },
@@ -206,6 +207,7 @@ for (const { root, lang, t } of [
       notOpen: 'reserved',
       nothing: 'Nothing else',
       offer: 'Listen to the whole guide',
+      pocketGuide: 'Hold to listen to the guide',
       ready: /^The whole guide of Les Arènes de Nîmes is ready/,
     },
   },
@@ -305,6 +307,30 @@ for (const { root, lang, t } of [
       assert.match(said[1], t.ready);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-offer.png` });
       assert.deepEqual(await axe(page), []);
+      // From the pocket: a tap does nothing, a finger held tells the whole guide, step after step, the radio paused.
+      await page.click('[data-action="walk-pocket"]');
+      const held = page.locator('.walk-pocket [data-action="walk-pocket-guide"]');
+      assert.equal((await held.textContent()).trim(), t.pocketGuide);
+      const before = await page.evaluate(() => window.__said.length);
+      await held.tap();
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.__said.length), before, 'a tap does not start it');
+      const box = await held.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(1000);
+      await page.mouse.up();
+      await page.waitForFunction(() => window.__said.some(x => x.includes('La piste')), null, { timeout: 15000 });
+      const told = await page.evaluate(n => window.__said.slice(n).join(' | '), before);
+      assert.ok(told.indexOf('La façade') < told.indexOf('Les gradins') && told.indexOf('Les gradins') < told.indexOf('La piste'), told); // prettier-ignore
+      assert.ok(await page.evaluate(() => document.querySelector('audio.walk-radio').paused));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-pocket-guide.png` });
+      const exit = await page.locator('.walk-pocket [data-action="walk-unpocket"]').boundingBox();
+      await page.mouse.move(exit.x + exit.width / 2, exit.y + exit.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(1000);
+      await page.mouse.up();
+      await page.waitForSelector('.walk-pocket', { state: 'detached' });
       // Played: the radio pauses and the guide's player opens.
       await page.click('.walk-offer [data-action="guide-start"]');
       await page.waitForSelector('[data-guide-player="full"]');
