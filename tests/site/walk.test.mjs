@@ -13,6 +13,7 @@ import {
   metres,
   nextPlace,
   nextTurn,
+  placesAhead,
   offRoute,
   placeToTell,
   routeOf,
@@ -66,6 +67,18 @@ test('the next place is the nearest not heard yet, past 50 metres and within a k
   assert.equal(nextPlace([ARENA, MAISON], DOOR, new Set(['arenes', 'maison'])), null);
   const far = { ...MAISON, id: 'pont', point: { lat: 43.9475, lng: 4.5353 } };
   assert.equal(nextPlace([far], DOOR, new Set()), null);
+});
+
+test('up next: the places ahead, the nearest first; the one the walker chose is pointed to until it is heard', () => {
+  const temple = { ...MAISON, id: 'temple', title: 'Le temple de Diane', point: { lat: 43.8405, lng: 4.3495 } };
+  assert.deepEqual(
+    placesAhead([ARENA, temple, MAISON], DOOR, new Set()).map(a => a.place.id),
+    ['maison', 'temple'],
+  );
+  assert.equal(nextPlace([ARENA, temple, MAISON], DOOR, new Set(), 'temple').place.id, 'temple');
+  assert.equal(nextPlace([ARENA, temple, MAISON], DOOR, new Set(['temple']), 'temple').place.id, 'maison');
+  // A choice within 50 metres is the place told, not the one pointed to.
+  assert.equal(nextPlace([ARENA, MAISON], DOOR, new Set(), 'arenes').place.id, 'maison');
 });
 
 test('its direction is said by the walker’s heading when they move, by the compass otherwise', () => {

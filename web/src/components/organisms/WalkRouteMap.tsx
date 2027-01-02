@@ -87,6 +87,7 @@ export function WalkRouteMap({
   // The map, once: the style, the way's line (empty until one is asked), the walker and the next place.
   useEffect(() => {
     let gone = false;
+    let sized: ResizeObserver | null = null;
     load()
       .then(maplibre => {
         if (gone || !box.current) return;
@@ -126,10 +127,20 @@ export function WalkRouteMap({
           ready.current = true;
           show();
         });
+        // The artwork enlarged to the whole screen, or back: the map follows its box, and shows the way again.
+        let size = box.current.clientWidth;
+        sized = new ResizeObserver(() => {
+          if (!box.current || box.current.clientWidth === size) return;
+          size = box.current.clientWidth;
+          m.resize();
+          show();
+        });
+        sized.observe(box.current);
       })
       .catch(() => !gone && setBroken(true));
     return () => {
       gone = true;
+      sized?.disconnect();
       map.current?.remove();
       map.current = null;
       ready.current = false;

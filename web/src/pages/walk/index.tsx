@@ -16,6 +16,7 @@ import {
   spotifyComeBack,
   spotifyNow,
   spotifyPlay,
+  spotifyVolume,
   spotifySignedIn,
   spotifySignIn,
   spotifySignOut,
@@ -27,6 +28,7 @@ import {
   ASK_AGAIN_METRES,
   metres,
   nextPlace,
+  placesAhead,
   placeToTell,
   sayNext,
   tellingOf,
@@ -42,6 +44,9 @@ import {
 const COPY = {
   fr: {
     title: 'Balade',
+    ahead: 'À suivre',
+    mapBig: 'Agrandir la carte',
+    mapSmall: 'Réduire la carte',
     withMusic: (what: string) => `En musique, avec ${what}`,
     minutes: (n: number) => `≈ ${n} min`,
     mapHere: 'Carte autour de vous',
@@ -106,6 +111,9 @@ const COPY = {
   },
   en: {
     title: 'Walk',
+    ahead: 'Up next',
+    mapBig: 'Enlarge the map',
+    mapSmall: 'Shrink the map',
     withMusic: (what: string) => `With music, from ${what}`,
     minutes: (n: number) => `≈ ${n} min`,
     mapHere: 'Map around you',
@@ -177,6 +185,8 @@ const SKIP = 'M18 5.5v13M5 6v12l9.5-6z';
 const MOON = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
 const WALKER =
   'M13 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 21l2.5-7 2.5 2.5V21M8 12.5l2-4.5 3.5 1 2 3.5M11.5 14l-1.5-5';
+const GROW = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
+const SHRINK = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
 const ROUTE =
   'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 15V9a4 4 0 0 1 4-4h6M18 9v6a4 4 0 0 1-4 4H8';
 // A speaker, with its waves when the turns are said aloud, crossed out when they are not.
@@ -289,6 +299,17 @@ export default function WalkPage() {
   const [places, setPlaces] = useState<WalkPlace[] | null>(null);
   const [telling, setTelling] = useState<WalkPlace | null>(null);
   const [heard, setHeard] = useState<Set<string>>(() => new Set());
+  // The place the walker chose to go to among those ahead; the nearest when none is chosen, or once it is heard.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const chosenRef = useRef<string | null>(null);
+  chosenRef.current = chosen;
+  const [mapBig, setMapBig] = useState(false);
+  useEffect(() => {
+    if (!mapBig) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setMapBig(false);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [mapBig]);
   const [pocket, setPocket] = useState(false);
   // The visit with a guide the walker arrived at: its whole guide offered, until it is played, set aside or another comes.
   const [offered, setOffered] = useState<WalkPlace | null>(null);
@@ -419,7 +440,7 @@ export default function WalkPage() {
       setOffered(place);
       await speak(copy.guideReady(place.title));
     }
-    const next = nextPlace(everything, from, after);
+    const next = nextPlace(everything, from, after, chosenRef.current);
     if (next && speaking.current) await speak(sayNext(next, heading, lang()));
     if (wasOn && walkingRef.current) resumeMusic();
     speaking.current = false;
@@ -515,6 +536,8 @@ export default function WalkPage() {
     pauseMusic();
     setWalking(false);
     setPocket(false);
+    setChosen(null);
+    setMapBig(false);
     setTelling(null);
     setOffered(null);
     if (why) setSaid({ kind: 'error', text: why });
@@ -522,7 +545,8 @@ export default function WalkPage() {
   useEffect(() => () => stop(), []);
 
   const skip = () => window.speechSynthesis?.cancel();
-  const next = walking && at && places ? nextPlace(places, at, heard) : null;
+  const next = walking && at && places ? nextPlace(places, at, heard, chosen) : null;
+  const ahead = walking && at && places ? placesAhead(places, at, heard).slice(0, 4) : [];
 
   // The way on foot to the next place, drawn on the page once asked for (ADR 247), followed as the walker goes: asked again when
   // they leave it, put away once the next place is another (they arrived, or it was told).
@@ -564,11 +588,21 @@ export default function WalkPage() {
   const turnSaid = useRef<{ step: number; near: boolean } | null>(null);
   const sayTurn = (text: string) => {
     if (speaking.current) return;
+    if (music === 'spotify' && connect && spotifySigned) return void sayOverSpotify(text);
     const volume = radio.current?.volume ?? 1;
     if (radio.current) radio.current.volume = Math.min(volume, 0.3);
     void speak(text).then(() => {
       if (radio.current) radio.current.volume = volume;
     });
+  };
+  // Over the walker's Spotify app, the turn is said with its volume turned down, then put back (the owner, 2 January 2027): a
+  // device that does not let its volume be set plays on as it was.
+  const sayOverSpotify = async (text: string) => {
+    const now = await spotifyNow();
+    const volume = now && typeof now !== 'string' && now.playing ? now.volume : null;
+    const lowered = volume != null && volume > 30 && !(await spotifyVolume(30));
+    await speak(text);
+    if (lowered) void spotifyVolume(volume);
   };
   useEffect(() => {
     if (!sayTurns || !turnNow || turnNow.step.type === 'arrive') return;
@@ -627,13 +661,24 @@ export default function WalkPage() {
                 : null
           }
           turn={!telling && next ? turn : null}
+          way={
+            !telling && turnNow
+              ? {
+                  metres: turnNow.step.type === 'arrive' ? null : inMetres(turnNow.metres, lang()),
+                  words: turnOf(turnNow.step, lang()),
+                }
+              : null
+          }
           guide={offered?.guide ? { label: copy.pocketGuide, onHold: listenToGuide } : null}
         />
       )}
       {/* The walk as a player, in the guide's looks (the owner, 2 January 2027: « Est-ce que l'on pourrait faire ressembler cette
           page plus à un lecteur à la Spotify ? Un peu comme la page guide »): the map as the artwork, the place told or the next
           one as the track, the distance left to it as the progress, the walk's play button between skipping and the pocket. */}
-      <section id="walk" class={`walk walk-player guide-stage${walking ? ' playing' : ''}`}>
+      <section
+        id="walk"
+        class={`walk walk-player guide-stage${walking ? ' playing' : ''}${mapBig && walking && at ? ' map-big' : ''}`}
+      >
         <div class="walk-head">
           <h1>{copy.title}</h1>
           <p>
@@ -643,7 +688,19 @@ export default function WalkPage() {
           </p>
         </div>
         <Alert />
-        <figure class="guide-art walk-art">
+        <figure class={`guide-art walk-art${mapBig && walking && at ? ' big' : ''}`}>
+          {walking && at && (
+            <button
+              type="button"
+              class="guide-flip walk-art-size"
+              data-action="walk-map-big"
+              aria-pressed={mapBig ? 'true' : 'false'}
+              aria-label={mapBig ? copy.mapSmall : copy.mapBig}
+              onClick={() => setMapBig(!mapBig)}
+            >
+              <IconSvg path={mapBig ? SHRINK : GROW} />
+            </button>
+          )}
           {walking && at ? (
             <WalkRouteMap
               route={wayOn?.route ?? null}
@@ -844,6 +901,32 @@ export default function WalkPage() {
             </button>
           </div>
         )}
+        {/* Up next, as the guide's queue (the owner, 2 January 2027): the places ahead, the one pointed to marked; a tap chooses
+            another, until it is heard. */}
+        {ahead.length > 1 && next && (
+          <div class="guide-card guide-queue walk-ahead">
+            <h3>{copy.ahead}</h3>
+            <ol>
+              {ahead.map((a, i) => (
+                <li key={a.place.id}>
+                  <button
+                    type="button"
+                    data-action="walk-choose"
+                    data-place={a.place.id}
+                    aria-pressed={a.place.id === next.place.id ? 'true' : 'false'}
+                    onClick={() => setChosen(a.place.id)}
+                  >
+                    <span class="guide-queue-n" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <span class="guide-queue-title">{a.place.title}</span>
+                    <small>{copy.away(a.metres)}</small>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
         <div class="guide-card walk-music">
           <div class="walk-switch" role="group" aria-label={copy.music}>
             {(['radio', 'spotify'] as const).map(each => (
@@ -970,6 +1053,8 @@ function Pocket(props: {
   onExit: () => void;
   line: { label: string; title: string; place: string } | null;
   turn: number | null;
+  /** The next turn of the way, when one is drawn: shown in the pocket instead of the arrow (the owner, 2 January 2027). */
+  way?: { metres: string | null; words: string } | null;
   /** The guide offered at the visit the walker is at: held, it is told from the pocket (the owner, 2 January 2027). */
   guide?: { label: string; onHold: () => void } | null;
 }) {
@@ -996,14 +1081,21 @@ function Pocket(props: {
     >
       {props.line && (
         <div class="walk-pocket-line" data-place={props.line.place}>
-          {props.turn != null && (
-            <span
-              class="walk-pocket-arrow"
-              aria-hidden="true"
-              style={{ transform: `rotate(${Math.round(props.turn)}deg)` }}
-            >
-              ↑
+          {props.way ? (
+            <span class="walk-pocket-way">
+              {props.way.metres && <strong>{props.way.metres}</strong>}
+              <span>{props.way.words}</span>
             </span>
+          ) : (
+            props.turn != null && (
+              <span
+                class="walk-pocket-arrow"
+                aria-hidden="true"
+                style={{ transform: `rotate(${Math.round(props.turn)}deg)` }}
+              >
+                ↑
+              </span>
+            )
           )}
           <span class="walk-pocket-label">{props.line.label}</span>
           <strong>{props.line.title}</strong>

@@ -10899,3 +10899,65 @@ body[data-page='today'][data-daypart] .tt-tabs {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
+
+/* The walk's map enlarged to the whole screen (the owner, 2 January 2027), its button to shrink it back at the same corner. */
+.walk-art .walk-art-size svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The player's own stack above the site's header and tabs while its map fills the screen. */
+.walk-player.map-big {
+  z-index: 1000;
+}
+.walk-art.big {
+  position: fixed;
+  background: var(--bg);
+  inset: 0;
+  z-index: 1000;
+  width: auto;
+  max-height: none;
+  margin: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.walk-art .walk-art-size {
+  right: 10px;
+  left: auto;
+}
+.walk-art.big .walk-art-size {
+  top: calc(12px + env(safe-area-inset-top));
+}
+/* Up next, as the guide's queue: each place ahead with its distance, the one pointed to in the guide's colour. */
+.walk-ahead h3 {
+  margin: 0 0 4px;
+}
+.walk-ahead small {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.walk-ahead button[aria-pressed='true'] {
+  color: var(--guide);
+  font-weight: 700;
+}
+.walk-ahead button[aria-pressed='true'] .guide-queue-n {
+  background: var(--guide);
+  color: #fff;
+}
+/* In the pocket, the next turn of the way in the arrow's place. */
+.walk-pocket-way {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+.walk-pocket-way strong {
+  font-size: 1.6rem;
+}

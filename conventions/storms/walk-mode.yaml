@@ -34,7 +34,9 @@ hotSpots:
       day: the walk is a player in the guide's looks — the map always shown as its artwork, the place told or the next one as its
       track, the distance left as its progress, a play button that starts and stops the walk, skipping what is told and the pocket
       beside it (the owner: « Est-ce que l'on pourrait faire ressembler cette page plus à un lecteur à la Spotify ? Un peu comme la
-      page guide »).
+      page guide »). And again: « À suivre » lists the places ahead and the walker may choose the one to go to; in the pocket the
+      next turn of a way shows in the arrow's place; the map can fill the screen; Spotify is turned down while a turn is said (the
+      owner: « Fais 1 a 4 »).
   - question: Who may walk, first?
     decision: >-
       Accounts the owner chooses: a feature reserved (ADR 223), the first one; Trips asks Activations whether an account may use it,

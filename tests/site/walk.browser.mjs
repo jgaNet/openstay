@@ -56,6 +56,8 @@ const PLACES = [
   { id: 'arenes', title: 'Les Arènes', kind: 'culture', summary: 'Un amphithéâtre romain.', place: { name: 'Nîmes', lat: 43.8348, lng: 4.3597 }, imageUrl: null, url: null }, // prettier-ignore
   { id: 'maison', title: 'La Maison Carrée', kind: 'culture', summary: 'Un temple romain.', place: { name: 'Nîmes', lat: 43.8384, lng: 4.3561 }, imageUrl: null, url: null }, // prettier-ignore
 ];
+// A third place, some 600 m west of the Maison Carrée: two places ahead once the arena is told.
+const TEMPLE = { id: 'temple', title: 'Le temple de Diane', kind: 'culture', summary: 'Un sanctuaire.', place: { name: 'Nîmes', lat: 43.8405, lng: 4.3495 }, imageUrl: null, url: null }; // prettier-ignore
 
 /** Spotify's script, stood in for: its controller counts what the page asks of it on window.__spotify. */
 // Spotify's loader, as the real one is: it only adds a second script, from Spotify's CDN, which drives the player; the page's
@@ -144,12 +146,12 @@ function spotifyStandIn(spotify) {
       return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600 }) }); // prettier-ignore
     }
     if (url.href.startsWith('https://api.spotify.com/v1/me/player')) {
-      const path = url.pathname.replace('/v1', '');
+      const path = url.pathname.replace('/v1', '') + url.search;
       spotify.calls.push(`${request.method()} ${path}`);
       if (spotify.premium === false)
         return route.fulfill({ status: 403, contentType: 'application/json', headers: cors, body: JSON.stringify({ error: { status: 403, reason: 'PREMIUM_REQUIRED' } }) }); // prettier-ignore
       if (request.method() === 'PUT') return route.fulfill({ status: 204, headers: cors });
-      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ is_playing: true, device: { name: 'Pixel 8' }, item: { name: 'Teardrop', artists: [{ name: 'Massive Attack' }] } }) }); // prettier-ignore
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ is_playing: true, device: { name: 'Pixel 8', volume_percent: 70 }, item: { name: 'Teardrop', artists: [{ name: 'Massive Attack' }] } }) }); // prettier-ignore
     }
     return null;
   };
@@ -189,7 +191,7 @@ const FAKE_MAPLIBRE = `(() => {
 // The way to the Maison Carrée from the arena's door, as OpenStreetMap's routing service on foot answered it.
 const WAY = readFileSync(new URL('./walk-route.json', import.meta.url), 'utf8');
 
-async function open(path, { open: walkOpen = true, trip = false, spotify = null, way = true } = {}) {
+async function open(path, { open: walkOpen = true, trip = false, spotify = null, way = true, places = PLACES } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
   const routed = [];
@@ -212,7 +214,7 @@ async function open(path, { open: walkOpen = true, trip = false, spotify = null,
         route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) }); // prettier-ignore
       if (path.startsWith('/walks/places'))
         return walkOpen
-          ? json(200, { places: PLACES, source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' } }) // prettier-ignore
+          ? json(200, { places, source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' } }) // prettier-ignore
           : json(403, { error: 'WalkModeNotOpen', message: 'reserved' });
       if (path.startsWith('/trips/mine')) return json(200, trip ? [TRIP] : []);
       if (trip && path.startsWith('/trips/T1/visits/V1/guide')) return json(200, GUIDE);
@@ -281,6 +283,7 @@ for (const { root, lang, t } of [
     lang: 'fr',
     t: {
       h1: 'Balade',
+      ahead: 'À suivre',
       next: /^À \d+0 mètres au nord-ouest, La Maison Carrée\.$/,
       notOpen: 'réservé',
       nothing: 'Plus rien',
@@ -300,6 +303,7 @@ for (const { root, lang, t } of [
     lang: 'en',
     t: {
       h1: 'Walk',
+      ahead: 'Up next',
       next: /^\d+0 metres to the north-west, La Maison Carrée\.$/,
       notOpen: 'reserved',
       nothing: 'Nothing else',
@@ -549,6 +553,61 @@ for (const { root, lang, t } of [
       await page.click('[data-action="spotify-sign-out"]');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.spotify')), null);
       await page.waitForSelector('[data-action="spotify-sign-in"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${root}: up next, the way in the pocket, the map enlarged, and the turns said over Spotify turned down`, async () => {
+    const spotify = { calls: [] };
+    const { page, context, errors, routed } = await open(root, { spotify, places: [...PLACES, TEMPLE] });
+    try {
+      await page.click('[data-music="spotify"]');
+      await page.click('[data-action="spotify-sign-in"]');
+      await page.waitForSelector('.walk-spotify-app[data-spotify="signed"]');
+      await page.click('[data-action="walk-start"]');
+      // Up next, as the guide's queue: the places ahead, the nearest first and pointed to; a tap chooses another.
+      await page.waitForSelector('.walk-ahead [data-place="temple"]');
+      assert.equal((await page.textContent('.walk-ahead h3')).trim(), t.ahead);
+      assert.deepEqual(
+        await page.$$eval('.walk-ahead [data-action="walk-choose"]', all =>
+          all.map(b => [b.dataset.place, b.getAttribute('aria-pressed')]),
+        ),
+        [
+          ['maison', 'true'],
+          ['temple', 'false'],
+        ],
+      );
+      await page.click('.walk-ahead [data-place="temple"]');
+      await page.waitForSelector('.walk-next[data-place="temple"]');
+      assert.equal(await page.getAttribute('.walk-ahead [data-place="temple"]', 'aria-pressed'), 'true');
+      // Its way, asked to the temple; its turns said with the Spotify app turned down to 30, then back to 70.
+      await page.click('[data-action="walk-follow"]');
+      await page.waitForSelector('.walk-way[data-way="drawn"]');
+      assert.match(routed.at(-1), /;4\.3495,43\.8405\?/);
+      await page.waitForFunction(() => window.__said.length >= 2);
+      await page.click('[data-action="walk-say-turns"]');
+      await page.waitForFunction(text => window.__said.includes(text), t.turnSaid);
+      await page.waitForTimeout(400);
+      const volumes = spotify.calls.filter(c => c.startsWith('PUT /me/player/volume'));
+      assert.deepEqual(volumes, ['PUT /me/player/volume?volume_percent=30', 'PUT /me/player/volume?volume_percent=70']);
+      // The map enlarged to the whole screen, and back with Escape.
+      await page.click('[data-action="walk-map-big"]');
+      const big = await page.locator('.walk-art.big').boundingBox();
+      assert.deepEqual([big.x, big.y, big.width, big.height], [0, 0, 375, 812]);
+      assert.equal(await page.getAttribute('[data-action="walk-map-big"]', 'aria-pressed'), 'true');
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-map-big.png` });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.walk-art.big', { state: 'detached' });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-ahead.png`, fullPage: true });
+      // In the pocket, the next turn of the way in the arrow's place.
+      await page.click('[data-action="walk-pocket"]');
+      await page.waitForSelector('.walk-pocket .walk-pocket-way');
+      assert.equal((await page.textContent('.walk-pocket-way')).trim(), t.turn);
+      assert.equal(await page.locator('.walk-pocket-arrow').count(), 0);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-pocket-way.png` });
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

@@ -37,6 +37,12 @@ commercial use allowed; MapLibre draws them in the browser.
   arrow beside the distance; the distance walked towards the next place since it was pointed to is its progress; a round button
   starts and stops the walk, between skipping what is told and the pocket; « Y aller » and the voice of the turns are two pills
   under it, and the next turn a card below, as the guide's story is. Before the walk starts, a record spins in the map's place.
+- **The walker may choose where to go** (the owner, the same day: « Fais 1 a 4 », of four proposals): « À suivre », a card as the
+  guide's queue, lists up to four places ahead, the nearest first, the one pointed to marked; a tap points to another until it is
+  heard, then the nearest again. The place told at the end of a telling is the one chosen. In the pocket, once a way is drawn, its
+  next turn takes the arrow's place. The map can fill the whole screen, and Escape or its button brings it back. Over the walker's
+  Spotify app, a turn is said with the app's volume turned down to 30 and put back after; a device that does not let its volume be
+  set plays on.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the

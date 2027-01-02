@@ -14,7 +14,7 @@ const ASKED = 'akoste.spotify.asked';
 type Tokens = { access: string; refresh: string; expiresAt: number };
 
 /** What plays in the walker's Spotify app, if anything: the device and the track. */
-export type SpotifyNow = { playing: boolean; device: string | null; track: string | null };
+export type SpotifyNow = { playing: boolean; device: string | null; track: string | null; volume: number | null };
 
 /** Why Spotify did not do what was asked: not signed in, no Spotify open, not Premium, or it did not answer. */
 export type SpotifyRefusal = 'signedOut' | 'noDevice' | 'premium' | 'failed';
@@ -164,7 +164,7 @@ export async function spotifyNow(): Promise<SpotifyNow | null | SpotifyRefusal> 
   if (answer.status === 204) return null;
   const data = (await answer.json()) as {
     is_playing: boolean;
-    device?: { name?: string } | null;
+    device?: { name?: string; volume_percent?: number | null } | null;
     item?: { name?: string; artists?: { name: string }[] } | null;
   };
   const artists = data.item?.artists?.map(a => a.name).join(', ');
@@ -172,11 +172,21 @@ export async function spotifyNow(): Promise<SpotifyNow | null | SpotifyRefusal> 
     playing: data.is_playing,
     device: data.device?.name ?? null,
     track: data.item?.name ? (artists ? `${data.item.name} · ${artists}` : data.item.name) : null,
+    volume: data.device?.volume_percent ?? null,
   };
 }
 
 /** Pauses, or plays again, what the walker's Spotify app plays; a refusal says why, nothing says it is done. */
 export async function spotifyPlay(play: boolean): Promise<SpotifyRefusal | null> {
   const answer = await call('PUT', play ? '/me/player/play' : '/me/player/pause');
+  return typeof answer === 'string' ? answer : null;
+}
+
+/** Sets the volume of the walker's Spotify app, from 0 to 100; a refusal says why (some devices do not let it be set). */
+export async function spotifyVolume(percent: number): Promise<SpotifyRefusal | null> {
+  const answer = await call(
+    'PUT',
+    `/me/player/volume?volume_percent=${Math.round(Math.max(0, Math.min(100, percent)))}`,
+  );
   return typeof answer === 'string' ? answer : null;
 }
