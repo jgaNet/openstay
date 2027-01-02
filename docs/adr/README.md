@@ -252,6 +252,7 @@ why, what it costs, and when to revisit it.
 | [244](0244-the-memories-of-a-trip.md) | The memories of a trip |
 | [245](0245-the-walk-mode.md) | The walk mode |
 | [246](0246-the-walk-drives-the-walkers-spotify-app.md) | The walk drives the walker's own Spotify app |
+| [247](0247-the-walk-draws-the-way-to-the-next-place.md) | The walk draws the way to the next place |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

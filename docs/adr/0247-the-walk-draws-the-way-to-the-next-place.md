@@ -1,0 +1,45 @@
+# 247. The walk draws the way to the next place
+
+Date: 2027-01-02. **Accepted**, by the maintainer: « J'aime pas la vue itinéraire », « C'est peut-être à cause de la géolocalisation
+qui doit continuer pendant le voyage ? », « Et avoir l'itinéraire in app »; then, asked: the map in OpenFreeMap's « Bright » style, the
+turns on the screen only, and Google Maps kept as a fallback; then « Met un bouton pour avoir les consignes à voix haute ».
+
+## Context
+
+The walk (ADR 245) points to the next place with an arrow and its distance, and its « Y aller » opened OpenStreetMap's directions
+page: a route drawn once, that does not follow the walker. Any page that opens another app or site also stops the walk itself: a
+browser follows a position only while the page is shown, so the places passed by are no longer told.
+
+OpenStreetMap's own directions ask a routing service on foot that the FOSSGIS association runs for the community
+(routing.openstreetmap.de): free, no key, answered to a browser of another site, under a fair-use policy (no heavy use; it answers
+429 to a client that asks too often). OpenFreeMap serves the OpenStreetMap map as vector tiles, in several styles, free, with no key,
+commercial use allowed; MapLibre draws them in the browser.
+
+## Decision
+
+- **The way is drawn in the walk.** « Y aller » asks the routing service for the way on foot from where the walker is to the next
+  place, and the page shows it under the next place: the next turn and how far it is (« Dans 40 m · Tournez à droite sur Rue des
+  Arènes »), the length and the minutes on foot, and a map with the way, the place at its end and the walker, followed as they go
+  unless they moved the map themselves. The walk goes on beneath: the places passed by are still told.
+- **On the screen, and aloud on demand.** The turns are shown; a button under them has them said by the phone's voice (the owner, the
+  same day: « Met un bouton pour avoir les consignes à voix haute »): each turn once when it becomes the next (« Dans 80 m, tournez à
+  gauche sur… »), and again as the walker reaches it, never over a place being told. The radio is turned down while a turn is said;
+  Spotify plays on. The choice is kept on the device.
+- **Asked again only when the walker leaves the way.** More than 40 metres farther from it than they were when it was asked (the
+  service starts a way on the nearest path, which may be across a square), and no sooner than 15 seconds after the last time: one
+  walker asks seldom, as the service's policy wants. The way is put away when the next place is another (the walker arrived, or it
+  was told), when the walk stops, or when the walker closes it.
+- **The map** is OpenFreeMap's « Bright » style, drawn by MapLibre from cdnjs, loaded only when a way is shown; its credits stay
+  folded to their button, so as not to cover the way on a phone.
+- **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
+  does not answer is said, with that link.
+- **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the
+  workers it makes from blobs; that page alone.
+
+## Consequences
+
+- A walker follows the way without leaving the walk; the arrow stays for one who does not ask for it.
+- The way depends on a community service with no promise of availability: when it fails, the walk says so and Google Maps remains.
+  A walk opened to many accounts would want a routing service of Akoste's own or a paid one, behind the same page.
+- The site's other maps keep Leaflet and OpenStreetMap's tiles: moving them to OpenFreeMap is another decision.
+- Nothing changes on the server, in the domain map or in the inventory.

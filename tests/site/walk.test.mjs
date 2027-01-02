@@ -3,7 +3,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bearing, directionOf, metres, nextPlace, placeToTell, sayNext, tellingOf } from '../../web/src/lib/walk.ts';
+import { readFileSync } from 'node:fs';
+
+import {
+  bearing,
+  directionOf,
+  fromLine,
+  inMetres,
+  metres,
+  nextPlace,
+  nextTurn,
+  offRoute,
+  placeToTell,
+  routeOf,
+  sayNext,
+  tellingOf,
+  turnOf,
+} from '../../web/src/lib/walk.ts';
 
 // Nîmes: the arena, the Maison Carrée (about 500 m north-west of it), and the walker at the arena's door.
 const ARENA = {
@@ -68,4 +84,57 @@ test('what is told: the title and the summary, cut at a sentence near 600 charac
   assert.equal(tellingOf(ARENA), 'Les Arènes. Un amphithéâtre romain.');
   const long = tellingOf({ title: 'T', summary: 'Une phrase assez longue pour compter. '.repeat(30) });
   assert.ok(long.length <= 610 && long.endsWith('.'), long.slice(-20));
+});
+
+// The way to the Maison Carrée from the arena (ADR 247), as OpenStreetMap's routing service on foot answered it.
+// It was asked from the arena's door, 40 m across the square from the path it starts on.
+const ROUTE = routeOf(JSON.parse(readFileSync(new URL('./walk-route.json', import.meta.url), 'utf8')), DOOR);
+
+test('the way on foot, as the routing service answers it', () => {
+  assert.ok(ROUTE.line.length > 10);
+  assert.equal(Math.round(ROUTE.metres), 507);
+  assert.equal(ROUTE.steps[0].type, 'depart');
+  assert.equal(ROUTE.steps.at(-1).type, 'arrive');
+  // Each turn's place on the line, in order.
+  const indexes = ROUTE.steps.map(s => s.index);
+  assert.deepEqual(
+    [...indexes].sort((a, b) => a - b),
+    indexes,
+  );
+  assert.equal(routeOf({ code: 'NoRoute', routes: [] }), null);
+  assert.equal(routeOf(null), null);
+});
+
+test('the next turn ahead of the walker, and how far it is', () => {
+  // At the door: the first turn, right into Rue des Arènes, about 40 m ahead.
+  const first = nextTurn(ROUTE, DOOR);
+  assert.equal(turnOf(first.step, 'fr'), 'Tournez à droite sur Rue des Arènes');
+  assert.equal(turnOf(first.step, 'en'), 'Turn right onto Rue des Arènes');
+  assert.ok(first.metres > 30 && first.metres < 60, String(first.metres));
+  assert.equal(turnOf(ROUTE.steps[2], 'fr'), 'Continuez sur Rue Fresque');
+  assert.equal(turnOf(ROUTE.steps[2], 'en'), 'Carry on along Rue Fresque');
+  // Past that turn, the next one.
+  const past = nextTurn(ROUTE, ROUTE.steps[1].at);
+  assert.notEqual(past.step, ROUTE.steps[1]);
+  // At the end: the arrival.
+  assert.equal(turnOf(nextTurn(ROUTE, ROUTE.line.at(-1)).step, 'fr'), 'Vous arrivez');
+  assert.equal(inMetres(123, 'fr'), 'Dans 120 m');
+  assert.equal(inMetres(12, 'en'), 'In 10 m');
+  assert.equal(inMetres(2, 'fr'), 'Dans 5 m');
+  assert.equal(turnOf({ type: 'turn', modifier: 'slight left', name: '' }, 'fr'), 'Prenez légèrement à gauche');
+  assert.equal(
+    turnOf({ type: 'roundabout', modifier: 'right', name: 'Avenue Feuchères' }, 'fr'),
+    'Au rond-point, continuez sur Avenue Feuchères',
+  );
+});
+
+test('a walker who leaves the way, by more than 40 metres', () => {
+  // At the door, across the square from the start: on the way, as when it was asked.
+  assert.ok(ROUTE.slack > 30 && ROUTE.slack < 50, String(ROUTE.slack));
+  assert.equal(offRoute(ROUTE, DOOR), false);
+  // Between two points of the line, on it.
+  const [a, b] = [ROUTE.line[3], ROUTE.line[4]];
+  assert.ok(fromLine(ROUTE.line, { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 }) < 2);
+  assert.equal(offRoute(ROUTE, { lat: ROUTE.line[5].lat + 0.0002, lng: ROUTE.line[5].lng }), false);
+  assert.equal(offRoute(ROUTE, { lat: 43.83, lng: 4.365 }), true);
 });

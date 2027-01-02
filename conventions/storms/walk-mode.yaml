@@ -27,7 +27,10 @@ hotSpots:
       the trip that has a guide, once its introduction is told, its whole guide is offered on the spot, by voice and on the page,
       to play or set aside; played, the music pauses (the owner, 2 January 2027: « si on arrive sur une étape et il y a un guide
       proposer le lancement du guide à l'arrivée sur place »); in the pocket, a second button held tells it whole, step after step, the
-      music paused until it ends (the owner: « sur le mode poche mettre la possibilité de lire le guide si on veut »).
+      music paused until it ends (the owner: « sur le mode poche mettre la possibilité de lire le guide si on veut »). Changed on 2
+      January 2027 (ADR 247): the next place's way is drawn in the walk on demand — the next turn on the screen, a map with the way
+      and the walker, asked again when they leave it — Google Maps kept as the fallback (the owner: « avoir l'itinéraire in app »);
+      a button has the turns said aloud (the owner: « Met un bouton pour avoir les consignes à voix haute »).
   - question: Who may walk, first?
     decision: >-
       Accounts the owner chooses: a feature reserved (ADR 223), the first one; Trips asks Activations whether an account may use it,

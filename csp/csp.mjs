@@ -61,6 +61,9 @@ const SPOTIFY_SCRIPTS = [SPOTIFY, 'https://embed-cdn.spotifycdn.com', "'unsafe-e
 // The walker's own Spotify app, driven from the walk (ADR 246): Spotify's sign-in exchanges its code there, and its API pauses and
 // plays again what the app plays.
 const SPOTIFY_CONNECT = ['https://accounts.spotify.com', 'https://api.spotify.com'];
+// The way to the next place, drawn in the walk (ADR 247): MapLibre from cdnjs, which draws in workers it makes from blobs,
+// OpenFreeMap's style, tiles, fonts and pictures, and OpenStreetMap's routing service on foot (the FOSSGIS one).
+const WALK_WAY = ['https://tiles.openfreemap.org', 'https://routing.openstreetmap.de'];
 
 /** The route of a document of web/static: `en/host/payouts/index.html` → `host/payouts`. */
 export const routeOf = name =>
@@ -84,12 +87,12 @@ export function policyOf(text, route = '') {
       [
         "'self'",
         "'unsafe-inline'",
-        ...(map || qr ? [CDNJS] : []),
+        ...(map || qr || walk ? [CDNJS] : []),
         ...(payouts ? STRIPE : []),
         ...(walk ? SPOTIFY_SCRIPTS : []),
       ],
     ],
-    ['style-src', ["'self'", "'unsafe-inline'", ...(map ? [CDNJS] : [])]],
+    ['style-src', ["'self'", "'unsafe-inline'", ...(map || walk ? [CDNJS] : [])]],
     ['img-src', ["'self'", 'data:', 'blob:', 'https:']],
     // The steps of a visit's guide told by Akoste's own voice (ADR 240): their MP3, in the photos' store.
     ['media-src', ["'self'", 'blob:', 'https:']],
@@ -102,10 +105,11 @@ export function policyOf(text, route = '') {
         ...(map ? ['https://nominatim.openstreetmap.org'] : []),
         ...(places ? ['https://photon.komoot.io'] : []),
         ...(payouts ? STRIPE : []),
-        ...(walk ? SPOTIFY_CONNECT : []),
+        ...(walk ? [...SPOTIFY_CONNECT, ...WALK_WAY] : []),
         ...LOCAL,
       ],
     ],
+    ...(walk ? [['worker-src', ["'self'", 'blob:']]] : []),
     ['frame-src', ["'self'", ...(payouts ? STRIPE : []), ...(walk ? [SPOTIFY] : [])]],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],
