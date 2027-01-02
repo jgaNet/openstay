@@ -12,8 +12,10 @@ import {
   EntrySource,
   StageInput,
   PassedProposal,
+  TRIP_COMMENT_MAX,
   TRIP_LIMITS,
   TripMember,
+  TripReview,
   TripPlace,
   TripSnapshot,
   SuggestionInput,
@@ -43,6 +45,9 @@ import {
   TripChangedEvent,
   TripCreatedEvent,
   TripDeletedEvent,
+  TripReviewedEvent,
+  TripSharedEvent,
+  TripUnsharedEvent,
   VisitChangedEvent,
   VisitMarkedDoneEvent,
   VisitDetachedEvent,
@@ -58,6 +63,9 @@ import {
   BookingDatesDiffer,
   TooManyInvitations,
   InvalidJourneyEnd,
+  InvalidTripRating,
+  TripCommentTooLong,
+  TripNotOverYet,
   InvalidReminder,
   InvalidSuggestion,
   InvalidVisit,
@@ -125,6 +133,7 @@ export class Trip extends AggregateRoot {
   #fromAgendas: AgendaOrigin[];
   #passed: PassedProposal[];
   #invitationsSent: string[];
+  #shareKey: string | null;
   #deleted: boolean;
   readonly #createdAt: string;
 
@@ -142,6 +151,7 @@ export class Trip extends AggregateRoot {
     this.#fromAgendas = s.fromAgendas ?? [];
     this.#passed = s.passed ?? [];
     this.#invitationsSent = s.invitationsSent ?? [];
+    this.#shareKey = s.shareKey ?? null;
     this.#deleted = s.deleted;
     this.#createdAt = s.createdAt;
   }
@@ -211,6 +221,7 @@ export class Trip extends AggregateRoot {
       suggestions: [],
       fromAgendas: [],
       passed: [],
+      shareKey: null,
       deleted: false,
       createdAt: at,
     });
@@ -882,7 +893,7 @@ export class Trip extends AggregateRoot {
     return Result.ok(this.id);
   }
 
-  /** A member leaves; the owner deletes the trip instead. What they added stays. */
+  /** A member leaves; the owner deletes the trip instead. What they added stays; their own review of it goes with them. */
   leave(input: { by: string; at: Date }): IResult<string> {
     const member = this.#member(input.by);
     if (member.isFailure()) return member;
@@ -892,7 +903,7 @@ export class Trip extends AggregateRoot {
     return Result.ok(this.id);
   }
 
-  /** The owner removes a member; their calendar link answers no more. */
+  /** The owner removes a member; their calendar link answers no more, and their review of the trip goes with them. */
   removeMember(input: { by: string; accountId: string; at: Date }): IResult<string> {
     const member = this.#member(input.by);
     if (member.isFailure()) return member;
@@ -1140,6 +1151,56 @@ export class Trip extends AggregateRoot {
     return Result.ok(input.calendarSecret);
   }
 
+  /**
+   * A member reviews the trip (the storm trip-review): 1 to 5 whole stars and a comment, trimmed, of at most 2000 characters, none when
+   * it is empty; from the trip's last day on, by the day of `at`. Said again, it replaces their review, and is recorded again. Refused
+   * NotATripMember, TripNotOverYet, InvalidTripRating, TripCommentTooLong. Answers the review as it is kept.
+   */
+  review(input: { by: string; rating: number; comment: string | null; at: Date }): IResult<TripReview> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const over = this.#over(input.at);
+    if (over.isFailure()) return over;
+    if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
+      return Result.fail(new InvalidTripRating());
+    }
+    const comment = (input.comment ?? '').trim();
+    if ([...comment].length > TRIP_COMMENT_MAX) return Result.fail(new TripCommentTooLong([...comment].length));
+    const at = input.at.toISOString();
+    const review: TripReview = { rating: input.rating, comment: comment || null, at };
+    this.#members = this.#members.map(m => (m.accountId === input.by ? { ...m, review } : m));
+    this.record(
+      TripReviewedEvent.set({ tripId: this.id, by: input.by, at, rating: review.rating, commented: !!review.comment }),
+    );
+    return Result.ok(review);
+  }
+
+  /**
+   * A member shares the trip by a public link (the storm trip-review), from its last day on: it keeps `key`, drawn by the caller, and
+   * whoever holds it reads the trip without signing in. A trip already shared keeps its key, records nothing, and answers it. Refused
+   * NotATripMember, TripNotOverYet.
+   */
+  shareByLink(input: { by: string; key: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (this.#shareKey) return Result.ok(this.#shareKey);
+    const over = this.#over(input.at);
+    if (over.isFailure()) return over;
+    this.#shareKey = input.key;
+    this.record(TripSharedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString() }));
+    return Result.ok(input.key);
+  }
+
+  /** A member stops sharing the trip: its key is dropped, and its public link answers no more. Not shared, it records nothing. */
+  unshareLink(input: { by: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (!this.#shareKey) return Result.ok(this.id);
+    this.#shareKey = null;
+    this.record(TripUnsharedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString() }));
+    return Result.ok(this.id);
+  }
+
   toSnapshot(): TripSnapshot {
     return {
       id: this.id,
@@ -1156,6 +1217,7 @@ export class Trip extends AggregateRoot {
       fromAgendas: this.#fromAgendas,
       passed: this.#passed,
       invitationsSent: this.#invitationsSent,
+      shareKey: this.#shareKey,
       deleted: this.#deleted,
       createdAt: this.#createdAt,
     };
@@ -1164,6 +1226,11 @@ export class Trip extends AggregateRoot {
   #member(accountId: string): IResult<TripMember> {
     const member = this.#deleted ? undefined : this.#members.find(m => m.accountId === accountId);
     return member ? Result.ok(member) : Result.fail(new NotATripMember());
+  }
+
+  /** Whether the trip's last day has come, by Akoste's day of `at`. */
+  #over(at: Date): IResult<undefined> {
+    return at.toISOString().slice(0, 10) < this.#to ? Result.fail(new TripNotOverYet(this.#to)) : Result.ok(undefined);
   }
 
   #stage(stageId: string): IResult<TripStage> {

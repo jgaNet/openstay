@@ -110,3 +110,10 @@ export class VisitReminderDueEvent extends DomainEvent<{
   minutes: number;
   at: string;
 }> {}
+
+/** A member reviewed the trip, or said their review again, which replaced it (the storm trip-review): their stars and whether they commented. */
+export class TripReviewedEvent extends DomainEvent<TripFact & { rating: number; commented: boolean }> {}
+/** A member shared the trip by a public link (the storm trip-review): whoever holds its key reads it, without signing in. */
+export class TripSharedEvent extends DomainEvent<TripFact> {}
+/** A member stopped sharing the trip (the storm trip-review): its public link answers no more. */
+export class TripUnsharedEvent extends DomainEvent<TripFact> {}

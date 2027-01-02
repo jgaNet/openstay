@@ -72,6 +72,10 @@ import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetM
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
+import { GetSharedTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetSharedTrip/GetSharedTripQueryHandler';
+import { ReviewTripCommandEvent } from '@Contexts/Trips/Application/Commands/ReviewTrip/ReviewTripCommandEvent';
+import { ShareTripCommandEvent } from '@Contexts/Trips/Application/Commands/ShareTrip/ShareTripCommandEvent';
+import { UnshareTripCommandEvent } from '@Contexts/Trips/Application/Commands/UnshareTrip/UnshareTripCommandEvent';
 import {
   BookedElsewhereInput,
   JourneyEndsInput,
@@ -475,6 +479,35 @@ export class FastifyTripsController {
     const result = await this.#module
       .getQuery(GetTripInvitationQueryHandler)
       .handle({ invitation: req.params.invitation }, req.executionContext);
+    if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** The caller's review of their trip, replacing theirs (the storm trip-review); the outcome is read later. */
+  async reviewTrip(
+    req: FastifyRequest<Id & { Body: { rating: number; comment?: string | null } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ReviewTripCommandEvent.set({ tripId: req.params.id, rating: req.body.rating, comment: req.body.comment ?? null }),
+    );
+  }
+
+  /** Shares the trip by a public link; the operation's result carries its key (the storm trip-review). */
+  async shareTrip(req: FastifyRequest<Id>, reply: FastifyReply) {
+    return reply.acceptCommand(ShareTripCommandEvent.set({ tripId: req.params.id }));
+  }
+
+  /** Stops sharing the trip: its public link answers 404 from then on. */
+  async unshareTrip(req: FastifyRequest<Id>, reply: FastifyReply) {
+    return reply.acceptCommand(UnshareTripCommandEvent.set({ tripId: req.params.id }));
+  }
+
+  /** A trip as its public link shows it; no sign-in is asked, and a key no trip is shared by is a 404. */
+  async getSharedTrip(req: FastifyRequest<{ Params: { key: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetSharedTripQueryHandler)
+      .handle({ key: req.params.key }, req.executionContext);
     if (result.isFailure()) return reply.code(404).send({ message: result.error.message });
     return result.data;
   }

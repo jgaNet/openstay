@@ -76,6 +76,35 @@ export interface TripView {
   visits: TripVisitView[];
   /** The visits proposed and waiting for a member to keep or pass them (ADR 189), in the order they were proposed. */
   suggestions: TripSuggestion[];
+  /** Each member's review of the trip (the storm trip-review), the earliest first; a member who gave none is not there. */
+  reviews: TripReviewView[];
+  /** Its public link, while it is shared (the storm trip-review): the key anyone reads it by without signing in; null when it is not. */
+  share: { key: string } | null;
+}
+
+/** A member's review of the trip, as its members read it. */
+export interface TripReviewView {
+  accountId: string;
+  rating: number;
+  comment: string | null;
+  at: string;
+}
+
+/**
+ * A trip as its public link shows it to anyone (the storm trip-review): its name and days, its stages by their place's name and
+ * nights, its visits by day, how many travelled, and its reviews with their authors' names as Akoste shows a traveller to others (a
+ * first name and an initial). Nothing private: no account, no email, no booking, no address, no price, no calendar.
+ */
+export interface SharedTripView {
+  name: string;
+  from: string;
+  to: string;
+  stages: { place: string; checkIn: string; checkOut: string; nights: number }[];
+  visits: { day: string; time: string | null; title: string; kind: string; place: string | null; done: boolean }[];
+  members: number;
+  reviews: { rating: number; comment: string | null; at: string; author: string | null }[];
+  /** The average of the members' stars, to one decimal, none before anyone reviewed it, and how many did. */
+  rating: { average: number | null; count: number };
 }
 
 /** A trip as an invitation shows it before one joins. */

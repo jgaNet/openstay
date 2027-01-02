@@ -26,6 +26,11 @@ export class PostgresTripQueries implements ITripQueries {
     return row ? tripSnapshotOf(row) : null;
   }
 
+  async findByShareKey(key: string): Promise<TripSnapshot | null> {
+    const row = await this.database.get<TripRow>('SELECT * FROM trips WHERE share_key = ? AND NOT deleted', key);
+    return row ? tripSnapshotOf(row) : null;
+  }
+
   async findCalendar(secret: string): Promise<TripCalendarSource | null> {
     const row = await this.database.get<TripRow>(
       'SELECT * FROM trips WHERE NOT deleted AND members @> ?::jsonb',

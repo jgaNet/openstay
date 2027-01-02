@@ -85,6 +85,13 @@ import { BookingRequestWithdrawnIntegrationEventHandler } from '@Contexts/Trips/
 import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
 import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
 import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
+import { GetSharedTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetSharedTrip/GetSharedTripQueryHandler';
+import { ReviewTripCommandEvent } from '@Contexts/Trips/Application/Commands/ReviewTrip/ReviewTripCommandEvent';
+import { ReviewTripCommandHandler } from '@Contexts/Trips/Application/Commands/ReviewTrip/ReviewTripCommandHandler';
+import { ShareTripCommandEvent } from '@Contexts/Trips/Application/Commands/ShareTrip/ShareTripCommandEvent';
+import { ShareTripCommandHandler } from '@Contexts/Trips/Application/Commands/ShareTrip/ShareTripCommandHandler';
+import { UnshareTripCommandEvent } from '@Contexts/Trips/Application/Commands/UnshareTrip/UnshareTripCommandEvent';
+import { UnshareTripCommandHandler } from '@Contexts/Trips/Application/Commands/UnshareTrip/UnshareTripCommandHandler';
 import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
 import { GetTripNowQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripNow/GetTripNowQueryHandler';
 import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
@@ -252,6 +259,10 @@ export function tripsWiring(
         event: RenewTripCalendarLinkCommandEvent,
         handlers: [new RenewTripCalendarLinkCommandHandler(trips, secrets, clock)],
       },
+      // Each member's review of the trip, and its public link (the storm trip-review).
+      { event: ReviewTripCommandEvent, handlers: [new ReviewTripCommandHandler(trips, clock)] },
+      { event: ShareTripCommandEvent, handlers: [new ShareTripCommandHandler(trips, secrets, clock)] },
+      { event: UnshareTripCommandEvent, handlers: [new UnshareTripCommandHandler(trips, clock)] },
       {
         event: SetJourneyEndsCommandEvent,
         handlers: [new SetJourneyEndsCommandHandler(trips, clock)],
@@ -320,6 +331,7 @@ export function tripsWiring(
       new GetSharedGuidesQueryHandler(queries, guideQueries, members),
       new GetEntryGuideQueryHandler(agendaQueries, guideQueries, progressQueries),
       new GetTripInvitationQueryHandler(queries),
+      new GetSharedTripQueryHandler(queries, members),
       new GetTripCalendarLinkQueryHandler(queries),
       new PreviewStageMoveQueryHandler(queries),
       new GetTravelLegsQueryHandler(routes),

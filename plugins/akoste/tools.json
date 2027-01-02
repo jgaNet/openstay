@@ -1107,7 +1107,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -1706,6 +1708,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -1953,7 +2007,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -2552,6 +2608,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -3572,7 +3680,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -4171,6 +4281,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -4230,7 +4392,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -4829,6 +4993,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -6416,7 +6632,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -7015,6 +7233,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -7079,7 +7349,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -7678,6 +7950,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -7815,7 +8139,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -8414,6 +8740,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -12449,7 +12827,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -13048,6 +13428,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -17512,7 +17944,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -18111,6 +18545,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -33267,7 +33753,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -33866,6 +34354,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -34539,7 +35079,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -35138,6 +35680,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -35194,7 +35788,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -35793,6 +36389,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -35859,7 +36507,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -36458,6 +37108,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -40000,7 +40702,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -40599,6 +41303,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -40665,7 +41421,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -41264,6 +42022,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -44401,7 +45211,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -45000,6 +45812,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -45571,7 +46435,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -46170,6 +47036,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -46229,7 +47147,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -46828,6 +47748,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -46940,7 +47912,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -47539,6 +48513,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -47692,7 +48718,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -48291,6 +49319,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -49493,7 +50573,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -50092,6 +51174,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -59468,7 +60602,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -60067,6 +61203,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
@@ -75127,7 +76315,9 @@
           "members",
           "stages",
           "visits",
-          "suggestions"
+          "suggestions",
+          "reviews",
+          "share"
         ],
         "properties": {
           "id": {
@@ -75726,6 +76916,58 @@
                 }
               }
             }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Each member's review of the trip, the earliest first; a member who gave none is not there",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "rating",
+                "comment",
+                "at"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "description": "From 1 to 5 stars"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When they last said it, an ISO instant"
+                }
+              }
+            }
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key anyone reads the trip by at /trips/shared/{key}"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its public link while it is shared; null when it is not"
           }
         }
       },
