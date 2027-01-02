@@ -153,14 +153,15 @@ function WriteForm({ trip, stage, today }: { trip: Trip; stage: Stage | null; to
   );
 }
 
-const TILES: Scope[] = ['events', 'sights', 'meals', 'stays', 'link'];
+const TILES: (Scope | 'walk')[] = ['events', 'sights', 'meals', 'stays', 'walk', 'link'];
 
-/** Each round button its icon: a star for the outings, a camera for the places to see, a fork and knife, a house, and a plus for a link of one's own. */
+/** Each round button its icon: a star for the outings, a camera for the places to see, a fork and knife, a house, headphones for the walk, and a plus for a link of one's own. */
 export const TILE_ICONS: Record<string, string> = {
   events: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   sights: 'M4 8h3l2-2.5h6L17 8h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   meals: 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2 1.5-3 4.5-3 8h3',
   stays: 'M3 11 12 4l9 7M5.5 9.5V20h13V9.5M10 20v-5h4v5',
+  walk: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1Zm16 0h-3v5h2a1 1 0 0 0 1-1Z',
   link: 'M12 5v14M5 12h14',
 };
 
@@ -219,10 +220,19 @@ export function TodayFinder({ trip, now, inline }: { trip: Trip; now: TripNow; i
     <div class={`tt-finder${inline ? ' wide' : ''}`}>
       {stage && (
         <ul class="tt-tiles" aria-label={F.scopesLabel} data-stage={stage.id}>
-          {TILES.filter(s => s !== 'meals' || meals).map(scope => (
+          {/* The walk (ADR 245) is for the town one is in: a stage of today, not one to come. */}
+          {TILES.filter(
+            s =>
+              (s !== 'meals' || meals) && (s !== 'walk' || (stage.checkIn <= now.today && now.today <= stage.checkOut)),
+          ).map(scope => (
             <li key={scope}>
-              {scope === 'stays' ? (
-                <a class="tt-tile" data-scope={scope} href={stayUrl(stage)} data-nav-keep>
+              {scope === 'stays' || scope === 'walk' ? (
+                <a
+                  class="tt-tile"
+                  data-scope={scope}
+                  href={scope === 'stays' ? stayUrl(stage) : '../walk/'}
+                  data-nav-keep={scope === 'stays' ? true : undefined}
+                >
                   <span class="tt-tile-icon" aria-hidden="true">
                     <IconSvg path={TILE_ICONS[scope]} />
                   </span>

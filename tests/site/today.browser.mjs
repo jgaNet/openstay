@@ -815,7 +815,9 @@ for (const { prefix, lang, t } of LANGS) {
   });
 
   test(`today (${lang}, phone): « Souvenirs » keeps the trip's photos and notes on the phone, sorted by day and visit`, async () => {
-    const { page, context, errors, w } = await open(`${prefix}/today/`, { device: PHONE });
+    // The French run in the dark scheme, the English one in the light: the note's fields are drawn in both.
+    const colorScheme = lang === 'fr' ? 'dark' : 'light';
+    const { page, context, errors, w } = await open(`${prefix}/today/`, { device: PHONE, colorScheme });
     try {
       // No « À faire » tab any more: the tasks are the head of the day's thread (ADR 244).
       assert.equal(await page.locator('[data-tab="todo"]').count(), 0);
@@ -854,8 +856,35 @@ for (const { prefix, lang, t } of LANGS) {
       // A note of the 14th, at the museum.
       await page.click('[data-action="memory-note"]');
       await page.fill('.tm-note-form textarea', 'Les Alyscamps au soleil couchant.');
-      await page.selectOption('.tm-note-form select[name="day"]', '2027-07-14');
-      await page.selectOption('.tm-note-form select[name="visit"]', 'V3');
+      // Any day can be chosen, even one out of the trip, from the calendar: it then stands as a chip of its own, chosen.
+      await page.click('[data-action="memory-other-day"]');
+      await page.fill('.tm-note-form input[name="otherDay"]', '2027-08-02');
+      assert.equal(await page.isChecked('.tm-note-form input[name="day"][value="2027-08-02"]'), true);
+      await page.check('.tm-note-form input[name="day"][value="2027-07-14"]');
+      await page.check('.tm-note-form input[name="visit"][value="V3"]');
+      // Its field takes the page's colours and corners, not the browser's grey box; the day and the visit are chips in the page,
+      // the chosen ones filled, one line high, no menu the phone would draw.
+      const pageBackground = colorScheme === 'dark' ? 'rgb(11, 36, 51)' : 'rgb(243, 239, 230)';
+      assert.deepEqual(
+        await page.$eval('.tm-note-form textarea', e => [
+          getComputedStyle(e).borderTopLeftRadius,
+          getComputedStyle(e).backgroundColor,
+        ]),
+        ['12px', pageBackground],
+      );
+      assert.equal(await page.locator('.tm-note-form select').count(), 0);
+      const chips = await page.$$eval('.tm-chip input:checked + span', els =>
+        els.map(e => [getComputedStyle(e).backgroundColor, Math.round(e.getBoundingClientRect().height)]),
+      );
+      assert.equal(chips.length, 2);
+      for (const [background, height] of chips) {
+        assert.notEqual(background, pageBackground);
+        assert.ok(height <= 44, `a chip one line high, not ${height}px`);
+      }
+      if (process.env.SCREENSHOTS)
+        await page.locator('.tm-note-form').screenshot({
+          path: `${process.env.SCREENSHOTS}/today-${lang}-memory-note-${colorScheme}.png`,
+        });
       await page.click('[data-action="memory-save"]');
       await page.waitForSelector('#memories .tm-note');
       assert.deepEqual((await sorted())[1], ['2027-07-14', ['photo:V3', 'note:V3']]);
@@ -2440,9 +2469,10 @@ for (const { prefix, lang, t } of LANGS) {
       assert.ok(menuBox[1], menuBox.join(' '));
       assert.deepEqual(
         await page.locator('#near-menu [data-scope]').evaluateAll(all => all.map(e => e.dataset.scope)),
-        ['events', 'sights', 'stays', 'link'],
+        ['events', 'sights', 'stays', 'walk', 'link'],
       );
       assert.match(await page.getAttribute('#near-menu [data-scope="stays"]', 'href'), /^\.\.\/search\/\?south=46\.07/);
+      assert.equal(await page.getAttribute('#near-menu [data-scope="walk"]', 'href'), '../walk/');
       assert.deepEqual(await axe(page), []);
       await page.click('#near-menu [data-scope="events"]');
       await page.waitForSelector('[data-near-deck][open] .deck-card');
