@@ -249,6 +249,7 @@ why, what it costs, and when to revisit it.
 | [241](0241-a-member-is-told-when-a-guides-voice-is-ready.md) | A member is told when a guide's voice is ready |
 | [242](0242-a-visits-guide-is-shared-with-the-travellers-who-keep-the-same-card.md) | A visit's guide is shared with the travellers who keep the same card |
 | [243](0243-a-guide-a-reminder-and-done-for-an-agenda-entry.md) | A guide, a reminder and « Fait » for an agenda entry |
+| [244](0244-the-memories-of-a-trip.md) | The memories of a trip |
 | [245](0245-the-walk-mode.md) | The walk mode |
 <!-- end generated -->
 

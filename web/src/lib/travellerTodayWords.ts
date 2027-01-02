@@ -15,7 +15,8 @@ const FR = {
   tabs: {
     today: 'Aujourd’hui',
     trip: 'Voyage',
-    todo: (count: number) => (count ? `À faire · ${count}` : 'À faire'),
+    todayWith: (count: number) => (count ? `Aujourd’hui · ${count} à faire` : 'Aujourd’hui'),
+    memories: 'Souvenirs',
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
   },
   wanderHere: {
@@ -383,7 +384,8 @@ const EN: TodayWords = {
   tabs: {
     today: 'Today',
     trip: 'Trip',
-    todo: (count: number) => (count ? `To do · ${count}` : 'To do'),
+    todayWith: (count: number) => (count ? `Today · ${count} to do` : 'Today'),
+    memories: 'Memories',
     messages: (count: number) => (count ? `Messages · ${count}` : 'Messages'),
   },
   wanderHere: {

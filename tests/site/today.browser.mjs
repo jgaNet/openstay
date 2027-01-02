@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
+import { jpegWithExif } from './exif.mjs';
 
 const require = createRequire(import.meta.url);
 // The web client as `yarn web:build` writes it (web/dist); SITE_ROOT, another build of it.
@@ -491,7 +492,8 @@ const LANGS = [
       total: '420,00',
       commission: 'Akoste ne prend aucune commission',
       stamps: '3 tampons',
-      tabs: ['Aujourd’hui', 'Voyage', 'À faire · 3', 'Messages · 2'],
+      tabs: ['Aujourd’hui · 3 à faire', 'Voyage', 'Souvenirs', 'Messages · 2'],
+      memories: { kept: 'Gardés sur ce téléphone', removeOf: 'Retirer ce souvenir (une photo, Arènes de Nîmes)' },
       noTrip: 'Aucun voyage en cours ni à venir',
       sightsAround: 'À visiter autour de vous',
       planOutings: 'Trouver quoi faire à Nîmes',
@@ -524,7 +526,8 @@ const LANGS = [
       total: '420.00',
       commission: 'Akoste takes no commission',
       stamps: '3 stamps',
-      tabs: ['Today', 'Trip', 'To do · 3', 'Messages · 2'],
+      tabs: ['Today · 3 to do', 'Trip', 'Memories', 'Messages · 2'],
+      memories: { kept: 'Kept on this phone', removeOf: 'Remove this memory (a photo, Arènes de Nîmes)' },
       noTrip: 'No trip under way or to come',
       sightsAround: 'To visit around you',
       planOutings: 'Find things to do in Nîmes',
@@ -761,7 +764,7 @@ for (const { prefix, lang, t } of LANGS) {
       assert.equal(await page.getAttribute('#panel-today .tt-others', 'href'), '../trips/#T1');
       for (const [tab, panel] of [
         ['trip', '#panel-trip #hero .tt-stage'],
-        ['todo', '#panel-todo #todo li'],
+        ['memories', '#panel-memories #memories'],
         ['messages', '#panel-messages #messages li'],
       ]) {
         await page.click(`[data-tab="${tab}"]`);
@@ -805,6 +808,91 @@ for (const { prefix, lang, t } of LANGS) {
       assert.deepEqual(await axe(page), []);
       await page.keyboard.press('Escape');
       await page.waitForSelector('#finder-sheet:not([open])', { state: 'attached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`today (${lang}, phone): « Souvenirs » keeps the trip's photos and notes on the phone, sorted by day and visit`, async () => {
+    const { page, context, errors, w } = await open(`${prefix}/today/`, { device: PHONE });
+    try {
+      // No « À faire » tab any more: the tasks are the head of the day's thread (ADR 244).
+      assert.equal(await page.locator('[data-tab="todo"]').count(), 0);
+      await page.click('[data-tab="memories"]');
+      await page.waitForSelector('#panel-memories #memories');
+      assert.ok((await text(page, '#memories')).includes(t.memories.kept));
+      // Two photos from the gallery: one taken at the arena (its point), one in Arles far from any point, at the museum's hour.
+      const arena = await jpegWithExif({ when: '2027:07:11 10:40:00', lat: 43.8349, lng: 4.3598 });
+      const museum = await jpegWithExif(
+        { when: '2027:07:14 15:20:00', lat: 48.85, lng: 2.35 },
+        { r: 200, g: 90, b: 40 },
+      );
+      await page.setInputFiles('[data-action="memory-photos"]', [
+        { name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: arena },
+        { name: 'IMG_0002.jpg', mimeType: 'image/jpeg', buffer: museum },
+      ]);
+      await page.waitForSelector('#memories .tm-photo >> nth=1');
+      const sorted = () =>
+        page.$$eval('#memories .tm-day', days =>
+          days.map(d => [
+            d.dataset.day,
+            [...d.querySelectorAll('.tm-item')].map(
+              i => `${i.className.includes('tm-photo') ? 'photo' : 'note'}:${i.dataset.visit}`,
+            ),
+          ]),
+        );
+      assert.deepEqual(await sorted(), [
+        ['2027-07-11', ['photo:V1']],
+        ['2027-07-14', ['photo:V3']],
+      ]);
+      assert.ok((await text(page, '#memories [data-visit="V1"] .tm-where')).includes('Arènes de Nîmes'));
+      // The picture is drawn from the phone's own copy.
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('#memories .tm-photo img')].every(i => i.complete && i.naturalWidth > 0),
+      );
+      // A note of the 14th, at the museum.
+      await page.click('[data-action="memory-note"]');
+      await page.fill('.tm-note-form textarea', 'Les Alyscamps au soleil couchant.');
+      await page.selectOption('.tm-note-form select[name="day"]', '2027-07-14');
+      await page.selectOption('.tm-note-form select[name="visit"]', 'V3');
+      await page.click('[data-action="memory-save"]');
+      await page.waitForSelector('#memories .tm-note');
+      assert.deepEqual((await sorted())[1], ['2027-07-14', ['photo:V3', 'note:V3']]);
+      // Sorted by stage (Nîmes, then Arles, whose nights hold the 14th), then by visit, each visit titled with its day.
+      const groups = () =>
+        page.$$eval('#memories .tm-day', all => all.map(g => [g.dataset.group, g.querySelectorAll('.tm-item').length]));
+      await page.click('#memories [data-by="stage"]');
+      assert.deepEqual(await groups(), [
+        ['S1', 1],
+        ['S2', 2],
+      ]);
+      assert.equal(await page.textContent('#memories [data-group="S2"] h3'), 'Arles');
+      await page.click('#memories [data-by="visit"]');
+      assert.deepEqual(await groups(), [
+        ['V1', 1],
+        ['V3', 2],
+      ]);
+      assert.ok((await page.textContent('#memories [data-group="V3"] h3')).startsWith('Musée Réattu'));
+      await page.click('#memories [data-by="day"]');
+      // Nothing was sent: the memories stay on the phone.
+      assert.equal(w.sent.filter(x => /memor/.test(x.path)).length, 0);
+      assert.ok(
+        await page
+          .locator('#memories .tm-photo')
+          .first()
+          .evaluate(e => e.getBoundingClientRect().right <= 375),
+      );
+      if (process.env.SCREENSHOTS)
+        await page.screenshot({ path: `${process.env.SCREENSHOTS}/today-memories-${lang}.png` });
+      // Still there once the page is opened again; one removed is gone.
+      await page.reload();
+      await page.click('[data-tab="memories"]');
+      await page.waitForSelector('#memories .tm-note');
+      assert.equal(await page.locator('#memories .tm-item').count(), 3);
+      await page.click(`#memories [aria-label="${t.memories.removeOf}"]`);
+      await page.waitForFunction(() => document.querySelectorAll('#memories .tm-item').length === 2);
+      assert.deepEqual(await sorted(), [['2027-07-14', ['photo:V3', 'note:V3']]]);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

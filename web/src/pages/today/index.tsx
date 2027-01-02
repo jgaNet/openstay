@@ -15,6 +15,7 @@ import { guideActLabel, VisitGuidePlayer } from '@web/components/organisms/Visit
 import { WanderHere } from '@web/components/molecules/WanderHere';
 import { TodayProgram } from '@web/components/organisms/TodayProgram';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
+import { TodayMemories } from '@web/components/organisms/TodayMemories';
 import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
 import { TripNewForm } from '@web/components/organisms/TripNewForm';
 import { useCommand } from '@web/hooks/useCommand';
@@ -41,7 +42,8 @@ const COPY = {
   en: { title: 'My trip' },
 };
 
-const TABS: Tab[] = ['today', 'trip', 'todo', 'messages'];
+// « Souvenirs » took the place of « À faire » (ADR 244): the tasks are the head of the day's thread, their count the day's tab's.
+const TABS: Tab[] = ['today', 'trip', 'memories', 'messages'];
 
 /** What the page shows while it reads the trip: its cards, drawn as they will be, shimmering, and their words for a reader. */
 function Loading({ label }: { label: string }) {
@@ -231,13 +233,14 @@ const TAB_ICONS: Record<Tab, string> = {
   today:
     'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   trip: 'M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6ZM9 4v14M15 6v14',
-  todo: 'M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5',
+  memories:
+    'M4 7.5A1.5 1.5 0 0 1 5.5 6h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 7.5v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5ZM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z',
   messages:
     'M5 5h14a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5Z',
 };
 
 /**
- * The four parts of the page on a phone, one shown at a time; ← → move between them, as tabs do. Each tab is an icon, the one shown
+ * The four parts of the page on a phone (the day, the trip, the memories, the messages), one shown at a time; ← → move between them, as tabs do. Each tab is an icon, the one shown
  * with its name beside it, and a count a small badge; its whole name is its label.
  */
 function Tabs({ todo, unread }: { todo: number; unread: number }) {
@@ -256,18 +259,18 @@ function Tabs({ todo, unread }: { todo: number; unread: number }) {
     document.getElementById(`tab-${next}`)?.focus();
   };
   const label: Record<Tab, string> = {
-    today: W.tabs.today,
+    today: W.tabs.todayWith(todo),
     trip: W.tabs.trip,
-    todo: W.tabs.todo(todo),
+    memories: W.tabs.memories,
     messages: W.tabs.messages(unread),
   };
   const name: Record<Tab, string> = {
     today: W.tabs.today,
     trip: W.tabs.trip,
-    todo: W.tabs.todo(0),
+    memories: W.tabs.memories,
     messages: W.tabs.messages(0),
   };
-  const count: Record<Tab, number> = { today: 0, trip: 0, todo, messages: unread };
+  const count: Record<Tab, number> = { today: todo, trip: 0, memories: 0, messages: unread };
   return (
     <div class="trip-tabs tt-tabs" role="tablist" aria-label={W.tabsLabel} onKeyDown={onKeyDown}>
       {TABS.map(each => (
@@ -356,8 +359,14 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
           <TodayBudget trip={trip} bookings={bookings} />
           <TodayPassport />
         </section>
-        <section id="panel-todo" class="tt-panel" role="tabpanel" aria-labelledby="tab-todo" hidden={tab !== 'todo'}>
-          <TodayTodo items={items} trip={trip} now={now} />
+        <section
+          id="panel-memories"
+          class="tt-panel"
+          role="tabpanel"
+          aria-labelledby="tab-memories"
+          hidden={tab !== 'memories'}
+        >
+          {tab === 'memories' && <TodayMemories trip={trip} now={now} />}
         </section>
         <section
           id="panel-messages"
@@ -397,6 +406,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
         <div class="today-side">
           <TodayTodo items={items} trip={trip} now={now} />
           <TodayMessages trip={trip} titleOf={titleOf} />
+          <TodayMemories trip={trip} now={now} />
           <TodayBudget trip={trip} bookings={bookings} />
           <TodayPassport />
         </div>
