@@ -29,8 +29,14 @@ commercial use allowed; MapLibre draws them in the browser.
   service starts a way on the nearest path, which may be across a square), and no sooner than 15 seconds after the last time: one
   walker asks seldom, as the service's policy wants. The way is put away when the next place is another (the walker arrived, or it
   was told), when the walk stops, or when the walker closes it.
-- **The map** is OpenFreeMap's « Bright » style, drawn by MapLibre from cdnjs, loaded only when a way is shown; its credits stay
-  folded to their button, so as not to cover the way on a phone.
+- **The map** is OpenFreeMap's « Bright » style, drawn by MapLibre from cdnjs; its credits stay folded to their button, so as not to
+  cover the way on a phone.
+- **The walk is a player, in the guide's looks** (the owner, the same day: « Est-ce que l'on pourrait faire ressembler cette page
+  plus à un lecteur à la Spotify ? Un peu comme la page guide »): the map, with the walker and the next place, is its artwork from
+  the moment the walk has a position, and the way is drawn on it once asked; the place told or the next one is its track, with the
+  arrow beside the distance; the distance walked towards the next place since it was pointed to is its progress; a round button
+  starts and stops the walk, between skipping what is told and the pocket; « Y aller » and the voice of the turns are two pills
+  under it, and the next turn a card below, as the guide's story is. Before the walk starts, a record spins in the map's place.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the
@@ -38,7 +44,8 @@ commercial use allowed; MapLibre draws them in the browser.
 
 ## Consequences
 
-- A walker follows the way without leaving the walk; the arrow stays for one who does not ask for it.
+- A walker follows the way without leaving the walk; the arrow stays for one who does not ask for it. The map is loaded as soon as
+  the walk has a position, not only once a way is asked.
 - The way depends on a community service with no promise of availability: when it fails, the walk says so and Google Maps remains.
   A walk opened to many accounts would want a routing service of Akoste's own or a paid one, behind the same page.
 - The site's other maps keep Leaflet and OpenStreetMap's tiles: moving them to OpenFreeMap is another decision.
