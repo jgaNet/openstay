@@ -64,3 +64,20 @@ export interface ActivitySearchView {
   sights: StageSightView[];
   source: { name: string; licence: string; url: string };
 }
+
+/** A place a walk tells when the walker passes by (ADR 245): a site Akoste knows, with its point and what its source says of it. */
+export interface WalkPlaceView {
+  id: string;
+  title: string;
+  kind: string;
+  summary: string | null;
+  place: { name: string; lat: number; lng: number };
+  imageUrl: string | null;
+  url: string | null;
+}
+
+/** The places around a walker, the nearest first. */
+export interface WalkPlacesView {
+  places: WalkPlaceView[];
+  source: { name: string; licence: string; url: string };
+}

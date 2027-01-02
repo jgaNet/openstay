@@ -1341,3 +1341,49 @@ export const CompleteVisitGuideStepBodySchema = {
   required: ['stepId'],
   properties: { stepId: { type: 'string' } },
 } as const;
+
+/** The point a walker asks the places around (ADR 245). */
+export const GetWalkPlacesQuerySchema = {
+  type: 'object',
+  required: ['lat', 'lng'],
+  properties: {
+    lat: { type: 'string', description: 'A latitude, as a decimal number' },
+    lng: { type: 'string', description: 'A longitude, as a decimal number' },
+    lang: { type: 'string' },
+  },
+} as const;
+
+/** The places a walk tells around a walker, the nearest first (ADR 245). */
+export const GetWalkPlacesResSchema = {
+  200: {
+    type: 'object',
+    required: ['places', 'source'],
+    properties: {
+      places: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'title', 'kind', 'summary', 'place', 'imageUrl', 'url'],
+          properties: {
+            id: { type: 'string' },
+            title: { type: 'string' },
+            kind: { type: 'string' },
+            summary: { type: ['string', 'null'] },
+            place: {
+              type: 'object',
+              required: ['name', 'lat', 'lng'],
+              properties: { name: { type: 'string' }, lat: { type: 'number' }, lng: { type: 'number' } },
+            },
+            imageUrl: { type: ['string', 'null'] },
+            url: { type: ['string', 'null'] },
+          },
+        },
+      },
+      source: {
+        type: 'object',
+        required: ['name', 'licence', 'url'],
+        properties: { name: { type: 'string' }, licence: { type: 'string' }, url: { type: 'string' } },
+      },
+    },
+  },
+} as const;

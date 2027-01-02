@@ -12,7 +12,13 @@ export interface ReservableFeature {
 export type ReservableFeatures = readonly ReservableFeature[];
 
 /**
- * The reservable features of this release. None yet (the feature-reservations storm): the first feature written for a client adds
- * itself here, with the port of its own context that asks Activations, and is taken out once it is open to everyone for good.
+ * The reservable features of this release (the feature-reservations storm): a feature adds itself here, with the port of its own
+ * context that asks Activations, and is taken out once it is open to everyone for good. The walk mode is the first (ADR 245).
  */
-export const RESERVABLE_FEATURES: ReservableFeatures = [];
+export const RESERVABLE_FEATURES: ReservableFeatures = [
+  {
+    name: 'walk-mode',
+    description:
+      'Le mode balade : de la musique en marchant, et un guide qui raconte les lieux devant lesquels on passe, puis indique le suivant.',
+  },
+];

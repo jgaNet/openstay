@@ -10287,3 +10287,197 @@ body[data-page='today'][data-daypart] .tt-tabs {
   margin: 14px 0 0;
   font-size: 0.82rem;
 }
+
+/* « Balade » (ADR 245): the music, the start, then the place told and the next one with its arrow, short on a phone. */
+.tt-walk-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+.walk .lede {
+  margin-bottom: 14px;
+}
+.walk-music,
+.walk-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.walk-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--line, #e5e7eb);
+}
+.walk-switch button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.walk-switch button[aria-pressed='true'] {
+  background: var(--teal, #0f766e);
+  color: #fff;
+  font-weight: 600;
+}
+.walk-spotify {
+  min-height: 152px;
+}
+.walk-spotify iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+}
+.walk-link {
+  display: flex;
+  gap: 8px;
+}
+.walk-link input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+}
+.walk .walk-hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.walk-radio {
+  width: 100%;
+}
+.walk-go {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.walk-go .pill-btn {
+  justify-content: center;
+  min-height: 48px;
+  font-size: 1.05rem;
+}
+.walk-now {
+  margin-top: 16px;
+}
+.walk .walk-count {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.walk-telling,
+.walk-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--soft, rgba(15, 118, 110, 0.08));
+}
+.walk-telling strong,
+.walk-next-text {
+  flex: 1;
+  min-width: 0;
+}
+.walk-next-text {
+  display: grid;
+}
+.walk-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, #6b7280);
+}
+.walk-telling {
+  flex-wrap: wrap;
+}
+.walk-telling .walk-label {
+  flex-basis: 100%;
+}
+.walk-arrow {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--teal, #0f766e);
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 700;
+  transition: transform 0.4s ease;
+}
+.walk-stop {
+  justify-self: start;
+}
+.walk {
+  min-width: 0;
+}
+.walk-now {
+  margin: 0 0 16px;
+}
+.walk-link input {
+  padding: 10px 14px;
+  border: 1px solid var(--line, #d1d5db);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+}
+.walk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* The pocket mode: black over everything, the page under it takes no tap, the place told or the next one dim in the middle. */
+.walk-pocketed,
+.walk-pocketed body {
+  overflow: hidden;
+}
+.walk-pocket {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  padding: 24px 24px calc(24px + env(safe-area-inset-bottom));
+  background: #000;
+  color: #8c8c8c;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.walk-pocket-line {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.walk-pocket-line strong {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+.walk-pocket-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.walk-pocket-arrow {
+  font-size: 3rem;
+  line-height: 1;
+  transition: transform 0.4s ease;
+}
+.walk-pocket-exit {
+  min-height: 56px;
+  padding: 0 28px;
+  border: 1px solid #3c3c3c;
+  border-radius: 999px;
+  background: #000;
+  color: #8c8c8c;
+  font: inherit;
+  touch-action: none;
+}
+.walk-pocket-exit:active {
+  border-color: #8c8c8c;
+}

@@ -12,6 +12,8 @@ import {
   EntryParamsSchema,
   GetAgendaResSchema,
   SearchActivitiesQuerySchema,
+  GetWalkPlacesQuerySchema,
+  GetWalkPlacesResSchema,
   SearchActivitiesResSchema,
   AddStageBodySchema,
   AddVisitsBodySchema,
@@ -400,6 +402,12 @@ export const tripRoutes = function (
     '/activities',
     { schema: { tags: agendaTags, querystring: SearchActivitiesQuerySchema, response: SearchActivitiesResSchema } },
     trips.searchActivities.bind(trips),
+  );
+  // The places a walk tells around the walker (ADR 245), reserved first to chosen accounts.
+  fastify.get(
+    '/walks/places',
+    { schema: { tags: agendaTags, querystring: GetWalkPlacesQuerySchema, response: GetWalkPlacesResSchema } },
+    trips.getWalkPlaces.bind(trips),
   );
 
   done();
