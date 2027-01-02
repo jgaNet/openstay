@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Point, WalkRoute } from '@web/lib/walk';
 
 /**
- * The map of the way to the next place, in the walk (ADR 247): OpenFreeMap's « Bright » style drawn by MapLibre, loaded only when a
- * way is shown; the way, the place at its end, and the walker, followed as they go unless they moved the map themselves.
+ * The walk's map (ADR 247), the artwork of its player: OpenFreeMap's « Bright » style drawn by MapLibre, loaded once the walk has a
+ * position; the walker, followed as they go unless they moved the map themselves, the next place, and the way to it once asked.
  */
 
 const MAPLIBRE = 'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/';
@@ -32,11 +32,14 @@ function load(): Promise<MapLibre> {
   return loading;
 }
 
-const lineOf = (route: WalkRoute) => ({
-  type: 'Feature',
-  properties: {},
-  geometry: { type: 'LineString', coordinates: route.line.map(p => [p.lng, p.lat]) },
-});
+const lineOf = (route: WalkRoute | null) =>
+  route
+    ? {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: route.line.map(p => [p.lng, p.lat]) },
+      }
+    : { type: 'FeatureCollection', features: [] };
 
 export function WalkRouteMap({
   route,
@@ -45,25 +48,49 @@ export function WalkRouteMap({
   label,
   failed,
 }: {
-  route: WalkRoute;
+  route: WalkRoute | null;
   at: Point;
-  to: Point;
+  to: Point | null;
   label: string;
   failed: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
+  const lib = useRef<any>(null);
   const walker = useRef<any>(null);
   const end = useRef<any>(null);
   const follow = useRef(true);
+  const ready = useRef(false);
   const [broken, setBroken] = useState(false);
+  const now = useRef({ route, at, to });
+  now.current = { route, at, to };
 
-  // The map, once: the style, the way's line, the two markers.
+  const place = () => {
+    const m = map.current;
+    const target = now.current.to;
+    if (!m || !lib.current) return;
+    if (!target) {
+      end.current?.remove();
+      end.current = null;
+    } else if (end.current) end.current.setLngLat([target.lng, target.lat]);
+    else end.current = new lib.current.Marker({ color: '#c2410c' }).setLngLat([target.lng, target.lat]).addTo(m);
+  };
+  const show = () => {
+    const m = map.current;
+    if (!m || !ready.current) return;
+    m.getSource('way')?.setData(lineOf(now.current.route));
+    follow.current = true;
+    if (now.current.route) fit(m, now.current.route, now.current.at);
+    else m.easeTo({ center: [now.current.at.lng, now.current.at.lat], zoom: 16, duration: 0 });
+  };
+
+  // The map, once: the style, the way's line (empty until one is asked), the walker and the next place.
   useEffect(() => {
     let gone = false;
     load()
       .then(maplibre => {
         if (gone || !box.current) return;
+        lib.current = maplibre;
         const m = new maplibre.Map({
           container: box.current,
           style: STYLE,
@@ -75,10 +102,10 @@ export function WalkRouteMap({
         const dot = document.createElement('span');
         dot.className = 'walk-route-me';
         walker.current = new maplibre.Marker({ element: dot }).setLngLat([at.lng, at.lat]).addTo(m);
-        end.current = new maplibre.Marker({ color: '#c2410c' }).setLngLat([to.lng, to.lat]).addTo(m);
+        place();
         m.on('dragstart', () => (follow.current = false));
         m.on('load', () => {
-          m.addSource('way', { type: 'geojson', data: lineOf(route) });
+          m.addSource('way', { type: 'geojson', data: lineOf(null) });
           m.addLayer({
             id: 'way-casing',
             type: 'line',
@@ -93,10 +120,11 @@ export function WalkRouteMap({
             layout: { 'line-join': 'round', 'line-cap': 'round' },
             paint: { 'line-color': '#1f5f7a', 'line-width': 5 },
           });
-          // The credits folded to their button: open, they would cover the way on a phone.
+          // The credits folded to their button: open, they would cover the artwork on a phone.
           box.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
           m.resize();
-          fit(m, route, at);
+          ready.current = true;
+          show();
         });
       })
       .catch(() => !gone && setBroken(true));
@@ -104,25 +132,18 @@ export function WalkRouteMap({
       gone = true;
       map.current?.remove();
       map.current = null;
+      ready.current = false;
     };
   }, []);
 
-  // A new way (the walker left the old one): drawn, and the map shows all of it again.
-  useEffect(() => {
-    const m = map.current;
-    const source = m?.getSource?.('way');
-    if (!source) return;
-    source.setData(lineOf(route));
-    end.current?.setLngLat([to.lng, to.lat]);
-    follow.current = true;
-    fit(m, route, at);
-  }, [route]);
-
+  // A way asked, asked again or put away: drawn, and the map shows all of it, or the walker again.
+  useEffect(show, [route]);
+  // The next place: its marker moved, or gone.
+  useEffect(place, [to?.lat, to?.lng]);
   // The walker, where they are; the map with them while they leave it be.
   useEffect(() => {
     walker.current?.setLngLat([at.lng, at.lat]);
-    if (follow.current && map.current?.getSource?.('way'))
-      map.current.easeTo({ center: [at.lng, at.lat], duration: 600 });
+    if (follow.current && ready.current) map.current.easeTo({ center: [at.lng, at.lat], duration: 600 });
   }, [at.lat, at.lng]);
 
   if (broken) return <p class="muted small map-fail">{failed}</p>;

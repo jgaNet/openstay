@@ -42,6 +42,9 @@ import {
 const COPY = {
   fr: {
     title: 'Balade',
+    withMusic: (what: string) => `En musique, avec ${what}`,
+    minutes: (n: number) => `≈ ${n} min`,
+    mapHere: 'Carte autour de vous',
     lede: 'Marchez en musique : Akoste raconte les lieux devant lesquels vous passez, puis vous indique le suivant.',
     music: 'Musique',
     spotify: 'Spotify',
@@ -103,6 +106,9 @@ const COPY = {
   },
   en: {
     title: 'Walk',
+    withMusic: (what: string) => `With music, from ${what}`,
+    minutes: (n: number) => `≈ ${n} min`,
+    mapHere: 'Map around you',
     lede: 'Walk with music: Akoste tells the places you pass by, then points to the next one.',
     music: 'Music',
     spotify: 'Spotify',
@@ -164,7 +170,16 @@ const COPY = {
 };
 
 /** FIP, Radio France's music radio (ADR 245): its public stream. */
-export // A speaker, with its waves when the turns are said aloud, crossed out when they are not.
+export // The player's controls, as the guide's (ADR 239): play, stop, skip what is told, the pocket; a walker on the artwork; the way.
+const PLAY = 'M7 4.5v15l12-7.5z';
+const STOP = 'M6.5 6.5h11v11h-11z';
+const SKIP = 'M18 5.5v13M5 6v12l9.5-6z';
+const MOON = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
+const WALKER =
+  'M13 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 21l2.5-7 2.5 2.5V21M8 12.5l2-4.5 3.5 1 2 3.5M11.5 14l-1.5-5';
+const ROUTE =
+  'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 15V9a4 4 0 0 1 4-4h6M18 9v6a4 4 0 0 1-4 4H8';
+// A speaker, with its waves when the turns are said aloud, crossed out when they are not.
 const SPEAKER_ON = 'M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14';
 const SPEAKER_OFF = 'M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6';
 /** Where the walker's choice to hear the turns is kept, on the device. */
@@ -584,6 +599,14 @@ export default function WalkPage() {
     else window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
   };
   const turn = next ? (next.bearing - (heading ?? 0) + 360) % 360 : 0;
+  // The progress towards the next place: how much of the distance it was at, when first pointed to, is walked.
+  const pointed = useRef<{ id: string; metres: number } | null>(null);
+  if (next && pointed.current?.id !== next.place.id) pointed.current = { id: next.place.id, metres: next.metres };
+  const progress =
+    walking && next && pointed.current
+      ? Math.max(0, Math.min(1, 1 - next.metres / Math.max(1, pointed.current.metres)))
+      : 0;
+  const musicName = music === 'spotify' ? copy.spotify : copy.radio;
 
   return (
     <div class="account-col">
@@ -607,175 +630,221 @@ export default function WalkPage() {
           guide={offered?.guide ? { label: copy.pocketGuide, onHold: listenToGuide } : null}
         />
       )}
-      <section id="walk" class="walk">
-        <h1>{copy.title}</h1>
-        <p class="lede">{copy.lede}</p>
+      {/* The walk as a player, in the guide's looks (the owner, 2 January 2027: « Est-ce que l'on pourrait faire ressembler cette
+          page plus à un lecteur à la Spotify ? Un peu comme la page guide »): the map as the artwork, the place told or the next
+          one as the track, the distance left to it as the progress, the walk's play button between skipping and the pocket. */}
+      <section id="walk" class={`walk walk-player guide-stage${walking ? ' playing' : ''}`}>
+        <div class="walk-head">
+          <h1>{copy.title}</h1>
+          <p>
+            {walking && places
+              ? `${copy.around(places.length)} · ${copy.heard(heard.size)}`
+              : copy.withMusic(musicName)}
+          </p>
+        </div>
         <Alert />
-        {!walking ? (
-          <div class="walk-go">
-            <button type="button" class="pill-btn primary" data-action="walk-start" onClick={() => void start()}>
-              {copy.start}
-            </button>
-            <p class="muted">{copy.screen}</p>
-          </div>
-        ) : (
-          <div class="today-card walk-now" aria-live="polite">
-            {!at || !places ? (
-              <p class="muted">{copy.locating}</p>
-            ) : (
-              <>
-                <p class="muted walk-count">
-                  {copy.around(places.length)} · {copy.heard(heard.size)}
-                </p>
-                {telling && (
-                  <div class="walk-telling" data-place={telling.id}>
-                    <span class="walk-label">{telling.kind === 'visit' ? copy.guideOf : copy.telling}</span>
-                    <strong>{telling.title}</strong>
-                    <button type="button" class="pill-btn" data-action="walk-skip" onClick={skip}>
-                      {copy.skip}
-                    </button>
-                  </div>
-                )}
-                {offered?.guide && offered.tripId && (
-                  <div
-                    class="walk-offer"
-                    data-place={offered.id}
-                    onClickCapture={e => {
-                      // The guide played: the music and the telling step aside for it.
-                      if ((e.target as Element).closest('[data-action="guide-start"]')) {
-                        window.speechSynthesis?.cancel();
-                        pauseMusic();
-                        musicOn.current = false;
-                      }
-                    }}
-                  >
-                    <p class="walk-offer-head">
-                      <span class="walk-label">{copy.youAreAt}</span>
-                      <strong>{offered.title}</strong>
-                    </p>
-                    <p class="walk-label">{copy.openGuide}</p>
-                    <VisitGuidePlayer
-                      straight={pocket}
-                      tripId={offered.tripId}
-                      visitId={offered.id.replace(/^visit:/, '')}
-                      summary={offered.guide}
-                      place={offered.place}
-                    />
-                    <button
-                      type="button"
-                      class="link-btn"
-                      data-action="walk-offer-dismiss"
-                      onClick={() => setOffered(null)}
-                    >
-                      {copy.notNow}
-                    </button>
-                  </div>
-                )}
-                {next ? (
-                  <div class="walk-next" data-place={next.place.id}>
-                    <span
-                      class="walk-arrow"
-                      role="img"
-                      aria-label={copy.arrow(sayNext(next, heading, lang()))}
-                      style={{ transform: `rotate(${Math.round(turn)}deg)` }}
-                    >
-                      ↑
-                    </span>
-                    <span class="walk-next-text">
-                      <span class="walk-label">{copy.next}</span>
-                      <strong>{next.place.title}</strong>
-                      <span class="muted">{copy.away(next.metres)}</span>
-                    </span>
-                    {!wayOn && (
-                      <button
-                        type="button"
-                        class="pill-btn"
-                        data-action="walk-follow"
-                        onClick={() => {
-                          setWay({ placeId: next.place.id, route: null });
-                          void askWay(at, next.place);
-                        }}
-                      >
-                        {copy.follow}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <p class="muted">{copy.nothingNext}</p>
-                )}
-                {next && wayOn && (
-                  <div class="walk-way" data-way={wayOn.route ? 'drawn' : wayOn.failed ? 'failed' : 'asked'}>
-                    {wayOn.route ? (
-                      <>
-                        <div class="walk-way-head">
-                          <p class="walk-way-turn" aria-live="polite">
-                            {turnNow && (
-                              <>
-                                {turnNow.step.type !== 'arrive' && <strong>{inMetres(turnNow.metres, lang())}</strong>}
-                                <span>{turnOf(turnNow.step, lang())}</span>
-                              </>
-                            )}
-                          </p>
-                          <button
-                            type="button"
-                            class="walk-way-voice"
-                            data-action="walk-say-turns"
-                            aria-label={copy.sayTurns}
-                            title={copy.sayTurns}
-                            aria-pressed={sayTurns ? 'true' : 'false'}
-                            onClick={toggleSayTurns}
-                          >
-                            <IconSvg path={sayTurns ? SPEAKER_ON : SPEAKER_OFF} />
-                          </button>
-                        </div>
-                        <p class="muted walk-way-sum">
-                          {copy.waySummary(
-                            copy.away(wayOn.route.metres),
-                            Math.max(1, Math.round(wayOn.route.seconds / 60)),
-                          )}
-                        </p>
-                        <WalkRouteMap
-                          route={wayOn.route}
-                          at={at}
-                          to={next.place.point}
-                          label={copy.wayMap(next.place.title)}
-                          failed={copy.wayMapFailed}
-                        />
-                      </>
-                    ) : wayOn.failed ? (
-                      <p class="muted">{copy.wayFailed}</p>
-                    ) : null}
-                    <div class="walk-way-acts">
-                      <a
-                        class="link-btn"
-                        target="_blank"
-                        rel="noopener"
-                        data-action="walk-google"
-                        // On foot, in the phone's maps app, as Akoste's other directions: the fallback of the way drawn here.
-                        href={`https://www.google.com/maps/dir/?api=1&origin=${at.lat},${at.lng}&destination=${next.place.point.lat},${next.place.point.lng}&travelmode=walking`}
-                      >
-                        {copy.wayGoogle}
-                      </a>
-                      <button type="button" class="link-btn" data-action="walk-way-close" onClick={() => setWay(null)}>
-                        {copy.wayClose}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-            <div class="walk-actions">
-              <button type="button" class="pill-btn primary" data-action="walk-pocket" onClick={() => setPocket(true)}>
-                {copy.pocket}
-              </button>
-              <button type="button" class="pill-btn walk-stop" data-action="walk-stop" onClick={() => stop()}>
-                {copy.stop}
-              </button>
+        <figure class="guide-art walk-art">
+          {walking && at ? (
+            <WalkRouteMap
+              route={wayOn?.route ?? null}
+              at={at}
+              to={next?.place.point ?? null}
+              label={next ? copy.wayMap(next.place.title) : copy.mapHere}
+              failed={copy.wayMapFailed}
+            />
+          ) : (
+            <div class="guide-art-plain" aria-hidden="true">
+              <span class="guide-disc">
+                <span>
+                  <IconSvg path={WALKER} />
+                </span>
+              </span>
             </div>
-            <p class="muted walk-hint">{copy.pocketHint}</p>
+          )}
+        </figure>
+        <div class="guide-track walk-now" aria-live="polite">
+          {!walking ? (
+            <>
+              <h2>{copy.title}</h2>
+              <p class="guide-artist">{copy.lede}</p>
+            </>
+          ) : !at || !places ? (
+            <>
+              <h2>{copy.title}</h2>
+              <p class="guide-artist">{copy.locating}</p>
+            </>
+          ) : telling ? (
+            <div class="walk-telling" data-place={telling.id}>
+              <h2>{telling.title}</h2>
+              <p class="guide-artist">{telling.kind === 'visit' ? copy.guideOf : copy.telling}</p>
+            </div>
+          ) : next ? (
+            <div class="walk-next" data-place={next.place.id}>
+              <h2>{next.place.title}</h2>
+              <p class="guide-artist">
+                <span
+                  class="walk-arrow"
+                  role="img"
+                  aria-label={copy.arrow(sayNext(next, heading, lang()))}
+                  style={{ transform: `rotate(${Math.round(turn)}deg)` }}
+                >
+                  ↑
+                </span>
+                {copy.next} · {copy.away(next.metres)}
+              </p>
+            </div>
+          ) : (
+            <>
+              <h2>{copy.title}</h2>
+              <p class="guide-artist">{copy.nothingNext}</p>
+            </>
+          )}
+        </div>
+        <div class="guide-scrub" aria-hidden="true">
+          <i style={{ width: `${progress * 100}%` }} />
+          <em style={{ left: `${progress * 100}%` }} />
+        </div>
+        <div class="guide-times" aria-hidden="true">
+          <span>{walking && next ? copy.away(next.metres) : ''}</span>
+          <span>{walking && next ? copy.minutes(Math.max(1, Math.round(next.metres / 80))) : ''}</span>
+        </div>
+        <div class="guide-controls">
+          <button
+            type="button"
+            class="guide-skip"
+            aria-label={copy.skip}
+            data-action="walk-skip"
+            disabled={!telling}
+            onClick={skip}
+          >
+            <IconSvg path={SKIP} />
+          </button>
+          {walking ? (
+            <button
+              type="button"
+              class="guide-play"
+              aria-label={copy.stop}
+              data-action="walk-stop"
+              onClick={() => stop()}
+            >
+              <IconSvg path={STOP} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              class="guide-play"
+              aria-label={copy.start}
+              data-action="walk-start"
+              onClick={() => void start()}
+            >
+              <IconSvg path={PLAY} />
+            </button>
+          )}
+          <button
+            type="button"
+            class="guide-skip"
+            aria-label={copy.pocket}
+            data-action="walk-pocket"
+            disabled={!walking}
+            onClick={() => setPocket(true)}
+          >
+            <IconSvg path={MOON} />
+          </button>
+        </div>
+        {walking && next && at && (
+          <div class="guide-auto-row walk-chips">
+            <button
+              type="button"
+              class={`guide-auto${wayOn ? ' on' : ''}`}
+              aria-pressed={wayOn ? 'true' : 'false'}
+              data-action={wayOn ? 'walk-way-close' : 'walk-follow'}
+              onClick={() => {
+                if (wayOn) return setWay(null);
+                setWay({ placeId: next.place.id, route: null });
+                void askWay(at, next.place);
+              }}
+            >
+              <IconSvg path={ROUTE} />
+              {copy.follow}
+            </button>
+            {wayOn?.route && (
+              <button
+                type="button"
+                class={`guide-auto${sayTurns ? ' on' : ''}`}
+                data-action="walk-say-turns"
+                aria-label={copy.sayTurns}
+                title={copy.sayTurns}
+                aria-pressed={sayTurns ? 'true' : 'false'}
+                onClick={toggleSayTurns}
+              >
+                <IconSvg path={sayTurns ? SPEAKER_ON : SPEAKER_OFF} />
+              </button>
+            )}
           </div>
         )}
-        <div class="today-card walk-music">
+        <p class="muted walk-hint">{walking ? copy.pocketHint : copy.screen}</p>
+        {walking && next && at && wayOn && (
+          <div class="guide-card walk-way" data-way={wayOn.route ? 'drawn' : wayOn.failed ? 'failed' : 'asked'}>
+            {wayOn.route ? (
+              <>
+                <p class="walk-way-turn">
+                  {turnNow && (
+                    <>
+                      {turnNow.step.type !== 'arrive' && <strong>{inMetres(turnNow.metres, lang())}</strong>}
+                      <span>{turnOf(turnNow.step, lang())}</span>
+                    </>
+                  )}
+                </p>
+                <p class="muted walk-way-sum">
+                  {copy.waySummary(copy.away(wayOn.route.metres), Math.max(1, Math.round(wayOn.route.seconds / 60)))}
+                </p>
+              </>
+            ) : wayOn.failed ? (
+              <p class="muted">{copy.wayFailed}</p>
+            ) : null}
+            <a
+              class="link-btn"
+              target="_blank"
+              rel="noopener"
+              data-action="walk-google"
+              // On foot, in the phone's maps app, as Akoste's other directions: the fallback of the way drawn here.
+              href={`https://www.google.com/maps/dir/?api=1&origin=${at.lat},${at.lng}&destination=${next.place.point.lat},${next.place.point.lng}&travelmode=walking`}
+            >
+              {copy.wayGoogle}
+            </a>
+          </div>
+        )}
+        {walking && offered?.guide && offered.tripId && (
+          <div
+            class="guide-card walk-offer"
+            data-place={offered.id}
+            onClickCapture={e => {
+              // The guide played: the music and the telling step aside for it.
+              if ((e.target as Element).closest('[data-action="guide-start"]')) {
+                window.speechSynthesis?.cancel();
+                pauseMusic();
+                musicOn.current = false;
+              }
+            }}
+          >
+            <p class="walk-offer-head">
+              <span class="walk-label">{copy.youAreAt}</span>
+              <strong>{offered.title}</strong>
+            </p>
+            <p class="walk-label">{copy.openGuide}</p>
+            <VisitGuidePlayer
+              straight={pocket}
+              tripId={offered.tripId}
+              visitId={offered.id.replace(/^visit:/, '')}
+              summary={offered.guide}
+              place={offered.place}
+            />
+            <button type="button" class="link-btn" data-action="walk-offer-dismiss" onClick={() => setOffered(null)}>
+              {copy.notNow}
+            </button>
+          </div>
+        )}
+        <div class="guide-card walk-music">
           <div class="walk-switch" role="group" aria-label={copy.music}>
             {(['radio', 'spotify'] as const).map(each => (
               <button

@@ -10431,15 +10431,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
   margin-top: 10px;
   font-size: 0.9rem;
 }
-.walk .lede {
-  margin-bottom: 14px;
-}
-.walk-music,
-.walk-now {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
 .walk-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -10486,37 +10477,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-radio {
   width: 100%;
 }
-.walk-go {
-  display: grid;
-  gap: 8px;
-  margin: 16px 0;
-}
-.walk-go .pill-btn {
-  justify-content: center;
-  min-height: 48px;
-  font-size: 1.05rem;
-}
-.walk-now {
-  margin-top: 16px;
-}
-.walk .walk-count {
-  margin: 0;
-  font-size: 0.85rem;
-}
-.walk-telling,
-.walk-next {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--soft, rgba(15, 118, 110, 0.08));
-}
 /* The way to the next place, drawn in the walk (ADR 247): the next turn, the map, the fallback. */
-.walk-way {
-  display: grid;
-  gap: 8px;
-}
 .walk-way-turn {
   display: flex;
   flex-wrap: wrap;
@@ -10525,48 +10486,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
   margin: 0;
   font-size: 1.05rem;
 }
-.walk-way-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.walk-way-head .walk-way-turn {
-  flex: 1;
-  min-width: 0;
-}
-.walk-way-voice {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line, #d6d3cc);
-  border-radius: 50%;
-  background: #fff;
-  color: var(--ink, #123447);
-  cursor: pointer;
-}
-.walk-way-voice svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.walk-way-voice[aria-pressed='true'] {
-  background: var(--teal, #0f766e);
-  border-color: var(--teal, #0f766e);
-  color: #fff;
-}
 .walk-way-sum {
   margin: 0;
-}
-.walk-route-map {
-  height: 240px;
-  border-radius: 12px;
-  overflow: hidden;
 }
 .walk-route-me {
   width: 16px;
@@ -10576,37 +10497,13 @@ body[data-page='today'][data-daypart] .tt-tabs {
   background: #2563eb;
   box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.22);
 }
-.walk-way-acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-.walk-telling strong,
-.walk-next-text {
-  flex: 1;
-  min-width: 0;
-}
-.walk-next-text {
-  display: grid;
-}
 .walk-label {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted, #6b7280);
 }
-.walk-telling {
-  flex-wrap: wrap;
-}
 /* A visit with a guide the walker arrived at: its whole guide offered, the guide's own mini player, and « not now ». */
-.walk-offer {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--teal, #0f766e);
-  border-radius: 12px;
-}
 /* The walker's own Spotify app, driven from the walk (ADR 246): what plays there, and the ways to it. */
 .walk-spotify-app {
   display: grid;
@@ -10632,29 +10529,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-offer [data-action='walk-offer-dismiss'] {
   justify-self: start;
 }
-.walk-telling .walk-label {
-  flex-basis: 100%;
-}
-.walk-arrow {
-  display: grid;
-  place-items: center;
-  flex: 0 0 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--teal, #0f766e);
-  color: #fff;
-  font-size: 1.4rem;
-  font-weight: 700;
-  transition: transform 0.4s ease;
-}
-.walk-stop {
-  justify-self: start;
-}
 .walk {
   min-width: 0;
-}
-.walk-now {
-  margin: 0 0 16px;
 }
 .walk-link input {
   padding: 10px 14px;
@@ -10662,11 +10538,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
   border-radius: 999px;
   background: transparent;
   color: inherit;
-}
-.walk-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 /* The pocket mode: black over everything, the page under it takes no tap, the place told or the next one dim in the middle. */
 .walk-pocketed,
@@ -10885,4 +10756,138 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .walk-pocket-guide {
   color: #b4b4b4;
+}
+
+/* The walk as a player, in the guide's looks (the owner, 2 January 2027): the guide's colours and lights behind it, the map as the
+   artwork, the place told or the next one as the track, the distance left as the progress, the walk's play button. */
+.walk-player {
+  --guide: #17707f;
+  --guide-warm: #f2a65a;
+  --guide-pink: #e86a8a;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 16px 14px 18px;
+  border-radius: 24px;
+  overflow: clip;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--guide) 42%, var(--bg)) 0, var(--bg) 420px);
+}
+:root[data-theme='dark'] .walk-player {
+  --guide: #3bb3c3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .walk-player {
+    --guide: #3bb3c3;
+  }
+}
+.walk-player::before,
+.walk-player::after {
+  position: absolute;
+  z-index: -1;
+  width: 120vw;
+  height: 120vw;
+  border-radius: 50%;
+  content: '';
+  filter: blur(70px);
+  opacity: 0.35;
+  pointer-events: none;
+  animation: guide-drift 18s ease-in-out infinite alternate;
+}
+.walk-player::before {
+  top: -60vw;
+  left: -45vw;
+  background: var(--guide);
+}
+.walk-player::after {
+  top: -20vw;
+  right: -60vw;
+  background: var(--guide-warm);
+  opacity: 0.22;
+  animation-delay: -9s;
+}
+.walk-head {
+  margin: 0 0 14px;
+  text-align: center;
+}
+.walk-head h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.walk-head p {
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.walk-art {
+  width: min(100%, 46vh);
+}
+.walk-art .walk-route-map {
+  width: 100%;
+  height: 100%;
+}
+.walk-art .guide-disc span svg {
+  width: 58%;
+  height: 58%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.walk-player.playing .walk-art {
+  animation: none;
+}
+.walk-now {
+  min-height: 3.6em;
+}
+.walk-now .guide-artist {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.walk-arrow {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--guide);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  transition: transform 0.4s ease;
+}
+.walk-player .walk-hint {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  text-align: center;
+}
+.walk-chips {
+  gap: 8px;
+}
+.walk-chips .guide-auto[data-action='walk-say-turns'] {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.walk-way {
+  display: grid;
+  gap: 6px;
+}
+.walk-offer {
+  display: grid;
+  gap: 8px;
+}
+.walk-music {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }

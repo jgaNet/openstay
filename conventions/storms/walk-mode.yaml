@@ -30,7 +30,11 @@ hotSpots:
       music paused until it ends (the owner: « sur le mode poche mettre la possibilité de lire le guide si on veut »). Changed on 2
       January 2027 (ADR 247): the next place's way is drawn in the walk on demand — the next turn on the screen, a map with the way
       and the walker, asked again when they leave it — Google Maps kept as the fallback (the owner: « avoir l'itinéraire in app »);
-      a button has the turns said aloud (the owner: « Met un bouton pour avoir les consignes à voix haute »).
+      a button has the turns said aloud (the owner: « Met un bouton pour avoir les consignes à voix haute »). Changed again the same
+      day: the walk is a player in the guide's looks — the map always shown as its artwork, the place told or the next one as its
+      track, the distance left as its progress, a play button that starts and stops the walk, skipping what is told and the pocket
+      beside it (the owner: « Est-ce que l'on pourrait faire ressembler cette page plus à un lecteur à la Spotify ? Un peu comme la
+      page guide »).
   - question: Who may walk, first?
     decision: >-
       Accounts the owner chooses: a feature reserved (ADR 223), the first one; Trips asks Activations whether an account may use it,

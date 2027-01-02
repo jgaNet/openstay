@@ -167,8 +167,9 @@ const FAKE_MAPLIBRE = `(() => {
     }
     on(event, f) { (this.handlers[event] ||= []).push(f); return this; }
     addSource(id, source) {
-      this.sources[id] = { setData: data => window.__map.push(['setData', data.geometry.coordinates.length]) };
-      window.__map.push(['source', id, source.data.geometry.coordinates.length]);
+      const points = data => (data.geometry ? data.geometry.coordinates.length : 0);
+      this.sources[id] = { setData: data => window.__map.push(['setData', points(data)]) };
+      window.__map.push(['source', id, points(source.data)]);
     }
     addLayer(layer) { window.__map.push(['layer', layer.id]); }
     getSource(id) { return this.sources[id]; }
@@ -181,6 +182,7 @@ const FAKE_MAPLIBRE = `(() => {
     constructor(options) { this.name = options && options.element ? options.element.className : 'place'; }
     setLngLat() { return this; }
     addTo() { window.__map.push(['marker', this.name]); return this; }
+    remove() { window.__map.push(['unmarker', this.name]); return this; }
   }
   window.maplibregl = { Map, Marker };
 })();`;
@@ -359,8 +361,10 @@ for (const { root, lang, t } of [
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
       // The way on foot, drawn on the page (ADR 247): asked of the routing service from the walker to the Maison Carrée, its
       // next turn said on the screen, the map in OpenFreeMap's « Bright » style with the way, the place and the walker.
-      await page.click('.walk-next [data-action="walk-follow"]');
-      await page.waitForSelector('.walk-way[data-way="drawn"] .walk-route-map');
+      // The map is the player's artwork while walking: the walker, the next place.
+      await page.waitForSelector('.walk-art .walk-route-map');
+      await page.click('[data-action="walk-follow"]');
+      await page.waitForSelector('.walk-way[data-way="drawn"]');
       assert.equal(routed.length, 1);
       assert.match(
         routed[0],
@@ -372,7 +376,11 @@ for (const { root, lang, t } of [
       const drawn = await page.evaluate(() => window.__map);
       assert.deepEqual(drawn[0], ['map', 'https://tiles.openfreemap.org/styles/bright']);
       assert.ok(
-        drawn.some(([what, id, points]) => what === 'source' && id === 'way' && points === 30),
+        drawn.some(([what, id]) => what === 'source' && id === 'way'),
+        JSON.stringify(drawn),
+      );
+      assert.ok(
+        drawn.some(([what, points]) => what === 'setData' && points === 30),
         JSON.stringify(drawn),
       );
       assert.ok(drawn.some(([what, name]) => what === 'marker' && name === 'walk-route-me'));
@@ -395,12 +403,12 @@ for (const { root, lang, t } of [
       assert.equal(google.origin + google.pathname, 'https://www.google.com/maps/dir/');
       assert.equal(google.searchParams.get('travelmode'), 'walking');
       assert.equal(google.searchParams.get('destination'), '43.8384,4.3561');
-      assert.equal(await page.locator('.walk-next [data-action="walk-follow"]').count(), 0);
+      assert.equal(await page.getAttribute('[data-action="walk-way-close"]', 'aria-pressed'), 'true');
       assert.deepEqual(await axe(page), []);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-way.png`, fullPage: true });
       // Put away: the map gone, « Y aller » back; nothing asked again.
       await page.click('[data-action="walk-way-close"]');
-      await page.waitForSelector('.walk-next [data-action="walk-follow"]');
+      await page.waitForSelector('[data-action="walk-follow"][aria-pressed="false"]');
       assert.equal(await page.locator('.walk-way').count(), 0);
       assert.equal(routed.length, 1);
       // The pocket mode: black over the page, the next place dim in it; a tap does nothing, a finger held unlocks it.
@@ -542,12 +550,11 @@ for (const { root, lang, t } of [
     const { page, context, errors, routed } = await open(root, { way: false });
     try {
       await page.click('[data-action="walk-start"]');
-      await page.waitForSelector('.walk-next[data-place="maison"] [data-action="walk-follow"]');
-      await page.click('.walk-next [data-action="walk-follow"]');
+      await page.waitForSelector('.walk-next[data-place="maison"]');
+      await page.click('[data-action="walk-follow"]');
       await page.waitForSelector('.walk-way[data-way="failed"]');
       assert.ok((await page.textContent('.walk-way')).includes(t.wayFailed));
       assert.equal(await page.locator('.walk-way [data-action="walk-google"]').count(), 1);
-      assert.equal(await page.locator('.walk-route-map').count(), 0);
       assert.equal(routed.length, 1);
       assert.deepEqual(errors, []);
     } finally {
