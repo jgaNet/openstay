@@ -59,7 +59,10 @@ const COPY = {
     spotifyApp:
       'Votre musique joue dans l’app Spotify du téléphone, même écran éteint : Akoste la met en pause quand il raconte un lieu, puis la relance. Spotify demande un compte Premium.',
     spotifySignIn: 'Se connecter à Spotify',
-    spotifySignOut: 'Se déconnecter de Spotify',
+    spotifyPauses: 'Akoste la met en pause quand il raconte un lieu, puis la relance.',
+    spotifyPause: 'Mettre Spotify en pause',
+    spotifyResume: 'Relancer Spotify',
+    spotifySignOut: 'Se déconnecter',
     spotifyOpen: 'Ouvrir Spotify',
     spotifyRefresh: 'Actualiser',
     spotifyPlaying: (device: string) => `En cours sur ${device}`,
@@ -84,6 +87,7 @@ const COPY = {
       n > 1 ? `${n} lieux autour de vous.` : n === 1 ? 'Un lieu autour de vous.' : 'Aucun lieu connu autour de vous.',
     telling: 'En ce moment',
     next: 'Ensuite',
+    headingTo: 'En route vers',
     away: (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`),
     follow: 'Y aller',
     wayMap: (place: string) => `Carte de l’itinéraire à pied jusqu’à ${place}`,
@@ -126,7 +130,10 @@ const COPY = {
     spotifyApp:
       'Your music plays in the Spotify app on your phone, even with the screen off: Akoste pauses it while it tells a place, then plays it again. Spotify asks for a Premium account.',
     spotifySignIn: 'Sign in to Spotify',
-    spotifySignOut: 'Sign out of Spotify',
+    spotifyPauses: 'Akoste pauses it while it tells a place, then plays it again.',
+    spotifyPause: 'Pause Spotify',
+    spotifyResume: 'Play Spotify',
+    spotifySignOut: 'Sign out',
     spotifyOpen: 'Open Spotify',
     spotifyRefresh: 'Refresh',
     spotifyPlaying: (device: string) => `Playing on ${device}`,
@@ -150,6 +157,7 @@ const COPY = {
       n > 1 ? `${n} places around you.` : n === 1 ? 'One place around you.' : 'No known place around you.',
     telling: 'Now',
     next: 'Next',
+    headingTo: 'Heading to',
     away: (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`),
     follow: 'Go there',
     wayMap: (place: string) => `Map of the way on foot to ${place}`,
@@ -185,6 +193,10 @@ const SKIP = 'M18 5.5v13M5 6v12l9.5-6z';
 const MOON = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
 const WALKER =
   'M13 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 21l2.5-7 2.5 2.5V21M8 12.5l2-4.5 3.5 1 2 3.5M11.5 14l-1.5-5';
+const NOTE = 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z';
+const PAUSE = 'M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z';
+const OUT = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
+const AGAIN = 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6';
 const GROW = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
 const SHRINK = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
 const ROUTE =
@@ -732,11 +744,14 @@ export default function WalkPage() {
             </>
           ) : telling ? (
             <div class="walk-telling" data-place={telling.id}>
+              <p class="walk-kicker">{telling.kind === 'visit' ? copy.guideOf : copy.telling}</p>
               <h2>{telling.title}</h2>
-              <p class="guide-artist">{telling.kind === 'visit' ? copy.guideOf : copy.telling}</p>
             </div>
           ) : next ? (
+            // The next place is where the walker goes, not what plays (the owner, 2 January 2027: « Le temple Diane en titre ici
+            // est trompeur »): said so above its name.
             <div class="walk-next" data-place={next.place.id}>
+              <p class="walk-kicker">{copy.headingTo}</p>
               <h2>{next.place.title}</h2>
               <p class="guide-artist">
                 <span
@@ -747,7 +762,7 @@ export default function WalkPage() {
                 >
                   ↑
                 </span>
-                {copy.next} · {copy.away(next.metres)}
+                {copy.away(next.metres)}
               </p>
             </div>
           ) : (
@@ -947,61 +962,90 @@ export default function WalkPage() {
           </div>
           {music === 'spotify' && connect ? (
             <div class="walk-spotify-app" data-spotify={spotifySigned ? 'signed' : 'out'}>
-              <p class="muted walk-hint">{copy.spotifyApp}</p>
               {!spotifySigned ? (
-                <button
-                  type="button"
-                  class="pill-btn primary"
-                  data-action="spotify-sign-in"
-                  onClick={() => void spotifySignIn()}
-                >
-                  {copy.spotifySignIn}
-                </button>
+                <>
+                  <p class="muted walk-hint">{copy.spotifyApp}</p>
+                  <button
+                    type="button"
+                    class="pill-btn primary"
+                    data-action="spotify-sign-in"
+                    onClick={() => void spotifySignIn()}
+                  >
+                    {copy.spotifySignIn}
+                  </button>
+                </>
               ) : (
                 <>
-                  <p class="walk-spotify-now" aria-live="polite">
-                    {spotifyRefusal === 'premium' ? (
-                      copy.spotifyPremium
-                    ) : spotifyRefusal === 'failed' ? (
-                      copy.spotifyFailed
-                    ) : spotifyState?.device ? (
-                      <>
-                        <span class="walk-label">
-                          {spotifyState.playing
-                            ? copy.spotifyPlaying(spotifyState.device)
-                            : copy.spotifyPaused(spotifyState.device)}
-                        </span>
-                        {spotifyState.track && <strong>{spotifyState.track}</strong>}
-                      </>
-                    ) : spotifyState === undefined ? null : (
-                      copy.spotifyNothing
+                  {/* What plays in the walker's Spotify app, as the guide's mini player (the owner, 2 January 2027: « Peux tu
+                      améliorer cette vue »): a cover, the track, the device, and a play button that drives the app. */}
+                  <div class={`walk-spotify-card${spotifyState?.playing ? ' playing' : ''}`}>
+                    <span class="walk-spotify-cover" aria-hidden="true">
+                      <IconSvg path={NOTE} />
+                    </span>
+                    <p class="walk-spotify-now" aria-live="polite">
+                      {spotifyRefusal === 'premium' ? (
+                        copy.spotifyPremium
+                      ) : spotifyRefusal === 'failed' ? (
+                        copy.spotifyFailed
+                      ) : spotifyState?.device ? (
+                        <>
+                          <strong>{spotifyState.track ?? copy.spotify}</strong>
+                          <span class="walk-label">
+                            {spotifyState.playing
+                              ? copy.spotifyPlaying(spotifyState.device)
+                              : copy.spotifyPaused(spotifyState.device)}
+                          </span>
+                        </>
+                      ) : spotifyState === undefined ? null : (
+                        copy.spotifyNothing
+                      )}
+                    </p>
+                    {spotifyState?.device && !spotifyRefusal && (
+                      <button
+                        type="button"
+                        class="walk-spotify-play"
+                        data-action="spotify-play"
+                        aria-label={spotifyState.playing ? copy.spotifyPause : copy.spotifyResume}
+                        aria-pressed={spotifyState.playing ? 'true' : 'false'}
+                        onClick={() => {
+                          const play = !spotifyState.playing;
+                          musicOn.current = play;
+                          setSpotifyState({ ...spotifyState, playing: play });
+                          driveSpotify(play);
+                        }}
+                      >
+                        <IconSvg path={spotifyState.playing ? PAUSE : PLAY} />
+                      </button>
                     )}
-                  </p>
+                  </div>
+                  <p class="muted walk-hint">{copy.spotifyPauses}</p>
                   <div class="walk-spotify-acts">
-                    <a class="pill-btn" href="https://open.spotify.com/" target="_blank" rel="noopener">
+                    <a class="guide-auto" href="https://open.spotify.com/" target="_blank" rel="noopener">
+                      <IconSvg path={OUT} />
                       {copy.spotifyOpen}
                     </a>
                     <button
                       type="button"
-                      class="pill-btn"
+                      class="guide-auto"
                       data-action="spotify-refresh"
                       onClick={() => void readSpotify()}
                     >
+                      <IconSvg path={AGAIN} />
                       {copy.spotifyRefresh}
                     </button>
+                    <button
+                      type="button"
+                      class="link-btn"
+                      data-action="spotify-sign-out"
+                      onClick={() => {
+                        spotifySignOut();
+                        setSpotifySigned(false);
+                        setSpotifyState(undefined);
+                      }}
+                    >
+                      {copy.spotifySignOut}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    class="link-btn"
-                    data-action="spotify-sign-out"
-                    onClick={() => {
-                      spotifySignOut();
-                      setSpotifySigned(false);
-                      setSpotifyState(undefined);
-                    }}
-                  >
-                    {copy.spotifySignOut}
-                  </button>
                 </>
               )}
             </div>

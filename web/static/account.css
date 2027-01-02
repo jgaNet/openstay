@@ -10973,3 +10973,102 @@ body[data-page='today'][data-daypart] .tt-tabs {
   fill: currentColor;
   stroke: none;
 }
+/* Above the track's name, what it is: where the walker goes, or what is told now. */
+.walk-kicker {
+  margin: 0 0 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+/* The walker's Spotify app, as the guide's mini player: a cover, the track and the device, a round play button. */
+.walk-spotify-app {
+  justify-items: stretch;
+}
+.walk-spotify-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.walk-spotify-cover {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 30% 20%, var(--guide-warm), transparent 55%),
+    radial-gradient(circle at 80% 90%, var(--guide-pink), transparent 50%),
+    linear-gradient(135deg, var(--guide), #0b1d26);
+  color: #fff;
+}
+.walk-spotify-cover svg,
+.walk-spotify-acts svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.walk-spotify-acts svg {
+  width: 18px;
+  height: 18px;
+}
+.walk-spotify-card .walk-spotify-now {
+  gap: 2px;
+  min-width: 0;
+}
+.walk-spotify-card .walk-spotify-now strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.walk-spotify-card .walk-label {
+  overflow: hidden;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+.walk-spotify-acts a.guide-auto {
+  text-decoration: none;
+}
+.walk-spotify-play {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--guide), var(--guide-pink) 120%);
+  color: #fff;
+  cursor: pointer;
+}
+.walk-spotify-play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.walk-spotify-card.playing .walk-spotify-cover svg {
+  animation: guide-breathe 1.6s ease-in-out infinite;
+}
+.walk-spotify-app .walk-hint {
+  text-align: left;
+}
+.walk-spotify-acts {
+  align-items: center;
+}
+.walk-spotify-acts .link-btn {
+  margin-left: auto;
+  font-size: 0.85rem;
+}

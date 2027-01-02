@@ -548,6 +548,11 @@ for (const { root, lang, t } of [
       await page.waitForTimeout(300);
       const driven = spotify.calls.filter(c => c.startsWith('PUT'));
       assert.deepEqual(driven.slice(0, 3), ['PUT /me/player/play', 'PUT /me/player/pause', 'PUT /me/player/play']);
+      // Its own round button pauses the app, as the guide's mini player does.
+      await page.click('[data-action="spotify-play"][aria-pressed="true"]');
+      await page.waitForSelector('[data-action="spotify-play"][aria-pressed="false"]');
+      await page.waitForTimeout(200);
+      assert.equal(spotify.calls.filter(c => c.startsWith('PUT')).at(-1), 'PUT /me/player/pause');
       await page.click('[data-action="walk-stop"]');
       // Signed out: the tokens leave the device.
       await page.click('[data-action="spotify-sign-out"]');

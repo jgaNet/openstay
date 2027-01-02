@@ -46,6 +46,10 @@ commercial use allowed; MapLibre draws them in the browser.
 - **The pocket is a mode, not a control** (the owner, the same day: « Le mode avec la lune est mal placé »): a pill named « Mode
   poche » beside « Y aller » and the voice of the turns; the play button keeps the middle, skipping what is told on its right, as
   the guide's next.
+- **The next place is said to be where the walker goes** (the owner, the same day: « Le temple Diane en titre ici est trompeur »):
+  « En route vers » above its name, « En ce moment » above a place being told, as the guide's stage names what it plays.
+- **The walker's Spotify app shows as the guide's mini player** (the owner: « Peux tu améliorer cette vue »): a cover, the track and
+  the device, a round button that pauses or plays the app; the long explanation is for before signing in, a line after.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the
