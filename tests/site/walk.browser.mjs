@@ -26,6 +26,8 @@ before(async () => {
   server = createServer(async (req, res) => {
     let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
     if (path.endsWith('/')) path += 'index.html';
+    // As GitHub Pages does: an address without an extension is the document of that name (/spotify/callback).
+    else if (!extname(path)) path += '.html';
     try {
       const body = await readFile(join(SITE, path));
       res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
@@ -406,7 +408,10 @@ for (const { root, lang, t } of [
       assert.equal(spotify.authorize.client_id, SPOTIFY_CLIENT);
       assert.equal(spotify.authorize.code_challenge_method, 'S256');
       assert.equal(spotify.authorize.scope, 'user-read-playback-state user-modify-playback-state');
-      assert.equal(spotify.authorize.redirect_uri, `${origin}${root}`);
+      assert.equal(spotify.authorize.redirect_uri, `${origin}/spotify/callback`);
+      assert.equal(spotify.token.redirect_uri, `${origin}/spotify/callback`);
+      // Back through the one address registered at Spotify, to the walk in the language the walker left it from.
+      assert.equal(new URL(page.url()).pathname, root);
       assert.equal(spotify.token.grant_type, 'authorization_code');
       assert.equal(spotify.token.code, 'THE-CODE');
       assert.ok(spotify.token.code_verifier?.length >= 43, JSON.stringify(spotify.token));

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Spotify — Akoste</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <script>
+      // Where Spotify sends the walker back once they let Akoste drive their Spotify app (ADR 246): the one address registered
+      // at Spotify, for both languages. It sends them on to the walk they left, in its language, with Spotify's answer; the walk
+      // finishes signing in. Come here another way, and it is the walk in French.
+      (function () {
+        var back = '/walk/';
+        try {
+          var asked = JSON.parse(sessionStorage.getItem('akoste.spotify.asked') || 'null');
+          if (asked && /^\/(en\/)?walk\/$/.test(asked.back)) back = asked.back;
+        } catch (e) {}
+        location.replace(back + location.search);
+      })();
+    </script>
+  </head>
+  <body>
+    <p><a href="/walk/">Revenir à la balade</a> · <a href="/en/walk/">Back to the walk</a></p>
+  </body>
+</html>

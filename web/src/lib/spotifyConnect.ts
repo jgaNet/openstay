@@ -25,7 +25,12 @@ export function spotifyClient(): string | null {
   return id ? id : null;
 }
 
-/** Where Spotify sends the walker back: this very page, in its language. */
+/**
+ * Where Spotify sends the walker back: one address for both languages, the one registered at Spotify, which sends them on to the
+ * walk in the language they left it from, with Spotify's answer.
+ */
+const CALLBACK = () => `${location.origin}/spotify/callback`;
+/** The walk page itself, without Spotify's answer. */
 const backHere = () => location.origin + location.pathname;
 
 function kept(): Tokens | null {
@@ -57,7 +62,7 @@ const base64url = (bytes: Uint8Array) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
-/** Sends the walker to Spotify to let Akoste drive their app; they come back to this page. */
+/** Sends the walker to Spotify to let Akoste drive their app; they come back to this page, through the callback. */
 export async function spotifySignIn(): Promise<void> {
   const client = spotifyClient();
   if (!client) return;
@@ -66,12 +71,12 @@ export async function spotifySignIn(): Promise<void> {
   const challenge = base64url(
     new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))),
   );
-  sessionStorage.setItem(ASKED, JSON.stringify({ verifier, state }));
+  sessionStorage.setItem(ASKED, JSON.stringify({ verifier, state, back: location.pathname }));
   const query = new URLSearchParams({
     response_type: 'code',
     client_id: client,
     scope: SCOPES,
-    redirect_uri: backHere(),
+    redirect_uri: CALLBACK(),
     code_challenge_method: 'S256',
     code_challenge: challenge,
     state,
@@ -112,7 +117,7 @@ export async function spotifyComeBack(): Promise<boolean | null> {
   const got = await tokens({
     grant_type: 'authorization_code',
     code,
-    redirect_uri: backHere(),
+    redirect_uri: CALLBACK(),
     client_id: client,
     code_verifier: asked.verifier,
   });

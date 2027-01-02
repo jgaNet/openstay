@@ -25,8 +25,7 @@ dashboard; more takes Spotify's review, which it keeps to established organisati
   no context, port or table of Akoste knows a Spotify account (ADR 245 said Akoste never holds one; it still does not). Signing out
   removes them.
 - **Akoste's application at Spotify is named by the page.** Its client id is public and stands in a `meta` of the walk's pages; empty,
-  the walk embeds Spotify's player as before. The maintainer registers the application at Spotify, with the walk's two addresses as
-  where Spotify sends the walker back, and names in Spotify's dashboard the accounts that may use it while it stays in development
+  the walk embeds Spotify's player as before. The maintainer registers the application at Spotify, with `/spotify/callback` as where Spotify sends the walker back — one address for both languages, a page that sends them on to the walk they left, in its language, where signing in ends — and names in Spotify's dashboard the accounts that may use it while it stays in development
   mode.
 - **What Spotify refuses is said, never hidden.** No Premium: the page says so and points to the radio. Nothing open in the Spotify
   app: the page asks the walker to start their music there. A pause of what was already paused is no refusal to tell.
