@@ -5509,12 +5509,23 @@ dialog.trip-sheet {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
-  .tt-hero-actions .pill-btn,
+  .tt-hero-actions .pill-btn {
+    width: 100%;
+  }
+  /* The two ways to follow the calendar one under the other, across the card like the trip's button, each on one line: side by
+     side, on a phone, they broke into three lines each. */
   .tt-hero-actions .tt-calendar-links {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     width: 100%;
   }
   .tt-hero-actions .tt-calendar-links .pill-btn {
-    flex: 1;
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
