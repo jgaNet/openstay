@@ -1,5 +1,6 @@
 import { Fragment } from 'preact';
 
+import { IconSvg } from '@web/components/atoms/IconSvg';
 import { AgendaMonth } from '@web/components/molecules/AgendaMonth';
 import { AgendaItemRow } from '@web/components/organisms/AgendaItemRow';
 import { addDays, formatDay, itemsOn, longDay } from '@web/lib/agenda';
@@ -20,8 +21,6 @@ export type AgendaBoardCopy = {
   previous: string;
   next: string;
   today: string;
-  booked: string;
-  planned: string;
   loading: string;
 };
 
@@ -79,6 +78,14 @@ function AgendaDay({ day: d, items, data }: { day: string; items: AgendaItem[]; 
     </section>
   );
 }
+
+/** Whether the period a view shows holds today: the list from today, today's week, today's month. */
+const holdsToday = (mode: AgendaMode, anchor: string) => {
+  const now = today();
+  if (mode === 'month') return anchor.slice(0, 7) === now.slice(0, 7);
+  if (mode === 'week') return monday(anchor) === monday(now);
+  return anchor === now;
+};
 
 /**
  * The calendar by list, week or month (GET /agenda): the person's entries beside, read-only, the stages and visits of their
@@ -163,45 +170,41 @@ export function AgendaBoard({ copy }: { copy: AgendaBoardCopy }) {
   if (failed) body = <p class="alert error">{failed}</p>;
   return (
     <>
-      <div class="agenda-bar" id="agenda-modes" role="group" aria-label={copy.display}>
-        <span class="agenda-modes">
+      {/* The view chosen, and the period it shows, moved one step either way (the owner, 1 January 2027): « today » only once
+          the period shown no longer holds it. */}
+      <div class="agenda-bar" id="agenda-modes">
+        <div class="agenda-modes" role="group" aria-label={copy.display}>
           {(['list', 'week', 'month'] as const).map(mode => (
             <button key={mode} type="button" data-mode={mode} aria-pressed={pressed(mode)} onClick={nav('mode', mode)}>
               {copy.modes[mode]}
             </button>
           ))}
-        </span>{' '}
-        <span class="agenda-nav">
+        </div>
+        <div class="agenda-nav">
           <button
             type="button"
-            class="pill-btn"
+            class="agenda-step"
             data-nav="previous"
             aria-label={copy.previous}
             onClick={nav('previous')}
           >
-            ‹
+            <IconSvg path="m15 6-6 6 6 6" />
           </button>
-          <strong id="agenda-heading" aria-live="polite">
-            {heading}
-          </strong>
-          <button type="button" class="pill-btn" data-nav="next" aria-label={copy.next} onClick={nav('next')}>
-            ›
+          <span class="agenda-when">
+            <strong id="agenda-heading" aria-live="polite">
+              {heading}
+            </strong>
+            {shown && !holdsToday(shown.mode, shown.anchor) && (
+              <button type="button" class="agenda-today" data-nav="today" onClick={nav('today')}>
+                {copy.today}
+              </button>
+            )}
+          </span>
+          <button type="button" class="agenda-step" data-nav="next" aria-label={copy.next} onClick={nav('next')}>
+            <IconSvg path="m9 6 6 6-6 6" />
           </button>
-        </span>{' '}
-        <button type="button" class="pill-btn" data-nav="today" onClick={nav('today')}>
-          {copy.today}
-        </button>
+        </div>
       </div>{' '}
-      <p class="agenda-legend">
-        <span>
-          <span class="swatch" />
-          {copy.booked}
-        </span>
-        <span>
-          <span class="swatch planned" />
-          {copy.planned}
-        </span>
-      </p>{' '}
       <div id="agenda-body">{body ?? <p class="muted">{copy.loading}</p>}</div>
     </>
   );
