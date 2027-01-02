@@ -598,6 +598,16 @@ export default function WalkPage() {
     setChosen(id);
     setWay({ placeId: id, route: null });
     void askWay(at, place);
+    // Heading somewhere, its turns are said aloud (the owner, 2 January 2027: « Quand on est en route vers quelque chose activer
+    // le son des directions »); the speaker pill still silences them. Asked from a tap, so the device lets the voice speak.
+    turnSaid.current = null;
+    setSayTurns(true);
+    try {
+      localStorage.setItem(SAY_TURNS, '1');
+    } catch {
+      /* a private window keeps nothing */
+    }
+    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
   };
 
   // The way on foot to the next place, drawn on the page once asked for (ADR 247), followed as the walker goes: asked again when

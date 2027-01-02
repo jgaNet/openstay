@@ -52,6 +52,8 @@ hotSpots:
       said once (« La distance est là 2 fois »); no head over the
       player, the count of places under « Balade en cours », the button in sight without scrolling (the owner: « Je ne veux pas
       de scroll pour le bouton. Peux tu supprimer le balade en haut et mettre le nombre de lieux autre part ? »).
+      Heading somewhere turns the voice of its turns on (the owner: « Quand on est en route vers quelque chose activer le son des
+      directions »).
   - question: Who may walk, first?
     decision: >-
       Accounts the owner chooses: a feature reserved (ADR 223), the first one; Trips asks Activations whether an account may use it,

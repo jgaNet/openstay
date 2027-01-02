@@ -431,19 +431,21 @@ for (const { root, lang, t } of [
       );
       assert.ok(drawn.some(([what, name]) => what === 'marker' && name === 'walk-route-me'));
       assert.ok(drawn.some(([what, name]) => what === 'marker' && name === 'place'));
-      // The turns on the screen only, until the walker asks to hear them: then the next one is said at once, and the choice kept.
-      assert.equal(await page.getAttribute('[data-action="walk-say-turns"]', 'aria-pressed'), 'false');
-      const before = await page.evaluate(() => window.__said.length);
-      await page.waitForTimeout(300);
-      assert.equal(await page.evaluate(() => window.__said.length), before, 'no turn said unasked');
-      await page.click('[data-action="walk-say-turns"]');
-      await page.waitForFunction(n => window.__said.length > n, before);
+      // Heading somewhere, its turns are said aloud at once (the owner, 2 January 2027: « Quand on est en route vers quelque chose
+      // activer le son des directions »), and the choice kept.
+      await page.waitForFunction(text => window.__said.includes(text), t.turnSaid);
       assert.equal(await page.evaluate(() => window.__said.filter(Boolean).at(-1)), t.turnSaid);
       assert.equal(await page.getAttribute('[data-action="walk-say-turns"]', 'aria-pressed'), 'true');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.walk.sayTurns')), '1');
-      // Said once: the same turn is not said again while the walker stays.
+      // Said once: the same turn is not said again while the walker stays; the speaker pill silences them, and they come back.
+      const once = await page.evaluate(() => window.__said.filter(Boolean).length);
       await page.waitForTimeout(500);
-      assert.equal(await page.evaluate(() => window.__said.filter(Boolean).length), before + 1);
+      assert.equal(await page.evaluate(() => window.__said.filter(Boolean).length), once);
+      await page.click('[data-action="walk-say-turns"]');
+      assert.equal(await page.getAttribute('[data-action="walk-say-turns"]', 'aria-pressed'), 'false');
+      assert.equal(await page.evaluate(() => localStorage.getItem('akoste.walk.sayTurns')), '0');
+      await page.click('[data-action="walk-say-turns"]');
+      await page.waitForFunction(n => window.__said.filter(Boolean).length > n, once);
       // Google Maps, the fallback: on foot, in the phone's maps app.
       const google = new URL(await page.getAttribute('.walk-way [data-action="walk-google"]', 'href'));
       assert.equal(google.origin + google.pathname, 'https://www.google.com/maps/dir/');
@@ -624,8 +626,6 @@ for (const { root, lang, t } of [
       await page.waitForSelector('.walk-next[data-place="temple"]');
       await page.waitForSelector('.walk-way[data-way="drawn"]');
       assert.match(routed.at(-1), /;4\.3495,43\.8405\?/);
-      await page.waitForFunction(() => window.__said.length >= 1);
-      await page.click('[data-action="walk-say-turns"]');
       await page.waitForFunction(text => window.__said.includes(text), t.turnSaid);
       await page.waitForTimeout(400);
       const volumes = spotify.calls.filter(c => c.startsWith('PUT /me/player/volume'));
