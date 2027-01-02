@@ -11,7 +11,8 @@ hotSpots:
     decision: >-
       A Spotify player inside Akoste, paused while the guide speaks and resumed after, and a radio Akoste plays as the fallback, turned
       down while the guide speaks (the owner, 1 January 2027: « Spotify intégré avec la radio en secours »). Spotify plays whole
-      tracks only to a person signed in to it in the same browser; otherwise the radio.
+      tracks only to a person signed in to it in the same browser; otherwise the radio. Changed on 2 January 2027: the radio comes
+      first, chosen when the page opens, and Spotify second in the switch (the owner: « Met radio FIP en premier »).
   - question: Which places start the guide?
     decision: >-
       Both the places Akoste knows around the walker (the sites of the tourism source, ADR 189) and the visits of the walker's trip

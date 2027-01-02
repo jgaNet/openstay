@@ -178,7 +178,7 @@ async function guidedVisits(auth: string): Promise<WalkPlace[]> {
 export default function WalkPage() {
   const copy = COPY[lang()];
   const auth = useSignedInBackHere('../login/');
-  const [music, setMusic] = useState<Music>('spotify');
+  const [music, setMusic] = useState<Music>('radio');
   const [link, setLink] = useState('');
   const [walking, setWalking] = useState(false);
   const show = useAlert(state => state.show);
@@ -455,7 +455,7 @@ export default function WalkPage() {
         )}
         <div class="today-card walk-music">
           <div class="walk-switch" role="group" aria-label={copy.music}>
-            {(['spotify', 'radio'] as const).map(each => (
+            {(['radio', 'spotify'] as const).map(each => (
               <button
                 key={each}
                 type="button"

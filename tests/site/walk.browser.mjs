@@ -178,7 +178,15 @@ for (const { root, lang, t } of [
     try {
       assert.equal(await page.getAttribute('html', 'lang'), lang);
       assert.equal((await page.textContent('#walk h1')).trim(), t.h1);
-      // Spotify first, its player embedded.
+      // The radio first (the owner, 2 January 2027: « Met radio FIP en premier »), before Spotify in the switch.
+      assert.deepEqual(await page.$$eval('.walk-switch [data-music]', all => all.map(b => b.dataset.music)), [
+        'radio',
+        'spotify',
+      ]);
+      assert.equal(await page.getAttribute('[data-music="radio"]', 'aria-pressed'), 'true');
+      assert.equal(await page.locator('audio.walk-radio').count(), 1);
+      // Spotify chosen: its player embedded.
+      await page.click('[data-music="spotify"]');
       await page.waitForFunction(() => (window.__spotify || []).some(x => x.startsWith('create:spotify:playlist:')));
       assert.equal(await page.getAttribute('[data-music="spotify"]', 'aria-pressed'), 'true');
       const wide = await page.evaluate(() =>
@@ -246,10 +254,10 @@ for (const { root, lang, t } of [
     }
   });
 
-  test(`${root}: the radio instead of Spotify, and an account the walk mode is not open to`, async () => {
+  test(`${root}: the radio, chosen at first, and an account the walk mode is not open to`, async () => {
     const { page, context, errors } = await open(root, { open: false });
     try {
-      await page.click('[data-music="radio"]');
+      assert.equal(await page.getAttribute('[data-music="radio"]', 'aria-pressed'), 'true');
       assert.equal(await page.getAttribute('audio.walk-radio', 'src'), 'https://icecast.radiofrance.fr/fip-hifi.aac');
       await page.click('[data-action="walk-start"]');
       await page.waitForFunction(text => document.querySelector('#alert')?.textContent.includes(text), t.notOpen);
