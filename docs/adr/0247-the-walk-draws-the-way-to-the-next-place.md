@@ -55,6 +55,16 @@ commercial use allowed; MapLibre draws them in the browser.
   is put away.
 - **The radio shows as the Spotify app does** (the owner: « Peux tu faire de la même manière le lecteur de fip que pour Spotify ? »):
   a cover, FIP and Radio France, the same round play button; the stream plays unseen, without the browser's own controls.
+- **No next place is pointed to; the map shows the places around** (the owner, 2 January 2027: « Le mode balade n'a pas besoin
+  d'indiquer le prochain lieu. Si on clique sur la carte on voit les lieux autour »). This replaces, in the points above, the next
+  place, its arrow and « À suivre »: the walk tells the places the walker passes and says nothing after. The record is the artwork;
+  touched, or its corner button, it turns over to the map of the places around, each a button, the ones heard dim; a place touched
+  draws the way to it, and only then does the player name it « En route vers », with its arrow, distance and progress, until it is
+  told or the way is put away. The map goes back to the record by the same button.
+- **The walk follows the walker even where nothing is around, and vibrates for a place come near** (the owner, the same day: « Si
+  laisser le traçage même si il y a pas de lieu. Il doit détecter les lieux au alentour. Si il y a un proche, il peux faire une
+  vibration »): the places around are asked again every 500 m walked, whether the last ask found any or failed; a place come within
+  150 m, not heard yet, makes the phone vibrate once, before it is told at 50 m.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the

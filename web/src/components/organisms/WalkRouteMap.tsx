@@ -45,12 +45,17 @@ export function WalkRouteMap({
   route,
   at,
   to,
+  places,
+  onPick,
   label,
   failed,
 }: {
   route: WalkRoute | null;
   at: Point;
   to: Point | null;
+  /** The places around, each a button on the map: touched, the way to it is asked. */
+  places: { id: string; title: string; point: Point; heard: boolean }[];
+  onPick: (id: string) => void;
   label: string;
   failed: string;
 }) {
@@ -62,8 +67,28 @@ export function WalkRouteMap({
   const follow = useRef(true);
   const ready = useRef(false);
   const [broken, setBroken] = useState(false);
-  const now = useRef({ route, at, to });
-  now.current = { route, at, to };
+  const around = useRef<any[]>([]);
+  const now = useRef({ route, at, to, places, onPick });
+  now.current = { route, at, to, places, onPick };
+  // The places around, as buttons named for them; a place heard already is drawn dim.
+  const mark = () => {
+    const m = map.current;
+    if (!m || !lib.current) return;
+    around.current.forEach(x => x.remove());
+    around.current = now.current.places.map(p => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = `walk-route-place${p.heard ? ' heard' : ''}`;
+      dot.dataset.place = p.id;
+      dot.setAttribute('aria-label', p.title);
+      dot.title = p.title;
+      dot.addEventListener('click', e => {
+        e.stopPropagation();
+        now.current.onPick(p.id);
+      });
+      return new lib.current.Marker({ element: dot }).setLngLat([p.point.lng, p.point.lat]).addTo(m);
+    });
+  };
 
   const place = () => {
     const m = map.current;
@@ -79,8 +104,10 @@ export function WalkRouteMap({
     const m = map.current;
     if (!m || !ready.current) return;
     m.getSource('way')?.setData(lineOf(now.current.route));
-    follow.current = true;
-    if (now.current.route) fit(m, now.current.route, now.current.at);
+    // With a way, the map shows it and follows the walker; without, it shows the places around and stays where it is.
+    follow.current = !!now.current.route;
+    const points = now.current.route ? now.current.route.line : now.current.places.map(p => p.point);
+    if (points.length) fit(m, points, now.current.at);
     else m.easeTo({ center: [now.current.at.lng, now.current.at.lat], zoom: 16, duration: 0 });
   };
 
@@ -104,6 +131,7 @@ export function WalkRouteMap({
         dot.className = 'walk-route-me';
         walker.current = new maplibre.Marker({ element: dot }).setLngLat([at.lng, at.lat]).addTo(m);
         place();
+        mark();
         m.on('dragstart', () => (follow.current = false));
         m.on('load', () => {
           m.addSource('way', { type: 'geojson', data: lineOf(null) });
@@ -149,8 +177,9 @@ export function WalkRouteMap({
 
   // A way asked, asked again or put away: drawn, and the map shows all of it, or the walker again.
   useEffect(show, [route]);
-  // The next place: its marker moved, or gone.
+  // The place the way leads to: its marker moved, or gone.
   useEffect(place, [to?.lat, to?.lng]);
+  useEffect(mark, [places.map(p => `${p.id}:${p.heard}`).join(',')]);
   // The walker, where they are; the map with them while they leave it be.
   useEffect(() => {
     walker.current?.setLngLat([at.lng, at.lat]);
@@ -158,12 +187,12 @@ export function WalkRouteMap({
   }, [at.lat, at.lng]);
 
   if (broken) return <p class="muted small map-fail">{failed}</p>;
-  return <div class="walk-route-map" ref={box} role="img" aria-label={label} />;
+  return <div class="walk-route-map" ref={box} role="group" aria-label={label} />;
 }
 
-function fit(m: any, route: WalkRoute, at: Point) {
-  const lats = [...route.line.map(p => p.lat), at.lat];
-  const lngs = [...route.line.map(p => p.lng), at.lng];
+function fit(m: any, line: Point[], at: Point) {
+  const lats = [...line.map(p => p.lat), at.lat];
+  const lngs = [...line.map(p => p.lng), at.lng];
   m.fitBounds(
     [
       [Math.min(...lngs), Math.min(...lats)],

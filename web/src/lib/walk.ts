@@ -24,6 +24,8 @@ export type WalkPlace = {
 
 /** How near a place must be to be told. */
 export const TELL_METRES = 50;
+/** How near a place must come for the phone to vibrate, once, before it is told. */
+export const NEAR_METRES = 150;
 /** How far a next place may be pointed to. */
 export const NEXT_METRES = 1500;
 /** How far the walker goes before the places around are asked again. */
@@ -46,6 +48,21 @@ export function bearing(a: Point, b: Point): number {
     Math.cos(a.lat * rad) * Math.sin(b.lat * rad) -
     Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos((b.lng - a.lng) * rad);
   return (Math.atan2(y, x) / rad + 360) % 360;
+}
+
+/** The place come near, not heard nor felt yet: the phone vibrates for it (the owner, 2 January 2027). */
+export function placeNear(
+  places: WalkPlace[],
+  at: Point,
+  heard: ReadonlySet<string>,
+  felt: ReadonlySet<string>,
+): WalkPlace | null {
+  const near = places
+    .filter(p => !heard.has(p.id) && !felt.has(p.id))
+    .map(p => ({ p, d: metres(at, p.point) }))
+    .filter(x => x.d <= NEAR_METRES)
+    .sort((a, b) => a.d - b.d);
+  return near[0]?.p ?? null;
 }
 
 /** The place to tell now: the nearest within 50 metres not heard yet, a visit with a guide before a site at the same spot. */

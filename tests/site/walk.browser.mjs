@@ -164,6 +164,7 @@ const FAKE_MAPLIBRE = `(() => {
     constructor(options) {
       this.handlers = {};
       this.sources = {};
+      this.container = options.container;
       window.__map.push(['map', options.style]);
       setTimeout(() => (this.handlers.load || []).forEach(f => f()), 0);
     }
@@ -181,10 +182,18 @@ const FAKE_MAPLIBRE = `(() => {
     remove() { window.__map.push(['remove']); }
   }
   class Marker {
-    constructor(options) { this.name = options && options.element ? options.element.className : 'place'; }
+    constructor(options) { this.el = options && options.element; this.name = this.el ? this.el.className : 'place'; }
     setLngLat() { return this; }
-    addTo() { window.__map.push(['marker', this.name]); return this; }
-    remove() { window.__map.push(['unmarker', this.name]); return this; }
+    addTo(map) {
+      if (this.el) {
+        // Side by side, as places apart are on a real map.
+        Object.assign(this.el.style, { position: 'absolute', top: '10px', left: 10 + 40 * map.container.children.length + 'px' });
+        map.container.appendChild(this.el);
+      }
+      window.__map.push(['marker', this.name]);
+      return this;
+    }
+    remove() { if (this.el) this.el.remove(); window.__map.push(['unmarker', this.name]); return this; }
   }
   window.maplibregl = { Map, Marker };
 })();`;
@@ -248,6 +257,8 @@ async function open(path, { open: walkOpen = true, trip = false, spotify = null,
     localStorage.setItem('akoste.token', 'a-token');
     // The device's voice, stood in for: what it says is kept, and each saying ends a moment later.
     window.__said = [];
+    window.__vibrated = [];
+    navigator.vibrate = pattern => (window.__vibrated.push(pattern), true);
     window.SpeechSynthesisUtterance = class {
       constructor(text) {
         this.text = text;
@@ -283,8 +294,7 @@ for (const { root, lang, t } of [
     lang: 'fr',
     t: {
       h1: 'Balade',
-      ahead: 'À suivre',
-      next: /^À \d+0 mètres au nord-ouest, La Maison Carrée\.$/,
+      walkingNow: 'Balade en cours',
       notOpen: 'réservé',
       nothing: 'Plus rien',
       offer: 'Écouter tout le guide',
@@ -303,8 +313,7 @@ for (const { root, lang, t } of [
     lang: 'en',
     t: {
       h1: 'Walk',
-      ahead: 'Up next',
-      next: /^\d+0 metres to the north-west, La Maison Carrée\.$/,
+      walkingNow: 'Walking',
       notOpen: 'reserved',
       nothing: 'Nothing else',
       offer: 'Listen to the whole guide',
@@ -348,12 +357,13 @@ for (const { root, lang, t } of [
       assert.deepEqual(wide, [], 'nothing wider than the phone');
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-start.png` });
       await page.click('[data-action="walk-start"]');
-      // At the arena's door: the arena is told, then the Maison Carrée pointed to, the music paused in between.
-      await page.waitForFunction(() => window.__said.length >= 2);
-      const said = await page.evaluate(() => window.__said);
-      assert.equal(said[0], 'Les Arènes. Un amphithéâtre romain.');
-      assert.match(said[1], t.next);
+      // At the arena's door: the arena is told, the music paused meanwhile; no next place is pointed to (the owner, 2 January
+      // 2027: « Le mode balade n'a pas besoin d'indiquer le prochain lieu »).
+      await page.waitForFunction(() => window.__said.length >= 1);
       await page.waitForFunction(() => window.__spotify.includes('resume'));
+      assert.deepEqual(await page.evaluate(() => window.__said), ['Les Arènes. Un amphithéâtre romain.']);
+      // The arena, come near, made the phone vibrate once; the Maison Carrée, 460 m away, not yet.
+      assert.deepEqual(await page.evaluate(() => window.__vibrated), [[200, 100, 200]]);
       const spotify = await page.evaluate(() => window.__spotify.filter(x => !x.startsWith('create')));
       assert.deepEqual(spotify.slice(0, 3), ['play', 'pause', 'resume']);
       assert.ok(await page.evaluate(() => window.__awake));
@@ -361,17 +371,24 @@ for (const { root, lang, t } of [
         asked.some(p => p.startsWith('/walks/places?lat=43.835')),
         asked.join(' '),
       );
-      await page.waitForSelector('.walk-next[data-place="maison"] .walk-arrow');
+      await page.waitForFunction(text => document.querySelector('.walk-now h2')?.textContent === text, t.walkingNow);
+      assert.equal(await page.locator('.walk-next').count(), 0);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
       // The way on foot, drawn on the page (ADR 247): asked of the routing service from the walker to the Maison Carrée, its
       // next turn said on the screen, the map in OpenFreeMap's « Bright » style with the way, the place and the walker.
-      // The record is the player's artwork while walking; the map takes its place once a way is asked, and only then.
+      // The record is the player's artwork; turned over, the map of the places around, each a button, the one heard dim.
       assert.equal(await page.locator('.walk-art .guide-disc').count(), 1);
       assert.equal(await page.locator('.walk-route-map').count(), 0);
-      await page.click('[data-action="walk-follow"]');
-      await page.waitForSelector('.walk-way[data-way="drawn"]');
-      await page.waitForSelector('.walk-art .walk-route-map');
+      await page.click('[data-action="walk-map"]');
+      await page.waitForSelector('.walk-art .walk-route-map .walk-route-place[data-place="maison"]');
       assert.equal(await page.locator('.walk-art .guide-disc').count(), 0);
+      assert.equal(await page.locator('.walk-route-place.heard[data-place="arenes"]').count(), 1);
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-around.png` });
+      // A place touched: the way to it, and it is where the walk now leads.
+      await page.click('.walk-route-place[data-place="maison"]');
+      await page.waitForSelector('.walk-way[data-way="drawn"]');
+      await page.waitForSelector('.walk-next[data-place="maison"] .walk-arrow');
       assert.equal(routed.length, 1);
       assert.match(
         routed[0],
@@ -413,15 +430,17 @@ for (const { root, lang, t } of [
       assert.equal(await page.getAttribute('[data-action="walk-way-close"]', 'aria-pressed'), 'true');
       assert.deepEqual(await axe(page), []);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-way.png`, fullPage: true });
-      // Put away: the map gone, « Y aller » back; nothing asked again.
+      // Put away: the way and where it led gone, nothing asked again; the record back when the map is turned over.
       await page.click('[data-action="walk-way-close"]');
-      await page.waitForSelector('[data-action="walk-follow"][aria-pressed="false"]');
+      await page.waitForSelector('[data-action="walk-way-close"]', { state: 'detached' });
       assert.equal(await page.locator('.walk-way').count(), 0);
+      assert.equal(await page.locator('.walk-next').count(), 0);
+      await page.click('[data-action="walk-map"]');
       await page.waitForSelector('.walk-art .guide-disc');
       assert.equal(routed.length, 1);
       // The pocket mode: black over the page, the next place dim in it; a tap does nothing, a finger held unlocks it.
       await page.click('[data-action="walk-pocket"]');
-      await page.waitForSelector('.walk-pocket .walk-pocket-line[data-place="maison"]');
+      await page.waitForSelector('.walk-pocket');
       assert.equal(
         await page.evaluate(() => getComputedStyle(document.querySelector('.walk-pocket')).backgroundColor),
         'rgb(0, 0, 0)',
@@ -450,10 +469,11 @@ for (const { root, lang, t } of [
         '#ffffff',
         '#123447',
       ]);
-      // Walking on to it tells it, and nothing is left to point to.
+      // Walking on to it tells it.
       await context.setGeolocation(MAISON_DOOR);
       await page.waitForFunction(() => window.__said.includes('La Maison Carrée. Un temple romain.'));
-      await page.waitForFunction(text => document.querySelector('.walk-now').textContent.includes(text), t.nothing);
+      await page.waitForFunction(text => document.querySelector('.walk-now h2')?.textContent === text, t.walkingNow);
+      assert.equal(await page.evaluate(() => window.__vibrated.length), 2);
       // Stopped: the music pauses and the screen may sleep.
       await page.click('[data-action="walk-stop"]');
       await page.waitForFunction(() => window.__awake === false);
@@ -548,7 +568,7 @@ for (const { root, lang, t } of [
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-spotify-app.png` });
       // Walking: the app plays, pauses while the arena is told, and plays again after.
       await page.click('[data-action="walk-start"]');
-      await page.waitForFunction(() => window.__said.length >= 2);
+      await page.waitForFunction(() => window.__said.length >= 1);
       await page.waitForTimeout(300);
       const driven = spotify.calls.filter(c => c.startsWith('PUT'));
       assert.deepEqual(driven.slice(0, 3), ['PUT /me/player/play', 'PUT /me/player/pause', 'PUT /me/player/play']);
@@ -568,7 +588,7 @@ for (const { root, lang, t } of [
     }
   });
 
-  test(`${root}: up next, the way in the pocket, the map enlarged, and the turns said over Spotify turned down`, async () => {
+  test(`${root}: a place picked on the map, the way in the pocket, the map enlarged, and the turns said over Spotify turned down`, async () => {
     const spotify = { calls: [] };
     const { page, context, errors, routed } = await open(root, { spotify, places: [...PLACES, TEMPLE] });
     try {
@@ -576,26 +596,13 @@ for (const { root, lang, t } of [
       await page.click('[data-action="spotify-sign-in"]');
       await page.waitForSelector('.walk-spotify-app[data-spotify="signed"]');
       await page.click('[data-action="walk-start"]');
-      // Up next, as the guide's queue: the places ahead, the nearest first and pointed to; a tap chooses another.
-      await page.waitForSelector('.walk-ahead [data-place="temple"]');
-      assert.equal((await page.textContent('.walk-ahead h3')).trim(), t.ahead);
-      assert.deepEqual(
-        await page.$$eval('.walk-ahead [data-action="walk-choose"]', all =>
-          all.map(b => [b.dataset.place, b.getAttribute('aria-pressed')]),
-        ),
-        [
-          ['maison', 'true'],
-          ['temple', 'false'],
-        ],
-      );
-      await page.click('.walk-ahead [data-place="temple"]');
+      // The temple, picked on the map of the places around: its way, and the walk leads there.
+      await page.click('[data-action="walk-map"]');
+      await page.click('.walk-route-place[data-place="temple"]');
       await page.waitForSelector('.walk-next[data-place="temple"]');
-      assert.equal(await page.getAttribute('.walk-ahead [data-place="temple"]', 'aria-pressed'), 'true');
-      // Its way, asked to the temple; its turns said with the Spotify app turned down to 30, then back to 70.
-      await page.click('[data-action="walk-follow"]');
       await page.waitForSelector('.walk-way[data-way="drawn"]');
       assert.match(routed.at(-1), /;4\.3495,43\.8405\?/);
-      await page.waitForFunction(() => window.__said.length >= 2);
+      await page.waitForFunction(() => window.__said.length >= 1);
       await page.click('[data-action="walk-say-turns"]');
       await page.waitForFunction(text => window.__said.includes(text), t.turnSaid);
       await page.waitForTimeout(400);
@@ -627,8 +634,8 @@ for (const { root, lang, t } of [
     const { page, context, errors, routed } = await open(root, { way: false });
     try {
       await page.click('[data-action="walk-start"]');
-      await page.waitForSelector('.walk-next[data-place="maison"]');
-      await page.click('[data-action="walk-follow"]');
+      await page.click('[data-action="walk-map"]');
+      await page.click('.walk-route-place[data-place="maison"]');
       await page.waitForSelector('.walk-way[data-way="failed"]');
       assert.ok((await page.textContent('.walk-way')).includes(t.wayFailed));
       assert.equal(await page.locator('.walk-way [data-action="walk-google"]').count(), 1);

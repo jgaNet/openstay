@@ -26,9 +26,9 @@ import {
 import type { Visit, VisitGuide } from '@web/lib/trip';
 import {
   ASK_AGAIN_METRES,
+  placeNear,
   metres,
-  nextPlace,
-  placesAhead,
+  bearing,
   placeToTell,
   sayNext,
   tellingOf,
@@ -44,13 +44,12 @@ import {
 const COPY = {
   fr: {
     title: 'Balade',
-    ahead: 'À suivre',
     mapBig: 'Agrandir la carte',
     mapSmall: 'Réduire la carte',
     withMusic: (what: string) => `En musique, avec ${what}`,
     minutes: (n: number) => `≈ ${n} min`,
     mapHere: 'Carte autour de vous',
-    lede: 'Marchez en musique : Akoste raconte les lieux devant lesquels vous passez, puis vous indique le suivant.',
+    lede: 'Marchez en musique : Akoste raconte les lieux devant lesquels vous passez ; touchez le disque pour voir ceux autour.',
     music: 'Musique',
     spotify: 'Spotify',
     radio: 'Radio FIP',
@@ -102,7 +101,11 @@ const COPY = {
     wayFailed: 'L’itinéraire n’a pas pu être calculé : suivez la flèche, ou ouvrez Google Maps.',
     wayMapFailed: 'La carte n’a pas pu être chargée.',
     heard: (n: number) => (n > 1 ? `${n} lieux entendus` : `${n} lieu entendu`),
-    nothingNext: 'Plus rien à moins d’un kilomètre et demi : continuez, Akoste vous dira le prochain.',
+    walkingNow: 'Balade en cours',
+    mapHint: 'Akoste vous racontera les lieux devant lesquels vous passez. Touchez le disque pour voir ceux autour.',
+    mapPick: 'Touchez un lieu pour y aller.',
+    mapAround: 'Voir les lieux autour',
+    mapClose: 'Revenir au disque',
     guideOf: 'Le guide de cette visite',
     openGuide: 'Écouter tout le guide',
     youAreAt: 'Vous êtes à',
@@ -119,13 +122,12 @@ const COPY = {
   },
   en: {
     title: 'Walk',
-    ahead: 'Up next',
     mapBig: 'Enlarge the map',
     mapSmall: 'Shrink the map',
     withMusic: (what: string) => `With music, from ${what}`,
     minutes: (n: number) => `≈ ${n} min`,
     mapHere: 'Map around you',
-    lede: 'Walk with music: Akoste tells the places you pass by, then points to the next one.',
+    lede: 'Walk with music: Akoste tells the places you pass by; touch the record to see those around.',
     music: 'Music',
     spotify: 'Spotify',
     radio: 'FIP radio',
@@ -176,7 +178,11 @@ const COPY = {
     wayFailed: 'The way could not be found: follow the arrow, or open Google Maps.',
     wayMapFailed: 'The map could not be loaded.',
     heard: (n: number) => (n > 1 ? `${n} places heard` : `${n} place heard`),
-    nothingNext: 'Nothing else within a kilometre and a half: walk on, Akoste will tell you the next one.',
+    walkingNow: 'Walking',
+    mapHint: 'Akoste will tell the places you pass by. Touch the record to see those around.',
+    mapPick: 'Touch a place to go there.',
+    mapAround: 'See the places around',
+    mapClose: 'Back to the record',
     guideOf: 'This visit’s guide',
     openGuide: 'Listen to the whole guide',
     youAreAt: 'You are at',
@@ -203,6 +209,8 @@ const WALKER =
   'M13 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 21l2.5-7 2.5 2.5V21M8 12.5l2-4.5 3.5 1 2 3.5M11.5 14l-1.5-5';
 const WAVES =
   'M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z';
+const MAP = 'M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20';
+const DISC = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z';
 const NOTE = 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z';
 const PAUSE = 'M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z';
 const OUT = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
@@ -321,12 +329,12 @@ export default function WalkPage() {
   const [places, setPlaces] = useState<WalkPlace[] | null>(null);
   const [telling, setTelling] = useState<WalkPlace | null>(null);
   const [heard, setHeard] = useState<Set<string>>(() => new Set());
-  // The place the walker chose to go to among those ahead; the nearest when none is chosen, or once it is heard.
+  // The place the walker picked on the map to go to, until it is heard.
   const [chosen, setChosen] = useState<string | null>(null);
-  const chosenRef = useRef<string | null>(null);
-  chosenRef.current = chosen;
   const [mapBig, setMapBig] = useState(false);
   const [radioPlaying, setRadioPlaying] = useState(false);
+  // The places the phone vibrated for, once each.
+  const felt = useRef(new Set<string>());
   useEffect(() => {
     if (!mapBig) return;
     const close = (e: KeyboardEvent) => e.key === 'Escape' && setMapBig(false);
@@ -449,7 +457,7 @@ export default function WalkPage() {
     return tellingOf({ title: guide.data?.title ?? place.title, summary: words });
   };
 
-  const tell = async (place: WalkPlace, from: Point, everything: WalkPlace[], heardNow: Set<string>) => {
+  const tell = async (place: WalkPlace, heardNow: Set<string>) => {
     speaking.current = true;
     setTelling(place);
     const after = new Set(heardNow).add(place.id);
@@ -463,8 +471,6 @@ export default function WalkPage() {
       setOffered(place);
       await speak(copy.guideReady(place.title));
     }
-    const next = nextPlace(everything, from, after, chosenRef.current);
-    if (next && speaking.current) await speak(sayNext(next, heading, lang()));
     if (wasOn && walkingRef.current) resumeMusic();
     speaking.current = false;
     setTelling(null);
@@ -494,9 +500,19 @@ export default function WalkPage() {
     setPlaces([...visits.current, ...sites]);
   };
 
-  // Each new position: ask again past 500 metres, and tell the place within 50 metres not heard yet.
+  // Each new position: ask again past 500 metres, even where nothing was found (the owner, 2 January 2027: « laisser le traçage même
+  // si il y a pas de lieu. Il doit détecter les lieux aux alentours. Si il y a un proche, il peut faire une vibration »); vibrate
+  // once for a place come within 150 metres; tell the place within 50 metres not heard yet.
   useEffect(() => {
-    if (!walking || !at || !places || speaking.current) return;
+    if (!walking || !at) return;
+    if (asked.current && metres(asked.current, at) > ASK_AGAIN_METRES) void ask(at);
+    if (!places) return;
+    const near = placeNear(places, at, heard, felt.current);
+    if (near) {
+      felt.current.add(near.id);
+      navigator.vibrate?.([200, 100, 200]);
+    }
+    if (speaking.current) return;
     // The guide is being told: nothing over it; once it is over, the music comes back if it played before.
     if (document.querySelector('.walk-offer .guide-mini.playing')) return;
     if (guiding.current) {
@@ -504,9 +520,8 @@ export default function WalkPage() {
       resumeMusic();
       musicOn.current = true;
     }
-    if (asked.current && metres(asked.current, at) > ASK_AGAIN_METRES) void ask(at);
     const place = placeToTell(places, at, heard);
-    if (place) void tell(place, at, places, heard);
+    if (place) void tell(place, heard);
   }, [walking, at, places]);
 
   const start = async () => {
@@ -556,11 +571,13 @@ export default function WalkPage() {
     void lock.current?.release().catch(() => undefined);
     lock.current = null;
     asked.current = null;
+    felt.current.clear();
     pauseMusic();
     setWalking(false);
     setPocket(false);
     setChosen(null);
     setMapBig(false);
+    setMapOpen(false);
     setTelling(null);
     setOffered(null);
     if (why) setSaid({ kind: 'error', text: why });
@@ -568,8 +585,19 @@ export default function WalkPage() {
   useEffect(() => () => stop(), []);
 
   const skip = () => window.speechSynthesis?.cancel();
-  const next = walking && at && places ? nextPlace(places, at, heard, chosen) : null;
-  const ahead = walking && at && places ? placesAhead(places, at, heard).slice(0, 4) : [];
+  // No next place is pointed to (the owner, 2 January 2027: « Le mode balade n'a pas besoin d'indiquer le prochain lieu. Si on clique
+  // sur la carte on voit les lieux autour »): the place the walker picked on the map, until it is told, is where the way leads.
+  const picked = walking && at && places && chosen ? places.find(p => p.id === chosen && !heard.has(p.id)) : undefined;
+  const next =
+    picked && at ? { place: picked, metres: metres(at, picked.point), bearing: bearing(at, picked.point) } : null;
+  const [mapOpen, setMapOpen] = useState(false);
+  const goTo = (id: string) => {
+    const place = places?.find(p => p.id === id);
+    if (!place || !at) return;
+    setChosen(id);
+    setWay({ placeId: id, route: null });
+    void askWay(at, place);
+  };
 
   // The way on foot to the next place, drawn on the page once asked for (ADR 247), followed as the walker goes: asked again when
   // they leave it, put away once the next place is another (they arrived, or it was told).
@@ -669,7 +697,7 @@ export default function WalkPage() {
   const musicName = music === 'spotify' ? copy.spotify : copy.radio;
   // The map only once a way is asked (the owner, 2 January 2027: « Mettre le mode carte seulement si besoin. Sinon garder le disque
   // comme avant »): the record, spinning while the walk goes, is the artwork otherwise.
-  const showMap = !!(walking && at && wayOn?.route);
+  const showMap = !!(walking && at && mapOpen);
 
   return (
     <div class="account-col">
@@ -730,16 +758,37 @@ export default function WalkPage() {
               <IconSvg path={mapBig ? SHRINK : GROW} />
             </button>
           )}
-          {showMap ? (
+          {walking && at && (
+            // The record turns over to the map of the places around, as the guide's photo turns over to its map.
+            <button
+              type="button"
+              class="guide-flip walk-art-flip"
+              data-action="walk-map"
+              aria-pressed={showMap ? 'true' : 'false'}
+              aria-label={showMap ? copy.mapClose : copy.mapAround}
+              onClick={() => setMapOpen(!showMap)}
+            >
+              <IconSvg path={showMap ? DISC : MAP} />
+            </button>
+          )}
+          {showMap && at ? (
             <WalkRouteMap
               route={wayOn?.route ?? null}
               at={at}
               to={next?.place.point ?? null}
+              places={(places ?? [])
+                .filter(p => p.id !== next?.place.id)
+                .map(p => ({ id: p.id, title: p.title, point: p.point, heard: heard.has(p.id) }))}
+              onPick={goTo}
               label={next ? copy.wayMap(next.place.title) : copy.mapHere}
               failed={copy.wayMapFailed}
             />
           ) : (
-            <div class="guide-art-plain" aria-hidden="true">
+            <div
+              class="guide-art-plain"
+              aria-hidden="true"
+              onClick={walking && at ? () => setMapOpen(true) : undefined}
+            >
               <span class="guide-disc">
                 <span>
                   <IconSvg path={WALKER} />
@@ -784,8 +833,8 @@ export default function WalkPage() {
             </div>
           ) : (
             <>
-              <h2>{copy.title}</h2>
-              <p class="guide-artist">{copy.nothingNext}</p>
+              <h2>{copy.walkingNow}</h2>
+              <p class="guide-artist">{showMap ? copy.mapPick : copy.mapHint}</p>
             </>
           )}
         </div>
@@ -841,9 +890,11 @@ export default function WalkPage() {
                   aria-pressed={wayOn ? 'true' : 'false'}
                   data-action={wayOn ? 'walk-way-close' : 'walk-follow'}
                   onClick={() => {
-                    if (wayOn) return setWay(null);
-                    setWay({ placeId: next.place.id, route: null });
-                    void askWay(at, next.place);
+                    if (wayOn) {
+                      setWay(null);
+                      return setChosen(null);
+                    }
+                    goTo(next.place.id);
                   }}
                 >
                   <IconSvg path={ROUTE} />
@@ -932,32 +983,6 @@ export default function WalkPage() {
             <button type="button" class="link-btn" data-action="walk-offer-dismiss" onClick={() => setOffered(null)}>
               {copy.notNow}
             </button>
-          </div>
-        )}
-        {/* Up next, as the guide's queue (the owner, 2 January 2027): the places ahead, the one pointed to marked; a tap chooses
-            another, until it is heard. */}
-        {ahead.length > 1 && next && (
-          <div class="guide-card guide-queue walk-ahead">
-            <h3>{copy.ahead}</h3>
-            <ol>
-              {ahead.map((a, i) => (
-                <li key={a.place.id}>
-                  <button
-                    type="button"
-                    data-action="walk-choose"
-                    data-place={a.place.id}
-                    aria-pressed={a.place.id === next.place.id ? 'true' : 'false'}
-                    onClick={() => setChosen(a.place.id)}
-                  >
-                    <span class="guide-queue-n" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    <span class="guide-queue-title">{a.place.title}</span>
-                    <small>{copy.away(a.metres)}</small>
-                  </button>
-                </li>
-              ))}
-            </ol>
           </div>
         )}
         <div class="guide-card walk-music">

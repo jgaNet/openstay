@@ -13,6 +13,7 @@ import {
   metres,
   nextPlace,
   nextTurn,
+  placeNear,
   placesAhead,
   offRoute,
   placeToTell,
@@ -150,4 +151,12 @@ test('a walker who leaves the way, by more than 40 metres', () => {
   assert.ok(fromLine(ROUTE.line, { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 }) < 2);
   assert.equal(offRoute(ROUTE, { lat: ROUTE.line[5].lat + 0.0002, lng: ROUTE.line[5].lng }), false);
   assert.equal(offRoute(ROUTE, { lat: 43.83, lng: 4.365 }), true);
+});
+
+test('a place come within 150 metres is felt once, a place heard or felt already never', () => {
+  const near = { ...MAISON, id: 'near', point: { lat: DOOR.lat + 0.001, lng: DOOR.lng } };
+  assert.equal(placeNear([MAISON, near], DOOR, new Set(), new Set())?.id, 'near');
+  assert.equal(placeNear([MAISON, near], DOOR, new Set(), new Set(['near'])), null);
+  assert.equal(placeNear([MAISON, near], DOOR, new Set(['near']), new Set()), null);
+  assert.equal(placeNear([MAISON], DOOR, new Set(), new Set()), null, 'the Maison Carrée is 460 m away');
 });
