@@ -54,6 +54,10 @@ const COPY = {
     music: 'Musique',
     spotify: 'Spotify',
     radio: 'Radio FIP',
+    radioBy: 'Radio France · en direct',
+    radioLive: 'En direct',
+    radioPlay: 'Écouter FIP',
+    radioPause: 'Mettre FIP en pause',
     playlist: 'Lien d’une playlist ou d’un album Spotify',
     load: 'Charger',
     spotifyApp:
@@ -125,6 +129,10 @@ const COPY = {
     music: 'Music',
     spotify: 'Spotify',
     radio: 'FIP radio',
+    radioBy: 'Radio France · live',
+    radioLive: 'Live',
+    radioPlay: 'Listen to FIP',
+    radioPause: 'Pause FIP',
     playlist: 'Link of a Spotify playlist or album',
     load: 'Load',
     spotifyApp:
@@ -193,6 +201,8 @@ const SKIP = 'M18 5.5v13M5 6v12l9.5-6z';
 const MOON = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
 const WALKER =
   'M13 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 21l2.5-7 2.5 2.5V21M8 12.5l2-4.5 3.5 1 2 3.5M11.5 14l-1.5-5';
+const WAVES =
+  'M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z';
 const NOTE = 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z';
 const PAUSE = 'M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z';
 const OUT = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
@@ -316,6 +326,7 @@ export default function WalkPage() {
   const chosenRef = useRef<string | null>(null);
   chosenRef.current = chosen;
   const [mapBig, setMapBig] = useState(false);
+  const [radioPlaying, setRadioPlaying] = useState(false);
   useEffect(() => {
     if (!mapBig) return;
     const close = (e: KeyboardEvent) => e.key === 'Escape' && setMapBig(false);
@@ -586,6 +597,9 @@ export default function WalkPage() {
   }, [walking]);
   const wayOn = next && way?.placeId === next.place.id ? way : null;
   const turnNow = wayOn?.route && at ? nextTurn(wayOn.route, at) : null;
+  useEffect(() => {
+    if (!wayOn?.route) setMapBig(false);
+  }, [wayOn?.route]);
 
   // The turns said aloud, once the walker asks for them (the owner, 2 January 2027: « Met un bouton pour avoir les consignes à
   // voix haute »), kept on the device: each turn once when it becomes the next (« Dans 80 m, tournez à gauche… »), and again as
@@ -653,6 +667,9 @@ export default function WalkPage() {
       ? Math.max(0, Math.min(1, 1 - next.metres / Math.max(1, pointed.current.metres)))
       : 0;
   const musicName = music === 'spotify' ? copy.spotify : copy.radio;
+  // The map only once a way is asked (the owner, 2 January 2027: « Mettre le mode carte seulement si besoin. Sinon garder le disque
+  // comme avant »): the record, spinning while the walk goes, is the artwork otherwise.
+  const showMap = !!(walking && at && wayOn?.route);
 
   return (
     <div class="account-col">
@@ -689,7 +706,7 @@ export default function WalkPage() {
           one as the track, the distance left to it as the progress, the walk's play button between skipping and the pocket. */}
       <section
         id="walk"
-        class={`walk walk-player guide-stage${walking ? ' playing' : ''}${mapBig && walking && at ? ' map-big' : ''}`}
+        class={`walk walk-player guide-stage${walking ? ' playing' : ''}${mapBig && showMap ? ' map-big' : ''}`}
       >
         <div class="walk-head">
           <h1>{copy.title}</h1>
@@ -700,8 +717,8 @@ export default function WalkPage() {
           </p>
         </div>
         <Alert />
-        <figure class={`guide-art walk-art${mapBig && walking && at ? ' big' : ''}`}>
-          {walking && at && (
+        <figure class={`guide-art walk-art${mapBig && showMap ? ' big' : ''}`}>
+          {showMap && (
             <button
               type="button"
               class="guide-flip walk-art-size"
@@ -713,7 +730,7 @@ export default function WalkPage() {
               <IconSvg path={mapBig ? SHRINK : GROW} />
             </button>
           )}
-          {walking && at ? (
+          {showMap ? (
             <WalkRouteMap
               route={wayOn?.route ?? null}
               at={at}
@@ -1076,7 +1093,40 @@ export default function WalkPage() {
               <p class="muted walk-hint">{copy.spotifyHint}</p>
             </>
           ) : (
-            <audio ref={radio} src={FIP_STREAM} preload="none" controls class="walk-radio" />
+            // The radio as the Spotify app shows (the owner, 2 January 2027: « Peux tu faire de la même manière le lecteur de fip que
+            // pour Spotify ? »): a cover, the station, and the round play button; the stream itself plays unseen.
+            <>
+              <div class={`walk-spotify-card walk-radio-card${radioPlaying ? ' playing' : ''}`}>
+                <span class="walk-spotify-cover" aria-hidden="true">
+                  <IconSvg path={WAVES} />
+                </span>
+                <p class="walk-spotify-now">
+                  <strong>FIP</strong>
+                  <span class="walk-label">{radioPlaying ? copy.radioLive : copy.radioBy}</span>
+                </p>
+                <button
+                  type="button"
+                  class="walk-spotify-play"
+                  data-action="radio-play"
+                  aria-label={radioPlaying ? copy.radioPause : copy.radioPlay}
+                  aria-pressed={radioPlaying ? 'true' : 'false'}
+                  onClick={() => {
+                    if (radioPlaying) radio.current?.pause();
+                    else void radio.current?.play().catch(() => undefined);
+                  }}
+                >
+                  <IconSvg path={radioPlaying ? PAUSE : PLAY} />
+                </button>
+              </div>
+              <audio
+                ref={radio}
+                src={FIP_STREAM}
+                preload="none"
+                class="walk-radio"
+                onPlay={() => setRadioPlaying(true)}
+                onPause={() => setRadioPlaying(false)}
+              />
+            </>
           )}
         </div>
       </section>

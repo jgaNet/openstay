@@ -365,10 +365,13 @@ for (const { root, lang, t } of [
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
       // The way on foot, drawn on the page (ADR 247): asked of the routing service from the walker to the Maison Carrée, its
       // next turn said on the screen, the map in OpenFreeMap's « Bright » style with the way, the place and the walker.
-      // The map is the player's artwork while walking: the walker, the next place.
-      await page.waitForSelector('.walk-art .walk-route-map');
+      // The record is the player's artwork while walking; the map takes its place once a way is asked, and only then.
+      assert.equal(await page.locator('.walk-art .guide-disc').count(), 1);
+      assert.equal(await page.locator('.walk-route-map').count(), 0);
       await page.click('[data-action="walk-follow"]');
       await page.waitForSelector('.walk-way[data-way="drawn"]');
+      await page.waitForSelector('.walk-art .walk-route-map');
+      assert.equal(await page.locator('.walk-art .guide-disc').count(), 0);
       assert.equal(routed.length, 1);
       assert.match(
         routed[0],
@@ -414,6 +417,7 @@ for (const { root, lang, t } of [
       await page.click('[data-action="walk-way-close"]');
       await page.waitForSelector('[data-action="walk-follow"][aria-pressed="false"]');
       assert.equal(await page.locator('.walk-way').count(), 0);
+      await page.waitForSelector('.walk-art .guide-disc');
       assert.equal(routed.length, 1);
       // The pocket mode: black over the page, the next place dim in it; a tap does nothing, a finger held unlocks it.
       await page.click('[data-action="walk-pocket"]');
@@ -663,6 +667,19 @@ for (const { root, lang, t } of [
     try {
       assert.equal(await page.getAttribute('[data-music="radio"]', 'aria-pressed'), 'true');
       assert.equal(await page.getAttribute('audio.walk-radio', 'src'), 'https://icecast.radiofrance.fr/fip-hifi.aac');
+      // The radio as the Spotify app shows: its own round button plays and pauses the stream, which plays unseen.
+      assert.equal(await page.isVisible('audio.walk-radio'), false);
+      await page.evaluate(() => {
+        const stream = document.querySelector('audio.walk-radio');
+        stream.play = () => (stream.dispatchEvent(new Event('play')), Promise.resolve());
+        stream.pause = () => stream.dispatchEvent(new Event('pause'));
+      });
+      await page.click('[data-action="radio-play"][aria-pressed="false"]');
+      await page.waitForSelector('.walk-radio-card.playing [data-action="radio-play"][aria-pressed="true"]');
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-radio.png`, fullPage: true });
+      await page.click('[data-action="radio-play"]');
+      await page.waitForSelector('[data-action="radio-play"][aria-pressed="false"]');
       await page.click('[data-action="walk-start"]');
       await page.waitForFunction(text => document.querySelector('#alert')?.textContent.includes(text), t.notOpen);
       assert.equal(await page.locator('[data-action="walk-start"]').count(), 1);

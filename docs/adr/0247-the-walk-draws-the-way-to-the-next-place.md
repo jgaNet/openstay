@@ -50,6 +50,11 @@ commercial use allowed; MapLibre draws them in the browser.
   « En route vers » above its name, « En ce moment » above a place being told, as the guide's stage names what it plays.
 - **The walker's Spotify app shows as the guide's mini player** (the owner: « Peux tu améliorer cette vue »): a cover, the track and
   the device, a round button that pauses or plays the app; the long explanation is for before signing in, a line after.
+- **The map only when needed** (the owner: « Mettre le mode carte seulement si besoin. Sinon garder le disque comme avant »): the
+  record, spinning while the walk goes, is the artwork; the map takes its place once a way is drawn, and gives it back when the way
+  is put away.
+- **The radio shows as the Spotify app does** (the owner: « Peux tu faire de la même manière le lecteur de fip que pour Spotify ? »):
+  a cover, FIP and Radio France, the same round play button; the stream plays unseen, without the browser's own controls.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the
@@ -57,8 +62,7 @@ commercial use allowed; MapLibre draws them in the browser.
 
 ## Consequences
 
-- A walker follows the way without leaving the walk; the arrow stays for one who does not ask for it. The map is loaded as soon as
-  the walk has a position, not only once a way is asked.
+- A walker follows the way without leaving the walk; the arrow stays for one who does not ask for it. 
 - The way depends on a community service with no promise of availability: when it fails, the walk says so and Google Maps remains.
   A walk opened to many accounts would want a routing service of Akoste's own or a paid one, behind the same page.
 - The site's other maps keep Leaflet and OpenStreetMap's tiles: moving them to OpenFreeMap is another decision.

@@ -10474,9 +10474,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
   margin: 0;
   font-size: 0.85rem;
 }
-.walk-radio {
-  width: 100%;
-}
 /* The way to the next place, drawn in the walk (ADR 247): the next turn, the map, the fallback. */
 .walk-way-turn {
   display: flex;
@@ -11071,4 +11068,12 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-spotify-acts .link-btn {
   margin-left: auto;
   font-size: 0.85rem;
+}
+.walk-radio {
+  display: none;
+}
+.walk-radio-card.playing .walk-label {
+  color: var(--guide);
+  font-weight: 600;
+  opacity: 1;
 }
