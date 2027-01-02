@@ -1,0 +1,86 @@
+import { lang } from '@web/lib/akoste';
+
+/** The words of a trip's review and its public link (the storm trip-review), in French and in English. */
+const FR = {
+  title: 'Noter le voyage',
+  ask: 'Comment s’est passé le voyage ?',
+  mine: (n: number) => `Votre note : ${n}/5`,
+  star: (n: number) => `${n} sur 5`,
+  stars: 'Votre note',
+  comment: 'Un mot sur le voyage (facultatif)',
+  commentHint: 'Ce que vous en retenez, ce que vous conseilleriez.',
+  save: 'Enregistrer',
+  change: 'Modifier',
+  saved: 'Merci, votre avis est enregistré.',
+  pick: 'Choisissez une note de 1 à 5.',
+  average: (avg: string, n: number) => `${avg}/5 · ${n} avis`,
+  group: 'Les avis du groupe',
+  you: 'Vous',
+  someone: 'Un membre',
+  share: 'Partager le voyage',
+  shareAgain: 'Partager le lien',
+  shared: 'Le voyage est partagé : toute personne qui a le lien le voit, sans vos réservations ni vos prix.',
+  copied: 'Lien copié.',
+  unshare: 'Ne plus partager',
+  unshared: 'Le lien ne marche plus.',
+  shareText: (name: string) => `Notre voyage « ${name} » sur Akoste`,
+  notYet: 'Vous pourrez noter le voyage à partir de son dernier jour.',
+  sharedBy: (n: number) => `Un voyage partagé par un groupe de ${n} ${n > 1 ? 'voyageurs' : 'voyageur'}`,
+  dates: (from: string, to: string) => `Du ${from} au ${to}`,
+  nights: (n: number) => `${n} ${n > 1 ? 'nuits' : 'nuit'}`,
+  stages: 'Les étapes',
+  visits: 'Ce qu’ils ont fait',
+  reviews: 'Leurs avis',
+  noReview: 'Pas encore d’avis.',
+  allDay: 'Journée',
+  anonymous: 'Un voyageur',
+  noKey: 'Ce lien est incomplet : demandez-le à nouveau à la personne qui vous l’a envoyé.',
+  gone: 'Ce voyage n’est plus partagé.',
+  plan: 'Préparer mon voyage sur Akoste',
+};
+const EN: typeof FR = {
+  title: 'Rate the trip',
+  ask: 'How was the trip?',
+  mine: (n: number) => `Your rating: ${n}/5`,
+  star: (n: number) => `${n} out of 5`,
+  stars: 'Your rating',
+  comment: 'A word about the trip (optional)',
+  commentHint: 'What you will remember, what you would recommend.',
+  save: 'Save',
+  change: 'Change',
+  saved: 'Thank you, your review is saved.',
+  pick: 'Choose a rating from 1 to 5.',
+  average: (avg: string, n: number) => `${avg}/5 · ${n} ${n > 1 ? 'reviews' : 'review'}`,
+  group: 'The group’s reviews',
+  you: 'You',
+  someone: 'A member',
+  share: 'Share the trip',
+  shareAgain: 'Share the link',
+  shared: 'The trip is shared: anyone with the link sees it, without your bookings or prices.',
+  copied: 'Link copied.',
+  unshare: 'Stop sharing',
+  unshared: 'The link no longer works.',
+  shareText: (name: string) => `Our trip “${name}” on Akoste`,
+  notYet: 'You can rate the trip from its last day on.',
+  sharedBy: (n: number) => `A trip shared by a group of ${n} ${n > 1 ? 'travellers' : 'traveller'}`,
+  dates: (from: string, to: string) => `From ${from} to ${to}`,
+  nights: (n: number) => `${n} ${n > 1 ? 'nights' : 'night'}`,
+  stages: 'The stages',
+  visits: 'What they did',
+  reviews: 'Their reviews',
+  noReview: 'No review yet.',
+  allDay: 'All day',
+  anonymous: 'A traveller',
+  noKey: 'This link is incomplete: ask the person who sent it for it again.',
+  gone: 'This trip is no longer shared.',
+  plan: 'Plan my trip on Akoste',
+};
+export const reviewWords = () => (lang() === 'en' ? EN : FR);
+
+/** The address of a trip's public page, in the page's language. */
+export const sharedLink = (key: string): string =>
+  `${location.origin}${lang() === 'en' ? '/en' : ''}/trips/shared/#${encodeURIComponent(key)}`;
+
+/** An average to one decimal, in the page's language (« 4,5 », "4.5"). */
+export const oneDecimal = (n: number): string =>
+  n.toLocaleString(lang() === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 1 });

@@ -190,6 +190,46 @@ function answer(w, method, url, body) {
     return accept({ id: 'T1' });
   }
   if (method === 'GET' && path === '/trips/T1') return json(200, w.trip);
+  // The storm trip-review: Akoste's today, a member's review, the trip's public link and its page.
+  if (method === 'GET' && path === '/trips/T1/now') return json(200, { today: w.today ?? '2027-07-01' });
+  if (method === 'PUT' && path === '/trips/T1/review') {
+    w.sent.push({ path, method, body });
+    const mine = { accountId: 'me', rating: body.rating, comment: body.comment, at: '2027-07-09T20:00:00.000Z' };
+    w.trip.reviews = [...(w.trip.reviews ?? []).filter(r => r.accountId !== 'me'), mine];
+    return accept({ id: 'T1', ...mine });
+  }
+  if (method === 'PUT' && path === '/trips/T1/share') {
+    w.sent.push({ path, method });
+    w.trip.share = { key: 'k-shared' };
+    return accept({ id: 'T1', key: 'k-shared' });
+  }
+  if (method === 'DELETE' && path === '/trips/T1/share') {
+    w.sent.push({ path, method });
+    w.trip.share = null;
+    return accept({ id: 'T1' });
+  }
+  if (method === 'GET' && path === '/trips/shared/k-shared' && w.trip.share)
+    return json(200, {
+      name: w.trip.name,
+      from: w.trip.from,
+      to: w.trip.to,
+      stages: w.trip.stages.map(s => ({
+        place: s.place.name,
+        checkIn: s.checkIn,
+        checkOut: s.checkOut,
+        nights: s.nights,
+      })),
+      visits: w.trip.visits.map(v => ({ day: v.day, time: v.time, title: v.title, kind: v.kind ?? null, place: v.place?.name ?? null, done: !!v.done })), // prettier-ignore
+      members: w.trip.members.length,
+      reviews: (w.trip.reviews ?? []).map(r => ({ rating: r.rating, comment: r.comment, at: r.at, author: r.accountId === 'me' ? 'Jeanne D.' : 'Paul M.' })), // prettier-ignore
+      rating: w.trip.reviews?.length
+        ? {
+            average: w.trip.reviews.reduce((n, r) => n + r.rating, 0) / w.trip.reviews.length,
+            count: w.trip.reviews.length,
+          }
+        : null,
+    });
+  if (method === 'GET' && path.startsWith('/trips/shared/')) return json(404, { error: 'NotFound', message: 'no' });
   if (method === 'POST' && path === '/trips/T1/invitation/send') {
     w.sent.push({ path, body });
     if (body.email !== 'too-many@example.com') return accept({ id: 'I1' });
@@ -1755,3 +1795,91 @@ test('the places to visit and the visits proposed: who proposed them and why, on
     await context.close();
   }
 });
+
+// The storm trip-review: from a trip's last day on, each member rates it and says a word, and any member shares its public link.
+for (const colorScheme of ['light', 'dark']) {
+  test(`a trip over (${colorScheme}, phone): rated, a word said, shared, the link taken back`, async () => {
+    const w = world();
+    w.today = '2027-07-09';
+    w.trip.reviews = [
+      { accountId: 'p2', rating: 4, comment: 'Le lac au matin, inoubliable.', at: '2027-07-09T18:00:00.000Z' },
+    ];
+    const { page, context, errors } = await open('/trips/#T1', { w, colorScheme, device: PHONE, wait: '#trip-review' });
+    try {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      // The group's reviews so far, and the member's own to say.
+      assert.match(await page.textContent('#trip-review'), /Paul M\..*Le lac au matin/s);
+      assert.match(await page.textContent('#trip-review [data-average]'), /4\/5 · 1 avis/);
+      await page.click('#trip-review [data-star="5"]');
+      await page.fill('#trip-review textarea', '  Un voyage parfait.  ');
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `trip-review-form-${colorScheme}.png`), fullPage: true });
+      await page.click('[data-action="save-review"]');
+      await page.waitForSelector('[data-action="edit-review"]');
+      assert.deepEqual(w.sent.at(-1), {
+        path: '/trips/T1/review',
+        method: 'PUT',
+        body: { rating: 5, comment: 'Un voyage parfait.' },
+      });
+      assert.match(await page.textContent('#trip-review'), /Votre note : 5\/5/);
+      assert.match(await page.textContent('#trip-review [data-average]'), /4,5\/5 · 2 avis/);
+      // Shared: the link is made, then handed to the phone's sharing or copied; then taken back.
+      await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
+      await page.click('[data-action="share-trip"]');
+      await page.waitForSelector('[data-action="unshare-trip"]');
+      assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/share', method: 'PUT' });
+      assert.equal(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        `${new URL(page.url()).origin}/trips/shared/#k-shared`,
+      );
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `trip-review-done-${colorScheme}.png`), fullPage: true });
+      await page.click('[data-action="unshare-trip"]');
+      await page.waitForFunction(() => !document.querySelector('[data-action="unshare-trip"]'));
+      assert.deepEqual(w.sent.at(-1), { path: '/trips/T1/share', method: 'DELETE' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("before a trip's last day, no review to give", async () => {
+  const w = world();
+  w.today = '2027-07-06';
+  const { page, context } = await open('/trips/#T1', { w, device: PHONE, wait: '.trip-tabs' });
+  try {
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#trip-review').count(), 0);
+  } finally {
+    await context.close();
+  }
+});
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`a shared trip's public page (${colorScheme}): read without signing in, nothing private; a link taken back says so`, async () => {
+    const w = world();
+    w.trip.share = { key: 'k-shared' };
+    w.trip.reviews = [
+      { accountId: 'me', rating: 5, comment: 'Un voyage parfait.', at: '2027-07-09T20:00:00.000Z' },
+      { accountId: 'p2', rating: 4, comment: null, at: '2027-07-09T18:00:00.000Z' },
+    ];
+    const { page, context, errors } = await open('/trips/shared/#k-shared', { w, colorScheme, device: PHONE, signedIn: false, wait: '.trip-shared h1' }); // prettier-ignore
+    try {
+      assert.match(await page.textContent('.trip-shared h1'), /Les Alpes <b>en famille<\/b>/);
+      assert.match(await page.textContent('.trip-shared'), /groupe de 2 voyageurs/);
+      assert.match(await page.textContent('.trip-shared [data-rating]'), /4,5\/5 · 2 avis/);
+      assert.match(await page.textContent('.trip-shared'), /Lyon.*Annecy/s);
+      assert.match(await page.textContent('.trip-shared-reviews'), /Jeanne D\..*Un voyage parfait.*Paul M\./s);
+      assert.doesNotMatch(await page.textContent('.trip-shared'), /Loft des Pentes|B1|me@example/);
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `trip-shared-${colorScheme}.png`), fullPage: true });
+      w.trip.share = null;
+      await page.reload();
+      await page.waitForSelector('.trip-shared .alert');
+      assert.match(await page.textContent('.trip-shared'), /n’est plus partagé/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}

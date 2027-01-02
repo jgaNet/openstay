@@ -972,6 +972,10 @@ for (const { prefix, lang, t } of LANGS) {
       await page.waitForSelector('#panel-today [data-stop="outings"]');
       const stops = await page.$$eval('#panel-today #program [data-stop]', lis => lis.map(li => li.dataset.stop));
       assert.ok(stops.indexOf('outings') < stops.indexOf('journey:back'), stops.join(', '));
+      // The trip's review ends the line on its last day (the storm trip-review): touched, the stars to give.
+      assert.equal(stops.at(-1), 'review', stops.join(', '));
+      await page.click('#panel-today [data-stop="review"] .tt-step-head');
+      await page.waitForSelector('#panel-today #trip-review [data-star="5"]');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

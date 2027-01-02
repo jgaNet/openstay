@@ -33,6 +33,7 @@ const PAGES = [
   'today/',
   'trips/',
   'trips/join/',
+  'trips/shared/',
   'calendar/',
   'invoice/',
   'messages/',
@@ -327,7 +328,7 @@ const ACCOUNT = [
   { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
   { key: 'notifications', path: 'notifications/', when: 'in', current: ['notifications/'], notices: true },
   { key: 'myTrip', path: 'today/', when: 'in', group: 'traveller', current: ['today/'] },
-  { key: 'trips', path: 'trips/', when: 'in', group: 'traveller', current: ['trips/', 'trips/join/'] },
+  { key: 'trips', path: 'trips/', when: 'in', group: 'traveller', current: ['trips/', 'trips/join/', 'trips/shared/'] },
   {
     key: 'bookings',
     path: 'bookings/',

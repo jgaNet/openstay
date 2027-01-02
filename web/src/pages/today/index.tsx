@@ -14,6 +14,8 @@ import { EntryGuideDialog, TodayThread } from '@web/components/organisms/TodayTh
 import { guideActLabel, VisitGuidePlayer } from '@web/components/organisms/VisitGuide';
 import { WanderHere } from '@web/components/molecules/WanderHere';
 import { TodayProgram } from '@web/components/organisms/TodayProgram';
+import { TripReview } from '@web/components/organisms/TripReview';
+import { useTrip } from '@web/stores/trip';
 import { TodayOutings } from '@web/components/organisms/TodayOutings';
 import { TodayMemories } from '@web/components/organisms/TodayMemories';
 import { TodayBudget, TodayMessages, TodayPassport, TodayTodo } from '@web/components/organisms/TodaySide';
@@ -350,6 +352,7 @@ function Dashboard({ trips, trip, now, phone }: { trips: TripSummary[]; trip: Tr
             dueCard={<TodayDue item={due} trip={trip} />}
             arrivalCard={hasArrival(arrival, bookings) ? <TodayArrival stage={arrival} now={now} /> : null}
             outingsCard={<TodayOutings stage={focus} trip={trip} now={now} />}
+            reviewCard={now.today >= trip.to ? <TodayReview trip={trip} today={now.today} /> : null}
             end={<NextTrip trips={trips} trip={trip} today={now.today} round />}
             hasNextTrip={comingTrips(trips, now.today).some(t => t.id !== trip.id && t.from >= trip.from)}
           />
@@ -458,4 +461,11 @@ export default function TodayPage() {
 /** « Ajouter à … », named for the stage the finder adds to. */
 function FinderTitle({ trip, now }: { trip: Trip; now: TripNow }) {
   return <>{useFinderTitle(trip, now)}</>;
+}
+
+/** The trip's review on the day's line: the trip read whole (its reviews, its link), and who is signed in. */
+function TodayReview({ trip, today }: { trip: Trip; today: string }) {
+  const whole = useTrip(state => (state.trip?.id === trip.id ? state.trip : null));
+  const me = useTravellerToday(state => state.me);
+  return whole ? <TripReview trip={whole} me={me} today={today} /> : null;
 }
