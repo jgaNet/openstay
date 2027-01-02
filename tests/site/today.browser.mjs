@@ -710,6 +710,39 @@ for (const { prefix, lang, t } of LANGS) {
     }
   });
 
+  test(`today (${lang}, phone): the calendar's two ways, one under the other across the card, each on one line`, async () => {
+    const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE, colorScheme: 'dark' });
+    try {
+      await page.click('[data-tab="trip"]');
+      await page.click('#panel-trip [data-action="calendar"]');
+      await page.waitForSelector('#panel-trip [data-calendar="google"]');
+      const boxes = await page.$$eval('#panel-trip [data-calendar-links] .pill-btn', els =>
+        els.map(e => {
+          const box = e.getBoundingClientRect();
+          return {
+            top: Math.round(box.top),
+            left: Math.round(box.left),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        }),
+      );
+      assert.equal(boxes.length, 2);
+      const [webcal, google] = boxes;
+      assert.ok(google.top >= webcal.top + webcal.height, JSON.stringify(boxes));
+      assert.equal(webcal.left, google.left);
+      assert.equal(webcal.width, google.width);
+      for (const b of boxes) assert.ok(b.height <= 56, `one line, not ${b.height}px`);
+      if (process.env.SCREENSHOTS)
+        await page
+          .locator('#panel-trip .tt-hero-actions')
+          .screenshot({ path: `${process.env.SCREENSHOTS}/today-${lang}-calendar-links.png` });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`today (${lang}, phone): four tabs, each short; the magnifier opens the finder in a sheet`, async () => {
     const { page, context, errors } = await open(`${prefix}/today/`, { device: PHONE });
     try {
