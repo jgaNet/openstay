@@ -195,7 +195,12 @@ export type Trip = {
   stages: Stage[];
   visits: Visit[];
   suggestions?: Suggestion[];
+  /** Each member's review of the trip, from its last day on (the storm trip-review); a member with none is not in it. */
+  reviews?: TripReviewOf[];
+  /** The public link's key, when a member shared the trip; null when not shared. */
+  share?: { key: string } | null;
 };
+export type TripReviewOf = { accountId: string; rating: number; comment: string | null; at: string };
 export type TripSummary = {
   id: string;
   name: string;

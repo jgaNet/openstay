@@ -10481,3 +10481,159 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-pocket-exit:active {
   border-color: #8c8c8c;
 }
+
+/* A trip's review (the storm trip-review): five stars, a word, the group's reviews, the public link. */
+.trip-review {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.trip-review h2 {
+  margin: 0;
+  font: 600 1.15rem/1.3 var(--display);
+}
+.trip-review h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+.trip-review-form {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.trip-review-word {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.trip-review-word textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+.trip-stars {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: -3px;
+}
+.trip-stars svg {
+  width: 16px;
+  height: 16px;
+  fill: color-mix(in srgb, var(--muted) 30%, transparent);
+  stroke: none;
+}
+.trip-stars svg.on,
+.trip-stars .on svg {
+  fill: #f5b82e;
+}
+.trip-stars.pick {
+  gap: 4px;
+}
+.trip-stars.pick button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.trip-stars.pick button:active {
+  transform: scale(0.9);
+}
+.trip-stars.pick svg {
+  width: 32px;
+  height: 32px;
+}
+.trip-review-mine {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.trip-review-group ul,
+.trip-shared-reviews,
+.trip-shared-stages,
+.trip-shared-day ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.trip-review-group li p,
+.trip-shared-reviews li p {
+  margin: 0;
+}
+.trip-review-comment {
+  margin-top: 2px;
+  font-style: italic;
+  white-space: pre-line;
+}
+.trip-review-share .actions {
+  margin: 0;
+}
+.trip-review-share .muted {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+/* On the day's line, the review opens in its station. */
+.tt-step-body .trip-review {
+  margin: 0;
+}
+.tt-step.k-review .tt-step-dot {
+  --c: #e6a417;
+}
+/* The public page of a shared trip. */
+.trip-shared {
+  display: grid;
+  gap: 14px;
+}
+.trip-shared h1 {
+  margin: 0;
+}
+.trip-shared h2 {
+  margin: 8px 0 8px;
+  font: 600 1.1rem/1.3 var(--display);
+}
+.trip-shared h3 {
+  margin: 10px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-transform: capitalize;
+}
+.trip-shared-day li {
+  display: grid;
+  grid-template-columns: 4.2em 20px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.trip-shared-day li svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.trip-shared-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.85rem;
+}

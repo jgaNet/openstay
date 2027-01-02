@@ -40,6 +40,7 @@ const HOLD_MS = 500;
 const ACTS_OUT_MS = 200;
 
 const ICONS = {
+  review: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z',
   due: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
   stay: 'M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z',
   outings: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
@@ -187,6 +188,7 @@ export function TodayThread({
   dueCard,
   arrivalCard,
   outingsCard,
+  reviewCard = null,
   end,
   hasNextTrip = false,
 }: {
@@ -200,6 +202,8 @@ export function TodayThread({
   dueCard: ComponentChildren;
   arrivalCard: ComponentChildren;
   outingsCard: ComponentChildren;
+  /** From the trip's last day on, its review: a station at the end of the line (the storm trip-review). */
+  reviewCard?: ComponentChildren;
   end: ComponentChildren;
   /** Whether a trip comes after this one: the path then ends on « Voir le prochain voyage ». */
   hasNextTrip?: boolean;
@@ -758,6 +762,18 @@ export function TodayThread({
     return out;
   };
   if (during) steps.push(...journey(day));
+  if (reviewCard)
+    steps.push({
+      id: 'review',
+      at: Math.max(...steps.map(s => s.at), 21 * 60) + 5,
+      when: 'info',
+      icon: ICONS.review,
+      kind: 'review',
+      time: null,
+      title: W.reviewTitle,
+      line: W.reviewLine,
+      body: reviewCard,
+    });
   steps.sort((a, b) => a.at - b.at);
   const tail = Math.max(...steps.map(s => s.at), 21 * 60, (set ?? 0) + 60);
   // After today, one day at a time: each touch brings the next day of the trip (« Voir le prochain jour »), or the next stage

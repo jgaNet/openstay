@@ -6,6 +6,7 @@ import { TripAddSheet } from '@web/components/organisms/TripAddSheet';
 import { TripDeckDialog } from '@web/components/organisms/TripDeck';
 import { TripCalendarLink } from '@web/components/organisms/TripCalendarLink';
 import { TripGroup } from '@web/components/organisms/TripGroup';
+import { TripReview } from '@web/components/organisms/TripReview';
 import { TripDaysTab, TripMapTab } from '@web/components/organisms/TripProgram';
 import { TripRouteTab } from '@web/components/organisms/TripStages';
 import { fill, words } from '@web/lib/akoste';
@@ -176,6 +177,7 @@ export function TripView({ trip, me }: { trip: Trip; me: string | null }) {
     <div class="trip-page">
       <TripHeader trip={trip} me={me} /> <TripTabs />{' '}
       <section id="panel-route" role="tabpanel" aria-labelledby="tab-route" hidden={tab !== 'route'}>
+        <TripReview trip={trip} me={me} />
         <TripRouteTab trip={trip} />
       </section>{' '}
       <section id="panel-days" role="tabpanel" aria-labelledby="tab-days" hidden={tab !== 'days'}>
