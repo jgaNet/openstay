@@ -427,12 +427,21 @@ for (const { root, lang, t } of [
       await page.tap('.walk-pocket', { position: { x: 40, y: 40 } });
       await page.waitForTimeout(300);
       assert.equal(await page.locator('.walk-pocket').count(), 1, 'a tap does not unlock');
+      // The phone's bars are black in the pocket, and come back after it.
+      assert.deepEqual(await page.$$eval('meta[name="theme-color"]', all => all.map(m => m.content)), [
+        '#000000',
+        '#000000',
+      ]);
       const exit = await page.locator('.walk-pocket-exit').boundingBox();
       await page.mouse.move(exit.x + exit.width / 2, exit.y + exit.height / 2);
       await page.mouse.down();
       await page.waitForTimeout(1000);
       await page.mouse.up();
       await page.waitForSelector('.walk-pocket', { state: 'detached' });
+      assert.deepEqual(await page.$$eval('meta[name="theme-color"]', all => all.map(m => m.content)), [
+        '#ffffff',
+        '#123447',
+      ]);
       // Walking on to it tells it, and nothing is left to point to.
       await context.setGeolocation(MAISON_DOOR);
       await page.waitForFunction(() => window.__said.includes('La Maison Carrée. Un temple romain.'));

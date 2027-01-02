@@ -638,7 +638,7 @@ export default function WalkPage() {
           <h1>{copy.title}</h1>
           <p>
             {walking && places
-              ? `${copy.around(places.length)} · ${copy.heard(heard.size)}`
+              ? `${copy.around(places.length).replace(/\.$/, '')} · ${copy.heard(heard.size)}`
               : copy.withMusic(musicName)}
           </p>
         </div>
@@ -977,7 +977,14 @@ function Pocket(props: {
   useEffect(() => {
     button.current?.focus();
     document.documentElement.classList.add('walk-pocketed');
-    return () => document.documentElement.classList.remove('walk-pocketed');
+    // The phone's bars black too, above and below the page (the owner, 2 January 2027: « mettre le haut et le bas noir »).
+    const bars = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    const was = bars.map(m => m.content);
+    bars.forEach(m => (m.content = '#000000'));
+    return () => {
+      document.documentElement.classList.remove('walk-pocketed');
+      bars.forEach((m, i) => (m.content = was[i]));
+    };
   }, []);
   return (
     <div

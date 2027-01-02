@@ -10543,6 +10543,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-pocketed,
 .walk-pocketed body {
   overflow: hidden;
+  background: #000;
+  color-scheme: dark;
 }
 .walk-pocket {
   position: fixed;
@@ -10769,7 +10771,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
   min-width: 0;
   max-width: none;
   margin: 0;
-  padding: 16px 14px 18px;
+  padding: 22px 14px 18px;
   border-radius: 24px;
   overflow: clip;
   background: linear-gradient(180deg, color-mix(in srgb, var(--guide) 42%, var(--bg)) 0, var(--bg) 420px);
@@ -10808,7 +10810,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
   animation-delay: -9s;
 }
 .walk-head {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
+  padding: 0 12px;
   text-align: center;
 }
 .walk-head h1 {
@@ -10872,6 +10875,11 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .walk-chips {
   gap: 8px;
+  /* Below the play button's pulse, which reaches 18 px around it. */
+  margin-top: 0;
+}
+.walk-player .guide-controls {
+  margin-bottom: 26px;
 }
 .walk-chips .guide-auto[data-action='walk-say-turns'] {
   width: 36px;
