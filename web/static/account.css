@@ -10512,6 +10512,40 @@ body[data-page='today'][data-daypart] .tt-tabs {
   border-radius: 12px;
   background: var(--soft, rgba(15, 118, 110, 0.08));
 }
+/* The way to the next place, drawn in the walk (ADR 247): the next turn, the map, the fallback. */
+.walk-way {
+  display: grid;
+  gap: 8px;
+}
+.walk-way-turn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 1.05rem;
+}
+.walk-way-sum {
+  margin: 0;
+}
+.walk-route-map {
+  height: 240px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.walk-route-me {
+  width: 16px;
+  height: 16px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.22);
+}
+.walk-way-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
 .walk-telling strong,
 .walk-next-text {
   flex: 1;

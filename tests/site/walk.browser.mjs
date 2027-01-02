@@ -6,6 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
@@ -154,9 +155,42 @@ function spotifyStandIn(spotify) {
   };
 }
 
-async function open(path, { open: walkOpen = true, trip = false, spotify = null } = {}) {
+// MapLibre, stood in for (ADR 247): it records what the walk asks of it — the style, the way's line, the markers, the moves.
+const FAKE_MAPLIBRE = `(() => {
+  window.__map = [];
+  class Map {
+    constructor(options) {
+      this.handlers = {};
+      this.sources = {};
+      window.__map.push(['map', options.style]);
+      setTimeout(() => (this.handlers.load || []).forEach(f => f()), 0);
+    }
+    on(event, f) { (this.handlers[event] ||= []).push(f); return this; }
+    addSource(id, source) {
+      this.sources[id] = { setData: data => window.__map.push(['setData', data.geometry.coordinates.length]) };
+      window.__map.push(['source', id, source.data.geometry.coordinates.length]);
+    }
+    addLayer(layer) { window.__map.push(['layer', layer.id]); }
+    getSource(id) { return this.sources[id]; }
+    resize() { window.__map.push(['resize']); }
+    fitBounds() { window.__map.push(['fit']); }
+    easeTo() { window.__map.push(['ease']); }
+    remove() { window.__map.push(['remove']); }
+  }
+  class Marker {
+    constructor(options) { this.name = options && options.element ? options.element.className : 'place'; }
+    setLngLat() { return this; }
+    addTo() { window.__map.push(['marker', this.name]); return this; }
+  }
+  window.maplibregl = { Map, Marker };
+})();`;
+// The way to the Maison Carrée from the arena's door, as OpenStreetMap's routing service on foot answered it.
+const WAY = readFileSync(new URL('./walk-route.json', import.meta.url), 'utf8');
+
+async function open(path, { open: walkOpen = true, trip = false, spotify = null, way = true } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
+  const routed = [];
   // Akoste with an application at Spotify, named by the page, when the test drives the walker's Spotify app; none otherwise, and
   // the walk embeds Spotify's player.
   await context.route(/127\.0\.0\.1:\d+\/(en\/)?walk\/(\?.*)?$/, async route => {
@@ -185,6 +219,16 @@ async function open(path, { open: walkOpen = true, trip = false, spotify = null 
         return json(200, { id: 'me', email: 'ana@example.com', roles: ['traveller'] });
       return json(200, []);
     }
+    if (url.startsWith('https://routing.openstreetmap.de/routed-foot/')) {
+      routed.push(url);
+      return way
+        ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: WAY }) // prettier-ignore
+        : route.fulfill({ status: 429, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: 'Too many' }); // prettier-ignore
+    }
+    if (url.startsWith('https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/'))
+      return url.endsWith('.js')
+        ? route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_MAPLIBRE })
+        : route.fulfill({ status: 200, contentType: 'text/css', body: '' });
     if (url.startsWith('https://open.spotify.com/embed/iframe-api/'))
       return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_SPOTIFY_LOADER });
     if (url.startsWith('https://embed-cdn.spotifycdn.com/'))
@@ -226,7 +270,7 @@ async function open(path, { open: walkOpen = true, trip = false, spotify = null 
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${origin}${path}`);
   await page.waitForSelector('#walk [data-action="walk-start"]');
-  return { page, context, errors, asked };
+  return { page, context, errors, asked, routed };
 }
 
 for (const { root, lang, t } of [
@@ -241,6 +285,9 @@ for (const { root, lang, t } of [
       offer: 'Écouter tout le guide',
       pocketGuide: 'Maintenir pour écouter le guide',
       playing: 'En cours sur Pixel 8',
+      turn: 'Dans 40 mTournez à droite sur Rue des Arènes',
+      waySum: '510 m à pied · 7 min',
+      wayFailed: 'L’itinéraire n’a pas pu être calculé',
       premium: 'Premium',
       ready: /^Le guide complet de Les Arènes de Nîmes vous attend/,
     },
@@ -256,13 +303,16 @@ for (const { root, lang, t } of [
       offer: 'Listen to the whole guide',
       pocketGuide: 'Hold to listen to the guide',
       playing: 'Playing on Pixel 8',
+      turn: 'In 40 mTurn right onto Rue des Arènes',
+      waySum: '510 m on foot · 7 min',
+      wayFailed: 'The way could not be found',
       premium: 'Premium',
       ready: /^The whole guide of Les Arènes de Nîmes is ready/,
     },
   },
 ]) {
   test(`${root}: a place within 50 metres is told while the music pauses, then the next is pointed to`, async () => {
-    const { page, context, errors, asked } = await open(root);
+    const { page, context, errors, asked, routed } = await open(root);
     try {
       assert.equal(await page.getAttribute('html', 'lang'), lang);
       assert.equal((await page.textContent('#walk h1')).trim(), t.h1);
@@ -304,11 +354,40 @@ for (const { root, lang, t } of [
         asked.join(' '),
       );
       await page.waitForSelector('.walk-next[data-place="maison"] .walk-arrow');
-      // Followed on foot in the phone's maps app, as Akoste's other directions.
-      const follow = new URL(await page.getAttribute('.walk-next [data-action="walk-follow"]', 'href'));
-      assert.equal(follow.origin + follow.pathname, 'https://www.google.com/maps/dir/');
-      assert.equal(follow.searchParams.get('travelmode'), 'walking');
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
+      // The way on foot, drawn on the page (ADR 247): asked of the routing service from the walker to the Maison Carrée, its
+      // next turn said on the screen, the map in OpenFreeMap's « Bright » style with the way, the place and the walker.
+      await page.click('.walk-next [data-action="walk-follow"]');
+      await page.waitForSelector('.walk-way[data-way="drawn"] .walk-route-map');
+      assert.equal(routed.length, 1);
+      assert.match(
+        routed[0],
+        /\/foot\/4\.3596,43\.8351;4\.3561,43\.8384\?overview=full&geometries=geojson&steps=true$/,
+      );
+      assert.equal((await page.textContent('.walk-way-turn')).trim(), t.turn);
+      assert.equal((await page.textContent('.walk-way-sum')).trim(), t.waySum);
+      await page.waitForFunction(() => window.__map.some(([what]) => what === 'fit'));
+      const drawn = await page.evaluate(() => window.__map);
+      assert.deepEqual(drawn[0], ['map', 'https://tiles.openfreemap.org/styles/bright']);
+      assert.ok(
+        drawn.some(([what, id, points]) => what === 'source' && id === 'way' && points === 30),
+        JSON.stringify(drawn),
+      );
+      assert.ok(drawn.some(([what, name]) => what === 'marker' && name === 'walk-route-me'));
+      assert.ok(drawn.some(([what, name]) => what === 'marker' && name === 'place'));
+      // Google Maps, the fallback: on foot, in the phone's maps app.
+      const google = new URL(await page.getAttribute('.walk-way [data-action="walk-google"]', 'href'));
+      assert.equal(google.origin + google.pathname, 'https://www.google.com/maps/dir/');
+      assert.equal(google.searchParams.get('travelmode'), 'walking');
+      assert.equal(google.searchParams.get('destination'), '43.8384,4.3561');
+      assert.equal(await page.locator('.walk-next [data-action="walk-follow"]').count(), 0);
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-way.png`, fullPage: true });
+      // Put away: the map gone, « Y aller » back; nothing asked again.
+      await page.click('[data-action="walk-way-close"]');
+      await page.waitForSelector('.walk-next [data-action="walk-follow"]');
+      assert.equal(await page.locator('.walk-way').count(), 0);
+      assert.equal(routed.length, 1);
       // The pocket mode: black over the page, the next place dim in it; a tap does nothing, a finger held unlocks it.
       await page.click('[data-action="walk-pocket"]');
       await page.waitForSelector('.walk-pocket .walk-pocket-line[data-place="maison"]');
@@ -439,6 +518,23 @@ for (const { root, lang, t } of [
       await page.click('[data-action="spotify-sign-out"]');
       assert.equal(await page.evaluate(() => localStorage.getItem('akoste.spotify')), null);
       await page.waitForSelector('[data-action="spotify-sign-in"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${root}: a way the routing service does not answer says so, and leaves Google Maps`, async () => {
+    const { page, context, errors, routed } = await open(root, { way: false });
+    try {
+      await page.click('[data-action="walk-start"]');
+      await page.waitForSelector('.walk-next[data-place="maison"] [data-action="walk-follow"]');
+      await page.click('.walk-next [data-action="walk-follow"]');
+      await page.waitForSelector('.walk-way[data-way="failed"]');
+      assert.ok((await page.textContent('.walk-way')).includes(t.wayFailed));
+      assert.equal(await page.locator('.walk-way [data-action="walk-google"]').count(), 1);
+      assert.equal(await page.locator('.walk-route-map').count(), 0);
+      assert.equal(routed.length, 1);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

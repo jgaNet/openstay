@@ -145,3 +145,160 @@ export function tellingOf(place: Pick<WalkPlace, 'title' | 'summary'>): string {
   const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
   return `${place.title}. ${end > 200 ? cut.slice(0, end + 1) : `${cut.trim()}…`}`;
 }
+
+// The way to the next place, drawn in the walk (ADR 247): a route on foot from OpenStreetMap's routing service, and what the
+// page shows of it as the walker goes — the next turn and how far it is, and whether they left the way.
+
+/** A turn of the way: where it is, what to do there, on which street. */
+export type RouteStep = {
+  at: Point;
+  type: string;
+  modifier: string | null;
+  name: string;
+  /** The point of the line nearest the turn: a turn is ahead while the walker is before it on the line. */
+  index: number;
+};
+
+/**
+ * A way on foot: its line, how long, how many minutes, its turns, and how far from its start the walker was when it was asked (the
+ * service starts it on the nearest path, which may be across a square).
+ */
+export type WalkRoute = { line: Point[]; metres: number; seconds: number; steps: RouteStep[]; slack: number };
+
+/** How far from the way the walker has left it, and the way is asked again. */
+export const OFF_ROUTE_METRES = 40;
+
+/** The point of `line` nearest `at`. */
+export function nearestIndex(line: Point[], at: Point): number {
+  let best = 0;
+  let bestMetres = Infinity;
+  line.forEach((point, index) => {
+    const d = metres(point, at);
+    if (d < bestMetres) {
+      best = index;
+      bestMetres = d;
+    }
+  });
+  return best;
+}
+
+/** How far `at` is from the line, to its nearest segment. */
+export function fromLine(line: Point[], at: Point): number {
+  if (line.length === 1) return metres(line[0], at);
+  // Near enough to be flat: metres east and north of `at`.
+  const x = (p: Point) => (p.lng - at.lng) * rad * 6371000 * Math.cos(at.lat * rad);
+  const y = (p: Point) => (p.lat - at.lat) * rad * 6371000;
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay, bx, by] = [x(line[i - 1]), y(line[i - 1]), x(line[i]), y(line[i])];
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = dx || dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
+/** What the service answers, as the page keeps it; `from`, where the walker asked it from. */
+export function routeOf(answer: unknown, from?: Point): WalkRoute | null {
+  const route = (answer as { code?: string; routes?: unknown[] })?.routes?.[0] as
+    | {
+        distance: number;
+        duration: number;
+        geometry: { coordinates: [number, number][] };
+        legs: {
+          steps: { name: string; maneuver: { location: [number, number]; type: string; modifier?: string } }[];
+        }[];
+      }
+    | undefined;
+  if (!route?.geometry?.coordinates?.length) return null;
+  const line = route.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
+  const steps = route.legs
+    .flatMap(leg => leg.steps)
+    .map(step => {
+      const at = { lat: step.maneuver.location[1], lng: step.maneuver.location[0] };
+      return {
+        at,
+        type: step.maneuver.type,
+        modifier: step.maneuver.modifier ?? null,
+        name: step.name,
+        index: nearestIndex(line, at),
+      };
+    });
+  return { line, metres: route.distance, seconds: route.duration, steps, slack: from ? fromLine(line, from) : 0 };
+}
+
+/** Whether the walker has left the way: farther from it than they were when it was asked, by more than 40 metres. */
+export function offRoute(route: WalkRoute, at: Point): boolean {
+  return fromLine(route.line, at) > route.slack + OFF_ROUTE_METRES;
+}
+
+/** The next turn ahead of the walker and how far it is; the arrival once no turn is left. */
+export function nextTurn(route: WalkRoute, at: Point): { step: RouteStep; metres: number } | null {
+  const here = nearestIndex(route.line, at);
+  const step = route.steps.find(s => s.type !== 'depart' && s.index > here) ?? route.steps[route.steps.length - 1];
+  return step ? { step, metres: metres(at, step.at) } : null;
+}
+
+const SAY = {
+  fr: {
+    arrive: 'Vous arrivez',
+    straight: 'Continuez tout droit',
+    left: 'Tournez à gauche',
+    right: 'Tournez à droite',
+    slightLeft: 'Prenez légèrement à gauche',
+    slightRight: 'Prenez légèrement à droite',
+    sharpLeft: 'Tournez franchement à gauche',
+    sharpRight: 'Tournez franchement à droite',
+    uturn: 'Faites demi-tour',
+    roundabout: 'Au rond-point, continuez',
+    on: (what: string, street: string) => `${what} sur ${street}`,
+    along: (street: string) => `Continuez sur ${street}`,
+    in: (m: number) => `Dans ${m} m`,
+  },
+  en: {
+    arrive: 'You arrive',
+    straight: 'Go straight on',
+    left: 'Turn left',
+    right: 'Turn right',
+    slightLeft: 'Bear left',
+    slightRight: 'Bear right',
+    sharpLeft: 'Turn sharp left',
+    sharpRight: 'Turn sharp right',
+    uturn: 'Turn around',
+    roundabout: 'At the roundabout, carry on',
+    on: (what: string, street: string) => `${what} onto ${street}`,
+    along: (street: string) => `Carry on along ${street}`,
+    in: (m: number) => `In ${m} m`,
+  },
+};
+
+/** What to do at a turn, in words: « Tournez à gauche sur Rue du Temple ». */
+export function turnOf(step: Pick<RouteStep, 'type' | 'modifier' | 'name'>, lang: 'fr' | 'en'): string {
+  const words = SAY[lang];
+  if (step.type === 'arrive') return words.arrive;
+  const what =
+    step.type === 'roundabout' || step.type === 'rotary'
+      ? words.roundabout
+      : step.modifier === 'left'
+        ? words.left
+        : step.modifier === 'right'
+          ? words.right
+          : step.modifier === 'slight left'
+            ? words.slightLeft
+            : step.modifier === 'slight right'
+              ? words.slightRight
+              : step.modifier === 'sharp left'
+                ? words.sharpLeft
+                : step.modifier === 'sharp right'
+                  ? words.sharpRight
+                  : step.modifier === 'uturn'
+                    ? words.uturn
+                    : words.straight;
+  if (!step.name) return what;
+  return what === words.straight ? words.along(step.name) : words.on(what, step.name);
+}
+
+/** How far the turn is, in words rounded as a walker reads them: « Dans 80 m ». */
+export function inMetres(m: number, lang: 'fr' | 'en'): string {
+  return SAY[lang].in(m < 20 ? Math.max(5, Math.round(m / 5) * 5) : Math.round(m / 10) * 10);
+}

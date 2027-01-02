@@ -8,6 +8,8 @@ import { useTrip } from '@web/stores/trip';
 import { lang, S } from '@web/lib/akoste';
 import { useAlert } from '@web/stores/alert';
 import type { TripSummary } from '@web/lib/travellerToday';
+import { WalkRouteMap } from '@web/components/organisms/WalkRouteMap';
+import { routeOnFoot } from '@web/lib/walkRoute';
 import {
   spotifyClient,
   spotifyComeBack,
@@ -29,6 +31,11 @@ import {
   tellingOf,
   type Point,
   type WalkPlace,
+  inMetres,
+  nextTurn,
+  offRoute,
+  turnOf,
+  type WalkRoute,
 } from '@web/lib/walk';
 
 const COPY = {
@@ -70,6 +77,12 @@ const COPY = {
     next: 'Ensuite',
     away: (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`),
     follow: 'Y aller',
+    wayMap: (place: string) => `Carte de l’itinéraire à pied jusqu’à ${place}`,
+    waySummary: (m: string, minutes: number) => `${m} à pied · ${minutes} min`,
+    wayClose: 'Fermer l’itinéraire',
+    wayGoogle: 'Ouvrir dans Google Maps',
+    wayFailed: 'L’itinéraire n’a pas pu être calculé : suivez la flèche, ou ouvrez Google Maps.',
+    wayMapFailed: 'La carte n’a pas pu être chargée.',
     heard: (n: number) => (n > 1 ? `${n} lieux entendus` : `${n} lieu entendu`),
     nothingNext: 'Plus rien à moins d’un kilomètre et demi : continuez, Akoste vous dira le prochain.',
     guideOf: 'Le guide de cette visite',
@@ -123,6 +136,12 @@ const COPY = {
     next: 'Next',
     away: (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`),
     follow: 'Go there',
+    wayMap: (place: string) => `Map of the way on foot to ${place}`,
+    waySummary: (m: string, minutes: number) => `${m} on foot · ${minutes} min`,
+    wayClose: 'Close the way',
+    wayGoogle: 'Open in Google Maps',
+    wayFailed: 'The way could not be found: follow the arrow, or open Google Maps.',
+    wayMapFailed: 'The map could not be loaded.',
     heard: (n: number) => (n > 1 ? `${n} places heard` : `${n} place heard`),
     nothingNext: 'Nothing else within a kilometre and a half: walk on, Akoste will tell you the next one.',
     guideOf: 'This visit’s guide',
@@ -479,6 +498,33 @@ export default function WalkPage() {
 
   const skip = () => window.speechSynthesis?.cancel();
   const next = walking && at && places ? nextPlace(places, at, heard) : null;
+
+  // The way on foot to the next place, drawn on the page once asked for (ADR 247), followed as the walker goes: asked again when
+  // they leave it, put away once the next place is another (they arrived, or it was told).
+  const [way, setWay] = useState<{ placeId: string; route: WalkRoute | null; failed?: boolean } | null>(null);
+  const wayAsked = useRef(0);
+  const askWay = async (from: Point, place: WalkPlace) => {
+    wayAsked.current = performance.now();
+    const route = await routeOnFoot(from, place.point);
+    setWay(current =>
+      current?.placeId !== place.id
+        ? current
+        : route
+          ? { placeId: place.id, route }
+          : { ...current, failed: !current.route },
+    );
+  };
+  useEffect(() => {
+    if (!way) return;
+    if (!next || next.place.id !== way.placeId) return setWay(null);
+    if (at && way.route && offRoute(way.route, at) && performance.now() - wayAsked.current > 15000)
+      void askWay(at, next.place);
+  }, [at, next?.place.id]);
+  useEffect(() => {
+    if (!walking) setWay(null);
+  }, [walking]);
+  const wayOn = next && way?.placeId === next.place.id ? way : null;
+  const turnNow = wayOn?.route && at ? nextTurn(wayOn.route, at) : null;
   const turn = next ? (next.bearing - (heading ?? 0) + 360) % 360 : 0;
 
   return (
@@ -582,19 +628,68 @@ export default function WalkPage() {
                       <strong>{next.place.title}</strong>
                       <span class="muted">{copy.away(next.metres)}</span>
                     </span>
-                    <a
-                      class="pill-btn"
-                      target="_blank"
-                      rel="noopener"
-                      data-action="walk-follow"
-                      // On foot, in the phone's maps app, as Akoste's other directions (the walk's own arrow points the way).
-                      href={`https://www.google.com/maps/dir/?api=1&origin=${at.lat},${at.lng}&destination=${next.place.point.lat},${next.place.point.lng}&travelmode=walking`}
-                    >
-                      {copy.follow}
-                    </a>
+                    {!wayOn && (
+                      <button
+                        type="button"
+                        class="pill-btn"
+                        data-action="walk-follow"
+                        onClick={() => {
+                          setWay({ placeId: next.place.id, route: null });
+                          void askWay(at, next.place);
+                        }}
+                      >
+                        {copy.follow}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <p class="muted">{copy.nothingNext}</p>
+                )}
+                {next && wayOn && (
+                  <div class="walk-way" data-way={wayOn.route ? 'drawn' : wayOn.failed ? 'failed' : 'asked'}>
+                    {wayOn.route ? (
+                      <>
+                        <p class="walk-way-turn" aria-live="polite">
+                          {turnNow && (
+                            <>
+                              {turnNow.step.type !== 'arrive' && <strong>{inMetres(turnNow.metres, lang())}</strong>}
+                              <span>{turnOf(turnNow.step, lang())}</span>
+                            </>
+                          )}
+                        </p>
+                        <p class="muted walk-way-sum">
+                          {copy.waySummary(
+                            copy.away(wayOn.route.metres),
+                            Math.max(1, Math.round(wayOn.route.seconds / 60)),
+                          )}
+                        </p>
+                        <WalkRouteMap
+                          route={wayOn.route}
+                          at={at}
+                          to={next.place.point}
+                          label={copy.wayMap(next.place.title)}
+                          failed={copy.wayMapFailed}
+                        />
+                      </>
+                    ) : wayOn.failed ? (
+                      <p class="muted">{copy.wayFailed}</p>
+                    ) : null}
+                    <div class="walk-way-acts">
+                      <a
+                        class="link-btn"
+                        target="_blank"
+                        rel="noopener"
+                        data-action="walk-google"
+                        // On foot, in the phone's maps app, as Akoste's other directions: the fallback of the way drawn here.
+                        href={`https://www.google.com/maps/dir/?api=1&origin=${at.lat},${at.lng}&destination=${next.place.point.lat},${next.place.point.lng}&travelmode=walking`}
+                      >
+                        {copy.wayGoogle}
+                      </a>
+                      <button type="button" class="link-btn" data-action="walk-way-close" onClick={() => setWay(null)}>
+                        {copy.wayClose}
+                      </button>
+                    </div>
+                  </div>
                 )}
               </>
             )}
