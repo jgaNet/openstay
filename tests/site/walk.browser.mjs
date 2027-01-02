@@ -624,6 +624,20 @@ for (const { root, lang, t } of [
       assert.equal((await page.textContent('.walk-pocket-way')).trim(), t.turn);
       assert.equal(await page.locator('.walk-pocket-arrow').count(), 0);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-pocket-way.png` });
+      const exit = await page.locator('.walk-pocket-exit').boundingBox();
+      await page.mouse.move(exit.x + exit.width / 2, exit.y + exit.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(1000);
+      await page.mouse.up();
+      await page.waitForSelector('.walk-pocket', { state: 'detached' });
+      // The arrow on the right of where the walk leads, and « Annuler » gives it up: the way and the place gone.
+      const place = await page.locator('.walk-next h2').boundingBox();
+      const arrow = await page.locator('.walk-next .walk-arrow').boundingBox();
+      assert.ok(arrow.x > place.x + place.width / 2, 'the arrow is on the right');
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-going.png` });
+      await page.click('.walk-next [data-action="walk-cancel"]');
+      await page.waitForSelector('.walk-next', { state: 'detached' });
+      assert.equal(await page.locator('.walk-way').count(), 0);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

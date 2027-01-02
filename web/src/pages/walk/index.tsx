@@ -91,6 +91,7 @@ const COPY = {
     telling: 'En ce moment',
     next: 'Ensuite',
     headingTo: 'En route vers',
+    cancel: 'Annuler',
     away: (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`),
     follow: 'Y aller',
     wayMap: (place: string) => `Carte de l’itinéraire à pied jusqu’à ${place}`,
@@ -168,6 +169,7 @@ const COPY = {
     telling: 'Now',
     next: 'Next',
     headingTo: 'Heading to',
+    cancel: 'Cancel',
     away: (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`),
     follow: 'Go there',
     wayMap: (place: string) => `Map of the way on foot to ${place}`,
@@ -816,20 +818,35 @@ export default function WalkPage() {
           ) : next ? (
             // The next place is where the walker goes, not what plays (the owner, 2 January 2027: « Le temple Diane en titre ici
             // est trompeur »): said so above its name.
+            // Where the walk leads, with the arrow on the right, and a way to give it up (the owner, 2 January 2027:
+            // « Possibilité d'annuler les en route et met la flèche à droite »).
             <div class="walk-next" data-place={next.place.id}>
-              <p class="walk-kicker">{copy.headingTo}</p>
-              <h2>{next.place.title}</h2>
-              <p class="guide-artist">
-                <span
-                  class="walk-arrow"
-                  role="img"
-                  aria-label={copy.arrow(sayNext(next, heading, lang()))}
-                  style={{ transform: `rotate(${Math.round(turn)}deg)` }}
-                >
-                  ↑
-                </span>
-                {copy.away(next.metres)}
-              </p>
+              <div>
+                <p class="walk-kicker">{copy.headingTo}</p>
+                <h2>{next.place.title}</h2>
+                <p class="guide-artist">
+                  {copy.away(next.metres)}
+                  <button
+                    type="button"
+                    class="walk-cancel"
+                    data-action="walk-cancel"
+                    onClick={() => {
+                      setWay(null);
+                      setChosen(null);
+                    }}
+                  >
+                    {copy.cancel}
+                  </button>
+                </p>
+              </div>
+              <span
+                class="walk-arrow"
+                role="img"
+                aria-label={copy.arrow(sayNext(next, heading, lang()))}
+                style={{ transform: `rotate(${Math.round(turn)}deg)` }}
+              >
+                ↑
+              </span>
             </div>
           ) : (
             <>

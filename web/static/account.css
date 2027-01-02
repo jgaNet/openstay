@@ -11103,3 +11103,27 @@ body[data-page='today'][data-daypart] .tt-tabs {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Where the walk leads: the place and its distance on the left, the arrow on the right, a way to give it up. */
+.walk-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.walk-next .walk-arrow {
+  width: 48px;
+  height: 48px;
+  font-size: 1.5rem;
+}
+.walk-cancel {
+  margin-left: 12px;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  opacity: 0.8;
+  cursor: pointer;
+}
