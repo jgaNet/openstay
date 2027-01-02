@@ -8,6 +8,17 @@ import { useTrip } from '@web/stores/trip';
 import { lang, S } from '@web/lib/akoste';
 import { useAlert } from '@web/stores/alert';
 import type { TripSummary } from '@web/lib/travellerToday';
+import {
+  spotifyClient,
+  spotifyComeBack,
+  spotifyNow,
+  spotifyPlay,
+  spotifySignedIn,
+  spotifySignIn,
+  spotifySignOut,
+  type SpotifyNow,
+  type SpotifyRefusal,
+} from '@web/lib/spotifyConnect';
 import type { Visit, VisitGuide } from '@web/lib/trip';
 import {
   ASK_AGAIN_METRES,
@@ -29,6 +40,18 @@ const COPY = {
     radio: 'Radio FIP',
     playlist: 'Lien d’une playlist ou d’un album Spotify',
     load: 'Charger',
+    spotifyApp:
+      'Votre musique joue dans l’app Spotify du téléphone, même écran éteint : Akoste la met en pause quand il raconte un lieu, puis la relance. Spotify demande un compte Premium.',
+    spotifySignIn: 'Se connecter à Spotify',
+    spotifySignOut: 'Se déconnecter de Spotify',
+    spotifyOpen: 'Ouvrir Spotify',
+    spotifyRefresh: 'Actualiser',
+    spotifyPlaying: (device: string) => `En cours sur ${device}`,
+    spotifyPaused: (device: string) => `En pause sur ${device}`,
+    spotifyNothing: 'Rien ne joue : lancez votre musique dans l’app Spotify, puis revenez ici.',
+    spotifyPremium: 'Spotify ne se laisse piloter qu’avec un compte Premium : choisissez la radio.',
+    spotifyFailed: 'Spotify ne répond pas pour l’instant : réessayez dans un moment.',
+    spotifyRefused: 'La connexion à Spotify n’a pas abouti.',
     spotifyHint:
       'Connectez-vous à Spotify dans ce navigateur pour écouter les morceaux en entier ; sinon, choisissez la radio.',
     start: 'Commencer la balade',
@@ -71,6 +94,18 @@ const COPY = {
     radio: 'FIP radio',
     playlist: 'Link of a Spotify playlist or album',
     load: 'Load',
+    spotifyApp:
+      'Your music plays in the Spotify app on your phone, even with the screen off: Akoste pauses it while it tells a place, then plays it again. Spotify asks for a Premium account.',
+    spotifySignIn: 'Sign in to Spotify',
+    spotifySignOut: 'Sign out of Spotify',
+    spotifyOpen: 'Open Spotify',
+    spotifyRefresh: 'Refresh',
+    spotifyPlaying: (device: string) => `Playing on ${device}`,
+    spotifyPaused: (device: string) => `Paused on ${device}`,
+    spotifyNothing: 'Nothing is playing: start your music in the Spotify app, then come back here.',
+    spotifyPremium: 'Spotify lets itself be driven only with a Premium account: choose the radio.',
+    spotifyFailed: 'Spotify does not answer for now: try again in a moment.',
+    spotifyRefused: 'Signing in to Spotify did not go through.',
     spotifyHint: 'Sign in to Spotify in this browser to hear whole tracks; otherwise, choose the radio.',
     start: 'Start walking',
     stop: 'Stop',
@@ -236,7 +271,7 @@ export default function WalkPage() {
 
   // The Spotify player, embedded while Spotify is the music.
   useEffect(() => {
-    if (music !== 'spotify' || !spotifyBox.current) return;
+    if (music !== 'spotify' || connect || !spotifyBox.current) return;
     let gone = false;
     void loadSpotify().then(api => {
       if (gone || !spotifyBox.current) return;
@@ -257,12 +292,47 @@ export default function WalkPage() {
     };
   }, [music]);
 
+  // The walker's own Spotify app (ADR 246), where Akoste has an application at Spotify: signed in from this page, then paused and
+  // played again from it. Without one, Spotify's player is embedded.
+  const connect = spotifyClient() !== null;
+  const [spotifySigned, setSpotifySigned] = useState(() => connect && spotifySignedIn());
+  const [spotifyState, setSpotifyState] = useState<SpotifyNow | null | undefined>(undefined);
+  const [spotifyRefusal, setSpotifyRefusal] = useState<SpotifyRefusal | null>(null);
+  const refused = (why: SpotifyRefusal | null) => {
+    if (why === 'signedOut') setSpotifySigned(false);
+    setSpotifyRefusal(why);
+  };
+  const readSpotify = async () => {
+    const answer = await spotifyNow();
+    if (typeof answer === 'string') return refused(answer);
+    setSpotifyRefusal(null);
+    setSpotifyState(answer);
+    musicOn.current = !!answer?.playing;
+  };
+  useEffect(() => {
+    if (!connect) return;
+    void spotifyComeBack().then(back => {
+      if (back === false) setSaid({ kind: 'error', text: copy.spotifyRefused });
+      const signed = spotifySignedIn();
+      setSpotifySigned(signed);
+      if (back) setMusic('spotify');
+      if (signed) void readSpotify();
+    });
+  }, []);
+  const driveSpotify = (play: boolean) =>
+    void spotifyPlay(play).then(why => {
+      // Pausing what was already paused is no refusal to tell.
+      if (why && (play || why !== 'failed')) refused(why);
+    });
+
   const pauseMusic = () => {
-    if (music === 'spotify') spotify.current?.pause();
+    if (music === 'spotify' && connect) driveSpotify(false);
+    else if (music === 'spotify') spotify.current?.pause();
     else radio.current?.pause();
   };
   const resumeMusic = () => {
-    if (music === 'spotify') spotify.current?.resume();
+    if (music === 'spotify' && connect) driveSpotify(true);
+    else if (music === 'spotify') spotify.current?.resume();
     else void radio.current?.play().catch(() => undefined);
   };
 
@@ -360,7 +430,8 @@ export default function WalkPage() {
     setPlaces(null);
     // A word said at the gesture unlocks the voice on a phone.
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
-    if (music === 'spotify') spotify.current?.play();
+    if (music === 'spotify' && connect) driveSpotify(true);
+    else if (music === 'spotify') spotify.current?.play();
     else void radio.current?.play().catch(() => undefined);
     musicOn.current = true;
     try {
@@ -553,7 +624,67 @@ export default function WalkPage() {
               </button>
             ))}
           </div>
-          {music === 'spotify' ? (
+          {music === 'spotify' && connect ? (
+            <div class="walk-spotify-app" data-spotify={spotifySigned ? 'signed' : 'out'}>
+              <p class="muted walk-hint">{copy.spotifyApp}</p>
+              {!spotifySigned ? (
+                <button
+                  type="button"
+                  class="pill-btn primary"
+                  data-action="spotify-sign-in"
+                  onClick={() => void spotifySignIn()}
+                >
+                  {copy.spotifySignIn}
+                </button>
+              ) : (
+                <>
+                  <p class="walk-spotify-now" aria-live="polite">
+                    {spotifyRefusal === 'premium' ? (
+                      copy.spotifyPremium
+                    ) : spotifyRefusal === 'failed' ? (
+                      copy.spotifyFailed
+                    ) : spotifyState?.device ? (
+                      <>
+                        <span class="walk-label">
+                          {spotifyState.playing
+                            ? copy.spotifyPlaying(spotifyState.device)
+                            : copy.spotifyPaused(spotifyState.device)}
+                        </span>
+                        {spotifyState.track && <strong>{spotifyState.track}</strong>}
+                      </>
+                    ) : spotifyState === undefined ? null : (
+                      copy.spotifyNothing
+                    )}
+                  </p>
+                  <div class="walk-spotify-acts">
+                    <a class="pill-btn" href="https://open.spotify.com/" target="_blank" rel="noopener">
+                      {copy.spotifyOpen}
+                    </a>
+                    <button
+                      type="button"
+                      class="pill-btn"
+                      data-action="spotify-refresh"
+                      onClick={() => void readSpotify()}
+                    >
+                      {copy.spotifyRefresh}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    class="link-btn"
+                    data-action="spotify-sign-out"
+                    onClick={() => {
+                      spotifySignOut();
+                      setSpotifySigned(false);
+                      setSpotifyState(undefined);
+                    }}
+                  >
+                    {copy.spotifySignOut}
+                  </button>
+                </>
+              )}
+            </div>
+          ) : music === 'spotify' ? (
             <>
               <div class="walk-spotify" ref={spotifyBox} />
               <form

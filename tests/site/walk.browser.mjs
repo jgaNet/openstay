@@ -26,6 +26,8 @@ before(async () => {
   server = createServer(async (req, res) => {
     let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
     if (path.endsWith('/')) path += 'index.html';
+    // As GitHub Pages does: an address without an extension is the document of that name (/spotify/callback).
+    else if (!extname(path)) path += '.html';
     try {
       const body = await readFile(join(SITE, path));
       res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
@@ -118,11 +120,54 @@ const GUIDE = {
   sources: [],
 };
 
-async function open(path, { open: walkOpen = true, trip = false } = {}) {
+// The walker's own Spotify app (ADR 246), stood in for: Spotify's sign-in sends the walker straight back with a code, its token
+// exchange answers tokens, and its player answers what plays on the phone and counts what the page asks of it.
+const SPOTIFY_CLIENT = 'akoste-test-client';
+function spotifyStandIn(spotify) {
+  return async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+      'access-control-allow-methods': '*',
+    };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (url.href.startsWith('https://accounts.spotify.com/authorize')) {
+      spotify.authorize = Object.fromEntries(url.searchParams);
+      const back = `${url.searchParams.get('redirect_uri')}?code=THE-CODE&state=${url.searchParams.get('state')}`;
+      return route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` }); // prettier-ignore
+    }
+    if (url.href === 'https://accounts.spotify.com/api/token') {
+      spotify.token = Object.fromEntries(new URLSearchParams(request.postData() ?? ''));
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600 }) }); // prettier-ignore
+    }
+    if (url.href.startsWith('https://api.spotify.com/v1/me/player')) {
+      const path = url.pathname.replace('/v1', '');
+      spotify.calls.push(`${request.method()} ${path}`);
+      if (spotify.premium === false)
+        return route.fulfill({ status: 403, contentType: 'application/json', headers: cors, body: JSON.stringify({ error: { status: 403, reason: 'PREMIUM_REQUIRED' } }) }); // prettier-ignore
+      if (request.method() === 'PUT') return route.fulfill({ status: 204, headers: cors });
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ is_playing: true, device: { name: 'Pixel 8' }, item: { name: 'Teardrop', artists: [{ name: 'Massive Attack' }] } }) }); // prettier-ignore
+    }
+    return null;
+  };
+}
+
+async function open(path, { open: walkOpen = true, trip = false, spotify = null } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
+  // Akoste with an application at Spotify, named by the page, when the test drives the walker's Spotify app; none otherwise, and
+  // the walk embeds Spotify's player.
+  await context.route(/127\.0\.0\.1:\d+\/(en\/)?walk\/(\?.*)?$/, async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/name="akoste-spotify-client" content="[^"]*"/, `name="akoste-spotify-client" content="${spotify ? SPOTIFY_CLIENT : ''}"`); // prettier-ignore
+    return route.fulfill({ response, body });
+  });
+  const standIn = spotify ? spotifyStandIn(spotify) : null;
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const url = route.request().url();
+    if (standIn && /^https:\/\/(accounts|api)\.spotify\.com\//.test(url)) return standIn(route);
     if (url.startsWith(API)) {
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204 });
       const path = url.slice(API.length);
@@ -195,6 +240,8 @@ for (const { root, lang, t } of [
       nothing: 'Plus rien',
       offer: 'Écouter tout le guide',
       pocketGuide: 'Maintenir pour écouter le guide',
+      playing: 'En cours sur Pixel 8',
+      premium: 'Premium',
       ready: /^Le guide complet de Les Arènes de Nîmes vous attend/,
     },
   },
@@ -208,6 +255,8 @@ for (const { root, lang, t } of [
       nothing: 'Nothing else',
       offer: 'Listen to the whole guide',
       pocketGuide: 'Hold to listen to the guide',
+      playing: 'Playing on Pixel 8',
+      premium: 'Premium',
       ready: /^The whole guide of Les Arènes de Nîmes is ready/,
     },
   },
@@ -339,6 +388,76 @@ for (const { root, lang, t } of [
       // Set aside: the offer goes.
       await page.click('[data-action="walk-offer-dismiss"]');
       await page.waitForSelector('.walk-offer', { state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${root}: the walker's own Spotify app, signed in once, paused while a place is told and played again after`, async () => {
+    const spotify = { calls: [] };
+    const { page, context, errors } = await open(root, { spotify });
+    try {
+      await page.click('[data-music="spotify"]');
+      // No player embedded: the app's way, and Spotify's sign-in.
+      assert.equal(await page.locator('.walk-spotify iframe').count(), 0);
+      await page.click('[data-action="spotify-sign-in"]');
+      // Back from Spotify: signed in, Spotify still chosen, the address clean, what plays on the phone shown.
+      await page.waitForSelector('.walk-spotify-app[data-spotify="signed"]');
+      assert.equal(spotify.authorize.client_id, SPOTIFY_CLIENT);
+      assert.equal(spotify.authorize.code_challenge_method, 'S256');
+      assert.equal(spotify.authorize.scope, 'user-read-playback-state user-modify-playback-state');
+      assert.equal(spotify.authorize.redirect_uri, `${origin}/spotify/callback`);
+      assert.equal(spotify.token.redirect_uri, `${origin}/spotify/callback`);
+      // Back through the one address registered at Spotify, to the walk in the language the walker left it from.
+      assert.equal(new URL(page.url()).pathname, root);
+      assert.equal(spotify.token.grant_type, 'authorization_code');
+      assert.equal(spotify.token.code, 'THE-CODE');
+      assert.ok(spotify.token.code_verifier?.length >= 43, JSON.stringify(spotify.token));
+      assert.equal(new URL(page.url()).search, '');
+      assert.equal(await page.getAttribute('[data-music="spotify"]', 'aria-pressed'), 'true');
+      await page.waitForFunction(
+        text => document.querySelector('.walk-spotify-now')?.textContent.includes(text),
+        t.playing,
+      );
+      assert.ok((await page.textContent('.walk-spotify-now')).includes('Teardrop · Massive Attack'));
+      assert.equal(await page.evaluate(() => Boolean(localStorage.getItem('akoste.spotify'))), true);
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-spotify-app.png` });
+      // Walking: the app plays, pauses while the arena is told, and plays again after.
+      await page.click('[data-action="walk-start"]');
+      await page.waitForFunction(() => window.__said.length >= 2);
+      await page.waitForTimeout(300);
+      const driven = spotify.calls.filter(c => c.startsWith('PUT'));
+      assert.deepEqual(driven.slice(0, 3), ['PUT /me/player/play', 'PUT /me/player/pause', 'PUT /me/player/play']);
+      await page.click('[data-action="walk-stop"]');
+      // Signed out: the tokens leave the device.
+      await page.click('[data-action="spotify-sign-out"]');
+      assert.equal(await page.evaluate(() => localStorage.getItem('akoste.spotify')), null);
+      await page.waitForSelector('[data-action="spotify-sign-in"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${root}: a Spotify account without Premium is told to choose the radio`, async () => {
+    const spotify = { calls: [], premium: false };
+    const { page, context, errors } = await open(root, { spotify });
+    try {
+      await page.evaluate(() =>
+        localStorage.setItem(
+          'akoste.spotify',
+          JSON.stringify({ access: 'AT', refresh: 'RT', expiresAt: Date.now() + 3600000 }),
+        ),
+      );
+      await page.reload();
+      await page.click('[data-music="spotify"]');
+      await page.click('[data-action="spotify-refresh"]');
+      await page.waitForFunction(
+        text => document.querySelector('.walk-spotify-now')?.textContent.includes(text),
+        t.premium,
+      );
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

@@ -10538,6 +10538,21 @@ body[data-page='today'][data-daypart] .tt-tabs {
   border: 1px solid var(--teal, #0f766e);
   border-radius: 12px;
 }
+/* The walker's own Spotify app, driven from the walk (ADR 246): what plays there, and the ways to it. */
+.walk-spotify-app {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.walk-spotify-now {
+  display: grid;
+  margin: 0;
+}
+.walk-spotify-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .walk-offer-head {
   display: grid;
   margin: 0;
