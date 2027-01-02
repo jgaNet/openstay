@@ -110,6 +110,9 @@ import { RenewAgendaCalendarLinkCommandEvent } from '@Contexts/Trips/Application
 import { RenewAgendaCalendarLinkCommandHandler } from '@Contexts/Trips/Application/Commands/RenewAgendaCalendarLink/RenewAgendaCalendarLinkCommandHandler';
 import { ReturnAgendaVisitsOnTripDeletedHandler } from '@Contexts/Trips/Application/Events/ReturnAgendaVisitsOnTripDeletedHandler';
 import { GetMyAgendaQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyAgenda/GetMyAgendaQueryHandler';
+import { GetWalkPlacesQueryHandler } from '@Contexts/Trips/Application/Queries/GetWalkPlaces/GetWalkPlacesQueryHandler';
+import { ITripFeatures } from '@Contexts/Trips/Application/Ports/ITripFeatures';
+import { OpenTripFeatures } from '@Contexts/Trips/Infrastructure/OpenTripFeatures';
 import { SearchActivitiesQueryHandler } from '@Contexts/Trips/Application/Queries/SearchActivities/SearchActivitiesQueryHandler';
 import { GetAgendaCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetAgendaCalendarLink/GetAgendaCalendarLinkQueryHandler';
 import { ExportAgendaCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportAgendaCalendar/ExportAgendaCalendarQueryHandler';
@@ -182,7 +185,7 @@ import { RemoveGuideSoundsOnGuideRemovedHandler } from '@Contexts/Trips/Applicat
 
 /**
  * Trips (ADR 179): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
- * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), the events and the places to visit around a stage through `events` and `sights` (ADR 189), the legs between stages through `routes` (ADR 229), the test accounts through `testers` (ADR 230), and
+ * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, the weather through `weather` (ADR 188), the events and the places to visit around a stage through `events` and `sights` (ADR 189), the legs between stages through `routes` (ADR 229), the test accounts through `testers` (ADR 230), the features reserved to chosen accounts through `features` (ADR 245), and
  * follows Booking's published facts. Beside the trips, each account's own agenda (ADR 193): the things to do kept without a trip,
  * attached to a trip and detached back.
  */
@@ -200,6 +203,7 @@ export function tripsWiring(
   testers: ITripTesters = new NoTripTesters(),
   voice: INarrationVoice = new NoNarrationVoice(),
   sounds: INarrationSounds = new NoNarrationSounds(),
+  features: ITripFeatures = new OpenTripFeatures(),
 ) {
   const trips = new PostgresTrips(database);
   const queries = new PostgresTripQueries(database);
@@ -325,6 +329,7 @@ export function tripsWiring(
       new GetStageSightsQueryHandler(queries, sights, pictures, weather, clock),
       new GetMyAgendaQueryHandler(agendaQueries, guideQueries, progressQueries, clock),
       new SearchActivitiesQueryHandler(agendaQueries, events, sights, pictures, weather, clock),
+      new GetWalkPlacesQueryHandler(agendaQueries, sights, features),
       new GetAgendaCalendarLinkQueryHandler(agendaQueries),
       new ExportAgendaCalendarQueryHandler(agendaQueries, clock),
     ],

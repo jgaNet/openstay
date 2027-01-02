@@ -1480,6 +1480,13 @@ relationships:
       An administrator's decision asked by their assistant runs once the administrator grants it: Activations hears ApprovalGranted
       for its own operations, as every context that decides on an approval (ADR 117, ADR 223).
   - upstream: Activations
+    downstream: Trips
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The walk mode is reserved first to accounts the maintainer chooses (ADR 223, ADR 245): Trips asks whether an account may use
+      it through a port it owns, answered by an adapter over Activations' read model.
+  - upstream: Activations
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event

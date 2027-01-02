@@ -38,6 +38,10 @@ export function WanderHere() {
       <button type="button" class="pill-btn primary" data-action="wander-here" onClick={wanderHere}>
         <IconSvg path={PIN} /> {W.wanderHere.go}
       </button>
+      {/* The walk (ADR 245): the same town, in music, told as one passes by. */}
+      <a class="tt-walk-link" href="../walk/" data-action="walk">
+        {W.wanderHere.walk}
+      </a>
     </section>
   );
 }

@@ -35,3 +35,27 @@ export class InvalidActivitySearch extends Exception {
     });
   }
 }
+
+/** The walk mode is reserved to accounts Akoste chose (ADR 223, ADR 245), and the caller is not one of them. */
+export class WalkModeNotOpen extends Exception {
+  constructor() {
+    super({
+      service: 'Trips',
+      type: 'WalkModeNotOpen',
+      message: 'The walk mode is open only to the accounts it is reserved to for now',
+      context: {},
+    });
+  }
+}
+
+/** The places of a walk are asked around a point: a latitude and a longitude. */
+export class InvalidWalkPoint extends Exception {
+  constructor() {
+    super({
+      service: 'Trips',
+      type: 'InvalidWalkPoint',
+      message: 'The places of a walk are asked around a point: a latitude and a longitude',
+      context: {},
+    });
+  }
+}

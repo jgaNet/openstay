@@ -349,4 +349,21 @@ describe('Trips: a personal agenda (ADR 193)', () => {
     expect((await fetch(url)).status).toBe(404);
     expect((await fetch(next)).status).toBe(200);
   });
+
+  it('answers the places a walk tells around the walker, the nearest first, while the walk mode is not reserved (ADR 245)', async () => {
+    const token = await account(`walk-${Date.now()}@example.com`);
+    expect((await request('GET', '/walks/places?lat=46.16&lng=-1.15')).status).toBe(401);
+    const bad = await request('GET', '/walks/places?lat=146&lng=-1.15', undefined, token);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ error: 'InvalidWalkPoint' });
+    const found = await request('GET', '/walks/places?lat=46.1601&lng=-1.1502&lang=fr', undefined, token);
+    expect(found.status).toBe(200);
+    const walk = (await found.json()) as {
+      places: { id: string; title: string; kind: string; place: { lat: number; lng: number } }[];
+      source: { name: string };
+    };
+    expect(walk.places.map(p => [p.id, p.title, p.kind])).toEqual([['aquarium', 'Aquarium', 'culture']]);
+    expect(walk.places[0].place).toMatchObject({ lat: 46.16, lng: -1.15 });
+    expect(walk.source.name).toBe('DATAtourisme');
+  });
 });
