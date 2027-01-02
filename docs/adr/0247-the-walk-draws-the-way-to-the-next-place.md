@@ -74,7 +74,8 @@ commercial use allowed; MapLibre draws them in the browser.
   larger; the distance is said once, under the progress (the owner: « La distance est là 2 fois »).
 - **No head over the player** (the owner, the same day: « Je ne veux pas de scroll pour le bouton. Peux tu supprimer le balade en
   haut et mettre le nombre de lieux autre part ? »): the page's title is for screen readers only, the count of places and of places
-  heard stands under « Balade en cours », and the walk's button is in sight without scrolling on a phone 750 px high.
+  heard stands under « Balade en cours », and the walk's button is in sight without scrolling on a phone 750 px high; the record
+  stands as far from the panel's top as from its sides (the owner: « La marge haute devrait être la même »).
 - **Heading somewhere, its turns are said aloud** (the owner, the same day: « Quand on est en route vers quelque chose activer le son
   des directions »): touching a place turns the turns' voice on, as the speaker pill would; the pill still silences them.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service

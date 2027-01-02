@@ -394,6 +394,13 @@ for (const { root, lang, t } of [
       });
       assert.ok(inSight.bottom <= inSight.floor, JSON.stringify(inSight));
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-short.png` });
+      // The record as far from the panel's top as from its sides (the owner: « La marge haute devrait être la même »).
+      const margins = await page.evaluate(() => {
+        const panel = document.querySelector('.walk-player').getBoundingClientRect();
+        const art = document.querySelector('.walk-art').getBoundingClientRect();
+        return [Math.round(art.top - panel.top), Math.round(art.left - panel.left)];
+      });
+      assert.equal(margins[0], margins[1], JSON.stringify(margins));
       await page.setViewportSize({ width: 375, height: 812 });
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
       // The way on foot, drawn on the page (ADR 247): asked of the routing service from the walker to the Maison Carrée, its

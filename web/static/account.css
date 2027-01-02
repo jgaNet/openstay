@@ -11124,3 +11124,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-now .guide-artist.walk-around {
   display: block;
 }
+/* The walk's panel: the record as far from its top as from its sides (the owner, 2 January 2027: « La marge haute devrait être
+   la même »), over the column's rule that takes a block's top padding away. */
+.account-col > section.walk-player {
+  padding-top: 14px;
+}
