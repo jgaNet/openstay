@@ -55,6 +55,13 @@ const PLACES = [
 ];
 
 /** Spotify's script, stood in for: its controller counts what the page asks of it on window.__spotify. */
+// Spotify's loader, as the real one is: it only adds a second script, from Spotify's CDN, which drives the player; the page's
+// policy must allow both, or the player never comes.
+const FAKE_SPOTIFY_LOADER = `(() => {
+  const a = document.createElement('script');
+  a.src = 'https://embed-cdn.spotifycdn.com/_next/static/iframe_api.fake.js';
+  document.head.appendChild(a);
+})();`;
 const FAKE_SPOTIFY = `(() => {
   window.__spotify = [];
   const api = { createController(element, options, ready) {
@@ -83,7 +90,35 @@ async function axe(page) {
   });
 }
 
-async function open(path, { open: walkOpen = true } = {}) {
+// A trip under way (the device's today inside it) with a visit that has a guide, at the arena's door.
+const ymd = d =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const TRIP = { id: 'T1', name: 'Nîmes', from: ymd(new Date(Date.now() - 86400000)), to: ymd(new Date(Date.now() + 86400000)) }; // prettier-ignore
+const VISIT = {
+  id: 'V1',
+  title: 'Les Arènes de Nîmes',
+  place: { name: 'Les Arènes', lat: DOOR.latitude, lng: DOOR.longitude },
+  guide: { guideId: 'G1', language: 'fr', title: 'Les Arènes en 3 étapes', steps: 3, minutes: 20, version: 1 },
+};
+const GUIDE = {
+  id: 'G1',
+  version: 1,
+  title: 'Les Arènes en 3 étapes',
+  introduction: 'Bienvenue aux Arènes.',
+  minutes: 20,
+  steps: ['La façade', 'Les gradins', 'La piste'].map((title, n) => ({
+    id: `S${n + 1}`,
+    title,
+    history: `${title}, son histoire.`,
+    whatToSee: [],
+    whatToKnow: [],
+    narration: null,
+    sourceIds: [],
+  })),
+  sources: [],
+};
+
+async function open(path, { open: walkOpen = true, trip = false } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
@@ -98,13 +133,22 @@ async function open(path, { open: walkOpen = true } = {}) {
         return walkOpen
           ? json(200, { places: PLACES, source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' } }) // prettier-ignore
           : json(403, { error: 'WalkModeNotOpen', message: 'reserved' });
-      if (path.startsWith('/trips/mine')) return json(200, []);
+      if (path.startsWith('/trips/mine')) return json(200, trip ? [TRIP] : []);
+      if (trip && path.startsWith('/trips/T1/visits/V1/guide')) return json(200, GUIDE);
+      if (trip && path.startsWith('/trips/T1')) return json(200, { ...TRIP, stages: [], visits: [VISIT] });
       if (path.startsWith('/accounts/me'))
         return json(200, { id: 'me', email: 'ana@example.com', roles: ['traveller'] });
       return json(200, []);
     }
     if (url.startsWith('https://open.spotify.com/embed/iframe-api/'))
-      return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_SPOTIFY });
+      return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_SPOTIFY_LOADER });
+    if (url.startsWith('https://embed-cdn.spotifycdn.com/'))
+      // Evaluated from a string, as Spotify's own is built.
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: `eval(${JSON.stringify(FAKE_SPOTIFY)});`,
+      });
     return route.fulfill({ status: 200, contentType: 'text/plain', body: '' });
   });
   await context.addInitScript(() => {
@@ -123,6 +167,9 @@ async function open(path, { open: walkOpen = true } = {}) {
           setTimeout(() => u.onend && u.onend(), 30);
         },
         cancel() {},
+        getVoices: () => [],
+        addEventListener() {},
+        removeEventListener() {},
       },
     });
     Object.defineProperty(navigator, 'wakeLock', {
@@ -146,6 +193,9 @@ for (const { root, lang, t } of [
       next: /^À \d+0 mètres au nord-ouest, La Maison Carrée\.$/,
       notOpen: 'réservé',
       nothing: 'Plus rien',
+      offer: 'Écouter tout le guide',
+      pocketGuide: 'Maintenir pour écouter le guide',
+      ready: /^Le guide complet de Les Arènes de Nîmes vous attend/,
     },
   },
   {
@@ -156,6 +206,9 @@ for (const { root, lang, t } of [
       next: /^\d+0 metres to the north-west, La Maison Carrée\.$/,
       notOpen: 'reserved',
       nothing: 'Nothing else',
+      offer: 'Listen to the whole guide',
+      pocketGuide: 'Hold to listen to the guide',
+      ready: /^The whole guide of Les Arènes de Nîmes is ready/,
     },
   },
 ]) {
@@ -164,7 +217,15 @@ for (const { root, lang, t } of [
     try {
       assert.equal(await page.getAttribute('html', 'lang'), lang);
       assert.equal((await page.textContent('#walk h1')).trim(), t.h1);
-      // Spotify first, its player embedded.
+      // The radio first (the owner, 2 January 2027: « Met radio FIP en premier »), before Spotify in the switch.
+      assert.deepEqual(await page.$$eval('.walk-switch [data-music]', all => all.map(b => b.dataset.music)), [
+        'radio',
+        'spotify',
+      ]);
+      assert.equal(await page.getAttribute('[data-music="radio"]', 'aria-pressed'), 'true');
+      assert.equal(await page.locator('audio.walk-radio').count(), 1);
+      // Spotify chosen: its player embedded.
+      await page.click('[data-music="spotify"]');
       await page.waitForFunction(() => (window.__spotify || []).some(x => x.startsWith('create:spotify:playlist:')));
       assert.equal(await page.getAttribute('[data-music="spotify"]', 'aria-pressed'), 'true');
       const wide = await page.evaluate(() =>
@@ -232,10 +293,62 @@ for (const { root, lang, t } of [
     }
   });
 
-  test(`${root}: the radio instead of Spotify, and an account the walk mode is not open to`, async () => {
+  test(`${root}: at a visit with a guide, its whole guide is offered on the spot, and played it sets the music aside`, async () => {
+    const { page, context, errors } = await open(root, { trip: true });
+    try {
+      await page.click('[data-action="walk-start"]');
+      // The visit comes before the arena at the same door: its introduction told, then its whole guide offered, by voice and
+      // on the page.
+      await page.waitForSelector('.walk-offer[data-place="visit:V1"] [data-action="guide-start"]');
+      assert.ok((await page.textContent('.walk-offer')).includes(t.offer), await page.textContent('.walk-offer'));
+      await page.waitForFunction(() => window.__said.length >= 2);
+      const said = await page.evaluate(() => window.__said);
+      assert.equal(said[0], 'Les Arènes en 3 étapes. Bienvenue aux Arènes.');
+      assert.match(said[1], t.ready);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-offer.png` });
+      assert.deepEqual(await axe(page), []);
+      // From the pocket: a tap does nothing, a finger held tells the whole guide, step after step, the radio paused.
+      await page.click('[data-action="walk-pocket"]');
+      const held = page.locator('.walk-pocket [data-action="walk-pocket-guide"]');
+      assert.equal((await held.textContent()).trim(), t.pocketGuide);
+      const before = await page.evaluate(() => window.__said.length);
+      await held.tap();
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.__said.length), before, 'a tap does not start it');
+      const box = await held.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(1000);
+      await page.mouse.up();
+      await page.waitForFunction(() => window.__said.some(x => x.includes('La piste')), null, { timeout: 15000 });
+      const told = await page.evaluate(n => window.__said.slice(n).join(' | '), before);
+      assert.ok(told.indexOf('La façade') < told.indexOf('Les gradins') && told.indexOf('Les gradins') < told.indexOf('La piste'), told); // prettier-ignore
+      assert.ok(await page.evaluate(() => document.querySelector('audio.walk-radio').paused));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-pocket-guide.png` });
+      const exit = await page.locator('.walk-pocket [data-action="walk-unpocket"]').boundingBox();
+      await page.mouse.move(exit.x + exit.width / 2, exit.y + exit.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(1000);
+      await page.mouse.up();
+      await page.waitForSelector('.walk-pocket', { state: 'detached' });
+      // Played: the radio pauses and the guide's player opens.
+      await page.click('.walk-offer [data-action="guide-start"]');
+      await page.waitForSelector('[data-guide-player="full"]');
+      assert.ok(await page.evaluate(() => document.querySelector('audio.walk-radio').paused));
+      await page.click('[data-action="guide-close"]');
+      // Set aside: the offer goes.
+      await page.click('[data-action="walk-offer-dismiss"]');
+      await page.waitForSelector('.walk-offer', { state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test(`${root}: the radio, chosen at first, and an account the walk mode is not open to`, async () => {
     const { page, context, errors } = await open(root, { open: false });
     try {
-      await page.click('[data-music="radio"]');
+      assert.equal(await page.getAttribute('[data-music="radio"]', 'aria-pressed'), 'true');
       assert.equal(await page.getAttribute('audio.walk-radio', 'src'), 'https://icecast.radiofrance.fr/fip-hifi.aac');
       await page.click('[data-action="walk-start"]');
       await page.waitForFunction(text => document.querySelector('#alert')?.textContent.includes(text), t.notOpen);

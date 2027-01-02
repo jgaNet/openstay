@@ -25,10 +25,15 @@ but no feature has used it yet.
   reads.
 - **Within 50 metres** of a place not heard yet, the music pauses (Spotify) or is turned down (the radio), the place is told, then the
   music comes back. At the end the page says the direction and the distance of the nearest place not heard yet, with an arrow; the
-  walker follows it or not.
+  walker follows it or not. At a visit with a guide, once its introduction is told, its whole guide is offered on the spot (since 2 January
+  2027, the maintainer: « proposer le lancement du guide à l'arrivée sur place »): the guide's own player, with « Pas maintenant »;
+  played, the music pauses. In pocket mode a second button, held like the unlock, tells it whole, step after step (the
+  maintainer: « sur le mode poche mettre la possibilité de lire le guide si on veut »), and the music comes back after it.
 - **The music:** a Spotify player embedded in the page, paused and resumed by the page; a public radio played by the page as the
   fallback, for a walker not signed in to Spotify in that browser (who would hear excerpts only). Akoste never holds a Spotify
-  account.
+  account. Since 2 January 2027 the radio comes first, chosen when the page opens, and Spotify second (the maintainer:
+  « Met radio FIP en premier »). Spotify's player needs its CDN and `'unsafe-eval'` in that page's policy, which allows them there
+  alone.
 - **Reserved first:** the walk is the first reserved feature (`walk-mode`, ADR 223). Trips asks Activations whether an account may
   use it through a port it owns, answered by an adapter over Activations' read model: a new relationship, Activations → Trips,
   declared in the context map. An account that may not is refused `WalkModeNotOpen` (403).

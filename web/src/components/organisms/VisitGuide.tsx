@@ -219,6 +219,7 @@ export function VisitGuidePlayer({
   visitId,
   summary,
   place,
+  straight = false,
 }: {
   /** Null for the guide of an entry of the reader's own calendar (ADR 243), `visitId` the entry's id. */
   tripId: string | null;
@@ -226,6 +227,8 @@ export function VisitGuidePlayer({
   summary: VisitGuideSummary;
   /** The visit's place: the map of a step without a point of its own shows it. */
   place?: Place | null;
+  /** Its steps told one after the other whatever the reader's autoplay, as a walk's pocket mode asks (ADR 245). */
+  straight?: boolean;
 }) {
   const key = `${summary.guideId}@${summary.version}`;
   const [guide, setGuide] = useState<VisitGuide | null>(read.get(key) ?? null);
@@ -305,6 +308,7 @@ export function VisitGuidePlayer({
       <VisitGuideReader
         guide={guide}
         place={place}
+        straight={straight}
         onStart={() => {
           setFull(true);
           void act('start');
@@ -790,9 +794,12 @@ export function VisitGuideReader({
   onStart,
   onDone,
   onAgain,
+  straight = false,
 }: {
   guide: VisitGuide;
   place?: Place | null;
+  /** Every step told one after the other, whatever the reader's autoplay. */
+  straight?: boolean;
   /** The full page: the guide's title, its progress, its steps to go to, every step's text at length. */
   full?: boolean;
   onStart?: () => void;
@@ -874,6 +881,7 @@ export function VisitGuideReader({
     tell(stepId);
   };
   const autoNow = useRef(auto);
+  if (straight) autoNow.current = true;
   const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ticking = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const flipAuto = () => {
@@ -1285,13 +1293,9 @@ export function VisitGuideReader({
   const doneCount = mine?.completedSteps ?? 0;
   return (
     <section class={`guide-mini${playing ? ' playing' : ''}`} aria-label={T.read} data-guide-player>
-      <button
-        type="button"
-        class="guide-mini-open"
-        data-action="guide-start"
-        aria-label={doneCount ? T.resumeGuide : T.startGuide}
-        onClick={onStart}
-      >
+      <button type="button" class="guide-mini-open" data-action="guide-start" onClick={onStart}>
+        {/* Said before what the button shows, so that its name holds its visible text. */}
+        <span class="sr-only">{doneCount ? T.resumeGuide : T.startGuide}, </span>
         <span class="guide-mini-art" aria-hidden="true">
           {step.photo && <img src={step.photo.url} alt="" loading="lazy" referrerpolicy="no-referrer" />}
           {playing ? (
