@@ -55,6 +55,13 @@ const PLACES = [
 ];
 
 /** Spotify's script, stood in for: its controller counts what the page asks of it on window.__spotify. */
+// Spotify's loader, as the real one is: it only adds a second script, from Spotify's CDN, which drives the player; the page's
+// policy must allow both, or the player never comes.
+const FAKE_SPOTIFY_LOADER = `(() => {
+  const a = document.createElement('script');
+  a.src = 'https://embed-cdn.spotifycdn.com/_next/static/iframe_api.fake.js';
+  document.head.appendChild(a);
+})();`;
 const FAKE_SPOTIFY = `(() => {
   window.__spotify = [];
   const api = { createController(element, options, ready) {
@@ -104,7 +111,14 @@ async function open(path, { open: walkOpen = true } = {}) {
       return json(200, []);
     }
     if (url.startsWith('https://open.spotify.com/embed/iframe-api/'))
-      return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_SPOTIFY });
+      return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_SPOTIFY_LOADER });
+    if (url.startsWith('https://embed-cdn.spotifycdn.com/'))
+      // Evaluated from a string, as Spotify's own is built.
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: `eval(${JSON.stringify(FAKE_SPOTIFY)});`,
+      });
     return route.fulfill({ status: 200, contentType: 'text/plain', body: '' });
   });
   await context.addInitScript(() => {

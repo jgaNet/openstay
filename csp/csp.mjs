@@ -53,8 +53,11 @@ const STRIPE = [
 // route, in either language: what the site's scripts account.js and payouts.js loaded, before the client replaced them (ADR 234).
 const ACCOUNT = ['account', 'login', 'signup', 'reset'];
 const PAYOUTS = ['host/payouts'];
-// The walk (ADR 245): Spotify's player, embedded, and the script that drives it.
+// The walk (ADR 245): Spotify's player, embedded, and the script that drives it: a loader from open.spotify.com that adds a
+// second script from Spotify's CDN, built so that it evaluates its modules from strings. That page alone allows 'unsafe-eval':
+// without it the player never comes, and without the script the music could not pause while a place is told.
 const SPOTIFY = 'https://open.spotify.com';
+const SPOTIFY_SCRIPTS = [SPOTIFY, 'https://embed-cdn.spotifycdn.com', "'unsafe-eval'"];
 
 /** The route of a document of web/static: `en/host/payouts/index.html` → `host/payouts`. */
 export const routeOf = name =>
@@ -80,7 +83,7 @@ export function policyOf(text, route = '') {
         "'unsafe-inline'",
         ...(map || qr ? [CDNJS] : []),
         ...(payouts ? STRIPE : []),
-        ...(walk ? [SPOTIFY] : []),
+        ...(walk ? SPOTIFY_SCRIPTS : []),
       ],
     ],
     ['style-src', ["'self'", "'unsafe-inline'", ...(map ? [CDNJS] : [])]],
