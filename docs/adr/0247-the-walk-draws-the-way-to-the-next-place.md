@@ -37,6 +37,37 @@ commercial use allowed; MapLibre draws them in the browser.
   arrow beside the distance; the distance walked towards the next place since it was pointed to is its progress; a round button
   starts and stops the walk, between skipping what is told and the pocket; « Y aller » and the voice of the turns are two pills
   under it, and the next turn a card below, as the guide's story is. Before the walk starts, a record spins in the map's place.
+- **The walker may choose where to go** (the owner, the same day: « Fais 1 a 4 », of four proposals): « À suivre », a card as the
+  guide's queue, lists up to four places ahead, the nearest first, the one pointed to marked; a tap points to another until it is
+  heard, then the nearest again. The place told at the end of a telling is the one chosen. In the pocket, once a way is drawn, its
+  next turn takes the arrow's place. The map can fill the whole screen, and Escape or its button brings it back. Over the walker's
+  Spotify app, a turn is said with the app's volume turned down to 30 and put back after; a device that does not let its volume be
+  set plays on.
+- **The pocket is a mode, not a control** (the owner, the same day: « Le mode avec la lune est mal placé »): a pill named « Mode
+  poche » beside « Y aller » and the voice of the turns; the play button keeps the middle, skipping what is told on its right, as
+  the guide's next.
+- **The next place is said to be where the walker goes** (the owner, the same day: « Le temple Diane en titre ici est trompeur »):
+  « En route vers » above its name, « En ce moment » above a place being told, as the guide's stage names what it plays.
+- **The walker's Spotify app shows as the guide's mini player** (the owner: « Peux tu améliorer cette vue »): a cover, the track and
+  the device, a round button that pauses or plays the app; the long explanation is for before signing in, a line after.
+- **The map only when needed** (the owner: « Mettre le mode carte seulement si besoin. Sinon garder le disque comme avant »): the
+  record, spinning while the walk goes, is the artwork; the map takes its place once a way is drawn, and gives it back when the way
+  is put away.
+- **The radio shows as the Spotify app does** (the owner: « Peux tu faire de la même manière le lecteur de fip que pour Spotify ? »):
+  a cover, FIP and Radio France, the same round play button; the stream plays unseen, without the browser's own controls.
+- **No next place is pointed to; the map shows the places around** (the owner, 2 January 2027: « Le mode balade n'a pas besoin
+  d'indiquer le prochain lieu. Si on clique sur la carte on voit les lieux autour »). This replaces, in the points above, the next
+  place, its arrow and « À suivre »: the walk tells the places the walker passes and says nothing after. The record is the artwork;
+  touched, or its corner button, it turns over to the map of the places around, each a button, the ones heard dim; a place touched
+  draws the way to it, and only then does the player name it « En route vers », with its arrow, distance and progress, until it is
+  told or the way is put away. The map goes back to the record by the same button.
+- **The walk follows the walker even where nothing is around, and vibrates for a place come near** (the owner, the same day: « Si
+  laisser le traçage même si il y a pas de lieu. Il doit détecter les lieux au alentour. Si il y a un proche, il peux faire une
+  vibration »): the places around are asked again every 500 m walked, whether the last ask found any or failed; a place come within
+  150 m, not heard yet, makes the phone vibrate once, before it is told at 25 m.
+- **A place is told within 25 metres, no longer 50** (the owner, 2 January 2027: « Est ce que le lieu peut etre raconté à 10m au
+  lieu de 50? », then, told that a place is one point at its middle and that a phone's position in a town is often 10 to 30 m out,
+  « Va pour 25 m »). This changes the 50 metres of ADR 245.
 - **Google Maps is the fallback**, under the way: on foot, in the phone's maps app, as Akoste's other directions. A way the service
   does not answer is said, with that link.
 - **The walk page's policy** reaches OpenFreeMap and the routing service, loads MapLibre from cdnjs, and lets MapLibre draw in the
@@ -44,8 +75,7 @@ commercial use allowed; MapLibre draws them in the browser.
 
 ## Consequences
 
-- A walker follows the way without leaving the walk; the arrow stays for one who does not ask for it. The map is loaded as soon as
-  the walk has a position, not only once a way is asked.
+- A walker follows the way without leaving the walk; the arrow stays for one who does not ask for it. 
 - The way depends on a community service with no promise of availability: when it fails, the walk says so and Google Maps remains.
   A walk opened to many accounts would want a routing service of Akoste's own or a paid one, behind the same page.
 - The site's other maps keep Leaflet and OpenStreetMap's tiles: moving them to OpenFreeMap is another decision.

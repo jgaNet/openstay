@@ -1,5 +1,5 @@
 // « Balade » (ADR 245), in a real browser (Chromium, through Playwright): music from Spotify's embedded player or FIP; once the
-// walk starts, the place within 50 metres is told by the device's voice while the music pauses, then the next place is pointed to,
+// walk starts, the place within 25 metres is told by the device's voice while the music pauses, then the next place is pointed to,
 // and the music comes back; walking on to it tells it in turn. An account the walk mode is not open to is told so. Both languages,
 // a phone, axe's WCAG 2.2 AA rules. The site is served from web/dist by a static server here; the API, Spotify's script, the
 // position and the voice are stood in for: nothing outside is reached.
@@ -53,9 +53,11 @@ const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch:
 const DOOR = { latitude: 43.8351, longitude: 4.3596 };
 const MAISON_DOOR = { latitude: 43.8383, longitude: 4.3562 };
 const PLACES = [
-  { id: 'arenes', title: 'Les Arènes', kind: 'culture', summary: 'Un amphithéâtre romain.', place: { name: 'Nîmes', lat: 43.8348, lng: 4.3597 }, imageUrl: null, url: null }, // prettier-ignore
+  { id: 'arenes', title: 'Les Arènes', kind: 'culture', summary: 'Un amphithéâtre romain.', place: { name: 'Nîmes', lat: 43.8350, lng: 4.3597 }, imageUrl: null, url: null }, // prettier-ignore
   { id: 'maison', title: 'La Maison Carrée', kind: 'culture', summary: 'Un temple romain.', place: { name: 'Nîmes', lat: 43.8384, lng: 4.3561 }, imageUrl: null, url: null }, // prettier-ignore
 ];
+// A third place, some 600 m west of the Maison Carrée: two places ahead once the arena is told.
+const TEMPLE = { id: 'temple', title: 'Le temple de Diane', kind: 'culture', summary: 'Un sanctuaire.', place: { name: 'Nîmes', lat: 43.8405, lng: 4.3495 }, imageUrl: null, url: null }; // prettier-ignore
 
 /** Spotify's script, stood in for: its controller counts what the page asks of it on window.__spotify. */
 // Spotify's loader, as the real one is: it only adds a second script, from Spotify's CDN, which drives the player; the page's
@@ -144,12 +146,12 @@ function spotifyStandIn(spotify) {
       return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600 }) }); // prettier-ignore
     }
     if (url.href.startsWith('https://api.spotify.com/v1/me/player')) {
-      const path = url.pathname.replace('/v1', '');
+      const path = url.pathname.replace('/v1', '') + url.search;
       spotify.calls.push(`${request.method()} ${path}`);
       if (spotify.premium === false)
         return route.fulfill({ status: 403, contentType: 'application/json', headers: cors, body: JSON.stringify({ error: { status: 403, reason: 'PREMIUM_REQUIRED' } }) }); // prettier-ignore
       if (request.method() === 'PUT') return route.fulfill({ status: 204, headers: cors });
-      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ is_playing: true, device: { name: 'Pixel 8' }, item: { name: 'Teardrop', artists: [{ name: 'Massive Attack' }] } }) }); // prettier-ignore
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ is_playing: true, device: { name: 'Pixel 8', volume_percent: 70 }, item: { name: 'Teardrop', artists: [{ name: 'Massive Attack' }] } }) }); // prettier-ignore
     }
     return null;
   };
@@ -162,6 +164,7 @@ const FAKE_MAPLIBRE = `(() => {
     constructor(options) {
       this.handlers = {};
       this.sources = {};
+      this.container = options.container;
       window.__map.push(['map', options.style]);
       setTimeout(() => (this.handlers.load || []).forEach(f => f()), 0);
     }
@@ -179,17 +182,25 @@ const FAKE_MAPLIBRE = `(() => {
     remove() { window.__map.push(['remove']); }
   }
   class Marker {
-    constructor(options) { this.name = options && options.element ? options.element.className : 'place'; }
+    constructor(options) { this.el = options && options.element; this.name = this.el ? this.el.className : 'place'; }
     setLngLat() { return this; }
-    addTo() { window.__map.push(['marker', this.name]); return this; }
-    remove() { window.__map.push(['unmarker', this.name]); return this; }
+    addTo(map) {
+      if (this.el) {
+        // Side by side, as places apart are on a real map.
+        Object.assign(this.el.style, { position: 'absolute', top: '10px', left: 10 + 40 * map.container.children.length + 'px' });
+        map.container.appendChild(this.el);
+      }
+      window.__map.push(['marker', this.name]);
+      return this;
+    }
+    remove() { if (this.el) this.el.remove(); window.__map.push(['unmarker', this.name]); return this; }
   }
   window.maplibregl = { Map, Marker };
 })();`;
 // The way to the Maison Carrée from the arena's door, as OpenStreetMap's routing service on foot answered it.
 const WAY = readFileSync(new URL('./walk-route.json', import.meta.url), 'utf8');
 
-async function open(path, { open: walkOpen = true, trip = false, spotify = null, way = true } = {}) {
+async function open(path, { open: walkOpen = true, trip = false, spotify = null, way = true, places = PLACES } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
   const routed = [];
@@ -212,7 +223,7 @@ async function open(path, { open: walkOpen = true, trip = false, spotify = null,
         route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) }); // prettier-ignore
       if (path.startsWith('/walks/places'))
         return walkOpen
-          ? json(200, { places: PLACES, source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' } }) // prettier-ignore
+          ? json(200, { places, source: { name: 'DATAtourisme', licence: 'Licence Ouverte 2.0', url: 'https://www.datatourisme.fr' } }) // prettier-ignore
           : json(403, { error: 'WalkModeNotOpen', message: 'reserved' });
       if (path.startsWith('/trips/mine')) return json(200, trip ? [TRIP] : []);
       if (trip && path.startsWith('/trips/T1/visits/V1/guide')) return json(200, GUIDE);
@@ -246,6 +257,8 @@ async function open(path, { open: walkOpen = true, trip = false, spotify = null,
     localStorage.setItem('akoste.token', 'a-token');
     // The device's voice, stood in for: what it says is kept, and each saying ends a moment later.
     window.__said = [];
+    window.__vibrated = [];
+    navigator.vibrate = pattern => (window.__vibrated.push(pattern), true);
     window.SpeechSynthesisUtterance = class {
       constructor(text) {
         this.text = text;
@@ -281,7 +294,7 @@ for (const { root, lang, t } of [
     lang: 'fr',
     t: {
       h1: 'Balade',
-      next: /^À \d+0 mètres au nord-ouest, La Maison Carrée\.$/,
+      walkingNow: 'Balade en cours',
       notOpen: 'réservé',
       nothing: 'Plus rien',
       offer: 'Écouter tout le guide',
@@ -300,7 +313,7 @@ for (const { root, lang, t } of [
     lang: 'en',
     t: {
       h1: 'Walk',
-      next: /^\d+0 metres to the north-west, La Maison Carrée\.$/,
+      walkingNow: 'Walking',
       notOpen: 'reserved',
       nothing: 'Nothing else',
       offer: 'Listen to the whole guide',
@@ -315,7 +328,7 @@ for (const { root, lang, t } of [
     },
   },
 ]) {
-  test(`${root}: a place within 50 metres is told while the music pauses, then the next is pointed to`, async () => {
+  test(`${root}: a place within 25 metres is told while the music pauses, then the next is pointed to`, async () => {
     const { page, context, errors, asked, routed } = await open(root);
     try {
       assert.equal(await page.getAttribute('html', 'lang'), lang);
@@ -344,12 +357,13 @@ for (const { root, lang, t } of [
       assert.deepEqual(wide, [], 'nothing wider than the phone');
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-start.png` });
       await page.click('[data-action="walk-start"]');
-      // At the arena's door: the arena is told, then the Maison Carrée pointed to, the music paused in between.
-      await page.waitForFunction(() => window.__said.length >= 2);
-      const said = await page.evaluate(() => window.__said);
-      assert.equal(said[0], 'Les Arènes. Un amphithéâtre romain.');
-      assert.match(said[1], t.next);
+      // At the arena's door: the arena is told, the music paused meanwhile; no next place is pointed to (the owner, 2 January
+      // 2027: « Le mode balade n'a pas besoin d'indiquer le prochain lieu »).
+      await page.waitForFunction(() => window.__said.length >= 1);
       await page.waitForFunction(() => window.__spotify.includes('resume'));
+      assert.deepEqual(await page.evaluate(() => window.__said), ['Les Arènes. Un amphithéâtre romain.']);
+      // The arena, come near, made the phone vibrate once; the Maison Carrée, 460 m away, not yet.
+      assert.deepEqual(await page.evaluate(() => window.__vibrated), [[200, 100, 200]]);
       const spotify = await page.evaluate(() => window.__spotify.filter(x => !x.startsWith('create')));
       assert.deepEqual(spotify.slice(0, 3), ['play', 'pause', 'resume']);
       assert.ok(await page.evaluate(() => window.__awake));
@@ -357,14 +371,24 @@ for (const { root, lang, t } of [
         asked.some(p => p.startsWith('/walks/places?lat=43.835')),
         asked.join(' '),
       );
-      await page.waitForSelector('.walk-next[data-place="maison"] .walk-arrow');
+      await page.waitForFunction(text => document.querySelector('.walk-now h2')?.textContent === text, t.walkingNow);
+      assert.equal(await page.locator('.walk-next').count(), 0);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
       // The way on foot, drawn on the page (ADR 247): asked of the routing service from the walker to the Maison Carrée, its
       // next turn said on the screen, the map in OpenFreeMap's « Bright » style with the way, the place and the walker.
-      // The map is the player's artwork while walking: the walker, the next place.
-      await page.waitForSelector('.walk-art .walk-route-map');
-      await page.click('[data-action="walk-follow"]');
+      // The record is the player's artwork; turned over, the map of the places around, each a button, the one heard dim.
+      assert.equal(await page.locator('.walk-art .guide-disc').count(), 1);
+      assert.equal(await page.locator('.walk-route-map').count(), 0);
+      await page.click('[data-action="walk-map"]');
+      await page.waitForSelector('.walk-art .walk-route-map .walk-route-place[data-place="maison"]');
+      assert.equal(await page.locator('.walk-art .guide-disc').count(), 0);
+      assert.equal(await page.locator('.walk-route-place.heard[data-place="arenes"]').count(), 1);
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-around.png` });
+      // A place touched: the way to it, and it is where the walk now leads.
+      await page.click('.walk-route-place[data-place="maison"]');
       await page.waitForSelector('.walk-way[data-way="drawn"]');
+      await page.waitForSelector('.walk-next[data-place="maison"] .walk-arrow');
       assert.equal(routed.length, 1);
       assert.match(
         routed[0],
@@ -406,14 +430,17 @@ for (const { root, lang, t } of [
       assert.equal(await page.getAttribute('[data-action="walk-way-close"]', 'aria-pressed'), 'true');
       assert.deepEqual(await axe(page), []);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-way.png`, fullPage: true });
-      // Put away: the map gone, « Y aller » back; nothing asked again.
+      // Put away: the way and where it led gone, nothing asked again; the record back when the map is turned over.
       await page.click('[data-action="walk-way-close"]');
-      await page.waitForSelector('[data-action="walk-follow"][aria-pressed="false"]');
+      await page.waitForSelector('[data-action="walk-way-close"]', { state: 'detached' });
       assert.equal(await page.locator('.walk-way').count(), 0);
+      assert.equal(await page.locator('.walk-next').count(), 0);
+      await page.click('[data-action="walk-map"]');
+      await page.waitForSelector('.walk-art .guide-disc');
       assert.equal(routed.length, 1);
       // The pocket mode: black over the page, the next place dim in it; a tap does nothing, a finger held unlocks it.
       await page.click('[data-action="walk-pocket"]');
-      await page.waitForSelector('.walk-pocket .walk-pocket-line[data-place="maison"]');
+      await page.waitForSelector('.walk-pocket');
       assert.equal(
         await page.evaluate(() => getComputedStyle(document.querySelector('.walk-pocket')).backgroundColor),
         'rgb(0, 0, 0)',
@@ -427,16 +454,26 @@ for (const { root, lang, t } of [
       await page.tap('.walk-pocket', { position: { x: 40, y: 40 } });
       await page.waitForTimeout(300);
       assert.equal(await page.locator('.walk-pocket').count(), 1, 'a tap does not unlock');
+      // The phone's bars are black in the pocket, and come back after it.
+      assert.deepEqual(await page.$$eval('meta[name="theme-color"]', all => all.map(m => m.content)), [
+        '#000000',
+        '#000000',
+      ]);
       const exit = await page.locator('.walk-pocket-exit').boundingBox();
       await page.mouse.move(exit.x + exit.width / 2, exit.y + exit.height / 2);
       await page.mouse.down();
       await page.waitForTimeout(1000);
       await page.mouse.up();
       await page.waitForSelector('.walk-pocket', { state: 'detached' });
-      // Walking on to it tells it, and nothing is left to point to.
+      assert.deepEqual(await page.$$eval('meta[name="theme-color"]', all => all.map(m => m.content)), [
+        '#ffffff',
+        '#123447',
+      ]);
+      // Walking on to it tells it.
       await context.setGeolocation(MAISON_DOOR);
       await page.waitForFunction(() => window.__said.includes('La Maison Carrée. Un temple romain.'));
-      await page.waitForFunction(text => document.querySelector('.walk-now').textContent.includes(text), t.nothing);
+      await page.waitForFunction(text => document.querySelector('.walk-now h2')?.textContent === text, t.walkingNow);
+      assert.equal(await page.evaluate(() => window.__vibrated.length), 2);
       // Stopped: the music pauses and the screen may sleep.
       await page.click('[data-action="walk-stop"]');
       await page.waitForFunction(() => window.__awake === false);
@@ -531,10 +568,15 @@ for (const { root, lang, t } of [
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-spotify-app.png` });
       // Walking: the app plays, pauses while the arena is told, and plays again after.
       await page.click('[data-action="walk-start"]');
-      await page.waitForFunction(() => window.__said.length >= 2);
+      await page.waitForFunction(() => window.__said.length >= 1);
       await page.waitForTimeout(300);
       const driven = spotify.calls.filter(c => c.startsWith('PUT'));
       assert.deepEqual(driven.slice(0, 3), ['PUT /me/player/play', 'PUT /me/player/pause', 'PUT /me/player/play']);
+      // Its own round button pauses the app, as the guide's mini player does.
+      await page.click('[data-action="spotify-play"][aria-pressed="true"]');
+      await page.waitForSelector('[data-action="spotify-play"][aria-pressed="false"]');
+      await page.waitForTimeout(200);
+      assert.equal(spotify.calls.filter(c => c.startsWith('PUT')).at(-1), 'PUT /me/player/pause');
       await page.click('[data-action="walk-stop"]');
       // Signed out: the tokens leave the device.
       await page.click('[data-action="spotify-sign-out"]');
@@ -546,12 +588,54 @@ for (const { root, lang, t } of [
     }
   });
 
+  test(`${root}: a place picked on the map, the way in the pocket, the map enlarged, and the turns said over Spotify turned down`, async () => {
+    const spotify = { calls: [] };
+    const { page, context, errors, routed } = await open(root, { spotify, places: [...PLACES, TEMPLE] });
+    try {
+      await page.click('[data-music="spotify"]');
+      await page.click('[data-action="spotify-sign-in"]');
+      await page.waitForSelector('.walk-spotify-app[data-spotify="signed"]');
+      await page.click('[data-action="walk-start"]');
+      // The temple, picked on the map of the places around: its way, and the walk leads there.
+      await page.click('[data-action="walk-map"]');
+      await page.click('.walk-route-place[data-place="temple"]');
+      await page.waitForSelector('.walk-next[data-place="temple"]');
+      await page.waitForSelector('.walk-way[data-way="drawn"]');
+      assert.match(routed.at(-1), /;4\.3495,43\.8405\?/);
+      await page.waitForFunction(() => window.__said.length >= 1);
+      await page.click('[data-action="walk-say-turns"]');
+      await page.waitForFunction(text => window.__said.includes(text), t.turnSaid);
+      await page.waitForTimeout(400);
+      const volumes = spotify.calls.filter(c => c.startsWith('PUT /me/player/volume'));
+      assert.deepEqual(volumes, ['PUT /me/player/volume?volume_percent=30', 'PUT /me/player/volume?volume_percent=70']);
+      // The map enlarged to the whole screen, and back with Escape.
+      await page.click('[data-action="walk-map-big"]');
+      const big = await page.locator('.walk-art.big').boundingBox();
+      assert.deepEqual([big.x, big.y, big.width, big.height], [0, 0, 375, 812]);
+      assert.equal(await page.getAttribute('[data-action="walk-map-big"]', 'aria-pressed'), 'true');
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-map-big.png` });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.walk-art.big', { state: 'detached' });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-ahead.png`, fullPage: true });
+      // In the pocket, the next turn of the way in the arrow's place.
+      await page.click('[data-action="walk-pocket"]');
+      await page.waitForSelector('.walk-pocket .walk-pocket-way');
+      assert.equal((await page.textContent('.walk-pocket-way')).trim(), t.turn);
+      assert.equal(await page.locator('.walk-pocket-arrow').count(), 0);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-pocket-way.png` });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`${root}: a way the routing service does not answer says so, and leaves Google Maps`, async () => {
     const { page, context, errors, routed } = await open(root, { way: false });
     try {
       await page.click('[data-action="walk-start"]');
-      await page.waitForSelector('.walk-next[data-place="maison"]');
-      await page.click('[data-action="walk-follow"]');
+      await page.click('[data-action="walk-map"]');
+      await page.click('.walk-route-place[data-place="maison"]');
       await page.waitForSelector('.walk-way[data-way="failed"]');
       assert.ok((await page.textContent('.walk-way')).includes(t.wayFailed));
       assert.equal(await page.locator('.walk-way [data-action="walk-google"]').count(), 1);
@@ -590,6 +674,19 @@ for (const { root, lang, t } of [
     try {
       assert.equal(await page.getAttribute('[data-music="radio"]', 'aria-pressed'), 'true');
       assert.equal(await page.getAttribute('audio.walk-radio', 'src'), 'https://icecast.radiofrance.fr/fip-hifi.aac');
+      // The radio as the Spotify app shows: its own round button plays and pauses the stream, which plays unseen.
+      assert.equal(await page.isVisible('audio.walk-radio'), false);
+      await page.evaluate(() => {
+        const stream = document.querySelector('audio.walk-radio');
+        stream.play = () => (stream.dispatchEvent(new Event('play')), Promise.resolve());
+        stream.pause = () => stream.dispatchEvent(new Event('pause'));
+      });
+      await page.click('[data-action="radio-play"][aria-pressed="false"]');
+      await page.waitForSelector('.walk-radio-card.playing [data-action="radio-play"][aria-pressed="true"]');
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-radio.png`, fullPage: true });
+      await page.click('[data-action="radio-play"]');
+      await page.waitForSelector('[data-action="radio-play"][aria-pressed="false"]');
       await page.click('[data-action="walk-start"]');
       await page.waitForFunction(text => document.querySelector('#alert')?.textContent.includes(text), t.notOpen);
       assert.equal(await page.locator('[data-action="walk-start"]').count(), 1);

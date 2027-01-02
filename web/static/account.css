@@ -10474,9 +10474,6 @@ body[data-page='today'][data-daypart] .tt-tabs {
   margin: 0;
   font-size: 0.85rem;
 }
-.walk-radio {
-  width: 100%;
-}
 /* The way to the next place, drawn in the walk (ADR 247): the next turn, the map, the fallback. */
 .walk-way-turn {
   display: flex;
@@ -10543,6 +10540,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
 .walk-pocketed,
 .walk-pocketed body {
   overflow: hidden;
+  background: #000;
+  color-scheme: dark;
 }
 .walk-pocket {
   position: fixed;
@@ -10769,7 +10768,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
   min-width: 0;
   max-width: none;
   margin: 0;
-  padding: 16px 14px 18px;
+  padding: 22px 14px 18px;
   border-radius: 24px;
   overflow: clip;
   background: linear-gradient(180deg, color-mix(in srgb, var(--guide) 42%, var(--bg)) 0, var(--bg) 420px);
@@ -10808,7 +10807,8 @@ body[data-page='today'][data-daypart] .tt-tabs {
   animation-delay: -9s;
 }
 .walk-head {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
+  padding: 0 12px;
   text-align: center;
 }
 .walk-head h1 {
@@ -10872,6 +10872,11 @@ body[data-page='today'][data-daypart] .tt-tabs {
 }
 .walk-chips {
   gap: 8px;
+  /* Below the play button's pulse, which reaches 18 px around it. */
+  margin-top: 0;
+}
+.walk-player .guide-controls {
+  margin-bottom: 26px;
 }
 .walk-chips .guide-auto[data-action='walk-say-turns'] {
   width: 36px;
@@ -10890,4 +10895,211 @@ body[data-page='today'][data-daypart] .tt-tabs {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+}
+
+/* The walk's map enlarged to the whole screen (the owner, 2 January 2027), its button to shrink it back at the same corner. */
+.walk-art .walk-art-size svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The player's own stack above the site's header and tabs while its map fills the screen. */
+.walk-player.map-big {
+  z-index: 1000;
+}
+.walk-art.big {
+  position: fixed;
+  background: var(--bg);
+  inset: 0;
+  z-index: 1000;
+  width: auto;
+  max-height: none;
+  margin: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.walk-art .walk-art-size {
+  right: 10px;
+  left: auto;
+}
+.walk-art.big .walk-art-size {
+  top: calc(12px + env(safe-area-inset-top));
+}
+/* Up next, as the guide's queue: each place ahead with its distance, the one pointed to in the guide's colour. */
+.walk-ahead h3 {
+  margin: 0 0 4px;
+}
+.walk-ahead small {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.walk-ahead button[aria-pressed='true'] {
+  color: var(--guide);
+  font-weight: 700;
+}
+.walk-ahead button[aria-pressed='true'] .guide-queue-n {
+  background: var(--guide);
+  color: #fff;
+}
+/* In the pocket, the next turn of the way in the arrow's place. */
+.walk-pocket-way {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+.walk-pocket-way strong {
+  font-size: 1.6rem;
+}
+/* The room left of the play button, so that it stays in the middle with skipping on its right, as the guide's next. */
+.walk-controls-room {
+  width: 30px;
+  height: 30px;
+}
+.walk-chips {
+  flex-wrap: wrap;
+}
+.walk-chips .guide-auto[data-action='walk-pocket'] svg {
+  fill: currentColor;
+  stroke: none;
+}
+/* Above the track's name, what it is: where the walker goes, or what is told now. */
+.walk-kicker {
+  margin: 0 0 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+/* The walker's Spotify app, as the guide's mini player: a cover, the track and the device, a round play button. */
+.walk-spotify-app {
+  justify-items: stretch;
+}
+.walk-spotify-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.walk-spotify-cover {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 30% 20%, var(--guide-warm), transparent 55%),
+    radial-gradient(circle at 80% 90%, var(--guide-pink), transparent 50%),
+    linear-gradient(135deg, var(--guide), #0b1d26);
+  color: #fff;
+}
+.walk-spotify-cover svg,
+.walk-spotify-acts svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.walk-spotify-acts svg {
+  width: 18px;
+  height: 18px;
+}
+.walk-spotify-card .walk-spotify-now {
+  gap: 2px;
+  min-width: 0;
+}
+.walk-spotify-card .walk-spotify-now strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.walk-spotify-card .walk-label {
+  overflow: hidden;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+.walk-spotify-acts a.guide-auto {
+  text-decoration: none;
+}
+.walk-spotify-play {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--guide), var(--guide-pink) 120%);
+  color: #fff;
+  cursor: pointer;
+}
+.walk-spotify-play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.walk-spotify-card.playing .walk-spotify-cover svg {
+  animation: guide-breathe 1.6s ease-in-out infinite;
+}
+.walk-spotify-app .walk-hint {
+  text-align: left;
+}
+.walk-spotify-acts {
+  align-items: center;
+}
+.walk-spotify-acts .link-btn {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+.walk-radio {
+  display: none;
+}
+.walk-radio-card.playing .walk-label {
+  color: var(--guide);
+  font-weight: 600;
+  opacity: 1;
+}
+/* The places around on the walk's map: a button each, in the guide's colour, dim once heard. */
+.walk-route-place {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #17707f;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+  cursor: pointer;
+}
+.walk-route-place.heard {
+  background: #9aa5ab;
+}
+.walk-art .guide-art-plain {
+  cursor: pointer;
+}
+.walk-art .walk-art-flip svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
