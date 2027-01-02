@@ -251,6 +251,7 @@ why, what it costs, and when to revisit it.
 | [243](0243-a-guide-a-reminder-and-done-for-an-agenda-entry.md) | A guide, a reminder and « Fait » for an agenda entry |
 | [244](0244-the-memories-of-a-trip.md) | The memories of a trip |
 | [245](0245-the-walk-mode.md) | The walk mode |
+| [246](0246-the-walk-drives-the-walkers-spotify-app.md) | The walk drives the walker's own Spotify app |
 <!-- end generated -->
 
 `yarn architecture adr new "<the decision>"` writes the next record, numbered, with its sections, and this table with

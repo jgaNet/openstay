@@ -58,6 +58,9 @@ const PAYOUTS = ['host/payouts'];
 // without it the player never comes, and without the script the music could not pause while a place is told.
 const SPOTIFY = 'https://open.spotify.com';
 const SPOTIFY_SCRIPTS = [SPOTIFY, 'https://embed-cdn.spotifycdn.com', "'unsafe-eval'"];
+// The walker's own Spotify app, driven from the walk (ADR 246): Spotify's sign-in exchanges its code there, and its API pauses and
+// plays again what the app plays.
+const SPOTIFY_CONNECT = ['https://accounts.spotify.com', 'https://api.spotify.com'];
 
 /** The route of a document of web/static: `en/host/payouts/index.html` → `host/payouts`. */
 export const routeOf = name =>
@@ -99,6 +102,7 @@ export function policyOf(text, route = '') {
         ...(map ? ['https://nominatim.openstreetmap.org'] : []),
         ...(places ? ['https://photon.komoot.io'] : []),
         ...(payouts ? STRIPE : []),
+        ...(walk ? SPOTIFY_CONNECT : []),
         ...LOCAL,
       ],
     ],

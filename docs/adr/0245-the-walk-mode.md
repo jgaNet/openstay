@@ -33,7 +33,7 @@ but no feature has used it yet.
   fallback, for a walker not signed in to Spotify in that browser (who would hear excerpts only). Akoste never holds a Spotify
   account. Since 2 January 2027 the radio comes first, chosen when the page opens, and Spotify second (the maintainer:
   « Met radio FIP en premier »). Spotify's player needs its CDN and `'unsafe-eval'` in that page's policy, which allows them there
-  alone.
+  alone. Since ADR 246, where Akoste has an application at Spotify, the walk drives the walker's own Spotify app instead.
 - **Reserved first:** the walk is the first reserved feature (`walk-mode`, ADR 223). Trips asks Activations whether an account may
   use it through a port it owns, answered by an adapter over Activations' read model: a new relationship, Activations → Trips,
   declared in the context map. An account that may not is refused `WalkModeNotOpen` (403).
