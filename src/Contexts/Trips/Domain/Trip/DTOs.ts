@@ -30,7 +30,22 @@ export interface TripMember {
    * hour and how long before. A reminder whose visit moved, or whose time changed, rings again.
    */
   remindersSent?: Record<string, string>;
+  /**
+   * Their review of the trip (the storm trip-review): the stars they give it and what they say of it, from its last day on, their own;
+   * none until they give it. It is theirs as their reminders are: it goes with them when they leave the trip or are removed from it.
+   */
+  review?: TripReview | null;
 }
+
+/** A member's review of a trip: 1 to 5 whole stars, a comment or none, and when they last said it. */
+export interface TripReview {
+  rating: number;
+  comment: string | null;
+  at: string;
+}
+
+/** The longest comment a member leaves on a trip they review, in characters. */
+export const TRIP_COMMENT_MAX = 2000;
 
 /** How long before a visit's time a member may be reminded of it (the storm visit-reminders), in minutes. */
 export const REMINDER_MINUTES = [15, 30, 60] as const;
@@ -205,6 +220,11 @@ export interface TripSnapshot {
   passed?: PassedProposal[];
   /** When its last invitations by email were sent, ISO instants, the last ten at most (ADR 237); none before they were kept. */
   invitationsSent?: string[];
+  /**
+   * The key of its public link (the storm trip-review), which anyone who holds it reads the trip by, without signing in; null while
+   * it is not shared, and in a trip saved before it could be.
+   */
+  shareKey?: string | null;
   deleted: boolean;
   createdAt: string;
 }

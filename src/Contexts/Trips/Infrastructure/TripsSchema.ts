@@ -1,6 +1,6 @@
 /**
  * The Trips table (ADR 179). A trip is one row: its members, stages, visits and the visits proposed (ADR 189) the visits that came from an agenda (ADR 193) and the proposals its members passed kept as JSON arrays, saved together at one version. The
- * JSON is read as jsonb to find a trip by a member, a booking or a calendar secret; the invitation is a column of its own, unique.
+ * JSON is read as jsonb to find a trip by a member, a booking or a calendar secret; the invitation is a column of its own, unique, and so is the key of its public link (the storm trip-review), while it is shared.
  */
 export const TRIPS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -23,6 +23,8 @@ export const TRIPS_SCHEMA = `
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS passed JSONB NOT NULL DEFAULT '[]'::jsonb;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS invitations_sent JSONB NOT NULL DEFAULT '[]'::jsonb;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS next_reminder_day TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS share_key TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS trips_share_key ON trips (share_key) WHERE share_key IS NOT NULL;
   CREATE INDEX IF NOT EXISTS trips_next_reminder ON trips (next_reminder_day COLLATE "C") WHERE next_reminder_day IS NOT NULL;
   CREATE INDEX IF NOT EXISTS trips_members ON trips USING GIN (members jsonb_path_ops);
   CREATE INDEX IF NOT EXISTS trips_stages ON trips USING GIN (stages jsonb_path_ops);

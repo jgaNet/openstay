@@ -1025,3 +1025,91 @@ describe('Trip: a reminder told on the member’s devices when it falls due (the
     expect(trip.nextReminderDay).toBeNull();
   });
 });
+
+describe('Trip: each member’s review, and its public link (the storm trip-review)', () => {
+  const EVE = new Date('2027-07-14T23:00:00Z');
+  const LAST_DAY = new Date('2027-07-15T08:00:00Z');
+  const LATER = new Date('2027-08-01T08:00:00Z');
+  const withFriend = () => {
+    const trip = planned();
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: AT });
+    trip.pullDomainEvents();
+    return trip;
+  };
+  const reviewOf = (trip: Trip, accountId: string) =>
+    trip.toSnapshot().members.find(m => m.accountId === accountId)?.review ?? null;
+
+  it('refuses a review before the trip’s last day TripNotOverYet, and keeps one from that day on, recorded', () => {
+    const trip = withFriend();
+    expect(refusal(trip.review({ by: FRIEND, rating: 4, comment: null, at: EVE }))).toBe('TripNotOverYet');
+    expect(reviewOf(trip, FRIEND)).toBeNull();
+
+    const kept = trip.review({ by: FRIEND, rating: 4, comment: '  Superbe côte  ', at: LAST_DAY });
+    expect(kept.data).toEqual({ rating: 4, comment: 'Superbe côte', at: LAST_DAY.toISOString() });
+    expect(reviewOf(trip, FRIEND)).toEqual({ rating: 4, comment: 'Superbe côte', at: LAST_DAY.toISOString() });
+    expect(names(trip)).toEqual(['TripReviewedEvent']);
+  });
+
+  it('replaces a member’s review when they say it again, recorded again; an empty comment is none', () => {
+    const trip = withFriend();
+    trip.review({ by: FRIEND, rating: 4, comment: 'Bien', at: LAST_DAY });
+    trip.review({ by: OWNER, rating: 5, comment: null, at: LAST_DAY });
+    trip.review({ by: FRIEND, rating: 2, comment: '   ', at: LATER });
+    expect(reviewOf(trip, FRIEND)).toEqual({ rating: 2, comment: null, at: LATER.toISOString() });
+    expect(reviewOf(trip, OWNER)).toMatchObject({ rating: 5 });
+    expect(names(trip)).toEqual(['TripReviewedEvent', 'TripReviewedEvent', 'TripReviewedEvent']);
+  });
+
+  it('refuses a rating that is not 1 to 5 whole stars InvalidTripRating, a comment past 2000 characters TripCommentTooLong', () => {
+    const trip = withFriend();
+    for (const rating of [0, 6, 3.5, Number.NaN]) {
+      expect(refusal(trip.review({ by: FRIEND, rating, comment: null, at: LAST_DAY }))).toBe('InvalidTripRating');
+    }
+    expect(refusal(trip.review({ by: FRIEND, rating: 3, comment: 'x'.repeat(2001), at: LAST_DAY }))).toBe(
+      'TripCommentTooLong',
+    );
+    expect(trip.review({ by: FRIEND, rating: 3, comment: `  ${'x'.repeat(2000)}  `, at: LAST_DAY }).isSuccess()).toBe(
+      true,
+    );
+  });
+
+  it('refuses a review, a share and an unshare by anyone but a member NotATripMember', () => {
+    const trip = withFriend();
+    expect(refusal(trip.review({ by: 'stranger', rating: 5, comment: null, at: LAST_DAY }))).toBe('NotATripMember');
+    expect(refusal(trip.shareByLink({ by: 'stranger', key: 'k', at: LAST_DAY }))).toBe('NotATripMember');
+    expect(refusal(trip.unshareLink({ by: 'stranger', at: LAST_DAY }))).toBe('NotATripMember');
+  });
+
+  it('forgets the review of a member who leaves, or is removed', () => {
+    const trip = withFriend();
+    trip.review({ by: FRIEND, rating: 4, comment: 'Bien', at: LAST_DAY });
+    trip.leave({ by: FRIEND, at: LAST_DAY });
+    trip.join({ accountId: FRIEND, invitation: 'invite-1', calendarSecret: next(), at: LAST_DAY });
+    expect(reviewOf(trip, FRIEND)).toBeNull();
+    trip.review({ by: FRIEND, rating: 4, comment: 'Bien', at: LAST_DAY });
+    trip.removeMember({ by: OWNER, accountId: FRIEND, at: LAST_DAY });
+    expect(trip.toSnapshot().members.map(m => m.accountId)).toEqual([OWNER]);
+  });
+
+  it('is shared from its last day on, once: sharing again keeps its key and records nothing; unsharing drops it', () => {
+    const trip = withFriend();
+    expect(refusal(trip.shareByLink({ by: FRIEND, key: 'key-1', at: EVE }))).toBe('TripNotOverYet');
+    expect(trip.shareByLink({ by: FRIEND, key: 'key-1', at: LAST_DAY }).data).toBe('key-1');
+    expect(trip.shareByLink({ by: OWNER, key: 'key-2', at: LATER }).data).toBe('key-1');
+    expect(trip.toSnapshot().shareKey).toBe('key-1');
+    expect(names(trip)).toEqual(['TripSharedEvent']);
+
+    expect(trip.unshareLink({ by: OWNER, at: LATER }).isSuccess()).toBe(true);
+    expect(trip.unshareLink({ by: FRIEND, at: LATER }).isSuccess()).toBe(true);
+    expect(trip.toSnapshot().shareKey).toBeNull();
+    expect(names(trip)).toEqual(['TripUnsharedEvent']);
+
+    expect(trip.shareByLink({ by: FRIEND, key: 'key-3', at: LATER }).data).toBe('key-3');
+  });
+
+  it('rebuilds a trip saved before it could be shared as not shared', () => {
+    const before = planned().toSnapshot();
+    delete before.shareKey;
+    expect(Trip.fromSnapshot(before).toSnapshot().shareKey).toBeNull();
+  });
+});

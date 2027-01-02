@@ -1,0 +1,60 @@
+# A trip reviewed and shared once it is over, as the owner asked on 2 January 2027: « A la fin d'un voyage. J'aimerais pouvoir le
+# noter, mettre un commentaire et le partager ».
+schemaVersion: 1
+feature: trip-review
+intent: >-
+  At the end of a trip, each member gives it stars and a comment, read by the group on the trip; a member shares the trip by a
+  public link, which anyone reads without signing in, and stops sharing it when they wish.
+done: true
+hotSpots:
+  - question: Who reviews the trip?
+    decision: >-
+      Each member (the owner, 2 January 2027: « Chaque membre »): one review per member, kept with the member on the trip; said
+      again, it replaces theirs and is recorded again.
+  - question: When may the trip be reviewed?
+    decision: >-
+      From its last day on (the owner, 2 January 2027: « Dès le dernier jour »), by Akoste's day from the one clock; before it, the
+      review is refused TripNotOverYet, and so is a share, since the link shows a finished trip.
+  - question: What is a review?
+    decision: >-
+      1 to 5 whole stars, refused InvalidTripRating otherwise, and a comment trimmed, of at most 2000 characters, refused
+      TripCommentTooLong past it; an empty comment is none. The body's schema says only their types.
+  - question: What of the review of a member who leaves the trip or is removed from it?
+    decision: >-
+      It goes with them, as their reminders and their calendar link do: a review is the voice of someone who travelled and is still
+      of the group, and the public page shows no one who left it.
+  - question: What is sharing the trip?
+    decision: >-
+      A public link (the owner, 2 January 2027: « Lien public »): a key drawn by the trip's secrets, once; sharing again keeps it;
+      any member shares and unshares; unshared, the key is dropped and its link answers 404.
+  - question: What does the public link show?
+    decision: >-
+      The trip's name and days, its stages by their place's name and nights, its visits by day, time, title, kind, place's name and
+      whether they were done, how many travelled, and the reviews with their authors as Akoste shows a traveller to others (a first
+      name and an initial), with their average. Never an account, an email, a booking, a price, a reference, a note, an address, a
+      calendar or the invitation.
+contexts:
+  - id: Trips
+    commands:
+      - name: ReviewTrip
+        actor: a signed-in account
+        route: PUT /trips/{param}/review
+        aggregate: Trip
+        events: [TripReviewed]
+      - name: ShareTrip
+        actor: a signed-in account
+        route: PUT /trips/{param}/share
+        aggregate: Trip
+        events: [TripShared]
+      - name: UnshareTrip
+        actor: a signed-in account
+        route: DELETE /trips/{param}/share
+        aggregate: Trip
+        events: [TripUnshared]
+    queries:
+      - name: GetSharedTrip
+        actor: anyone
+        route: GET /trips/shared/{param}
+    events: [TripReviewed, TripShared, TripUnshared]
+    policies: []
+links: []

@@ -523,6 +523,8 @@ export const GetTripResSchema = {
       'stages',
       'visits',
       'suggestions',
+      'reviews',
+      'share',
     ],
     properties: {
       ...SummaryProperties,
@@ -565,6 +567,33 @@ export const GetTripResSchema = {
       },
       visits: { type: 'array', items: VisitView },
       suggestions: { type: 'array', items: SuggestionView },
+      reviews: {
+        type: 'array',
+        description: "Each member's review of the trip, the earliest first; a member who gave none is not there",
+        items: {
+          type: 'object',
+          required: ['accountId', 'rating', 'comment', 'at'],
+          properties: {
+            accountId: { type: 'string' },
+            rating: { type: 'integer', description: 'From 1 to 5 stars' },
+            comment: { type: ['string', 'null'] },
+            at: { type: 'string', description: 'When they last said it, an ISO instant' },
+          },
+        },
+      },
+      share: {
+        anyOf: [
+          {
+            type: 'object',
+            required: ['key'],
+            properties: {
+              key: { type: 'string', description: 'The key anyone reads the trip by at /trips/shared/{key}' },
+            },
+          },
+          { type: 'null' },
+        ],
+        description: 'Its public link while it is shared; null when it is not',
+      },
     },
   },
   401: Refused,
@@ -582,6 +611,92 @@ export const GetTripInvitationResSchema = {
       from: { type: 'string' },
       to: { type: 'string' },
       members: { type: 'integer' },
+    },
+  },
+  404: Refused,
+} as const;
+
+/** A member's review of a trip (the storm trip-review): how many stars and whether the comment is too long are the domain's to decide. */
+export const ReviewTripBodySchema = {
+  type: 'object',
+  required: ['rating'],
+  properties: {
+    rating: { type: 'number', description: 'From 1 to 5 whole stars' },
+    comment: {
+      type: ['string', 'null'],
+      description: 'What they say of the trip, at most 2000 characters; empty or null for none',
+    },
+  },
+} as const;
+
+export const SharedTripParamsSchema = {
+  type: 'object',
+  required: ['key'],
+  properties: { key: { type: 'string' } },
+} as const;
+
+/** A trip as its public link shows it to anyone (the storm trip-review): nothing of its members but how many and their reviews. */
+export const GetSharedTripResSchema = {
+  200: {
+    type: 'object',
+    required: ['name', 'from', 'to', 'stages', 'visits', 'members', 'reviews', 'rating'],
+    properties: {
+      name: { type: 'string' },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      stages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['place', 'checkIn', 'checkOut', 'nights'],
+          properties: {
+            place: { type: 'string', description: "The place's name" },
+            checkIn: { type: 'string' },
+            checkOut: { type: 'string' },
+            nights: { type: 'integer' },
+          },
+        },
+      },
+      visits: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['day', 'time', 'title', 'kind', 'place', 'done'],
+          properties: {
+            day: { type: 'string' },
+            time: { type: ['string', 'null'] },
+            title: { type: 'string' },
+            kind: { type: 'string' },
+            place: { type: ['string', 'null'], description: "The place's name" },
+            done: { type: 'boolean' },
+          },
+        },
+      },
+      members: { type: 'integer', description: 'How many travelled' },
+      reviews: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['rating', 'comment', 'at', 'author'],
+          properties: {
+            rating: { type: 'integer' },
+            comment: { type: ['string', 'null'] },
+            at: { type: 'string' },
+            author: { type: ['string', 'null'], description: 'A first name and an initial, or none' },
+          },
+        },
+      },
+      rating: {
+        type: 'object',
+        required: ['average', 'count'],
+        properties: {
+          average: {
+            type: ['number', 'null'],
+            description: 'The average of their stars, to one decimal; none before any review',
+          },
+          count: { type: 'integer' },
+        },
+      },
     },
   },
   404: Refused,

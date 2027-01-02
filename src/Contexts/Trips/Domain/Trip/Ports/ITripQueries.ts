@@ -9,6 +9,8 @@ export interface ITripQueries {
   findCalendar(secret: string): Promise<TripCalendarSource | null>;
   /** The trip an invitation is to, not deleted, or null. */
   findByInvitation(invitation: string): Promise<TripSnapshot | null>;
+  /** The trip shared by this key (the storm trip-review), not deleted, or null once it is no more shared. */
+  findByShareKey(key: string): Promise<TripSnapshot | null>;
   /** The trips an account is a member of, the soonest first. */
   listByMember(accountId: string): Promise<TripSummaryView[]>;
 }

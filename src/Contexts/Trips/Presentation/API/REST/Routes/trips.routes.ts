@@ -60,6 +60,9 @@ import {
   TakeSharedGuideBodySchema,
   RateSharedGuideBodySchema,
   CompleteVisitGuideStepBodySchema,
+  ReviewTripBodySchema,
+  SharedTripParamsSchema,
+  GetSharedTripResSchema,
 } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
 
 /** Mounted at the root, with the full path: a trip, its stages, its visits, its members, its invitation and its calendars (ADR 179). */
@@ -297,6 +300,20 @@ export const tripRoutes = function (
     '/trips/:id/calendar-link/renew',
     { schema: { tags, params: TripParamsSchema, response: CalendarLinkResSchema } },
     trips.renewCalendarLink.bind(trips),
+  );
+
+  // Each member's review of the trip, and its public link (the storm trip-review).
+  fastify.put(
+    '/trips/:id/review',
+    { schema: { tags, params: TripParamsSchema, body: ReviewTripBodySchema } },
+    trips.reviewTrip.bind(trips),
+  );
+  fastify.put('/trips/:id/share', { schema: { tags, params: TripParamsSchema } }, trips.shareTrip.bind(trips));
+  fastify.delete('/trips/:id/share', { schema: { tags, params: TripParamsSchema } }, trips.unshareTrip.bind(trips));
+  fastify.get(
+    '/trips/shared/:key',
+    { schema: { tags, params: SharedTripParamsSchema, response: GetSharedTripResSchema } },
+    trips.getSharedTrip.bind(trips),
   );
 
   fastify.get(

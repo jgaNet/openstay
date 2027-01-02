@@ -306,3 +306,24 @@ export class InvalidAsOf extends Exception {
     super(refusal('InvalidAsOf', 'The day asked is YYYY-MM-DD, or YYYY-MM-DDTHH:MM in UTC', { asOf }));
   }
 }
+
+/** A trip is reviewed, and shared by a public link, from its last day on, by Akoste's day (the storm trip-review). */
+export class TripNotOverYet extends Exception {
+  constructor(lastDay: string) {
+    super(refusal('TripNotOverYet', 'A trip is reviewed and shared from its last day on', { lastDay }));
+  }
+}
+
+/** A trip is rated with a whole number of stars, from 1 to 5 (the storm trip-review). */
+export class InvalidTripRating extends Exception {
+  constructor() {
+    super(refusal('InvalidTripRating', 'A trip is rated from 1 to 5 stars'));
+  }
+}
+
+/** A comment on a trip is at most 2000 characters (the storm trip-review). */
+export class TripCommentTooLong extends Exception {
+  constructor(length: number) {
+    super(refusal('TripCommentTooLong', 'A comment on a trip is at most 2000 characters', { length, max: 2000 }));
+  }
+}

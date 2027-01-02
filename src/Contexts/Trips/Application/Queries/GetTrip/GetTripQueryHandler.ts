@@ -12,9 +12,9 @@ import { GuideProgressSnapshot } from '@Contexts/Trips/Domain/GuideProgress/DTOs
 import { progressView } from '@Contexts/Trips/Domain/GuideProgress/GuideProgress';
 import { IGuideProgressQueries } from '@Contexts/Trips/Domain/GuideProgress/Ports/IGuideProgressQueries';
 import { VisitGuideSummary } from '@Contexts/Trips/Domain/VisitGuide/ReadModels';
-import { TripVisit } from '@Contexts/Trips/Domain/Trip/DTOs';
+import { TripSnapshot, TripVisit } from '@Contexts/Trips/Domain/Trip/DTOs';
 import { ITripQueries } from '@Contexts/Trips/Domain/Trip/Ports/ITripQueries';
-import { TripView, TripVisitView } from '@Contexts/Trips/Domain/Trip/ReadModels';
+import { TripReviewView, TripView, TripVisitView } from '@Contexts/Trips/Domain/Trip/ReadModels';
 import { daysBetween } from '@Contexts/Trips/Domain/Trip/TripRules';
 
 /** Visits as their trip is read, each with what its guide is, or null (ADR 238). */
@@ -32,6 +32,13 @@ export function withGuides(
       guide: { ...summary, completedSteps: progressView(progress.get(v.id) ?? null, stepIds).completedSteps },
     };
   });
+}
+
+/** Each member's review of a trip (the storm trip-review), the earliest first. */
+export function reviewsOf(trip: TripSnapshot): TripReviewView[] {
+  return trip.members
+    .flatMap(m => (m.review ? [{ accountId: m.accountId, ...m.review }] : []))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
 export type GetTripQuery = { id: string };
@@ -117,6 +124,8 @@ export class GetTripQueryHandler extends QueryHandler<ITripQueries, GetTripQuery
         reminder: trip.members.find(m => m.accountId === caller.data.value)?.reminders?.[v.id] ?? null,
       })),
       suggestions: trip.suggestions,
+      reviews: reviewsOf(trip),
+      share: trip.shareKey ? { key: trip.shareKey } : null,
     });
   }
 }
