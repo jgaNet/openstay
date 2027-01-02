@@ -841,7 +841,7 @@ export default function WalkPage() {
           ) : (
             <>
               <h2>{copy.walkingNow}</h2>
-              <p class="guide-artist">
+              <p class="guide-artist walk-around">
                 <span class="walk-count">
                   {copy.around(places.length).replace(/\.$/, '')} · {copy.heard(heard.size)}
                 </span>

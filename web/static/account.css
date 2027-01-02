@@ -11120,3 +11120,7 @@ body[data-page='today'][data-daypart] .tt-tabs {
   height: 48px;
   font-size: 1.5rem;
 }
+/* The count of places, then the hint, one under the other. */
+.walk-now .guide-artist.walk-around {
+  display: block;
+}
