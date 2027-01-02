@@ -30,8 +30,13 @@ const COPY = {
       'Connectez-vous à Spotify dans ce navigateur pour écouter les morceaux en entier ; sinon, choisissez la radio.',
     start: 'Commencer la balade',
     stop: 'Arrêter',
+    pocket: 'Mode poche',
+    pocketHint: 'L’écran reste allumé mais noir : mettez le téléphone dans la poche.',
+    pocketLabel: 'Mode poche : l’écran est noir et verrouillé',
+    pocketExit: 'Maintenir pour déverrouiller',
     skip: 'Passer',
-    screen: 'Gardez l’écran allumé : le navigateur ne suit votre position que pendant que la page est affichée.',
+    screen:
+      'Le navigateur ne suit votre position que pendant que la page est affichée : l’écran reste allumé, et le mode poche le passe au noir.',
     locating: 'Recherche de votre position…',
     around: (n: number) =>
       n > 1 ? `${n} lieux autour de vous.` : n === 1 ? 'Un lieu autour de vous.' : 'Aucun lieu connu autour de vous.',
@@ -61,8 +66,13 @@ const COPY = {
     spotifyHint: 'Sign in to Spotify in this browser to hear whole tracks; otherwise, choose the radio.',
     start: 'Start walking',
     stop: 'Stop',
+    pocket: 'Pocket mode',
+    pocketHint: 'The screen stays on but black: put the phone in your pocket.',
+    pocketLabel: 'Pocket mode: the screen is black and locked',
+    pocketExit: 'Hold to unlock',
     skip: 'Skip',
-    screen: 'Keep the screen on: the browser follows your position only while the page is shown.',
+    screen:
+      'The browser follows your position only while the page is shown: the screen stays on, and pocket mode turns it black.',
     locating: 'Finding your position…',
     around: (n: number) =>
       n > 1 ? `${n} places around you.` : n === 1 ? 'One place around you.' : 'No known place around you.',
@@ -180,6 +190,7 @@ export default function WalkPage() {
   const [places, setPlaces] = useState<WalkPlace[] | null>(null);
   const [telling, setTelling] = useState<WalkPlace | null>(null);
   const [heard, setHeard] = useState<Set<string>>(() => new Set());
+  const [pocket, setPocket] = useState(false);
   const spotifyBox = useRef<HTMLDivElement>(null);
   const spotify = useRef<SpotifyController | null>(null);
   const radio = useRef<HTMLAudioElement | null>(null);
@@ -342,6 +353,7 @@ export default function WalkPage() {
     asked.current = null;
     pauseMusic();
     setWalking(false);
+    setPocket(false);
     setTelling(null);
     if (why) setSaid({ kind: 'error', text: why });
   };
@@ -353,6 +365,25 @@ export default function WalkPage() {
 
   return (
     <div class="account-col">
+      {walking && pocket && (
+        <Pocket
+          label={copy.pocketLabel}
+          exit={copy.pocketExit}
+          onExit={() => setPocket(false)}
+          line={
+            telling
+              ? {
+                  label: telling.kind === 'visit' ? copy.guideOf : copy.telling,
+                  title: telling.title,
+                  place: telling.id,
+                }
+              : next
+                ? { label: `${copy.next} · ${copy.away(next.metres)}`, title: next.place.title, place: next.place.id }
+                : null
+          }
+          turn={!telling && next ? turn : null}
+        />
+      )}
       <section id="walk" class="walk">
         <h1>{copy.title}</h1>
         <p class="lede">{copy.lede}</p>
@@ -411,9 +442,15 @@ export default function WalkPage() {
                 )}
               </>
             )}
-            <button type="button" class="pill-btn walk-stop" data-action="walk-stop" onClick={() => stop()}>
-              {copy.stop}
-            </button>
+            <div class="walk-actions">
+              <button type="button" class="pill-btn primary" data-action="walk-pocket" onClick={() => setPocket(true)}>
+                {copy.pocket}
+              </button>
+              <button type="button" class="pill-btn walk-stop" data-action="walk-stop" onClick={() => stop()}>
+                {copy.stop}
+              </button>
+            </div>
+            <p class="muted walk-hint">{copy.pocketHint}</p>
           </div>
         )}
         <div class="today-card walk-music">
@@ -464,6 +501,81 @@ export default function WalkPage() {
           )}
         </div>
       </section>
+    </div>
+  );
+}
+
+/** How long the finger stays on the pocket screen to unlock it: long enough that a pocket never does it. */
+export const POCKET_HOLD_MS = 800;
+
+/**
+ * The pocket mode (ADR 245): the walk goes on under a black screen — black pixels are off on most phones' screens — that shows
+ * only, dimly, the place told or the next one and its arrow, and takes no tap: a finger held on it for a moment unlocks it, and a
+ * keyboard's key does at once (a pocket presses no key).
+ */
+function Pocket(props: {
+  label: string;
+  exit: string;
+  onExit: () => void;
+  line: { label: string; title: string; place: string } | null;
+  turn: number | null;
+}) {
+  const hold = useRef<number | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    button.current?.focus();
+    document.documentElement.classList.add('walk-pocketed');
+    return () => {
+      document.documentElement.classList.remove('walk-pocketed');
+      if (hold.current != null) clearTimeout(hold.current);
+    };
+  }, []);
+  const release = () => {
+    if (hold.current != null) clearTimeout(hold.current);
+    hold.current = null;
+  };
+  return (
+    <div
+      class="walk-pocket"
+      role="dialog"
+      aria-modal="true"
+      aria-label={props.label}
+      onContextMenu={e => e.preventDefault()}
+    >
+      {props.line && (
+        <div class="walk-pocket-line" data-place={props.line.place}>
+          {props.turn != null && (
+            <span
+              class="walk-pocket-arrow"
+              aria-hidden="true"
+              style={{ transform: `rotate(${Math.round(props.turn)}deg)` }}
+            >
+              ↑
+            </span>
+          )}
+          <span class="walk-pocket-label">{props.line.label}</span>
+          <strong>{props.line.title}</strong>
+        </div>
+      )}
+      <button
+        ref={button}
+        type="button"
+        class="walk-pocket-exit"
+        data-action="walk-unpocket"
+        onPointerDown={() => {
+          release();
+          hold.current = window.setTimeout(props.onExit, POCKET_HOLD_MS);
+        }}
+        onPointerUp={release}
+        onPointerLeave={release}
+        onPointerCancel={release}
+        onClick={e => {
+          // A click with no pointer behind it is a keyboard's (detail 0): it unlocks at once.
+          if (e.detail === 0) props.onExit();
+        }}
+      >
+        {props.exit}
+      </button>
     </div>
   );
 }

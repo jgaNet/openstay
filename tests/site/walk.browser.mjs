@@ -73,6 +73,16 @@ const FAKE_SPOTIFY = `(() => {
   setTimeout(() => window.onSpotifyIframeApiReady && window.onSpotifyIframeApiReady(api), 0);
 })();`;
 
+async function axe(page) {
+  if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({ content: AXE });
+  return page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+    });
+    return result.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`);
+  });
+}
+
 async function open(path, { open: walkOpen = true } = {}) {
   const context = await browser.newContext({ ...PHONE, permissions: ['geolocation'], geolocation: DOOR });
   const asked = [];
@@ -185,6 +195,28 @@ for (const { root, lang, t } of [
       );
       await page.waitForSelector('.walk-next[data-place="maison"] .walk-arrow');
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-next.png` });
+      // The pocket mode: black over the page, the next place dim in it; a tap does nothing, a finger held unlocks it.
+      await page.click('[data-action="walk-pocket"]');
+      await page.waitForSelector('.walk-pocket .walk-pocket-line[data-place="maison"]');
+      assert.equal(
+        await page.evaluate(() => getComputedStyle(document.querySelector('.walk-pocket')).backgroundColor),
+        'rgb(0, 0, 0)',
+      );
+      const box = await page.locator('.walk-pocket').boundingBox();
+      assert.deepEqual([box.x, box.y, box.width, box.height], [0, 0, 375, 812]);
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.action), 'walk-unpocket');
+      assert.deepEqual(await axe(page), []);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/walk-${lang}-pocket.png` });
+      await page.tap('.walk-pocket-exit');
+      await page.tap('.walk-pocket', { position: { x: 40, y: 40 } });
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('.walk-pocket').count(), 1, 'a tap does not unlock');
+      const exit = await page.locator('.walk-pocket-exit').boundingBox();
+      await page.mouse.move(exit.x + exit.width / 2, exit.y + exit.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(1000);
+      await page.mouse.up();
+      await page.waitForSelector('.walk-pocket', { state: 'detached' });
       // Walking on to it tells it, and nothing is left to point to.
       await context.setGeolocation(MAISON_DOOR);
       await page.waitForFunction(() => window.__said.length >= 3);
@@ -193,14 +225,7 @@ for (const { root, lang, t } of [
       // Stopped: the music pauses and the screen may sleep.
       await page.click('[data-action="walk-stop"]');
       await page.waitForFunction(() => window.__awake === false);
-      await page.addScriptTag({ content: AXE });
-      const violations = await page.evaluate(async () => {
-        const result = await window.axe.run(document, {
-          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-        });
-        return result.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`);
-      });
-      assert.deepEqual(violations, []);
+      assert.deepEqual(await axe(page), []);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

@@ -16,6 +16,10 @@ but no feature has used it yet.
 
 - **A walk is the device's.** The page follows the position while it is shown, keeps the screen awake, and keeps on the device which
   places were heard on this walk. Nothing of the walk is stored by Akoste; the position is sent only to ask for the places around.
+- **The pocket mode.** A browser gives no position to a page the screen no longer shows, so the screen stays on; the pocket mode turns
+  it black (black pixels are off on most phones' screens), shows dimly the place told or the next one and its arrow, and takes no
+  tap: a finger held on it for a moment unlocks it (the owner, 2 January 2027). An installed application that follows the position
+  with the screen off is left for later: it would ask for the position at all times and go through the stores.
 - **The places around:** `GET /walks/places?lat=&lng=` answers the sites Akoste knows within a kilometre and a half of the point,
   each with its point and its summary, in the reader's language. The trip's visits with a guide come from the trip the page already
   reads.

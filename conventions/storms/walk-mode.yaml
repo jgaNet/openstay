@@ -27,6 +27,9 @@ hotSpots:
   - question: With the screen off?
     decision: >-
       No: a browser follows the position only while the page is shown; the walk says so and keeps the screen awake while it lasts.
+      A pocket mode turns it black, the place told or the next one shown dim, and takes no tap until a finger is held on it (the owner,
+      2 January 2027: « Fais le mode poche pour le moment »); an application that follows the position with the screen off is left
+      for later.
   - question: Which voice tells a place Akoste knows?
     decision: >-
       The device's voice reading the place's summary, at once and everywhere (the owner, 1 January 2027: « Voix du téléphone »); a
