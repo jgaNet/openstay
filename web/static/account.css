@@ -6199,6 +6199,9 @@ dialog.trip-sheet {
 .tt-tile[data-scope='stays'] {
   --tile: #5b5bd6;
 }
+.tt-tile[data-scope='walk'] {
+  --tile: #2f8f5b;
+}
 .tt-tile[data-scope='link'] {
   --tile: #6b7a86;
 }
@@ -10177,15 +10180,136 @@ body[data-page='today'][data-daypart] .tt-tabs {
   gap: 4px;
   font-size: 0.9rem;
 }
-.tm-note-form textarea,
-.tm-note-form select {
+/* The word and its day and visit: fields in the page's own colours, light or dark, as every form of the site draws them. */
+.tm-note-form textarea {
   width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 12px 14px;
+}
+.tm-note-form textarea {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.tm-note-form textarea:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 0;
+  border-color: var(--teal);
+}
+/* The day and the visit: a row of chips each, scrolled sideways, the chosen one filled. */
+.tm-chips {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tm-chips legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.tm-chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 2px;
+  margin: -2px;
+}
+.tm-chip-row::-webkit-scrollbar {
+  display: none;
+}
+.tm-chip-row {
+  align-items: flex-start;
+}
+.tm-note-form .tm-chip {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 0;
+  scroll-snap-align: start;
+}
+.tm-chip input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.tm-chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  max-width: 220px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: capitalize;
+}
+.tm-note-form .tm-chip-other {
+  padding: 0;
+  border: 0;
+  background: none;
   font: inherit;
+  cursor: pointer;
+}
+.tm-chip-other[aria-expanded='true'] span {
+  border-style: solid;
+  border-color: var(--teal);
+  color: var(--ink);
+}
+.tm-note-form .tm-date {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--bg);
+  color: var(--ink);
+  color-scheme: light dark;
+  font: 500 1rem var(--body);
+}
+.tm-chip-other span {
+  border-style: dashed;
+  color: var(--muted);
+  text-transform: none;
+}
+.tm-chip input:checked + span {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--surface, #fff);
+}
+.tm-chip input:focus-visible + span {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 1px;
+}
+.tm-note-form label > span {
+  color: var(--muted);
+  font-weight: 600;
 }
 .tm-note-where {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 .tm-note-acts {
   display: flex;

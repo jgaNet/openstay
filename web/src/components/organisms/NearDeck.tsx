@@ -259,11 +259,18 @@ export function NearDeckDialog() {
   );
 }
 
-const MENU: ('events' | 'sights' | 'meals' | 'stays' | 'link')[] = ['events', 'sights', 'meals', 'stays', 'link'];
+const MENU: ('events' | 'sights' | 'meals' | 'stays' | 'walk' | 'link')[] = [
+  'events',
+  'sights',
+  'meals',
+  'stays',
+  'walk',
+  'link',
+];
 
 /**
  * What to look for around the traveller, as « Flâner à … » offers it at a stage (the owner, 1 January 2027): the same round buttons
- * — the outings, the places to see, the tables (when there are some), where to sleep, and a link of one's own — in a sheet over the
+ * — the outings, the places to see, the tables (when there are some), where to sleep, the walk (ADR 245), and a link of one's own — in a sheet over the
  * page. The outings, the places and the tables open their deck; where to sleep, the search around the traveller from tonight; a
  * link, kept in their calendar today with the name and the time given. Escape, the backdrop or « × » closes it.
  */
@@ -328,8 +335,13 @@ export function NearMenuDialog() {
             <ul class="tt-tiles" aria-label={F.scopesLabel}>
               {MENU.filter(s => s !== 'meals' || meals).map(scope => (
                 <li key={scope}>
-                  {scope === 'stays' ? (
-                    <a class="tt-tile" data-scope={scope} href={stays} data-nav-keep>
+                  {scope === 'stays' || scope === 'walk' ? (
+                    <a
+                      class="tt-tile"
+                      data-scope={scope}
+                      href={scope === 'stays' ? stays : '../walk/'}
+                      data-nav-keep={scope === 'stays' ? true : undefined}
+                    >
                       <span class="tt-tile-icon" aria-hidden="true">
                         <IconSvg path={TILE_ICONS[scope]} />
                       </span>

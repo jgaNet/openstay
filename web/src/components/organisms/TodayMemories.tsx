@@ -14,6 +14,15 @@ import {
 } from '@web/lib/memories';
 import type { Trip, TripNow } from '@web/lib/travellerToday';
 
+/** A day on a chip: « jeu. 18 févr. », short enough for several in a row. */
+const shortDay = (iso: string, locale: string): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+
 const COPY = {
   fr: {
     title: 'Souvenirs',
@@ -24,6 +33,7 @@ const COPY = {
     note: 'Écrire un mot',
     noteLabel: 'Votre mot',
     day: 'Jour',
+    otherDay: 'Autre jour…',
     visit: 'Visite',
     noVisit: 'Aucune',
     save: 'Garder',
@@ -54,6 +64,7 @@ const COPY = {
     note: 'Write a note',
     noteLabel: 'Your note',
     day: 'Day',
+    otherDay: 'Another day…',
     visit: 'Visit',
     noVisit: 'None',
     save: 'Keep',
@@ -216,6 +227,15 @@ export function TodayMemories({ trip, now }: { trip: Trip; now: TripNow }) {
     noVisit: copy.noVisitGroup,
   });
   const visitsOfDay = trip.visits.filter(v => v.day === draft.day);
+  // The chosen day in sight when the form opens, the row scrolled to it.
+  const dayRow = useRef<HTMLDivElement>(null);
+  const [otherDay, setOtherDay] = useState(false);
+  useEffect(() => {
+    if (!writing) return;
+    const row = dayRow.current;
+    const chosen = row?.querySelector<HTMLElement>('input:checked')?.parentElement;
+    if (row && chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
+  }, [writing]);
 
   return (
     <section class="today-card tm" id="memories" aria-labelledby="memories-title">
@@ -260,37 +280,66 @@ export function TodayMemories({ trip, now }: { trip: Trip; now: TripNow }) {
               onInput={e => setDraft({ ...draft, text: (e.currentTarget as HTMLTextAreaElement).value })}
             />
           </label>
+          {/* The day and the visit as chips in the page, one row each: a phone's own list for a menu cannot be drawn by the page. */}
           <div class="tm-note-where">
-            <label>
-              <span>{copy.day}</span>
-              <select
-                name="day"
-                value={draft.day}
-                onChange={e => setDraft({ ...draft, day: (e.currentTarget as HTMLSelectElement).value, visitId: '' })}
-              >
-                {days.map(d => (
-                  <option key={d} value={d}>
-                    {longDay(d, locale)}
-                  </option>
+            <fieldset class="tm-chips">
+              <legend>{copy.day}</legend>
+              <div class="tm-chip-row" ref={dayRow}>
+                {(days.includes(draft.day) ? days : [...days, draft.day].sort()).map(d => (
+                  <label key={d} class="tm-chip">
+                    <input
+                      type="radio"
+                      name="day"
+                      value={d}
+                      checked={draft.day === d}
+                      onChange={() => setDraft({ ...draft, day: d, visitId: '' })}
+                    />
+                    <span title={longDay(d, locale)}>{shortDay(d, locale)}</span>
+                  </label>
                 ))}
-              </select>
-            </label>
-            {visitsOfDay.length > 0 && (
-              <label>
-                <span>{copy.visit}</span>
-                <select
-                  name="visit"
-                  value={draft.visitId}
-                  onChange={e => setDraft({ ...draft, visitId: (e.currentTarget as HTMLSelectElement).value })}
+                {/* Any other day, before the trip or after it, from a date field it opens. */}
+                <button
+                  type="button"
+                  class="tm-chip tm-chip-other"
+                  data-action="memory-other-day"
+                  aria-expanded={otherDay ? 'true' : 'false'}
+                  onClick={() => setOtherDay(!otherDay)}
                 >
-                  <option value="">{copy.noVisit}</option>
-                  {visitsOfDay.map(v => (
-                    <option key={v.id} value={v.id}>
-                      {v.title}
-                    </option>
+                  <span>{copy.otherDay}</span>
+                </button>
+              </div>
+              {otherDay && (
+                <input
+                  type="date"
+                  class="tm-date"
+                  name="otherDay"
+                  aria-label={copy.otherDay}
+                  value={draft.day}
+                  onChange={e => {
+                    const day = (e.currentTarget as HTMLInputElement).value;
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) setDraft({ ...draft, day, visitId: '' });
+                  }}
+                />
+              )}
+            </fieldset>
+            {visitsOfDay.length > 0 && (
+              <fieldset class="tm-chips">
+                <legend>{copy.visit}</legend>
+                <div class="tm-chip-row">
+                  {[{ id: '', title: copy.noVisit }, ...visitsOfDay].map(v => (
+                    <label key={v.id || '~'} class="tm-chip">
+                      <input
+                        type="radio"
+                        name="visit"
+                        value={v.id}
+                        checked={draft.visitId === v.id}
+                        onChange={() => setDraft({ ...draft, visitId: v.id })}
+                      />
+                      <span>{v.title}</span>
+                    </label>
                   ))}
-                </select>
-              </label>
+                </div>
+              </fieldset>
             )}
           </div>
           <div class="tm-note-acts">
