@@ -211,3 +211,50 @@ describe('Trips: each member’s review of the trip, and its public link', () =>
     expect((await request('GET', '/trips/shared/no-such-key')).status).toBe(404);
   });
 });
+
+describe('Accounts → Trips (the storm trip-review)', () => {
+  it('finds the account that signed up by its id among the trip’s reviews, and names it on the public link by its passport', async () => {
+    const email = `review-named-${Date.now()}@example.com`;
+    const registered = await request('POST', '/accounts', {
+      email,
+      password: 'a-long-password',
+      roles: ['traveller'],
+    });
+    expect(registered.status).toBe(202);
+    const signedUp = await settled(((await registered.json()) as { operationId: string }).operationId);
+    expect(signedUp.status).toBe('SUCCESS');
+    const accountId = signedUp.result as unknown as string;
+    const token = (
+      (await (await request('POST', '/accounts/login', { email, password: 'a-long-password' })).json()) as {
+        token: string;
+      }
+    ).token;
+    const passport = await request(
+      'PUT',
+      '/accounts/me/passport',
+      { firstName: 'Camille', lastName: 'Durand', presentation: '', languages: [], city: 'Nantes' },
+      token,
+    );
+    expect(passport.status).toBeLessThan(300);
+    if (passport.status === 202) {
+      await settled(((await passport.json()) as { operationId: string }).operationId, token);
+    }
+
+    const friend = await account(`review-named-friend-${Date.now()}@example.com`);
+    const tripId = await tripEnding(today, token, friend);
+    expect((await command('PUT', `/trips/${tripId}/review`, { rating: 5, comment: 'Merci' }, token)).status).toBe(
+      'SUCCESS',
+    );
+
+    expect((await read(tripId, friend)).reviews).toEqual([
+      { accountId, rating: 5, comment: 'Merci', at: expect.any(String) },
+    ]);
+    const key = (await command('PUT', `/trips/${tripId}/share`, undefined, token)).result!.key as string;
+    const page = (await (await request('GET', `/trips/shared/${key}`)).json()) as {
+      reviews: { author: string | null }[];
+    };
+    expect(page.reviews.map(r => r.author)).toEqual(['Camille D.']);
+    expect(JSON.stringify(page)).not.toContain('Durand');
+    expect(JSON.stringify(page)).not.toContain(accountId);
+  });
+});
